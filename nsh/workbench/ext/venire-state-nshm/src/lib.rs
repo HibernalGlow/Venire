@@ -11,7 +11,10 @@
 //! - Projects only lightweight `Revisioned<VenireViewModel>` (never full artwork
 //!   waterfalls or UI transients like hover/popover/scroll/draft_input).
 
+mod reactions;
 mod rossi;
+mod rossi_pages;
+mod detail_gesture;
 mod scroll_chrome;
 mod widget_board;
 
@@ -121,25 +124,47 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
+    /// Create an isolated Crux gesture session for a mounted inspector.
+    pub fn detail_gesture_create() -> u64 {
+        detail_gesture::create()
+    }
+    /// Drop the session and ignore late samples for this handle.
+    pub fn detail_gesture_dispose(handle: u64) {
+        detail_gesture::dispose(handle);
+    }
+    /// Apply a wheel, gesture lifecycle or toolbar event to the inspector.
+    pub fn detail_gesture(handle: u64, request: String) -> String {
+        serde_json::from_str(&request)
+            .map(|event| detail_gesture::dispatch(handle, event))
+            .unwrap_or_default()
+    }
+    /// Apply absolute travel in points and a millisecond timestamp. Empty means no change.
+    pub fn detail_gesture_sample(handle: u64, dx: f64, dy: f64, time: f64, end: bool) -> String {
+        use venire_state_core::domain::detail_gesture::Event;
+        let event = if end { Event::End { dx, dy, time } } else { Event::Move { dx, dy, time } };
+        detail_gesture::dispatch(handle, event)
+    }
+
     /// Allocate an independent navigation projection for one mounted shell.
     pub fn scroll_chrome_create() -> u64 {
         scroll_chrome::create()
     }
-
     /// Release this shell. Late samples for this handle are ignored.
     pub fn scroll_chrome_dispose(handle: u64) {
         scroll_chrome::dispose(handle);
     }
-
     /// Reveal both bars and apply the auto-hide preferences of the current page.
     pub fn scroll_chrome_reset(handle: u64, top: bool, dock: bool) -> String {
         scroll_chrome::dispatch(handle, ScrollChromeEvent::Reset { top, dock })
     }
 
-    /// Numeric samples avoid JSON encoding and parsing on every scroll tick.
-    /// Empty means the current projection remains valid.
+    /// Numeric scroll sample. Empty means the current projection remains valid.
     pub fn scroll_chrome(handle: u64, offset: f64, extent: f64) -> String {
         scroll_chrome::dispatch(handle, ScrollChromeEvent::Scroll { offset, extent })
+    }
+    /// Process a detail column scroll or the normalized vertical expansion of its cover.
+    pub fn scroll_chrome_detail(handle: u64, previous: f64, offset: f64, extent: f64, expansion: bool) -> String {
+        scroll_chrome::detail(handle, previous, offset, extent, expansion)
     }
 
     /// Return only the inspector projection, atomically with the event.
@@ -159,6 +184,22 @@ impl StateFacade {
         widget_board::request(&request_json)
             .unwrap_or_else(|error| serde_json::json!({ "error": error }))
             .to_string()
+    }
+
+    /// Query or mutate Crux-backed Emoji Reactions, radial wheel layout/hit-test,
+    /// rating, Keep linkage, and custom wheel settings.
+    pub fn reactions(request_json: String) -> String {
+        let runtime = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+        reactions::request(&runtime, &request_json)
+            .unwrap_or_else(|error| serde_json::json!({ "ok": false, "error": error }))
+            .to_string()
+    }
+
+    /// Read one Rossi launch route or dispatch an event and return only the page strip.
+    pub fn rossi_pages(request_json: String) -> String {
+        let runtime = runtime_lock().lock().unwrap_or_else(|e| e.into_inner());
+        rossi_pages::request(&runtime, &request_json)
+            .unwrap_or_else(|error| serde_json::json!({"error":error}).to_string())
     }
 
     /// Run a stateless read-only Rossi projection query (card badges, comment/history
@@ -863,6 +904,8 @@ mod tests {
                 "reader_progress",
                 "image_detail",
                 "widget_boards",
+                "reactions",
+                "rossi_pages",
                 "rossi_policy",
                 "rossi_shelf",
                 "rossi_plugins",
@@ -893,6 +936,14 @@ fn image_detail_facade_round_trip() {
     assert_eq!(call(r#"{"op":"select","index":5}"#)["page"], 2);
     assert!(call(r#"{"op":"select"}"#)["error"].is_string());
     assert_eq!(call(r#"{"op":"close"}"#)["id"], "");
+    call(r#"{"op":"open","id":"breeze:demo:7","count":1}"#);
+    let start = call(r#"{"op":"preview_start","limit":200}"#);
+    assert_eq!(start["preview"]["request"], 1);
+    let first = call(r#"{"op":"preview_batch","request":1,"page":1,"pages":2,"ended":false,"keys":["a","b","a"]}"#);
+    assert_eq!(first["preview"]["added"], serde_json::json!([0, 1]));
+    assert_eq!(first["count"], 3);
+    assert_eq!(call(r#"{"op":"select","index":2}"#)["preview"]["request"], 2);
+    assert!(call(r#"{"op":"close"}"#).get("preview").is_none());
 }
 
 #[test]

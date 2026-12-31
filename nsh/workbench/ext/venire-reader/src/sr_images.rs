@@ -5,7 +5,7 @@ use crate::{
     enhance::*,
     pipeline::{Inputs, Output, Pipeline, Plan, Status},
 };
-use rossi_reader_engine::{ViewState, layout::Fit};
+
 use serde_json::json;
 use std::{collections::HashMap, sync::Mutex};
 
@@ -27,10 +27,21 @@ struct Page {
     phase: UpscalePhase,
     reason: Option<String>,
 }
+pub(super) fn inputs(id: u32) -> Option<Inputs> {
+    let slot = ACTIVE.lock().unwrap();
+    slot.as_ref()
+        .filter(|p| p.session == id)
+        .map(|p| p.inputs.clone())
+}
+
 pub fn clear() {
     ACTIVE.lock().unwrap().take();
 }
 pub fn begin(session: u32, inputs: Inputs) {
+    #[cfg(feature = "image-viewport")]
+    if let Inputs::Remote(_, files, _) = &inputs {
+        crate::local_viewport::begin_online(session, files.clone());
+    }
     *ACTIVE.lock().unwrap() = Some(Projection {
         session,
         inputs,
@@ -43,6 +54,9 @@ pub fn begin(session: u32, inputs: Inputs) {
 pub fn invalidate(pressure: bool) {
     if let Some(p) = ACTIVE.lock().unwrap().as_mut() {
         if pressure {
+            if let Inputs::Remote(_, files, _) = &p.inputs {
+                files.trim();
+            }
             p.pages.clear();
             p.worker = None;
         }
@@ -76,13 +90,7 @@ pub fn project(id: u32, width: u32, height: u32) -> String {
     let mut views: Vec<_> = view
         .image_pages
         .iter()
-        .map(|&page| {
-            let mut v =
-                ViewState::new(page, (width / view.image_pages.len() as u32).max(1), height);
-            v.fit = Fit::Contain;
-            v.zoom = view.zoom;
-            v
-        })
+        .map(|&page| view.image_view(page, width / view.image_pages.len() as u32, height))
         .collect();
     views.sort_by_key(|v| v.page != view.source_page);
     let plan = Plan::new(
@@ -90,7 +98,7 @@ pub fn project(id: u32, width: u32, height: u32) -> String {
         state.options(),
         view.page,
         view.page_count,
-        if p.pressure > 0 {
+        if !core.can_prefetch() {
             (0, 0)
         } else {
             core.distances.unwrap_or((2, 1))

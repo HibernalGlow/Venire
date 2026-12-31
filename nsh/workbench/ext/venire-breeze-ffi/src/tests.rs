@@ -2,7 +2,7 @@ use super::*;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use std::sync::Mutex;
 
-static TEST_LOCK: Mutex<()> = Mutex::new(());
+pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
@@ -221,7 +221,7 @@ fn shared_rossi_settings_are_projected_and_patched_without_replacing_the_documen
     assert_eq!(storage::init_storage(db, cache, dl, None)?.db_handle, h);
     let bundle = json!({"bindings":[],"format":"operation-bindings","format_version":2,
         "contexts":[{"id":"custom"}],"extra":42});
-    let settings = json!({"futureOption":true, "readSetting":{"readMode":1,"doublePageMode":true},
+    let settings = json!({"futureOption":true, "readSetting":{"readMode":1,"doublePageMode":true,"noAnimation":true},
         "bookshelfSetting":{"homePageIndex":2},"syncSetting":{"secret":"test-only"},
         "operationBindingSetting":{"bindingsJson":bundle.to_string(),"invertWheelDirection":true,"radialJson":"[]"}});
     user_settings::put_global_setting_data(h, &settings.to_string())?;
@@ -233,11 +233,25 @@ fn shared_rossi_settings_are_projected_and_patched_without_replacing_the_documen
     let prefs = bookshelf::query(h, "rossi.preferences", &json!({"uniqueKey":"p:b"}))?;
     assert_eq!(prefs["readMode"], 2);
     assert_eq!(prefs["doublePageMode"], true);
+    assert_eq!(prefs["noAnimation"], true);
     assert_eq!(prefs["homePageIndex"], 2);
     assert_eq!(prefs["invertWheelDirection"], true);
     assert!(!prefs.to_string().contains("test-only"));
     assert_eq!(rossi::preferences(h, "")?["readMode"], 1);
-    bookshelf::mutate(h, "rossi.bindings", &json!({"bindings":[{"id":"custom"}]}))?;
+    assert_eq!(
+        prefs["wheelPaging"],
+        json!({"threshold":24,"intervalMs":280,"reverseMs":120})
+    );
+    let wheel = json!({"threshold":48,"intervalMs":520,"reverseMs":160});
+    bookshelf::mutate(
+        h,
+        "rossi.bindings",
+        &json!({"bindings":[{"id":"custom"}],"wheelPaging":wheel}),
+    )?;
+    assert_eq!(rossi::preferences(h, "p:b")?["wheelPaging"], wheel);
+    let invalid = json!({"threshold":0,"intervalMs":520,"reverseMs":160});
+    assert!(bookshelf::mutate(h, "rossi.bindings", &json!({"bindings":[], "wheelPaging":invalid})).is_err());
+    assert_eq!(rossi::preferences(h, "")?["wheelPaging"], wheel);
     let after = sync_ops::global_settings(h)?;
     let updated: Value = serde_json::from_str(
         after["operationBindingSetting"]["bindingsJson"]
@@ -250,6 +264,9 @@ fn shared_rossi_settings_are_projected_and_patched_without_replacing_the_documen
     assert_eq!(after["syncSetting"], settings["syncSetting"]);
     assert_eq!(after["futureOption"], true);
     assert!(after["settingUpdatedAt"]["operationBindingSetting.bindingsJson"].is_number());
+    assert!(after["settingUpdatedAt"]["operationBindingSetting.wheelPaging"].is_number());
+    bookshelf::mutate(h, "rossi.bindings", &json!({"bindings":[]}))?;
+    assert_eq!(rossi::preferences(h, "")?["wheelPaging"], wheel);
     let config = root.path().join("config");
     std::fs::create_dir_all(&config)?;
     std::fs::write(
@@ -324,6 +341,152 @@ fn shared_shelf_download_and_folder_links_roundtrip() -> anyhow::Result<()> {
             .unwrap()
             .len(),
         1
+    );
+    storage::reset_for_test();
+    Ok(())
+}
+
+#[test]
+fn shared_rossi_thumbnail_strip_roundtrip() -> anyhow::Result<()> {
+    use breeze_core::db::repos::user_settings;
+    let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    storage::reset_for_test();
+    let root = tempfile::tempdir()?;
+    let (db, cache, dl) = storage::default_paths(root.path());
+    let h = storage::init_storage(db, cache, dl, None)?.db_handle;
+    let prefs = |book: &str| bookshelf::query(h, "rossi.preferences", &json!({"uniqueKey":book}));
+    assert_eq!(prefs("")?["showThumbnailStrip"], true);
+    let original = json!({
+        "readSetting":{"showThumbnailStrip":false,"thumbnailStripOriginalAspectRatio":true,"readMode":2},
+        "settingUpdatedAt":{"readSetting.readMode":123},
+        "futureOption":42
+    });
+    user_settings::put_global_setting_data(h, &original.to_string())?;
+    assert_eq!(prefs("a:1")?["showThumbnailStrip"], false);
+    assert_eq!(prefs("")?["thumbnailStripOriginalAspectRatio"], true);
+    let save = |v: Value| bookshelf::mutate(h, "rossi.thumbnailStrip", &json!({"showThumbnailStrip":v}));
+    let mut stamp = 0;
+    for enabled in [true, false, true] {
+        save(json!(enabled))?;
+        assert_eq!(prefs("b:2")?["showThumbnailStrip"], enabled);
+        assert_eq!(prefs("")?["showThumbnailStrip"], enabled);
+        let mut stored = sync_ops::global_settings(h)?;
+        let ts = stored["settingUpdatedAt"].as_object_mut().unwrap()
+            .remove("readSetting.showThumbnailStrip").unwrap().as_i64().unwrap();
+        assert!(ts > stamp);
+        stamp = ts;
+        stored["readSetting"]["showThumbnailStrip"] = json!(false);
+        assert_eq!(stored, original);
+    }
+    let before = sync_ops::global_settings(h)?;
+    assert!(save(json!("false")).is_err());
+    assert_eq!(sync_ops::global_settings(h)?, before);
+    storage::reset_for_test();
+    Ok(())
+}
+
+#[test]
+fn shared_rossi_reader_settings_survive_reopen_and_preserve_sparse_overrides() -> anyhow::Result<()>
+{
+    use breeze_core::db::repos::{reader, user_settings};
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    storage::reset_for_test();
+    let root = tempfile::tempdir()?;
+    let open = || {
+        let (db, cache, dl) = storage::default_paths(root.path());
+        storage::init_storage(db, cache, dl, None).map(|s| s.db_handle)
+    };
+    let h = open()?;
+    let save = |key: &str, patch: Value| {
+        bookshelf::mutate(
+            h,
+            "rossi.readerSettings",
+            &json!({"uniqueKey":key,"patch":patch}),
+        )
+    };
+    let stamp = 4_000_000_000_000i64;
+    user_settings::put_global_setting_data(
+        h,
+        &json!({
+            "settingUpdatedAt":{"readSetting.readerFitMode":stamp,"readSetting.other":5},
+            "readSetting":{"other":"untouched","readerFitMode":"fitWidth"},
+            "syncSetting":{"secret":"private"}
+        })
+        .to_string(),
+    )?;
+    assert_eq!(rossi::preferences(h, "")?["readerFitMode"], "fit_width");
+    save(
+        "",
+        json!({"readMode":2,"doublePageMode":true,"topBarPinned":true,
+        "bottomBarPinned":true,"showBottomProgressBar":false,"pageInfoShowPage":false,
+        "hoverRevealEnabled":false,"magnifierEnabled":true,"readerPageOrderMode":"name_desc",
+        "slideshowIntervalMs":5000}),
+    )?;
+    for (key, deleted) in [("p:b", false), ("p:c", true)] {
+        reader::preference_put(
+            h,
+            &json!({"uniqueKey":key,"source":"p","comicId":&key[2..],
+            "updatedAt":stamp,"overridesJson":{"readMode":0,"other":42},"deleted":deleted}),
+        )?;
+    }
+    save(
+        "p:b",
+        json!({"readerFitMode":"contain","readMode":1,"doublePageMode":false}),
+    )?;
+    assert_eq!(rossi::preferences(h, "p:c")?["readMode"], 2);
+    let stored = sync_ops::global_settings(h)?;
+    assert_eq!(stored["readSetting"]["readerFitMode"], "fit");
+    assert_eq!(stored["readSetting"]["readerPageOrderMode"], "natural");
+    assert_eq!(stored["readSetting"]["other"], "untouched");
+    assert_eq!(
+        stored["settingUpdatedAt"]["readSetting.readerFitMode"],
+        stamp + 1
+    );
+    assert_eq!(stored["settingUpdatedAt"]["readSetting.other"], 5);
+    assert_eq!(stored["syncSetting"]["secret"], "private");
+    for bad in [
+        json!({}),
+        json!({"readMode":3}),
+        json!({"readerFitMode":"fill"}),
+        json!({"topBarPinned":"false"}),
+        json!({"readMode":0,"secret":1}),
+    ] {
+        assert!(save("p:b", bad).is_err());
+    }
+    assert_eq!(sync_ops::global_settings(h)?, stored);
+    storage::reset_for_test();
+    let h = open()?;
+    let global = rossi::preferences(h, "")?;
+    assert_eq!(global["readMode"], 2);
+    assert_eq!(global["doublePageMode"], true);
+    assert_eq!(global["readerFitMode"], "contain");
+    assert_eq!(global["readerPageOrderMode"], "name_desc");
+    assert_eq!(global["slideshowIntervalMs"], 5000);
+    for key in ["topBarPinned", "bottomBarPinned", "magnifierEnabled"] {
+        assert_eq!(global[key], true);
+    }
+    for key in [
+        "showBottomProgressBar",
+        "pageInfoShowPage",
+        "hoverRevealEnabled",
+    ] {
+        assert_eq!(global[key], false);
+    }
+    assert!(!global.to_string().contains("private"));
+    let prefs = rossi::preferences(h, "p:b")?;
+    assert_eq!(prefs["readMode"], 1);
+    assert_eq!(prefs["doublePageMode"], false);
+    assert_eq!(prefs["readerFitMode"], "contain");
+    let row = reader::preference_get_by_key(h, "p:b")?.unwrap();
+    assert_eq!(
+        row["updatedAt"]
+            .as_str()
+            .and_then(breeze_core::db::row::iso_to_millis),
+        Some(stamp + 1)
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(row["overridesJson"].as_str().unwrap())?,
+        json!({"readMode":1,"doublePageMode":false,"other":42})
     );
     storage::reset_for_test();
     Ok(())

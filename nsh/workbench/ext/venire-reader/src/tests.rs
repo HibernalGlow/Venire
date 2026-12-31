@@ -6,6 +6,11 @@ use serde_json::json;
 use std::time::{Duration, Instant};
 #[path = "original_archive.rs"]
 mod original_archive;
+#[cfg(not(feature = "image-viewport"))]
+#[path = "page_turn_tests.rs"]
+mod page_turn_tests;
+#[path = "preview_tests.rs"]
+mod preview_tests;
 const BOOK: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../../spikes/reader-gpu/fixtures/demo.cbz"
@@ -16,6 +21,7 @@ fn generated_facade_contract() {
     let declarations = nsh_core::element::declarations(&registry(), &[]);
     for name in [
         "Reader",
+        "acceptWheelPage",
         "open",
         "close",
         "next",
@@ -214,6 +220,13 @@ impl Canvas {
         Self { d, q, target }
     }
     fn frame(&self, render: impl FnOnce(&mut GpuFrame)) -> Vec<nsh_gpu::GpuEvent> {
+        self.frame_at(Duration::ZERO, render)
+    }
+    fn frame_at(
+        &self,
+        time: Duration,
+        render: impl FnOnce(&mut GpuFrame),
+    ) -> Vec<nsh_gpu::GpuEvent> {
         let mut encoder = self.d.create_command_encoder(&Default::default());
         let view = self.target.create_view(&Default::default());
         let mut events = vec![];
@@ -224,7 +237,7 @@ impl Canvas {
             FORMAT,
             (self.target.width(), self.target.height()),
             2.,
-            Duration::ZERO,
+            time,
             &mut encoder,
             &mut events,
         ));
@@ -745,3 +758,66 @@ fn reader_facade_dispatch_subscribe_execute_and_get_view_model() {
 
 #[path = "sr_tests.rs"]
 mod sr_tests;
+
+#[test]
+fn wheel_page_gate_is_session_scoped_and_does_not_publish_input_noise() {
+    use bindings::OperationBinding;
+    let _guard = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    let sample = |id, dy| OperationBinding::accept_wheel_page(id, dy, false, 40, 600, 200);
+    let open = |id| {
+        let mut core = core_lock().lock().unwrap();
+        core.on_session_opened(id);
+        core.revision()
+    };
+    let revision = open(91);
+    assert!(!sample(91, 24.));
+    assert!(!sample(90, 80.));
+    assert!(sample(91, 16.));
+    assert!(!sample(91, 80.));
+    assert_eq!(core_lock().lock().unwrap().revision(), revision);
+    open(92);
+    assert!(!sample(91, 80.));
+    assert!(OperationBinding::accept_wheel_page(92, 1., true, 0, 0, 0));
+    core_lock().lock().unwrap().on_closed();
+    assert!(!sample(92, 80.));
+}
+
+#[cfg(feature = "image-viewport")]
+#[test]
+fn wheel_burst_moves_the_default_rossi_binding_by_one_page() {
+    use bindings::OperationBinding;
+    let _guard = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    let defaults: serde_json::Value =
+        serde_json::from_str(&OperationBinding::default_config()).unwrap();
+    let prefs = &defaults["data"]["wheelPaging"]["defaults"];
+    assert_eq!(
+        prefs,
+        &json!({"threshold":24, "intervalMs":280, "reverseMs":120})
+    );
+    let resolution = OperationBinding::resolve_input(
+        defaults["data"]["bindings"].to_string(),
+        json!({"device":"wheel","direction":"down","ctrl":false,"shift":false,
+               "alt":false,"meta":false})
+        .to_string(),
+        json!(["reader", "global"]).to_string(),
+        "ltr".into(),
+    );
+    let resolved: serde_json::Value = serde_json::from_str(&resolution).unwrap();
+    assert_eq!(resolved["data"]["pageTurn"], "next");
+    let id = Reader::open(json!({
+        "kind":"breezeComic", "pluginId":"test", "comicId":"sample", "chapterId":"1",
+        "page":2, "pages":(0..47).map(|i| json!({"src":format!("/sample/{i}.png")})).collect::<Vec<_>>(),
+    }));
+    assert_ne!(id, 0);
+    for _ in 0..100 {
+        if OperationBinding::accept_wheel_page(id, 36., false, 24, 280, 120) {
+            Reader::next();
+        }
+    }
+    assert_eq!(core_lock().lock().unwrap().view().data.page, 3);
+    Reader::close();
+}
+
+#[cfg(feature = "image-viewport")]
+#[path = "online_view_tests.rs"]
+mod online_view_tests;

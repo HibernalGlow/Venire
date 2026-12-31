@@ -357,6 +357,10 @@ pub struct PtiloDownloadFacade;
 
 #[module]
 impl PtiloDownloadFacade {
+    pub async fn center_request(request_json: String) -> String {
+        crate::download_center::request(request_json).await
+    }
+
     /// Lists download queue items via `booru_download.list`.
     pub async fn booru_download_list() -> String {
         dispatch_facade_async("booru_download.list", "{}".to_owned()).await
@@ -469,7 +473,17 @@ impl PtiloDownloadFacade {
             delete_source_after_verify,
             resume_from_checkpoint,
         ) {
-            Ok(params) => dispatch_facade_async("download.migration.plan", params).await,
+            Ok(params) => {
+                let raw = dispatch_facade_async("download.migration.plan", params).await;
+                // The migration worker owns the file manifest. The dialog needs totals only.
+                let Ok(mut reply) = serde_json::from_str::<serde_json::Value>(&raw) else {
+                    return invalid_argument_json("Invalid migration response");
+                };
+                if let Some(plan) = reply["data"]["plan"].as_object_mut() {
+                    plan.remove("items");
+                }
+                reply.to_string()
+            }
             Err(err) => invalid_argument_json(&err),
         }
     }

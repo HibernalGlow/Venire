@@ -12,39 +12,30 @@ use std::sync::{Arc, Mutex, OnceLock};
 #[native_module("venire-reader")]
 fn native(registry: &mut Registry) {
     registry.module::<Reader>();
+    registry.module::<preview::ReaderPreview>();
     registry.module::<bindings::OperationBinding>();
     registry.gpu_renderer("venire-reader/viewport", viewport::Viewport::default);
 }
 
 #[derive(Deserialize, Debug)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 enum Source {
     Local {
         path: String,
     },
     Ptilo {
-        #[serde(rename = "artworkId")]
         artwork_id: String,
         pages: Vec<Page>,
     },
     BreezeComic {
-        #[serde(rename = "pluginId")]
         plugin_id: String,
-        #[serde(rename = "comicId")]
         comic_id: String,
-        #[serde(rename = "chapterId")]
         chapter_id: String,
         pages: Vec<Page>,
     },
 }
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Page {
-    src: String,
-    thumbnail_url: Option<String>,
-    #[serde(default)]
-    standalone: bool,
-}
+mod online;
+use online::Page;
 
 #[derive(Deserialize, Debug)]
 struct Open {
@@ -129,6 +120,9 @@ pub(crate) fn core_lock() -> &'static Mutex<ReaderCore> {
 fn send(command: Command) {
     if command == Command::Pressure {
         std::thread::spawn(|| {
+            preview::trim();
+            #[cfg(feature = "image-viewport")]
+            local_viewport::trim();
             #[cfg(target_os = "macos")]
             coreml::release();
             rossi_reader_engine::super_resolution::release_sessions();
@@ -162,6 +156,7 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let book_key = sr_prefs::key(&source.source, source.source_id.as_deref());
+    preview::reset(id, &book_key);
     sr_images::clear();
     #[cfg(feature = "image-viewport")]
     {
@@ -216,6 +211,7 @@ fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
 }
 
 fn close_internal() -> bool {
+    preview::reset(0, "");
     sr_images::clear();
     #[cfg(feature = "image-viewport")]
     local_viewport::clear();
@@ -298,6 +294,11 @@ impl Reader {
             let _ = (session, index);
             String::new()
         }
+    }
+    pub async fn image_page_uri(session: u32, index: u32) -> String {
+        blocking(move || online::visible(session, index as usize).unwrap_or_default())
+            .await
+            .unwrap_or_default()
     }
     /// Restore Rossi preferences without blocking the first frame.
     pub async fn restore_enhancement(session: u32) -> bool {
@@ -971,9 +972,10 @@ mod coreml;
 pub mod enhance;
 mod gpu;
 #[cfg(feature = "image-viewport")]
-mod local_viewport;
+pub mod local_viewport;
 pub mod math_core;
 mod pipeline;
+pub mod preview;
 pub mod reader_core;
 mod session;
 mod sr_images;

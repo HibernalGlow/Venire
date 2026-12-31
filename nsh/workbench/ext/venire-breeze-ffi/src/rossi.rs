@@ -11,6 +11,7 @@ use breeze_core::{
 };
 use serde_json::{Value, json};
 use std::path::Path;
+use venire_state_core::domain::{reader_preferences, reader_wheel::WheelPaging};
 
 pub fn apply_network(handle: i64) -> Result<()> {
     let settings = global_settings(handle)?;
@@ -62,25 +63,22 @@ pub fn apply_network(handle: i64) -> Result<()> {
 pub fn preferences(handle: i64, key: &str) -> Result<Value> {
     let raw = global_settings(handle)?;
     let op = &raw["operationBindingSetting"];
-    let mut read = raw["readSetting"].clone();
-    if !key.is_empty()
-        && let Some(row) =
-            reader::preference_get_by_key(handle, key)?.filter(|v| v["deleted"] != true)
-        && let Some(value) = row["overridesJson"].as_str()
-        && let Ok(patch) = serde_json::from_str::<Value>(value)
-    {
-        if let Some(mode) = patch["readMode"].as_u64().filter(|m| *m <= 2) {
-            read["readMode"] = json!(mode);
-        }
-        if let Some(double) = patch["doublePageMode"].as_bool() {
-            read["doublePageMode"] = json!(double);
-        }
-    }
+    let wheel = serde_json::from_value::<WheelPaging>(op["wheelPaging"].clone())
+        .ok()
+        .filter(WheelPaging::valid)
+        .unwrap_or_default();
+    let read = &raw["readSetting"];
+    let book = book_preference(handle, key)?
+        .and_then(|row| serde_json::from_str::<Value>(row["overridesJson"].as_str()?).ok())
+        .unwrap_or_default();
+    let mut prefs = reader_preferences::project(read, &book);
     let shelf = &raw["bookshelfSetting"];
-    Ok(json!({
+    let mut extra = json!({
+        "wheelPaging": wheel,
         "bindingsJson":op["bindingsJson"], "radialJson":op["radialJson"],
         "bindingsRuntime":op["bindingsRuntime"], "invertWheelDirection":op["invertWheelDirection"],
-        "readMode":read["readMode"], "doublePageMode":read["doublePageMode"],
+        "thumbnailStripOriginalAspectRatio":raw["readSetting"]["thumbnailStripOriginalAspectRatio"].as_bool().unwrap_or(false),
+        "noAnimation":read["noAnimation"].as_bool().unwrap_or(false),
         "homePageIndex":shelf["homePageIndex"], "hideFavoriteFolders":shelf["hideFavoriteFolders"],
         "hideDownloadFolders":shelf["hideDownloadFolders"], "maskedKeywords":raw["maskedKeywords"],
         "tabSide":raw["discoverSetting"]["tabSide"], "tabRailWidth":raw["discoverSetting"]["tabRailWidth"],
@@ -88,11 +86,82 @@ pub fn preferences(handle: i64, key: &str) -> Result<Value> {
         "showPluginCloudFavorite":raw["showPluginCloudFavorite"],
         "showSearchBookmark":raw["showSearchBookmark"], "showSearchSubscription":raw["showSearchSubscription"],
         "autoFollowOnCollect":raw["autoFollowOnCollect"]
-    }))
+    });
+    prefs.as_object_mut().unwrap().append(extra.as_object_mut().unwrap());
+    Ok(prefs)
+}
+
+fn book_preference(handle: i64, key: &str) -> Result<Option<Value>> {
+    if key.is_empty() {
+        return Ok(None);
+    }
+    Ok(reader::preference_get_by_key(handle, key)?.filter(|v| v["deleted"] != true))
+}
+
+pub fn save_thumbnail_strip(handle: i64, payload: &Value) -> Result<Value> {
+    save_reader_settings(
+        handle,
+        &json!({"uniqueKey":"","patch":{
+            "showThumbnailStrip":payload["showThumbnailStrip"]
+        }}),
+    )
+}
+
+pub fn save_reader_settings(handle: i64, payload: &Value) -> Result<Value> {
+    let book_key = payload["uniqueKey"]
+        .as_str()
+        .context("missing reader key")?;
+    let mut fields = reader_preferences::patch(&payload["patch"]).map_err(anyhow::Error::msg)?;
+    transaction(handle, |tx| {
+        let now = now_millis();
+        if fields.keys().any(|key| reader_preferences::is_layout(key))
+            && let Some(mut row) = book_preference(tx, book_key)?
+        {
+            let text = row["overridesJson"].as_str().unwrap_or("{}");
+            let mut book: Value = serde_json::from_str(text)?;
+            ensure!(book.is_object(), "invalid Rossi book preferences");
+            fields.retain(|key, value| {
+                if reader_preferences::is_layout(key) {
+                    book[key] = value.take();
+                    return false;
+                }
+                true
+            });
+            let previous = row["updatedAt"]
+                .as_str()
+                .and_then(breeze_core::db::row::iso_to_millis)
+                .unwrap_or(0);
+            row["updatedAt"] = json!(now.max(previous.saturating_add(1)));
+            row["overridesJson"] = book;
+            reader::preference_put(tx, &row)?;
+        }
+        if !fields.is_empty() {
+            let mut settings = global_settings(tx)?;
+            for key in ["readSetting", "settingUpdatedAt"] {
+                ensure!(
+                    settings[key].is_null() || settings[key].is_object(),
+                    "invalid Rossi {key}"
+                );
+            }
+            for (key, value) in fields {
+                let stamp = format!("readSetting.{key}");
+                let previous = settings["settingUpdatedAt"][&stamp].as_i64().unwrap_or(0);
+                settings["readSetting"][key] = value;
+                settings["settingUpdatedAt"][stamp] = json!(now.max(previous.saturating_add(1)));
+            }
+            user_settings::put_global_setting_data(tx, &settings.to_string())?;
+        }
+        Ok(json!(true))
+    })
 }
 
 pub fn save_bindings(handle: i64, payload: &Value) -> Result<Value> {
     let entries = payload["bindings"].as_array().context("missing bindings")?;
+    let wheel = payload
+        .get("wheelPaging")
+        .map(|value| serde_json::from_value::<WheelPaging>(value.clone()))
+        .transpose()?;
+    ensure!(wheel.is_none_or(|w| w.valid()), "invalid wheel paging settings");
     transaction(handle, |tx| {
         let mut settings = global_settings(tx)?;
         ensure!(
@@ -117,7 +186,12 @@ pub fn save_bindings(handle: i64, payload: &Value) -> Result<Value> {
         );
         document["bindings"] = json!(entries);
         op["bindingsJson"] = json!(document.to_string());
-        settings["settingUpdatedAt"]["operationBindingSetting.bindingsJson"] = json!(now_millis());
+        let now = now_millis();
+        if let Some(wheel) = wheel {
+            op["wheelPaging"] = json!(wheel);
+            settings["settingUpdatedAt"]["operationBindingSetting.wheelPaging"] = json!(now);
+        }
+        settings["settingUpdatedAt"]["operationBindingSetting.bindingsJson"] = json!(now);
         user_settings::put_global_setting_data(tx, &settings.to_string())?;
         Ok(json!(true))
     })
@@ -195,7 +269,7 @@ pub(crate) fn valid_file(root: &Path, file: &Path) -> bool {
 
 // DownloadAssetStore.findExistingDownload treats shared Pixiv pages as the
 // same work, even when Rossi's original extension differs after conversion.
-fn shared_page(
+pub(crate) fn shared_page(
     root: &Path,
     source: &str,
     comic: &str,

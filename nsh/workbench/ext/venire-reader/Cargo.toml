@@ -41,6 +41,9 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 debug = 0
 
 [dev-dependencies]
+tokio = { version = "1", features = ["rt"] }
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+base64 = "0.22"
 nsh-core = { version = "=0.11.1", features = ["declarations"] }
 pollster = "0.4"
 

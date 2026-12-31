@@ -29,6 +29,7 @@ pub fn publish(task: &Value, pages: &[PathBuf]) -> Result<()> {
         .unwrap_or(chapter);
     let key = format!("{source}:{comic}");
     ensure!(!pages.is_empty(), "empty download");
+    let mut bytes = 0u64;
     let mut images = vec![];
     let mut published = vec![];
     let result = (|| -> Result<Value> {
@@ -52,7 +53,9 @@ pub fn publish(task: &Value, pages: &[PathBuf]) -> Result<()> {
             let dest = paths::download_asset_path(root, source, comic, disk, &name)?;
             let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
             let mut input = std::fs::File::open(cache)?;
-            ensure!(std::io::copy(&mut input, &mut temp)? > 0, "empty image");
+            let size = std::io::copy(&mut input, &mut temp)?;
+            ensure!(size > 0, "empty image");
+            bytes += size;
             temp.persist_noclobber(&dest)?;
             published.push(dest);
             images.push(json!({"id":i.to_string(),"path":name,"name":name,"url":"","extern":{}}));
@@ -81,9 +84,10 @@ pub fn publish(task: &Value, pages: &[PathBuf]) -> Result<()> {
             let mut entry = json!({"id":chapter,"name":task["chapterTitle"].as_str().unwrap_or(chapter),
                 "order":task["order"].as_i64().unwrap_or_default(),"logicalKey":chapter,
                 "storageChapterId":disk,"taskChapterId":task["requestId"].as_str().unwrap_or(chapter),
-                "groupTitle":"","images":images});
+                "groupTitle":"","images":images,"bytes":bytes});
             if let Some(previous) = list.iter_mut().find(|ch| ch["id"] == chapter) {
                 // Repair missing pages without discarding per-chapter metadata.
+                previous["bytes"] = json!(bytes);
                 previous["images"] = entry["images"].take();
                 previous["storageChapterId"] = json!(disk);
             } else {

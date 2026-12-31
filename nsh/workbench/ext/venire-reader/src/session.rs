@@ -86,9 +86,11 @@ impl Session {
             if let Some(s) = weak.upgrade() {
                 let _ = s.inputs.set(match &book.local {
                     Some(book) => crate::pipeline::Inputs::Local(book.clone()),
-                    None => {
-                        crate::pipeline::Inputs::remote(book.pages.clone(), book.source_id.clone())
-                    }
+                    None => crate::pipeline::Inputs::Remote(
+                        book.pages.clone(),
+                        book.files.clone(),
+                        Default::default(),
+                    ),
                 });
             }
             notify(Reply::Opened {
@@ -124,11 +126,13 @@ impl Session {
                     Job::Stop => break,
                     Job::Trim => {
                         book.remote = None;
+                        book.files.trim();
                         if let Some(local) = &book.local {
                             local.trim_memory()
                         }
                     }
                     Job::Render(epoch, views) => {
+                        let visible = views.iter().map(|v| v.page).collect::<Vec<_>>();
                         for view in views {
                             if !current(epoch) {
                                 break;
@@ -142,6 +146,13 @@ impl Session {
                                             && let Some(session) = weak.upgrade()
                                             && let Some(inputs) = session.inputs.get()
                                         {
+                                            if matches!(inputs, crate::pipeline::Inputs::Local(_)) {
+                                                crate::preview::remember(
+                                                    id,
+                                                    view.page,
+                                                    &frame.base,
+                                                );
+                                            }
                                             inputs.remember_original(view.page, &frame.base);
                                         }
                                         notify(Reply::Frame {
@@ -162,6 +173,9 @@ impl Session {
                                     message: e.to_string(),
                                 });
                             }
+                        }
+                        if current(epoch) && book.local.is_none() && !visible.is_empty() {
+                            book.warm(&visible, weak.clone(), epoch);
                         }
                     }
                 }
@@ -235,9 +249,10 @@ struct Book {
     count: usize,
     page: usize,
     local: Option<Arc<BookHandle>>,
-    remote: Option<(usize, BookHandle)>,
+    remote: Option<(usize, online::Opened)>,
     pages: Arc<Vec<Page>>,
-    source_id: String,
+    files: Arc<online::Files>,
+    previous: Option<usize>,
 }
 
 pub(super) fn path(src: &str) -> Result<PathBuf> {
@@ -247,6 +262,14 @@ pub(super) fn path(src: &str) -> Result<PathBuf> {
             .map_err(|_| anyhow::anyhow!("invalid local URL"))
     } else {
         Ok(PathBuf::from(src))
+    }
+}
+
+impl Page {
+    pub(super) fn display_name(&self) -> &str {
+        venire_state_core::reader_preview::filename(
+            self.original_name.as_deref().unwrap_or(&self.src),
+        )
     }
 }
 
@@ -264,10 +287,7 @@ impl Book {
             let names = self
                 .pages
                 .iter()
-                .map(|p| {
-                    let clean = p.src.split(['?', '#']).next().unwrap_or_default();
-                    clean.rsplit('/').next().unwrap_or_default()
-                })
+                .map(Page::display_name)
                 .collect::<Vec<_>>();
             PageOrder::new(&names, mode)
         };
@@ -301,15 +321,50 @@ impl Book {
                 (0..count).find(|&p| book.page_name(p) == Some(name.as_str()))
             });
         let page = named.or(input.page).unwrap_or_default().min(count - 1);
+        let pages = Arc::new(pages);
         Ok(Self {
             order: None,
             count,
             page,
             local: local.map(Arc::new),
             remote: None,
-            pages: Arc::new(pages),
-            source_id: input.source_id.unwrap_or(default_source_id),
+            files: online::Files::new(pages.clone(), input.source_id.unwrap_or(default_source_id)),
+            previous: None,
+            pages,
         })
+    }
+    fn warm(&mut self, visible: &[usize], session: std::sync::Weak<Session>, epoch: u64) {
+        let position = |i: usize| {
+            self.order
+                .as_ref()
+                .and_then(|o| o.position_of(i))
+                .unwrap_or(i)
+        };
+        let first = visible.iter().copied().map(position).min().unwrap();
+        let last = visible.iter().copied().map(position).max().unwrap();
+        let backward = self.previous.replace(first).is_some_and(|p| p > first);
+        let index = if backward {
+            first.checked_sub(1)
+        } else {
+            (last + 1 < self.count).then_some(last + 1)
+        };
+        let Some(i) = index else { return };
+        let page = self
+            .order
+            .as_ref()
+            .and_then(|o| o.source_index(i))
+            .unwrap_or(i);
+        if self.pages[page].standalone {
+            return;
+        }
+        let files = self.files.clone();
+        self.files.schedule(move || {
+            if session.upgrade().is_some_and(|s| s.current(epoch))
+                && core_lock().lock().unwrap().can_prefetch()
+            {
+                let _ = files.get(page, false);
+            }
+        });
     }
     fn render(
         &mut self,
@@ -330,10 +385,7 @@ impl Book {
             return Ok(());
         }
         let page = &self.pages[view.page];
-        let fetch = |src: &str| -> Result<BookHandle> {
-            let file = resolve(src, &self.source_id)?;
-            BookHandle::open_files(vec![file])
-        };
+        let fetch = |thumbnail| self.files.get(view.page, thumbnail)?.open();
         let draw = |book: &BookHandle| -> Result<FrameSet> {
             let mut frame = book.render(ViewState { page: 0, ..view })?;
             frame.page = view.page;
@@ -341,30 +393,32 @@ impl Book {
         };
         if self.remote.as_ref().map(|r| r.0) != Some(view.page) {
             self.remote = None;
-            if let Some(thumb) = page.thumbnail_url.as_ref().filter(|s| *s != &page.src)
-                && let Ok(frame) = fetch(thumb).and_then(|b| draw(&b))
+            if page.thumbnail_url.as_ref().is_some_and(|s| *s != page.src)
+                && let Ok(frame) = fetch(true).and_then(|b| draw(&b.book))
             {
                 emit(frame, true)
             }
             if !current() {
                 return Ok(());
             }
-            self.remote = Some((view.page, fetch(&page.src)?));
+            self.remote = Some((view.page, fetch(false)?));
         }
         if current() {
-            emit(draw(&self.remote.as_ref().unwrap().1)?, false)
+            emit(draw(&self.remote.as_ref().unwrap().1.book)?, false)
         }
         Ok(())
     }
 }
 
-pub(super) fn resolve(src: &str, source_id: &str) -> Result<PathBuf> {
+pub(super) fn resolve(src: &str, source_id: &str, page: &Page, thumbnail: bool) -> Result<PathBuf> {
     if src.starts_with('/') || src.starts_with("file:///") {
         path(src)
     } else {
-        reader_source::resolve_image_with_scheme(
+        reader_source::resolve_page_image(
             src,
             source_id,
+            &page.headers,
+            thumbnail,
             venire_ptilo_native::PtiloBackend::dispatch_json_sync,
             |url, _| {
                 reader_source::is_breeze_scheme(url)

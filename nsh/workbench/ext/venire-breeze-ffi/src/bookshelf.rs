@@ -55,6 +55,7 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
         "rossi.shelf" => crate::rossi_shelf::page(handle, params),
         "downloads.chapters" => crate::rossi::offline_chapters(handle, params),
         "sync.get" => crate::sync_ops::current_sync(handle),
+        "offline.center" => crate::offline_center::snapshot(handle),
         "offline.list" => crate::offline::list(),
         "favorites.active_keys" => {
             let records = favorites::get_by_keys(handle, &string_array(params, "uniqueKeys")?)?;
@@ -117,8 +118,12 @@ pub fn query(handle: i64, op: &str, params: &Value) -> Result<Value> {
 pub fn mutate(handle: i64, op: &str, payload: &Value) -> Result<Value> {
     let record = payload.get("record").unwrap_or(payload);
     match op {
+        "rossi.readerSettings" => crate::rossi::save_reader_settings(handle, record),
+        "rossi.thumbnailStrip" => crate::rossi::save_thumbnail_strip(handle, record),
         "rossi.bindings" => crate::rossi::save_bindings(handle, record),
         "sync.save" => crate::sync_ops::save_sync(handle, record),
+        "offline.enqueue" => crate::offline_center::enqueue(record),
+        "offline.control" => crate::offline_center::control(record),
         "offline.change" => crate::offline::change(record),
         "reader.progress" | "reader.mark" => transaction(handle, |tx| {
             save_reading(tx, record, op == "reader.progress")

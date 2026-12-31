@@ -13,3 +13,5 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 venire_source_core = { path = "../../../../core/venire_source_core" }
 venire_timeline_core = { path = "../../../../core/venire_timeline_core" }
+venire_state_core = { path = "../../../../core/venire_state_core" }
+venire-breeze-native = { path = "../venire-breeze-native" }

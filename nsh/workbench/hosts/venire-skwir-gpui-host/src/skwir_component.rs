@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
-use gpui::{AnyElement, App, IntoElement, Window};
+use gpui::{AnyElement, App, DispatchPhase, IntoElement, ParentElement as _, Styled as _, Window, canvas, div};
 use nsh_core::element::Registry;
 use nsh_platform_gpui::{ComponentContext, Components, NativeComponent};
 use serde_json::{Value as JsonValue, json};
@@ -252,13 +252,14 @@ struct EmbeddedSkwirComponent {
     init_failed: bool,
     suspended: bool,
     compact: bool,
-    sidebar_hidden_before_compact: Option<bool>,
     pending_path: Option<String>,
     pending_locale: Option<String>,
     pending_theme: Option<JsonValue>,
     last_location: String,
     penetration_enabled: Rc<Cell<bool>>,
     open_folder_in_new_tab: Rc<Cell<bool>>,
+    scroll_offset_y: Rc<Cell<f64>>,
+    scroll_last_sent_y: Rc<Cell<f64>>,
 }
 
 impl EmbeddedSkwirComponent {
@@ -269,13 +270,14 @@ impl EmbeddedSkwirComponent {
             init_failed: false,
             suspended: false,
             compact: false,
-            sidebar_hidden_before_compact: None,
             pending_path: None,
             pending_locale: None,
             pending_theme: None,
             last_location: String::new(),
             penetration_enabled: Rc::new(Cell::new(true)),
             open_folder_in_new_tab: Rc::new(Cell::new(false)),
+            scroll_offset_y: Rc::new(Cell::new(0.0)),
+            scroll_last_sent_y: Rc::new(Cell::new(0.0)),
         }
     }
 
@@ -382,7 +384,7 @@ impl EmbeddedSkwirComponent {
         );
         self.handle = Some(handle);
         if self.compact {
-            self.sync_compact_sidebar(cx);
+            self.sync_compact_panels(cx);
         }
         self.handle.as_ref()
     }
@@ -397,6 +399,8 @@ impl EmbeddedSkwirComponent {
             .unwrap_or_default();
         if !loc.is_empty() && loc != self.last_location {
             self.last_location = loc.clone();
+            self.scroll_offset_y.set(0.0);
+            self.scroll_last_sent_y.set(0.0);
             self.ctx
                 .emit("event", json!({ "type": "location", "location": loc }));
         }
@@ -433,26 +437,10 @@ impl EmbeddedSkwirComponent {
         }
     }
 
-    fn sync_compact_sidebar(&mut self, cx: &mut App) {
-        let Some(handle) = &self.handle else {
-            return;
-        };
-        if self.compact {
-            let previous = handle.shell.update(cx, |shell, cx| {
-                let prev = shell.sidebar_hidden;
-                if !shell.sidebar_hidden {
-                    shell.sidebar_hidden = true;
-                    cx.notify();
-                }
-                prev
-            });
-            self.sidebar_hidden_before_compact.get_or_insert(previous);
-        } else if let Some(previous) = self.sidebar_hidden_before_compact.take() {
+    fn sync_compact_panels(&self, cx: &mut App) {
+        if let Some(handle) = &self.handle {
             handle.shell.update(cx, |shell, cx| {
-                if shell.sidebar_hidden != previous {
-                    shell.sidebar_hidden = previous;
-                    cx.notify();
-                }
+                shell.set_compact_panels(self.compact, cx);
             });
         }
     }
@@ -462,7 +450,7 @@ impl EmbeddedSkwirComponent {
             return;
         }
         self.compact = compact;
-        self.sync_compact_sidebar(cx);
+        self.sync_compact_panels(cx);
     }
 
     fn navigate_raw(&mut self, raw: &str, window: &mut Window, cx: &mut App) {
@@ -494,7 +482,56 @@ impl NativeComponent for EmbeddedSkwirComponent {
         }
         let element = self.ensure_mounted(window, cx)?.shell.clone();
         self.emit_location(cx);
-        Some(element.into_any_element())
+        let ctx = self.ctx.clone();
+        let offset_y = Rc::clone(&self.scroll_offset_y);
+        let last_sent_y = Rc::clone(&self.scroll_last_sent_y);
+        let scroll_sensor = canvas(
+            |_bounds, _window, _cx| (),
+            move |bounds, _state, window, _cx| {
+                let ctx = ctx.clone();
+                let offset_y = Rc::clone(&offset_y);
+                let last_sent_y = Rc::clone(&last_sent_y);
+                window.on_mouse_event(move |event: &gpui::ScrollWheelEvent, phase, window, _cx| {
+                    if phase != DispatchPhase::Capture || !bounds.contains(&event.position) {
+                        return;
+                    }
+                    let delta = event.delta.pixel_delta(window.line_height());
+                    let dy = f32::from(delta.y) as f64;
+                    let dx = f32::from(delta.x) as f64;
+                    if !dy.is_finite() || dy.abs() <= dx.abs() || dy.abs() < 0.01 {
+                        return;
+                    }
+                    let next = (offset_y.get() - dy).max(0.0);
+                    offset_y.set(next);
+                    let prev_sent = last_sent_y.get();
+                    if (next == 0.0 && prev_sent != 0.0) || (next - prev_sent).abs() >= 12.0 {
+                        last_sent_y.set(next);
+                        let viewport_h = f32::from(bounds.size.height).max(1.0) as f64;
+                        ctx.emit(
+                            "event",
+                            json!({
+                                "type": "scroll",
+                                "offsetY": next,
+                                "contentHeight": next + 10_000.0,
+                                "viewportHeight": viewport_h,
+                            }),
+                        );
+                    }
+                });
+            },
+        )
+        .size_full()
+        .absolute()
+        .top_0()
+        .left_0();
+        Some(
+            div()
+                .size_full()
+                .relative()
+                .child(element)
+                .child(scroll_sensor)
+                .into_any_element(),
+        )
     }
 
     fn set_prop(

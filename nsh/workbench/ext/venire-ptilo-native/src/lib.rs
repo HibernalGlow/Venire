@@ -11,6 +11,7 @@ use std::sync::{OnceLock, RwLock};
 use nsh_core::prelude::*;
 
 mod facades;
+mod download_center;
 mod prisma_facade;
 mod timeline_facade;
 

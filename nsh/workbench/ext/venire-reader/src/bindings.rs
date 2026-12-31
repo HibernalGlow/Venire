@@ -5,6 +5,9 @@
 //! delegates directly to Rossi's existing Rust core.
 
 use nsh_core::prelude::*;
+use std::{sync::OnceLock, time::Instant};
+use venire_state_core::domain::reader_bindings::{BACK, reader_defaults};
+use venire_state_core::domain::reader_wheel::WheelPaging;
 use serde_json::{Value, json};
 use wulfperl::operation_binding::{
     self, InputBinding, InputDescriptor, RadialConfig,
@@ -30,7 +33,10 @@ pub struct OperationBinding;
 impl OperationBinding {
     /// Returns the canonical action catalog (`id`, `label`, `category`, `implemented`, etc.).
     pub fn action_catalog() -> String {
-        let entries = operation_binding::action_catalog_entries();
+        let mut entries = operation_binding::action_catalog_entries();
+        entries.push(operation_binding::vocabulary::ActionCatalogEntry {
+            id: BACK, label: "返回浏览", category: "navigation", category_label: "导航", implemented: true,
+        });
         match serde_json::to_value(entries) {
             Ok(v) => ok(v),
             Err(e) => err(e),
@@ -40,14 +46,39 @@ impl OperationBinding {
     /// Returns Neo default bindings (9-grid + touch + wheel + keyboard + mouse + radial slots)
     /// alongside the default radial menu geometry config.
     pub fn default_config() -> String {
-        let bindings = factory::bindings();
+        let mut bindings = json!(factory::bindings());
+        reader_defaults(&mut bindings);
         let radial_cfg = radial::default_config();
         ok(json!({
             "format": migration::FORMAT,
             "version": migration::CURRENT_VERSION,
             "bindings": bindings,
             "radialConfig": radial_cfg,
+            "wheelPaging": {
+                "defaults": WheelPaging::default(),
+                "min": WheelPaging::MIN,
+                "max": WheelPaging::MAX,
+            },
         }))
+    }
+
+    /// Filter a resolved wheel page turn. Positive delta advances in reading order.
+    pub fn accept_wheel_page(
+        session: u32,
+        delta: f64,
+        lines: bool,
+        threshold: u32,
+        interval_ms: u32,
+        reverse_ms: u32,
+    ) -> bool {
+        static START: OnceLock<Instant> = OnceLock::new();
+        let mut core = crate::core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        if session == 0 || core.session() != session {
+            return false;
+        }
+        let now = START.get_or_init(Instant::now).elapsed().as_millis() as u64;
+        let config = WheelPaging { threshold, interval_ms, reverse_ms };
+        core.wheel.accept(now, delta, lines, config)
     }
 
     /// Returns preset bindings for `"neo_default"`, `"right_hand"`, or `"left_hand"`.
@@ -59,7 +90,7 @@ impl OperationBinding {
             other => return err(format!("unknown preset: {other}")),
         };
         match serde_json::to_value(list) {
-            Ok(v) => ok(v),
+            Ok(mut v) => { reader_defaults(&mut v); ok(v) },
             Err(e) => err(e),
         }
     }
@@ -135,7 +166,8 @@ impl OperationBinding {
             Err(e) => return err(format!("invalid bundle JSON: {e}")),
         };
         match migration::migrate_with_report(raw) {
-            Ok(res) => {
+            Ok(mut res) => {
+                reader_defaults(&mut res.document["bindings"]);
                 let conflicts = res
                     .document
                     .get("bindings")
@@ -203,6 +235,22 @@ mod tests {
         let v: Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(v["ok"], true, "unexpected error: {v}");
         v["data"].clone()
+    }
+
+    #[test]
+    fn reader_secondary_returns_and_can_be_rebound() {
+        let defaults = data_of(OperationBinding::default_config());
+        let resolve = |rows: &Value| data_of(OperationBinding::resolve_input(
+            rows.to_string(),r#"{"device":"mouse","button":2,"action":"press"}"#.into(),
+            r#"["reader","global"]"#.into(),"ltr".into()
+        ));
+        assert_eq!(resolve(&defaults["bindings"])["action"], "reader.back");
+        let mut rows = defaults["bindings"].clone();
+        let row = rows.as_array_mut().unwrap().iter_mut().find(|r| r["action"] == "reader.back").unwrap();
+        row["action"] = json!("radial.open-default");
+        super::reader_defaults(&mut rows);
+        assert_eq!(resolve(&rows)["action"], "radial.open-default");
+        assert!(data_of(OperationBinding::action_catalog()).as_array().unwrap().iter().any(|entry| entry["id"] == "reader.back"));
     }
 
     #[test]

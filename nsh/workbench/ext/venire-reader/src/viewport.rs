@@ -76,7 +76,11 @@ pub struct Viewport {
     failed: bool,
     uploading: Option<Upload>,
     state: Option<&'static str>,
+    // Last visible composition, independent of the requested page and of
+    // full-resolution readiness. Textures stay in the bounded cache.
     previous: Vec<(usize, Rect)>,
+    previous_double: bool,
+    previous_turn: u8,
     transition_start: Option<Duration>,
     op: Option<Trace>,
     pressure: bool,
@@ -190,8 +194,8 @@ impl Viewport {
             Command::Pressure => {
                 self.pressure = true;
                 self.sr = Default::default();
-                let keep = self.page.map(|p| self.source(p));
-                self.cache.retain(|k, _| Some(*k) == keep);
+                // evict() drops unpinned textures after marking the drawn
+                // spread. self.page may already point to a cold destination.
                 self.requests.clear();
                 self.pending_slide.clear()
             }
@@ -571,6 +575,14 @@ impl Viewport {
             })
             .collect::<Vec<_>>();
         if self.requests != wanted {
+            if self
+                .requests
+                .iter()
+                .map(|v| v.page)
+                .ne(wanted.iter().map(|v| v.page))
+            {
+                self.transition_start = None;
+            }
             self.pending_slide.clear();
             self.requests = wanted;
             self.uploading = None;
@@ -623,12 +635,17 @@ impl Viewport {
             .iter()
             .map(|a| a.0)
             .ne(current.iter().map(|a| a.0));
-        let animate = changed && !self.previous.is_empty() && self.mode != Some(Mode::Vertical);
+        let vertical = self.mode == Some(Mode::Vertical);
+        let double = self.mode == Some(Mode::Double) && current.len() == 2;
+        let has_image = |(p, _): &(usize, Rect)| self.cache.contains_key(p);
+        let drawable = current.iter().any(has_image);
+        // A column can scroll progressively. Paged turns are atomic, even at
+        // zero duration: neither a missing half nor an empty plan replaces ink.
+        let swapping = changed && !self.previous.is_empty();
         let mut alpha = 1.;
-        let available = current.iter().all(|(p, _)| self.cache.contains_key(p));
-        if animate && !available {
-            alpha = 0.
-        } else if animate && self.input.transition > 0. {
+        if !drawable || (swapping && !vertical && !current.iter().all(has_image)) {
+            alpha = 0.;
+        } else if swapping && !vertical && self.input.transition > 0. {
             let start = *self.transition_start.get_or_insert(f.time());
             alpha = (f.time().saturating_sub(start).as_secs_f32() * 1000. / self.input.transition)
                 .min(1.);
@@ -645,10 +662,16 @@ impl Viewport {
                 },
             )
         }
-        if alpha >= 1. && ready {
-            self.previous = current.clone();
+        if alpha >= 1. {
+            // A displayed preview can bridge a rapid second turn. It must
+            // never start the slideshow clock or report original readiness.
+            self.previous.clone_from(&current);
+            self.previous_double = double;
+            self.previous_turn = self.turn;
             self.transition_start = None;
-            self.slideshow.ready(Instant::now());
+            if ready {
+                self.slideshow.ready(Instant::now());
+            }
         }
         self.publish(s, f);
         for view in &self.pending_slide {
@@ -664,8 +687,8 @@ impl Viewport {
         self.enhance(s, f, ready, moving, raw_upload);
         self.evict();
         let mut draws = vec![];
-        let pane = |index: usize, len: usize| {
-            if self.mode != Some(Mode::Double) || len != 2 {
+        let pane = |index: usize, split_spread: bool| {
+            if !split_spread {
                 return screen;
             }
             let split = (screen.width * 0.5).round();
@@ -688,8 +711,8 @@ impl Viewport {
                     draws.push(Draw {
                         image: self.sr.image(*p, &c.image),
                         rect: *r,
-                        clip: pane(i, self.previous.len()),
-                        turn: self.turn,
+                        clip: pane(i, self.previous_double),
+                        turn: self.previous_turn,
                         alpha: 1.,
                     })
                 }
@@ -701,7 +724,7 @@ impl Viewport {
                     draws.push(Draw {
                         image: self.sr.image(*p, &c.image),
                         rect: *r,
-                        clip: pane(i, current.len()),
+                        clip: pane(i, double),
                         turn: self.turn,
                         alpha,
                     })
@@ -716,7 +739,12 @@ impl Viewport {
                 self.input.loupe_size * scale / (screen.width * 0.32).clamp(360., 900.),
                 2.,
             );
-            for (p, r) in &current {
+            let (visible, turn) = if alpha == 0. {
+                (&self.previous, self.previous_turn)
+            } else {
+                (&current, self.turn)
+            };
+            for (p, r) in visible {
                 if let Some(c) = self.cache.get(p) {
                     let rect = Rect {
                         x: dst.x + (r.x - src.x) * 2.,
@@ -728,7 +756,7 @@ impl Viewport {
                         image: self.sr.image(*p, &c.image),
                         rect,
                         clip: dst,
-                        turn: self.turn,
+                        turn,
                         alpha: 1.,
                     })
                 }
@@ -825,6 +853,8 @@ impl GpuRenderer for Viewport {
         if self.gpu.as_ref().is_none_or(|g| !g.compatible(f)) {
             self.gpu = Some(Gpu::new(f));
             self.cache.clear();
+            self.previous.clear();
+            self.transition_start = None;
             self.sr = Default::default();
             self.requests.clear();
         }

@@ -13,16 +13,7 @@ impl ReaderCore {
         self.standalone_pages = pages.iter().map(|p| p.standalone).collect();
         self.image_names = pages
             .iter()
-            .map(|p| {
-                p.src
-                    .split(['?', '#'])
-                    .next()
-                    .unwrap_or_default()
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or_default()
-                    .to_owned()
-            })
+            .map(|p| p.display_name().to_owned())
             .collect();
         let page = requested.min(pages.len() - 1);
         self.on_viewport_load_state(id, ReaderLoadState::Ready, page, page, pages.len());
@@ -117,6 +108,8 @@ fn image_projection_preserves_source_across_sort_spread_and_reopen() {
         .map(|i| Page {
             src: format!("/{i}.png"),
             thumbnail_url: None,
+            original_name: None,
+            headers: Default::default(),
             standalone: false,
         })
         .collect();
@@ -148,6 +141,8 @@ fn mixed_spread_never_skips_video() {
         .map(|i| Page {
             src: format!("/{i}"),
             thumbnail_url: None,
+            original_name: None,
+            headers: Default::default(),
             standalone: i == 2,
         })
         .collect();

@@ -11,6 +11,7 @@ mod catalog;
 mod freya_sync;
 pub mod image_cache;
 mod offline;
+mod offline_center;
 mod rossi;
 mod rossi_download;
 mod rossi_shelf;
@@ -165,7 +166,15 @@ impl BreezeFacade {
     pub fn list_plugins() -> String {
         let res = storage::handle().and_then(plugins::list_infos);
         match res {
-            Ok(items) => ok_json(json!({ "items": items })),
+            Ok(mut items) => {
+                for item in &mut items {
+                    if let Some(info) = item["getInfoJson"].as_str() {
+                        let links = venire_state_core::domain::rossi_plugins::discover::shortcuts(info);
+                        item["shortcuts"] = Value::Array(links);
+                    }
+                }
+                ok_json(json!({ "items": items }))
+            }
             Err(e) => err_json(e),
         }
     }

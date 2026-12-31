@@ -1,0 +1,219 @@
+use serde_json::Value;
+use std::sync::Mutex;
+use venire_state_core::domain::{bubbles::gesture::Island, rossi_pages::PagesEvent};
+use venire_state_core::{Revisioned, VenireEvent, VenireStateRuntime};
+
+// The workbench has one pointer owner. Sampling must not serialize the whole
+// strip or issue a Crux revision until an actual gesture command is committed.
+fn island(runtime: &VenireStateRuntime, input: &Value) -> Result<String, String> {
+    static POINTER: Mutex<Option<(String, Island)>> = Mutex::new(None);
+    let owner = input["owner"].as_str().ok_or("missing island owner")?;
+    let mut pointer = POINTER.lock().unwrap_or_else(|e| e.into_inner());
+    let idle = r#"{"claimed":false,"progress":0}"#.to_string();
+    if input["sample"].is_null() {
+        *pointer = Some((owner.into(), Island::default()));
+        return Ok(idle);
+    }
+    let Some((id, gesture)) = pointer.as_mut() else {
+        return Ok(idle);
+    };
+    if id != owner {
+        return Ok(idle);
+    }
+    let sample = serde_json::from_value(input["sample"].clone()).map_err(|e| e.to_string())?;
+    let mut feedback = gesture.sample(sample, owner);
+    if input["sample"]["release"] == true {
+        *pointer = None;
+    }
+    drop(pointer);
+    let mut reply = serde_json::json!(feedback);
+    if let Some(event) = feedback.command.take()
+        && runtime.view().data.rossi_pages.floating.as_deref() == Some(owner)
+    {
+        runtime
+            .dispatch(VenireEvent::RossiPages(PagesEvent::Bubble {
+                event: Box::new(event),
+            }))
+            .map_err(|e| e.to_string())?;
+        reply["changed"] = Value::Bool(true);
+    }
+    Ok(reply.to_string())
+}
+
+pub(super) fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<String, String> {
+    let input: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+    match input["op"].as_str() {
+        Some("view") => {}
+        Some("island") => return island(runtime, &input),
+        Some("route") => {
+            let id = input["id"].as_str().ok_or("missing page id")?;
+            let route = runtime.rossi_page_route(id).ok_or("unknown Rossi page")?;
+            return serde_json::to_string(&route).map_err(|e| e.to_string());
+        }
+        _ => {
+            let event = serde_json::from_value(input).map_err(|e| e.to_string())?;
+            runtime
+                .dispatch(VenireEvent::RossiPages(event))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    let snapshot = runtime.view();
+    serde_json::to_string(&Revisioned::new(
+        snapshot.revision,
+        snapshot.data.rossi_pages,
+    ))
+    .map_err(|e| e.to_string())
+}
+
+#[test]
+fn rossi_pages_round_trip_only_reads_the_requested_action() {
+    let rt = VenireStateRuntime::buffered();
+    let result = request(&rt,r#"{"op":"open","pluginId":"one","title":"Ranking","route":{"kind":"shortcut","action":{"type":"openComicList","payload":{"scene":{"fnPath":"rank"}}}}}"#).unwrap();
+    assert!(!result.contains("fnPath"));
+    let view: Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(view["data"]["tabs"][0]["badge"], "ranking");
+    let id = &view["data"]["active"];
+    let call = |op: &str| {
+        let input = serde_json::json!({"op":op,"id":id}).to_string();
+        serde_json::from_str::<Value>(&request(&rt, &input).unwrap()).unwrap()
+    };
+    assert_eq!(
+        call("route")["action"]["payload"]["scene"]["fnPath"],
+        "rank"
+    );
+    assert_eq!(&call("detach")["data"]["floating"], id);
+    assert_eq!(&call("dock")["data"]["active"], id);
+    call("close");
+    assert!(rt.rossi_page_route(id.as_str().unwrap()).is_none());
+}
+
+#[test]
+fn rossi_pages_direct_home_entries_stay_independent() {
+    use serde_json::json;
+    let rt = VenireStateRuntime::buffered();
+    let send = |event: Value| {
+        let raw = request(&rt, &event.to_string()).unwrap();
+        serde_json::from_str::<Value>(&raw).unwrap()
+    };
+    let mut ids = std::collections::HashSet::new();
+    for (source, route) in [
+        ("", json!({"kind":"manage"})),
+        ("", json!({"kind":"search","keyword":""})),
+        ("one", json!({"kind":"settings"})),
+        (
+            "one",
+            json!({"kind":"comic","comicId":"42","externArgs":{"part":1},"cover":null}),
+        ),
+        ("one", json!({"kind":"bundle","tabId":"latest"})),
+        ("one", json!({"kind":"bundle","tabId":"latest"})),
+    ] {
+        send(json!({"op":"home"}));
+        let view = send(json!({"op":"open","pluginId":source,"title":"Title","route":route}));
+        let id = &view["data"]["active"];
+        assert!(ids.insert(id.as_str().unwrap().to_owned()));
+        assert_eq!(view["data"]["tabs"].as_array().unwrap().len(), ids.len());
+        assert_eq!(send(json!({"op":"route","id":id}))["kind"], route["kind"]);
+    }
+    let reconciled = send(json!({"op":"reconcile","enabled":[]}));
+    assert_eq!(reconciled["data"]["tabs"].as_array().unwrap().len(), 2);
+    assert!(reconciled["data"]["active"].is_null());
+}
+
+#[test]
+fn suspended_reader_retains_its_cursor_without_a_book_tab() {
+    use serde_json::json;
+    let rt = VenireStateRuntime::buffered();
+    let send = |event: Value| {
+        let raw = request(&rt, &event.to_string()).unwrap();
+        serde_json::from_str::<Value>(&raw).unwrap()["data"].clone()
+    };
+    let ticket = send(json!({"op":"beginReading"}))["readerTicket"].clone();
+    assert_eq!(
+        send(json!({"op":"startReader","ticket":ticket,"title":"A"}))["readerActive"],
+        true
+    );
+    let saved = send(json!({"op":"suspendReader","page":42}));
+    assert_eq!(saved["readerActive"], false);
+    let page = send(
+        json!({"op":"open","pluginId":"x","title":"B","route":{"kind":"comic","comicId":"b"}}),
+    );
+    let resumed = send(json!({"op":"resumeReader"}));
+    assert_eq!(resumed["readerPage"], 42);
+    assert_eq!(resumed["readerTitle"], "A");
+    assert_eq!(send(json!({"op":"back"}))["active"], page["active"]);
+}
+
+#[test]
+fn rossi_shell_bar_island_and_history_share_one_page_owner() {
+    use serde_json::json;
+    let rt = VenireStateRuntime::buffered();
+    let call =
+        |e: Value| serde_json::from_str::<Value>(&request(&rt, &e.to_string()).unwrap()).unwrap();
+    let control = |event: Value| call(json!({"op":"bubble","event":event}))["data"].clone();
+    let detach = |name: &str| {
+        let id = call(json!({"op":"open","pluginId":"site","title":name,"route":{"kind":"comic","comicId":name}}))["data"]["active"].clone();
+        let page = call(json!({"op":"detach","id":id}));
+        assert_eq!(page["data"]["floating"], id);
+        id
+    };
+    let extras = ["c", "d", "e", "f"].map(detach);
+    let first = detach("a");
+    let second = detach("b");
+    control(json!({"op":"selectWorkspace","workspaceId":first}));
+    control(json!({"op":"selectWorkspace","workspaceId":second}));
+    assert_eq!(
+        control(json!({"op":"toggleBarExpanded"}))["barState"],
+        "expanded"
+    );
+    assert_eq!(
+        control(json!({"op":"toggleOverflow"}))["overflowOpen"],
+        true
+    );
+    let back = || control(json!({"op":"navigateBackInWorkspace"}));
+    assert_eq!(back()["overflowOpen"], false);
+    assert_eq!(back()["barState"], "collapsed");
+    assert_eq!(back()["floating"], first);
+    for id in extras {
+        control(json!({"op":"dismissWorkspace","workspaceId":id}));
+    }
+    assert_eq!(
+        control(json!({"op":"setWindowMode","mode":"collapsed"}))["floating"],
+        Value::Null
+    );
+    assert_eq!(
+        control(json!({"op":"setBarState","state":"stashed"}))["barState"],
+        "stashed"
+    );
+    assert_eq!(
+        control(json!({"op":"selectWorkspace","workspaceId":second}))["floating"],
+        second
+    );
+    let gesture = |owner: &Value, x: i32, y: i32, release: bool| {
+        call(
+            json!({"op":"island","owner":owner,"sample":{"dx":x,"dy":y,"vx":0,"vy":0,"release":release}}),
+        )
+    };
+    call(json!({"op":"island","owner":second}));
+    assert_eq!(gesture(&second, -32, 0, false)["changed"], true);
+    assert_eq!(
+        rt.view().data.rossi_pages.floating.as_deref(),
+        first.as_str()
+    );
+    gesture(&second, 0, -80, true);
+    assert_eq!(rt.view().data.rossi_pages.bubbles.len(), 2);
+    call(json!({"op":"island","owner":first}));
+    assert_eq!(gesture(&first, 0, -80, true)["changed"], true);
+    assert!(rt.rossi_page_route(first.as_str().unwrap()).is_none());
+    let docked = call(json!({"op":"dock","id":second}));
+    assert_eq!(docked["data"]["active"], second);
+    assert_eq!(docked["data"]["bubbles"], json!([]));
+    let before = rt.view().revision;
+    assert!(
+        request(
+            &rt,
+            r#"{"op":"bubble","event":{"op":"openTagSearch","tag":"foreign"}}"#
+        )
+        .is_err()
+    );
+    assert_eq!(rt.view().revision, before);
+}

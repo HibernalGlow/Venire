@@ -1,7 +1,10 @@
-//! GPUI does not mount GpuView. Index once and materialize only the visible
-//! images on the blocking pool. Never expose archive contents or names as paths.
+//! GPUI local pages. Return session handles for native still-image rendering,
+//! otherwise materialize only the requested files on the blocking pool.
+#[path = "archive_frames.rs"]
+mod frames;
 use super::{Open, Source, core_lock, session};
 use anyhow::{Result, ensure};
+pub use frames::{Frame, enable_frames, request_frame};
 use std::{
     collections::VecDeque,
     path::PathBuf,
@@ -10,8 +13,9 @@ use std::{
 use tempfile::TempDir;
 use wulfperl::{LocalSource, Locator};
 
-struct Book {
-    source: LocalSource,
+pub(super) struct Book {
+    pub(super) source: LocalSource,
+    frames: Option<frames::Frames>,
     cache: Mutex<Option<(TempDir, VecDeque<PathBuf>)>>,
 }
 
@@ -19,11 +23,25 @@ enum State {
     Opening(u32, Open),
     Indexing(u32),
     Ready(u32, Arc<Book>),
+    Remote(u32, Arc<frames::Frames>),
 }
 static ACTIVE: Mutex<Option<State>> = Mutex::new(None);
 
 pub(super) fn clear() {
     ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).take();
+}
+
+pub(super) fn begin_online(id: u32, files: Arc<crate::online::Files>) {
+    if let Some(frames) = frames::Frames::online(id, files) {
+        *ACTIVE.lock().unwrap() = Some(State::Remote(id, Arc::new(frames)));
+    }
+}
+
+pub(super) fn online(id: u32) -> Option<Arc<frames::Frames>> {
+    match ACTIVE.lock().unwrap().as_ref() {
+        Some(State::Remote(key, frames)) if *key == id => Some(frames.clone()),
+        _ => None,
+    }
 }
 
 pub(super) fn begin(id: u32, input: Open) {
@@ -45,7 +63,7 @@ fn open(input: Open) -> Result<(LocalSource, usize)> {
     Ok((book, requested))
 }
 
-pub(super) fn prepare(id: u32) -> bool {
+pub fn prepare(id: u32) -> bool {
     let input = {
         let mut slot = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
         if !matches!(slot.as_ref(), Some(State::Opening(n, _)) if *n == id) {
@@ -66,6 +84,7 @@ pub(super) fn prepare(id: u32) -> bool {
             return false;
         }
     };
+    let frames = frames::Frames::open(id, &source);
     let names = source.pages().iter().map(|p| p.name.clone()).collect();
     let mut slot = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
     if !matches!(slot.as_ref(), Some(State::Indexing(n)) if *n == id)
@@ -80,6 +99,7 @@ pub(super) fn prepare(id: u32) -> bool {
         id,
         Arc::new(Book {
             source,
+            frames,
             cache: Mutex::new(None),
         }),
     ));
@@ -125,11 +145,19 @@ impl Book {
     }
 }
 
-pub(super) fn uri(id: u32, index: usize) -> String {
-    let book = match ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-        Some(State::Ready(n, book)) if *n == id => book.clone(),
-        _ => return String::new(),
+pub fn uri(id: u32, index: usize) -> String {
+    let Some(book) = source(id) else {
+        return String::new();
     };
+    if book.frames.is_some()
+        && let Some(page)=book.source.pages().get(index)
+        && frames::is_still(&page.name)
+        // GPUI's animated WebP decoder owns timing and compositing.
+        && (!page.name.to_ascii_lowercase().ends_with(".webp")
+            || book.file(index).and_then(crate::online::Asset::new).is_ok_and(|p|p.still))
+    {
+        return format!("venire-page://{id}/{index}");
+    }
     let Ok(path) = book.file(index) else {
         return String::new();
     };
@@ -146,12 +174,33 @@ pub(super) fn uri(id: u32, index: usize) -> String {
         .unwrap_or_default()
 }
 
+pub(super) fn source(id: u32) -> Option<Arc<Book>> {
+    match ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        Some(State::Ready(n, book)) if *n == id => Some(book.clone()),
+        _ => None,
+    }
+}
+
 pub(super) fn input(id: u32, page: usize) -> Result<rossi_reader_engine::super_resolution::Input> {
-    let book = match ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-        Some(State::Ready(n, book)) if *n == id => book.clone(),
-        _ => anyhow::bail!("stale local reader"),
-    };
+    let book = source(id).ok_or_else(|| anyhow::anyhow!("stale local reader"))?;
     Ok(rossi_reader_engine::super_resolution::Input::Encoded(
         book.source.page_bytes(page)?,
     ))
+}
+
+pub(super) fn trim() {
+    let id = core_lock().lock().unwrap().session();
+    if let Some(frames) = online(id) {
+        frames.trim();
+    }
+    if let Some(book) = source(id)
+        && let Some(frames) = &book.frames
+    {
+        frames.trim();
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn is_warm(id: u32, page: usize) -> bool {
+    online(id).is_some_and(|f| f.is_warm(page))
 }

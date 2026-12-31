@@ -1,4 +1,8 @@
 //! Shared by both GPUI hosts. The surface owns only the current atlas entry.
+#[path = "archive_component.rs"]
+mod archive_component;
+#[path = "thumbnail_component.rs"]
+mod thumbnail_component;
 use app_venire_reader::playback::{self, Frame};
 use nsh_platform_gpui::{
     ComponentContext, Components, NativeComponent,
@@ -63,6 +67,8 @@ impl NativeComponent for MediaView {
     }
 }
 pub fn register(components: &Components) {
+    archive_component::register(components);
+    thumbnail_component::register(components);
     components.register(
         "dev.venire/media",
         Rc::new(|ctx| {

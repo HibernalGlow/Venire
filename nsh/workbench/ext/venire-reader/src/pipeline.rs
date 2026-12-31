@@ -1,6 +1,6 @@
 //! Single, cancellable inference lane per reader. No inference or filesystem
 //! access on the render thread. A full reply slot backpressures the worker.
-use crate::{Page, enhance::*, session};
+use crate::{Page, enhance::*, online::Files};
 use anyhow::{Context, Result, ensure};
 use rossi_reader_engine::{
     BookHandle, PagePixels, ViewState,
@@ -21,14 +21,14 @@ type LastFrame = Arc<Mutex<Option<(usize, Weak<PagePixels>)>>>;
 #[derive(Clone)]
 pub(crate) enum Inputs {
     Local(Arc<BookHandle>),
-    Remote(Arc<Vec<Page>>, String, LastFrame),
+    Remote(Arc<Vec<Page>>, Arc<Files>, LastFrame),
     #[cfg(feature = "image-viewport")]
     Archive(u32),
 }
 
 impl Inputs {
     pub fn remote(pages: Arc<Vec<Page>>, source: String) -> Self {
-        Self::Remote(pages, source, Default::default())
+        Self::Remote(pages.clone(), Files::new(pages, source), Default::default())
     }
 
     pub fn remember_original(&self, page: usize, pixels: &Arc<PagePixels>) {
@@ -51,9 +51,9 @@ impl Inputs {
                 }
                 let entry = pages.get(page).context("unknown page")?;
                 ensure!(visible || !entry.standalone, "media page");
-                let path = session::resolve(&entry.src, source)?;
+                let asset = source.get(page, false)?;
                 ensure!(!stop.load(Ordering::Acquire), "superseded");
-                Ok(Input::Encoded(std::fs::read(path)?))
+                Ok(Input::Encoded(std::fs::read(&asset.path)?))
             }
             #[cfg(feature = "image-viewport")]
             Self::Archive(id) => crate::local_viewport::input(*id, page),

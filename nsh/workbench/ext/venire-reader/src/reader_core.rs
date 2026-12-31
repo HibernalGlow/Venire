@@ -238,6 +238,8 @@ pub enum ReaderFacadeCommand {
 pub struct ReaderCore {
     revision: u64,
     model: ReaderViewModel,
+    pressure_at_open: u64,
+    pub(crate) wheel: venire_state_core::domain::reader_wheel::ReaderWheel,
     pub(crate) book_key: String,
     pub(crate) sr_edited: bool,
     pub(crate) distances: Option<(usize, usize)>,
@@ -277,6 +279,7 @@ impl ReaderCore {
     }
 
     pub fn reset_for_test(&mut self) {
+        self.wheel = Default::default();
         self.revision = 0;
         self.model = ReaderViewModel::default();
     }
@@ -301,7 +304,14 @@ impl ReaderCore {
         next.upscale = state;
         self.commit(next);
     }
+    // The public pressure counter is process-wide. Scope speculative work to this book.
+    pub(crate) fn can_prefetch(&self) -> bool {
+        self.model.session != 0 && self.model.memory_pressure_count == self.pressure_at_open
+    }
+
     pub fn on_session_opened(&mut self, session_id: u32) -> bool {
+        self.pressure_at_open = self.model.memory_pressure_count;
+        self.wheel = Default::default();
         self.sr_edited = false;
         self.distances = None;
         self.book_key.clear();
@@ -702,3 +712,6 @@ mod tests {
 #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
 #[path = "image_viewport.rs"]
 mod image_viewport;
+
+#[path = "image_fit.rs"]
+mod image_fit;

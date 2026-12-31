@@ -33,8 +33,12 @@ fn task_dir(base: &Path, task: &Value) -> Result<PathBuf> {
                 .context("missing chapter identity")?,
         );
     }
-    let hash = xxh3_128(&serde_json::to_vec(&parts)?);
-    Ok(base.join(format!("{hash:032x}")))
+    Ok(base.join(key(parts[0], parts[1], parts[2])?))
+}
+
+pub(super) fn key(source: &str, comic: &str, chapter: &str) -> Result<String> {
+    let hash = xxh3_128(&serde_json::to_vec(&[source, comic, chapter])?);
+    Ok(format!("{hash:032x}"))
 }
 
 fn save(dir: &Path, task: &mut Value) -> Result<()> {
@@ -124,6 +128,14 @@ pub fn list() -> Result<Value> {
 }
 
 pub fn change(input: &Value) -> Result<Value> {
+    change_internal(input, false).map(|_| json!(true))
+}
+
+pub(super) fn enqueue_missing(input: &Value) -> Result<bool> {
+    change_internal(input, true)
+}
+
+fn change_internal(input: &Value, prechecked: bool) -> Result<bool> {
     let base = root()?;
     let dir = task_dir(&base, input)?;
     let mut tasks = queue().lock().unwrap_or_else(|e| e.into_inner());
@@ -139,14 +151,37 @@ pub fn change(input: &Value) -> Result<Value> {
         })
     });
     if action == "enqueue"
+        && !prechecked
         && !crate::rossi::offline_chapters(storage::handle()?, input)?
             .as_array()
             .is_none_or(Vec::is_empty)
     {
-        return Ok(json!(true));
+        return Ok(false);
     }
     if action == "enqueue" && matches!(task["status"].as_str(), Some("queued" | "downloading")) {
-        return Ok(json!(true));
+        return Ok(false);
+    }
+    if action == "enqueue" {
+        // A repair after file loss must acquire a fresh request and become
+        // visible again even if the old published notification is still cached.
+        if prechecked
+            && task["published"] == true
+            && task["updatedAt"].as_i64() > input["checkedAt"].as_i64()
+        {
+            return Ok(false);
+        }
+        for k in [
+            "extern",
+            "requestId",
+            "storageChapterId",
+            "chapterTitle",
+            "order",
+        ] {
+            if !input[k].is_null() {
+                task[k] = input[k].clone();
+            }
+        }
+        task["published"] = json!(false);
     }
     let status = match action {
         "pause" => "paused",
@@ -182,7 +217,7 @@ pub fn change(input: &Value) -> Result<Value> {
             }
         });
     }
-    Ok(json!(true))
+    Ok(true)
 }
 
 fn update(dir: &Path, task: &mut Value, status: &str) -> Result<()> {
@@ -208,7 +243,7 @@ async fn download(dir: &Path, task: &mut Value) -> Result<()> {
         .filter(|v| !v.is_empty())
         .unwrap_or(task["chapterId"].as_str().unwrap_or_default())
         .to_owned();
-    let args = json!({"comicId":task["comicId"],"chapterId":id,"extern":task["extern"]});
+    let args = json!({"comicId":task["comicId"],"cartoonId":task["comicId"],"chapterId":id,"extern":task["extern"]});
     let reply: Value = serde_json::from_str(
         &BreezeFacade::call_plugin(
             source.clone(),
@@ -232,6 +267,8 @@ async fn download(dir: &Path, task: &mut Value) -> Result<()> {
         .context("章节没有图片")?;
     task["total"] = json!(pages.len());
     task["done"] = json!(0);
+    task["bytes"] = json!(0);
+    let mut bytes = 0u64;
     let mut files = Vec::new();
     for (i, page) in pages.iter().enumerate() {
         update(dir, task, "downloading")?;
@@ -246,6 +283,8 @@ async fn download(dir: &Path, task: &mut Value) -> Result<()> {
             URL_SAFE_NO_PAD.encode(pic.to_string())
         );
         let src = image_cache::resolve_breeze_picture_async(&uri).await?;
+        bytes += tokio::fs::metadata(&src).await?.len();
+        task["bytes"] = json!(bytes);
         files.push(src);
         task["done"] = json!(i + 1);
     }
