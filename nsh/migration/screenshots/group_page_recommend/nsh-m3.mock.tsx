@@ -173,6 +173,55 @@ export function MenuItem(props: { label?: string; onSelect?: () => void }) {
   );
 }
 
+export function Avatar(props: { size?: number; label?: string; children?: JSX.Element }) {
+  const s = props.size ?? 32;
+  return (
+    <View style={{ width: s, height: s, borderRadius: 999, backgroundColor: "#2C4F1A", alignItems: "center", justifyContent: "center" }}>
+      {props.label ? <Text style={{ fontSize: 12, color: "#C5EEA9" }}>{props.label}</Text> : props.children}
+    </View>
+  );
+}
+
+export function Switch(props: { checked?: boolean; onChange?: (v: boolean) => void }) {
+  return (
+    <View
+      role="switch"
+      onPress={() => props.onChange?.(!props.checked)}
+      style={{ width: 44, height: 24, borderRadius: 999, backgroundColor: props.checked ? "#A9D28E" : "#3A4236" }}
+    />
+  );
+}
+
+export function Toolbar(props: { children?: JSX.Element; style?: any }) {
+  return <View style={{ flexDirection: "row", alignItems: "center", ...(props.style ?? {}) }}>{props.children}</View>;
+}
+
+export function Checkbox(props: { checked?: boolean; onChange?: (v: boolean) => void }) {
+  return (
+    <View
+      role="checkbox"
+      onPress={() => props.onChange?.(!props.checked)}
+      style={{ width: 18, height: 18, borderRadius: 4, backgroundColor: props.checked ? "#A9D28E" : "transparent", borderWidth: 1, borderColor: "#A9D28E" }}
+    />
+  );
+}
+
+export function Tooltip(props: { label?: string; children?: JSX.Element }) {
+  return <View>{props.children}</View>;
+}
+
+export function Slider(_props: { value?: number; min?: number; max?: number; onChange?: (v: number) => void }) {
+  return <View style={{ height: 6, borderRadius: 999, backgroundColor: "#3A4236" }} />;
+}
+
+export function BottomSheet(props: { open?: boolean; children?: JSX.Element }) {
+  return props.open ? <View>{props.children}</View> : null;
+}
+
+export function Dialog(props: { open?: boolean; children?: JSX.Element }) {
+  return props.open ? <View>{props.children}</View> : null;
+}
+
 export const M3 = {
   radius: (_t: string, _e: number) => 12,
   elevation: (_l: any) => 0,
