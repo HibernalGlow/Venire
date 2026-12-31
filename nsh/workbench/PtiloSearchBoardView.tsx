@@ -1,3 +1,4 @@
+import type { LivePtiloArtwork } from "./src/ptiloBackendCodec";
 import { PageTopBoard } from "./src/FreyaWidgetBoard";
 /**
  * Ptilo Search Super Board ("搜索小组件看板") — real Rust backend wiring (`searchBackend.ts`).
@@ -69,7 +70,7 @@ export interface PtiloSearchBoardViewProps {
   artworks: () => readonly PtiloOverlayArtworkData[];
   bookmarkedIds: () => readonly string[];
   onToggleBookmark: (id: string) => void;
-  onOpenDetail: (id: string) => void;
+  onOpenDetail: (id: string, item?:LivePtiloArtwork) => void;
   onSearchRemote?: (opts: {
     query: string;
     source: string;
@@ -461,6 +462,11 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     }
   };
 
+  const openResult = (id:string) => {
+    const match = workResults().find(item=>item.id===id);
+    const live = match && "pageUrls" in match && "sourceLabel" in match ? match as LivePtiloArtwork : undefined;
+    props.onOpenDetail(id, live);
+  };
   const previewArtwork = () => {
     const id = previewArtworkId();
     if (!id) return null;
@@ -595,7 +601,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 onLoadMore={() => runSearch(activeQuery(), true)}
                 activeFilterCount={activeFilterCount()}
                 onResetFilters={resetFilters}
-                onOpenDetail={props.onOpenDetail}
+                onOpenDetail={openResult}
                 onPreview={(id) => previewArtworkId.set(id)}
                 onToggleBookmark={props.onToggleBookmark}
               />
@@ -719,7 +725,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           textPrimary={textPrimary()}
           textMuted={textMuted()}
           onToggleBookmark={props.onToggleBookmark}
-          onOpenDetail={props.onOpenDetail}
+          onOpenDetail={openResult}
         />
       ) : null}
 

@@ -1,3 +1,4 @@
+import { mapBooruPost as mapLivePost } from "../src/ptiloBackendCodec";
 /**
  * Real backend adapter for `PtiloSearchBoardView`.
  * Connects directly to Venire's Rust engine (`libptilo_uniffi.dylib`) via `dispatchRpc`.
@@ -185,18 +186,20 @@ export function filterBooruPostsByMinBookmarks(
 export function mapBooruPost(raw: RawBooruPost, source: SearchSource): PtiloOverlayArtworkData {
   const nativeId = String(raw.nativeId ?? raw.id ?? "").trim();
   const canonicalSource = normalizeBooruSourceKey(sourceToProviderId(source));
-  const previewUrl = (raw.previewUrl ?? raw.sampleUrl ?? raw.fileUrl ?? "").trim();
+  const live = mapLivePost(raw,source,"");
+  const previewUrl = live.previewUrl;
   const tags = (raw.tags ?? []).slice(0, 6).map((name) => ({ name }));
   const authorName = (raw.authorName || raw.artist || raw.author || source).trim();
   const bookmarkCount = resolveBooruBookmarkCount(raw);
   return {
+    ...live,
     id: canonicalBooruArtworkId(canonicalSource, nativeId),
     title: (raw.title || tags[0]?.name || `${source} #${nativeId}`).trim(),
     artistName: authorName,
     artistRelation: "neutral",
     bookmarkCount,
     cover: previewUrl,
-    pageCount: 1,
+    pageCount: live.pageCount,
     isR18: isExternalRatingR18(raw),
     tags,
   };

@@ -1,3 +1,4 @@
+import { mapIllustSummary } from "../src/ptiloBackendCodec";
 /**
  * Pure helpers, request sequence guards, normalization utilities, and
  * preset/tag/local-filter RPC adapters extracted from `searchBackend.ts`.
@@ -126,6 +127,7 @@ export function mapIllust(raw: RawIllustSummary): PtiloOverlayArtworkData {
           .map((name) => ({ name }));
 
   return {
+    ...mapIllustSummary(raw,previewUrl),
     id: `illust:${numId}`,
     title: (raw.title || `作品 #${numId}`).trim(),
     artistName: (raw.authorName || "未知画师").trim(),
