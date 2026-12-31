@@ -38,10 +38,14 @@ function isUsableImageUri(value: unknown): value is string {
   );
 }
 
+function isDirectRenderableUri(value: unknown): value is string {
+  return isUsableImageUri(value) && !value.includes("pximg.net");
+}
+
 function sanitizeArtwork(item: LivePtiloArtwork): LivePtiloArtwork {
-  const safeCover = isUsableImageUri(item.cover)
+  const safeCover = isDirectRenderableUri(item.cover)
     ? item.cover
-    : isUsableImageUri(item.previewUrl)
+    : isDirectRenderableUri(item.previewUrl)
       ? item.previewUrl
       : "";
   return {
@@ -57,9 +61,9 @@ function sanitizeArtwork(item: LivePtiloArtwork): LivePtiloArtwork {
 
 function sanitizeTrendingTag(tag: LiveTrendingTag): LiveTrendingTag {
   const previews = Array.isArray(tag.previews)
-    ? tag.previews.filter((p): p is string => isUsableImageUri(p))
+    ? tag.previews.filter((p): p is string => isDirectRenderableUri(p))
     : [];
-  if (previews.length === 0 && isUsableImageUri(tag.previewUrl)) {
+  if (previews.length === 0 && isDirectRenderableUri(tag.previewUrl)) {
     previews.push(tag.previewUrl);
   }
   return {

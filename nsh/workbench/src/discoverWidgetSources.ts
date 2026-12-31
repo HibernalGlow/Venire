@@ -19,7 +19,12 @@ const rankingModes = {
 } as const;
 type ImageResolver = (url: string) => Promise<string | null>;
 export function discoverWidgetSources(rpc: RpcDispatcher = dispatchRpc, resolve: ImageResolver = resolveCachedImageUrl) {
-  const cover = async (url: string) => url ? await resolve(url) ?? url : "";
+  const cover = async (url: string) => {
+    if (!url) return "";
+    const resolved = await resolve(url);
+    if (resolved) return resolved;
+    return url.includes("pximg.net") ? "" : url;
+  };
   return {
     ...shaftRankSources(rpc, cover),
     async channel(name: "recommend" | "following") {

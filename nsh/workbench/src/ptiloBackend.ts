@@ -126,7 +126,9 @@ export async function resolveCachedImageUrl(
         return fileUri;
       }
       return null;
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`[ptiloBackend] resolveCachedImageUrl failed for ${clean}:`, msg);
       return null;
     } finally {
       imageInflight.delete(clean);
