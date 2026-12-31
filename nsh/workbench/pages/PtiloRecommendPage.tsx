@@ -75,10 +75,11 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
   const themeState = useVenireExpressiveTheme();
   const dark = () => themeState().isDark;
   const palette = () => mapThemeColorsToPalette(themeState().colors, dark());
-  const viewportWidth = () =>
-    typeof props.viewportWidth === "function"
-      ? props.viewportWidth()
-      : (props.viewportWidth ?? 1280);
+  // Flutter's SliverPadding leaves 20 on each side of the actual workspace.
+  const horizontalPadding = props.embeddedFeed ? 0 : 20;
+  const pageWidth = signal(0);
+  const viewportWidth = () => pageWidth() ||
+    (typeof props.viewportWidth === "function" ? props.viewportWidth() : props.viewportWidth ?? 1280);
   const isCompact = () => viewportWidth() < 760;
 
   const gridSpacing = () =>
@@ -186,23 +187,14 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     ];
   };
 
-  const horizontalPadding = () => (isCompact() ? 14 : 20);
-  const contentWidth = () => Math.max(280, viewportWidth() - horizontalPadding() * 2);
-
-  const resolvedColumns = () => {
-    const mode = normalizePtiloFeedLayoutMode(layoutMode());
-    if (mode === "stream") return 1;
-    const w = contentWidth();
-    if (w >= 1400 && densityOffset() === 0) return 5;
-    if (w >= 1100 && densityOffset() === 0) return 4;
-    if (w <= 640 && densityOffset() === 0) return 2;
-    return resolvePtiloWaterfallColumns({
-      width: w,
-      layoutMode: mode,
-      densityOffset: densityOffset(),
-      spacing: gridSpacing(),
-    });
-  };
+  const contentWidth = () => Math.max(0, pageWidth() - horizontalPadding * 2);
+  const resolvedColumns = () => resolvePtiloWaterfallColumns({
+    width: contentWidth(),
+    layoutMode: normalizePtiloFeedLayoutMode(layoutMode()),
+    densityOffset: densityOffset(),
+    cardMinWidthDp: cardMinWidth(),
+    spacing: gridSpacing(),
+  });
 
   const toggleBookmark = async (art: LivePtiloArtwork) => {
     const prev = bookmarkedIds();
@@ -311,29 +303,19 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     showFilterChips() ||
     showHistoryDrawer();
 
-  return (
-    <View
-      testID={props.testID ?? "ptilo-recommend-page"}
-      accessibilityLabel={tr("recommend.page_a11y")}
-      style={{
-        flex: 1,
-        width: "100%",
-        height: "100%",
-        backgroundColor: palette().bg,
-      }}
-    >
-      <Scroll style={{ flex: 1 }}>
+  const content = () => (
         <View
           style={{
-            paddingHorizontal: horizontalPadding(),
-            paddingTop: isCompact() ? 40 : 10,
-            paddingBottom: isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 24,
+            paddingHorizontal: horizontalPadding,
+            paddingTop: props.embeddedFeed ? 0 : isCompact() ? 40 : 10,
+            paddingBottom: props.embeddedFeed ? 0 : isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 24,
             gap: isCompact() ? 12 : 12,
           }}
         >
           {/* 1. Top Header Bar */}
           {props.showHeader !== false ? (
             <RecommendHeaderBar
+              embeddedFeed={props.embeddedFeed}
               palette={palette}
               dark={dark}
               isCompact={isCompact}
@@ -418,7 +400,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
             />
           ) : (
             <View style={{ gap: isCompact() ? 12 : 12 }}>
-              {rankingList().length > 0 ? (
+              {!props.embeddedFeed && rankingList().length > 0 ? (
                 <View
                   style={{
                     borderRadius: 24,
@@ -447,7 +429,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                   onRefresh={handleRefresh}
                   onOpenSearch={props.onOpenSearch}
                 />
-              ) : (
+              ) : contentWidth() > 0 ? (
                 <PtiloMasonryGrid<LivePtiloArtwork>
                   itemKey={(art) => art.id}
                   testID="recommend-masonry-grid"
@@ -460,10 +442,12 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                   aspectMode={aspectMode()}
                   getItemSize={(art) => ({ width: art.width, height: art.height })}
                   renderItem={(art, geometry) => {
+                    const active = props.prepareArtwork?.(art) ?? (() => art);
                     const imgH = Math.round(geometry.width / geometry.aspectRatio);
-                    return (
+                    const render = (item: LivePtiloArtwork) => (
                       <RecommendArtworkCard
-                        artwork={art}
+                        testID={props.artworkTestID?.(item)}
+                        artwork={item}
                         width={geometry.width}
                         imageHeight={imgH}
                         cornerRadius={cornerRadius()}
@@ -471,40 +455,61 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                         showTags={showTags()}
                         showAiBadge={showAiBadge()}
                         enableMultiCarousel={enableMultiCarousel()}
-                        scrimColor={themeState().colors.scrim}
-                        palette={palette()}
+                        isDark={dark}
                         bookmarked={() => isArtworkBookmarked(art.id)}
-                        onOpenDetail={() => props.onOpenDetail?.(art)}
+                        onOpenDetail={page => props.onOpenDetail?.(art, page)}
                         onOpenReader={props.onOpenReader ? index => props.onOpenReader?.(art, index) : undefined}
                         onToggleBookmark={() =>
                           props.onToggleBookmark
                             ? props.onToggleBookmark(art.id)
                             : toggleBookmark(art)
                         }
-                        onOpenArtist={() => props.onOpenArtist?.(art.authorId, art.artistName)}
-                        onTagPress={(tag) => props.onOpenTagSearch?.(tag)}
+                        onOpenArtist={() => props.onArtworkSearch ? props.onArtworkSearch(item, item.artistName) : props.onOpenArtist?.(art.authorId, art.artistName)}
+                        onTagPress={(tag) => props.onArtworkSearch ? props.onArtworkSearch(item, tag) : props.onOpenTagSearch?.(tag)}
                       />
                     );
+                    return props.prepareArtwork ? <>{render(active())}</> : render(art);
                   }}
                 />
-              )}
+              ) : null}
 
-              <RecommendPagingFooter
+              {!props.embeddedFeed ? <RecommendPagingFooter
                 nextCursor={nextCursor}
                 isLoading={isLoading}
                 activeBatchId={activeBatchId}
                 onLoadMore={handleLoadMore}
                 onToggleHistoryDrawer={() => showHistoryDrawer.update((v) => !v)}
-              />
+              /> : null}
             </View>
           )}
         </View>
+  );
+  if (props.embeddedFeed) {
+    return <View testID={props.testID} class="w-full" onLayout={({bounds}) => pageWidth.set(bounds.size.width)}>
+      {content()}
+    </View>;
+  }
+  return (
+    <View
+      testID={props.testID ?? "ptilo-recommend-page"}
+      accessibilityLabel={tr("recommend.page_a11y")}
+      onLayout={({ bounds }) => pageWidth.set(bounds.size.width)}
+      style={{
+        flex: 1,
+        width: "100%",
+        height: "100%",
+        backgroundColor: palette().bg,
+      }}
+    >
+      <Scroll style={{ flex: 1 }}>
+        {content()}
       </Scroll>
     </View>
   );
 }
 
 export function PtiloRecommendPage(props: PtiloRecommendPageProps) {
+  if (props.embeddedFeed) return <PtiloRecommendPageInner {...props} />;
   const dark = () =>
     props.isDark ? props.isDark() : props.store ? props.store.isDark() : true;
   const themeCfg = () => props.store?.resolveThemeSeedConfig() ?? null;

@@ -11,11 +11,9 @@ import { Badge, Button, Divider, LoadingIndicator } from "nsh-m3";
 import {
   PtiloMasonryGrid,
   resolvePtiloGridSpacing,
-  resolvePtiloWaterfallColumns,
   type PtiloCardAspectMode,
   type PtiloCardInfoStyle,
 } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
-import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   VENIRE_SHAPE_TOKENS,
   VenireSuperellipseSurface,
@@ -29,7 +27,6 @@ import {
   FollowingStreamBentoCard,
 } from "./ptilo_following_page_cards";
 import { RecommendArtworkCard } from "./ptilo_recommend_page_cards";
-import { mapThemeColorsToPalette } from "./ptilo_recommend_page_shared";
 import {
   artistKeyOf,
   type FollowingPalette,
@@ -40,8 +37,7 @@ export function FollowingFeedStream(props: {
   readonly pal: () => FollowingPalette;
   readonly isDark: () => boolean;
   readonly isCompact: () => boolean;
-  readonly width: () => number;
-  readonly hPad: () => number;
+  readonly contentWidth: () => number;
   readonly gap: () => number;
   readonly gridSpacing: () => number;
   readonly cornerRadius: () => number;
@@ -73,13 +69,12 @@ export function FollowingFeedStream(props: {
   }>;
   readonly onRetry: () => void;
   readonly onResetFilters: () => void;
-  readonly onOpenDetail?: (artwork: LivePtiloArtwork) => void;
+  readonly onOpenDetail?: (artwork: LivePtiloArtwork, page?: number) => void;
+  readonly onOpenReader?: (artwork: LivePtiloArtwork, page?: number) => void;
   readonly onToggleBookmark?: (artworkId: string) => void;
   readonly onOpenArtist?: (artistId: string, artistName: string) => void;
 }) {
   const { pal } = props;
-  const themeState = useVenireExpressiveTheme();
-  const cardPalette = () => mapThemeColorsToPalette(themeState().colors, props.isDark());
   type ArtistGroup = ReturnType<typeof props.groupedByArtistEntries>[number];
   const renderArtistWork = (art: LivePtiloArtwork, group: ArtistGroup) => (
     <FollowingArtworkCard
@@ -157,21 +152,13 @@ export function FollowingFeedStream(props: {
       bucketLabel={bucketLabel}
       isDark={props.isDark()}
       artistAvatar={props.artistAvatars?.[artistKeyOf(art)]}
-      onOpenDetail={() => props.onOpenDetail?.(art)}
+      onOpenDetail={page => props.onOpenDetail?.(art, page)}
+      onOpenReader={props.onOpenReader ? page => props.onOpenReader?.(art, page) : undefined}
       onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
       onOpenArtist={() => props.onOpenArtist?.(artistKeyOf(art), art.artistName)}
     />
   );
-  const contentWidth = () => Math.max(240, props.width() - props.hPad() * 2);
   const resolvedSpacing = () => resolvePtiloGridSpacing(props.gridSpacing());
-  const resolvedColumns = () =>
-    resolvePtiloWaterfallColumns({
-      width: contentWidth(),
-      layoutMode: "masonry",
-      densityOffset: props.densityOffset(),
-      cardMinWidthDp: props.cardMinWidth(),
-      spacing: resolvedSpacing(),
-    });
 
   return (
     <>
@@ -341,13 +328,12 @@ export function FollowingFeedStream(props: {
                 >
                   {(art) => <View>{renderStreamCard(art(), bucket.label)}</View>}
                 </List>
-              ) : (
+              ) : props.contentWidth() > 0 ? (
                 <PtiloMasonryGrid<LivePtiloArtwork>
                   itemKey={(art) => art.id}
                   testID={`following-masonry-grid-${bucket.key}`}
                   items={bucket.items}
-                  viewportWidth={contentWidth()}
-                  columnCount={resolvedColumns()}
+                  viewportWidth={props.contentWidth()}
                   layoutMode="masonry"
                   densityOffset={props.densityOffset()}
                   cardMinWidthDp={props.cardMinWidth()}
@@ -366,10 +352,10 @@ export function FollowingFeedStream(props: {
                         showTags={props.showTags()}
                         showAiBadge={props.showAiBadge()}
                         enableMultiCarousel={props.enableMultiCarousel()}
-                        scrimColor={themeState().colors.scrim}
-                        palette={cardPalette()}
+                        isDark={props.isDark}
                         bookmarked={() => props.bookmarkedSet().has(art.id)}
-                        onOpenDetail={() => props.onOpenDetail?.(art)}
+                        onOpenDetail={page => props.onOpenDetail?.(art, page)}
+                        onOpenReader={props.onOpenReader ? page => props.onOpenReader?.(art, page) : undefined}
                         onToggleBookmark={() => props.onToggleBookmark?.(art.id)}
                         onOpenArtist={() =>
                           props.onOpenArtist?.(artistKeyOf(art), art.artistName)
@@ -379,7 +365,7 @@ export function FollowingFeedStream(props: {
                     );
                   }}
                 />
-              )}
+              ) : null}
             </View>
           ))}
         </View>

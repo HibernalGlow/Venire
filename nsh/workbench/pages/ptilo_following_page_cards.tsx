@@ -5,7 +5,7 @@
  * - `FollowingStreamBentoCard`
  */
 
-import { Image, type ImageAsset, Text, View } from "nsh";
+import { Image, type ImageAsset, signal, Text, View } from "nsh";
 import { Avatar, Badge, IconButton } from "nsh-m3";
 import { VenireCoverTintedBentoCard } from "../../packages/venire-ui/src/components/expressive/VenireCoverTintedBentoCard";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
@@ -15,7 +15,9 @@ import {
 } from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import type { LivePtiloArtwork } from "../src/ptiloBackend";
+import { artworkPreviewCovers } from "../src/ptiloBackendCodec";
+import { PtiloArtworkCarousel } from "../../packages/venire-ui/src/components/carousel/PtiloMediaCarousel";
+import { resolveCachedImageUrl, type LivePtiloArtwork } from "../src/ptiloBackend";
 import { hasUsableImage } from "./ptilo_following_page_shared";
 
 export function ArtistAvatarCircle(props: {
@@ -263,12 +265,15 @@ export function FollowingStreamBentoCard(props: {
   bucketLabel: string;
   isDark: boolean;
   artistAvatar?: string | ImageAsset;
-  onOpenDetail?: () => void;
+  onOpenDetail?: (page?: number) => void;
+  onOpenReader?: (page?: number) => void;
   onToggleBookmark?: () => void;
   onOpenArtist?: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
   const art = props.artwork;
+  const covers = artworkPreviewCovers(art);
+  const active = signal(0);
   const safeTitle = art.title?.trim() || tr("following.untitled_work");
   const safeArtist = art.artistName?.trim() || tr("following.unknown_author");
   const safeDateLabel =
@@ -289,7 +294,7 @@ export function FollowingStreamBentoCard(props: {
         art.artistRelation === "followed" ? theme().colors.primary : theme().colors.secondary
       }
       coverHeight={220}
-      durationBadgeText={art.pageCount && art.pageCount > 1 ? `1/${art.pageCount}P` : null}
+      durationBadgeText={art.pageCount && art.pageCount > 1 ? `${active() + 1}/${art.pageCount}P` : null}
       authorHeader={
         <View
           role="button"
@@ -323,7 +328,12 @@ export function FollowingStreamBentoCard(props: {
         </View>
       }
       cover={
-        hasUsableImage(art.cover) ? (
+        covers.length > 1 ? (
+          <PtiloArtworkCarousel testID={`stream-carousel-${art.id}`} covers={covers}
+            active={active} select={i => active.set(i)} source={art.sourceLabel}
+            resolve={resolveCachedImageUrl} contain={true}
+            open={i => props.onOpenDetail?.(i)} read={props.onOpenReader} />
+        ) : hasUsableImage(art.cover) ? (
           <Image src={art.cover} class="w-full h-full" style={{ objectFit: "cover" }} />
         ) : (
           <View
@@ -355,7 +365,7 @@ export function FollowingStreamBentoCard(props: {
         {
           label: tr("common.details"),
           testID: `following-stream-detail-${art.id}`,
-          onPress: props.onOpenDetail,
+          onPress: () => props.onOpenDetail?.(active()),
         },
         {
           label: props.bookmarked

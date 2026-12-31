@@ -5,7 +5,8 @@
 
 import { Image, Scroll, Text, View } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import { Badge, Chip } from "nsh-m3";
+import { Badge, Chip, Carousel as M3Carousel, CarouselItem as M3CarouselItem } from "nsh-m3";
+import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
 import {
   deriveCoverTintedSurface,
   useVenireExpressiveTheme,
@@ -36,7 +37,7 @@ export function DiscoverHotTagsShelf(props: {
   onOpenAll?: () => void;
 }) {
   const p = useDiscoverSemanticPalette();
-  const cardSize = props.compact ? 116 : 132;
+  const cardSize = 116;
 
   return (
     <View class="flex-col" style={{ gap: 10 }}>
@@ -71,9 +72,7 @@ export function DiscoverHotTagsShelf(props: {
         </View>
       </View>
 
-      <Scroll horizontal={true}>
-        <View class="flex-row" style={{ gap: 10, paddingRight: 10 }}>
-          {props.tags.length === 0 ? (
+      {props.tags.length === 0 ? (
             <View
               class="items-center justify-center"
               style={{ paddingVertical: 14, paddingHorizontal: 12 }}
@@ -83,13 +82,16 @@ export function DiscoverHotTagsShelf(props: {
                 {tr("discover.hot_tags_empty")}
               </Text>
             </View>
-          ) : null}
+      ) : (
+      <Carousel testID="discover-tags-carousel" style={{ height: props.compact ? 128 : 152 }}>
+        <CarouselContent class="flex-1" style={{ gap: 8 }}>
           {props.tags.map((tag) => {
             const p0 = tag.previews[0];
             const p1 = tag.previews[1];
             const p2 = tag.previews[2];
             const multi = Boolean(p0 && p1 && p2);
             return (
+              <CarouselItem style={{ width: cardSize }}>
               <View
                 role="button"
                 accessibilityLabel={tr("discover.hot_tag_a11y", { zh: tag.zh, jp: tag.jp })}
@@ -143,10 +145,12 @@ export function DiscoverHotTagsShelf(props: {
                   {tag.jp}
                 </Text>
               </View>
+              </CarouselItem>
             );
           })}
-        </View>
-      </Scroll>
+        </CarouselContent>
+      </Carousel>
+      )}
     </View>
   );
 }
@@ -169,11 +173,9 @@ export function DiscoverPixivisionShelf(props: {
   return (
     <View class="flex-col" style={{ gap: 6 }}>
       {props.isEditing ? <WidgetEditHeader title={tr("discover.spotlight_title")} spanLabel="2×2" /> : null}
-      <Scroll horizontal={true}>
-        <View class="flex-row" style={{ height: props.height, gap: 12, paddingRight: 10 }}>
+      <M3Carousel testID="discover-spotlight-carousel" variant="multiBrowse" itemHeight={props.height} gap={12}>
           {props.articles.map((article, idx) => {
             const isHero = idx === 0;
-            const cardW = isHero ? 360 : 196;
             const coverH = Math.round(props.height * (isHero ? 0.65 : 0.44));
             const tint = deriveCoverTintedSurface({
               baseScheme: theme().colors,
@@ -184,12 +186,13 @@ export function DiscoverPixivisionShelf(props: {
               washFraction: theme().isEnergy ? 0 : 0.30,
             });
             return (
+              <M3CarouselItem>
               <View
                 role="button"
                 accessibilityLabel={tr("discover.spotlight_item_a11y", { kind: isHero ? tr("discover.spotlight_hero_label") : tr("discover.spotlight_title"), title: article.title, category: article.categoryLabel, date: article.publishDate.split("T")[0] })}
                 accessibilityState={{ disabled: !props.onOpenArticle }}
                 onPress={() => props.onOpenArticle?.(article)}
-                style={{ width: cardW, height: "100%" }}
+                class="w-full h-full"
               >
                 <VenireSuperellipseSurface
                   radius={VENIRE_SHAPE_TOKENS.extraLarge}
@@ -244,10 +247,10 @@ export function DiscoverPixivisionShelf(props: {
                   </View>
                 </VenireSuperellipseSurface>
               </View>
+              </M3CarouselItem>
             );
           })}
-        </View>
-      </Scroll>
+      </M3Carousel>
     </View>
   );
 }

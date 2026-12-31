@@ -7,7 +7,8 @@
  */
 
 import { PtiloArtworkScrim } from "../../packages/venire-ui/src/components/cards/PtiloArtworkScrim";
-import { Image, Scroll, Text, View } from "nsh";
+import { Image, Text, View } from "nsh";
+import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
 import { Button, Card, Icon, Shape } from "nsh-m3";
 import { VenireCoverTintedBentoCard } from "../../packages/venire-ui/src/components/expressive/VenireCoverTintedBentoCard";
 import {
@@ -32,8 +33,8 @@ export function RecommendRankingStrip(props: {
   onOpenFullRanking?: () => void;
   onSelectArtwork?: (art: LivePtiloArtwork) => void;
 }) {
-  const cardW = props.compact ? 162 : 196;
-  const cardH = props.compact ? 194 : 238;
+  const cardW = 146;
+  const cardH = 176;
   return (
     <VenireSuperellipseSurface
       testID="recommend-ranking-strip"
@@ -71,12 +72,10 @@ export function RecommendRankingStrip(props: {
         </View>
       </View>
 
-      <Scroll horizontal>
-        <View
-          class="flex-row items-center"
-          style={{ paddingHorizontal: 14, gap: props.compact ? 10 : 12 }}
-        >
+      <Carousel testID="recommend-ranking-carousel" style={{ height: cardH }}>
+        <CarouselContent class="flex-1" style={{ paddingHorizontal: 12, gap: 8 }}>
           {props.items.slice(0, 12).map((art, idx) => (
+            <CarouselItem style={{ width: cardW, height: cardH }}>
             <View
               role="button"
               accessibilityLabel={tr("recommend.ranking_item_a11y", { rank: idx + 1, title: art.title, artist: art.artistName })}
@@ -138,9 +137,10 @@ export function RecommendRankingStrip(props: {
                 </Text>
               </View>
             </View>
+            </CarouselItem>
           ))}
-        </View>
-      </Scroll>
+        </CarouselContent>
+      </Carousel>
     </VenireSuperellipseSurface>
   );
 }

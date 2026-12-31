@@ -3,7 +3,8 @@
  * Hottest hero bento, Latest pulse strip, and Monthly curated bento.
  */
 
-import { Image, Scroll, Text, View } from "nsh";
+import { Image, Text, View } from "nsh";
+import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   useVenireExpressiveTheme,
@@ -177,7 +178,7 @@ export function DiscoverLatestPulseStrip(props: {
 }) {
   const p = useDiscoverSemanticPalette();
   const stripH = props.compact ? 188 : 224;
-  const cardW = props.compact ? 132 : 150;
+  const cardW = Math.max(116, Math.min(192, (stripH - (props.compact ? 24 : 32)) * 0.78));
 
   return (
     <View class="flex-col" style={{ gap: 8 }}>
@@ -234,9 +235,7 @@ export function DiscoverLatestPulseStrip(props: {
         </View>
 
         {/* Right Horizontal Artwork Strip */}
-        <Scroll horizontal={true} class="flex-1">
-          <View class="flex-row h-full" style={{ gap: 10, paddingRight: 8 }}>
-            {props.items.length === 0 ? (
+        {props.items.length === 0 ? (
               <View
                 class="items-center justify-center"
                 style={{ minWidth: 180, paddingHorizontal: 14 }}
@@ -246,11 +245,14 @@ export function DiscoverLatestPulseStrip(props: {
                   {tr("discover.latest_empty_hint")}
                 </Text>
               </View>
-            ) : null}
+        ) : (
+        <Carousel class="flex-1" testID="discover-latest-carousel" style={{ minWidth: 0 }}>
+          <CarouselContent class="flex-1" style={{ gap: 8 }}>
             {props.items.map((art) => {
               const saved = props.bookmarkedIds().includes(art.id);
               const initial = Array.from(art.artistName)[0] ?? tr("discover.artist_initial_fallback");
               return (
+                <CarouselItem class="h-full" style={{ width: cardW }}>
                 <View
                   role="button"
                   accessibilityLabel={`${tr("discover.artwork_a11y", { title: art.title, artist: art.artistName })}${(art.pageCount ?? 1) > 1 ? tr("discover.artwork_pages_suffix", { count: art.pageCount }) : ""}${art.isAi ? tr("discover.artwork_ai_suffix") : ""}${saved ? tr("discover.artwork_saved_suffix") : ""}`}
@@ -365,10 +367,12 @@ export function DiscoverLatestPulseStrip(props: {
                     </View>
                   </VenireSuperellipseSurface>
                 </View>
+                </CarouselItem>
               );
             })}
-          </View>
-        </Scroll>
+          </CarouselContent>
+        </Carousel>
+        )}
       </VenireSuperellipseSurface>
     </View>
   );

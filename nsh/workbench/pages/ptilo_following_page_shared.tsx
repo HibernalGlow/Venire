@@ -112,7 +112,8 @@ export interface PtiloFollowingPageProps {
   readonly initialFilterSheetOpen?: boolean;
   readonly initialShowRecommended?: boolean;
   /** Callbacks */
-  readonly onOpenDetail?: (artwork: LivePtiloArtwork) => void;
+  readonly onOpenDetail?: (artwork: LivePtiloArtwork, page?: number) => void;
+  readonly onOpenReader?: (artwork: LivePtiloArtwork, page?: number) => void;
   readonly onOpenArtist?: (artistId: string, artistName: string) => void;
   readonly onToggleBookmark?: (artworkId: string) => void;
   readonly onToggleFollowArtist?: (artistId: string) => void;

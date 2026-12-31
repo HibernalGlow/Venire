@@ -71,7 +71,8 @@ export {
 function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const isDark = () =>
     props.isDark ? props.isDark() : props.sharedStore ? props.sharedStore.isDark() : true;
-  const width = () => (props.viewportWidth ? props.viewportWidth() : 1180);
+  const pageWidth = signal(0);
+  const width = () => pageWidth() || props.viewportWidth?.() || 1180;
   const isCompact = () => width() < 600;
   const pal = useFollowingPalette();
 
@@ -299,6 +300,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   return (
     <View
       testID="ptilo-following-page"
+      onLayout={({ bounds }) => pageWidth.set(bounds.size.width)}
       accessibilityLabel={tr("following.page_a11y")}
       class="flex-1 relative"
       style={{ backgroundColor: pal().canvas, minWidth: 0 }}
@@ -391,8 +393,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             pal={pal}
             isDark={isDark}
             isCompact={isCompact}
-            width={width}
-            hPad={hPad}
+            contentWidth={() => Math.max(0, pageWidth() - hPad() * 2)}
             gap={gap}
             gridSpacing={gridSpacing}
             cornerRadius={cornerRadius}
@@ -417,6 +418,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             onRetry={() => triggerBackendFetch(restrict())}
             onResetFilters={resetAllFilters}
             onOpenDetail={props.onOpenDetail}
+            onOpenReader={props.onOpenReader}
             onToggleBookmark={props.onToggleBookmark}
             onOpenArtist={props.onOpenArtist}
           />
