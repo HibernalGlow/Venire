@@ -28,6 +28,20 @@ test("live narrow inspector selects pages with thumbnails and overview, zooms, c
   expect(app.texts()).toContain("closed");
 });
 
+test("Each selected photo fills its mask at its original ratio, including the last portrait", async () => {
+  const app = await open("./ImageInspectorShowcase.tsx", {platform:"macos", width:445, height:806});
+  for (const [i, ratio] of [360 / 440, 240 / 160, 120 / 160].entries()) {
+    await app.waitFor(`id:venire_side_detail_thumb_${i}`);
+    if (i) await app.press(`id:venire_side_detail_thumb_${i}`);
+    await app.waitUntil(() => {
+      const mask = app.layout(`id:ptilo_detail_media_pager-page-${i}`);
+      const canvas = app.layout(`id:ptilo_detail_image_${i}`);
+      return !!mask && !!canvas && mask.height > 0 && Math.abs(mask.width - canvas.width) < 1 &&
+        Math.abs(mask.width - mask.height * ratio) < 1.5;
+    });
+  }
+});
+
 test("wide inspector uses overlay tabs and independent module columns", async () => {
   const app = await open("./ImageInspectorShowcase.tsx", {platform:"macos", width:1100, height:800});
   await app.screenshot("/tmp/venire-inspector-wide.png");

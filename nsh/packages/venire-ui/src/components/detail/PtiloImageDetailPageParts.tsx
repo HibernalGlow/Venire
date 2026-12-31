@@ -3,7 +3,7 @@
  * action specs, and props contract for `PtiloImageDetailPage.tsx` (V29-R176 split).
  */
 
-import { Canvas, Scroll, signal, Text, View, type JSX } from "nsh";
+import { Canvas, type CanvasRenderingContext2D, Scroll, signal, Text, View, type JSX } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
@@ -413,8 +413,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
                 onPress={props.onToggleSidebarExpanded}
               >
                 <Canvas
-                  width={16}
-                  height={16}
+                  style={{ width: 16, height: 16 }}
                   draw={(ctx) => drawQuickStripGridDots(ctx, s().onSurfaceVariant)}
                 />
               </View>
@@ -434,8 +433,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               onPress={cycleSidebarMode}
             >
               <Canvas
-                width={16}
-                height={16}
+                style={{ width: 16, height: 16 }}
                 draw={(ctx) => drawQuickStripDockRight(ctx, s().onSurfaceVariant)}
               />
             </View>
@@ -514,8 +512,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               <Icon source={CLOSE} size={16} color={s().onPrimary} />
             ) : (
               <Canvas
-                width={16}
-                height={16}
+                style={{ width: 16, height: 16 }}
                 draw={(ctx) => drawQuickStripMoreVert(ctx, s().onSurfaceVariant)}
               />
             )}

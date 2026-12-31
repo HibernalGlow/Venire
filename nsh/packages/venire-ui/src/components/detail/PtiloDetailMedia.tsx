@@ -2,8 +2,9 @@
 // Source: ptilo_detail_illust_modes.dart:574 + venire_detail_media_view.dart + venire_detail_thumbnail_strip.dart:239
 import { Button } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
-import { effect, Image, Scroll, signal, Text, View, type ImageAsset, type ScrollRef } from "nsh";
-import { PtiloMediaCarousel } from "../carousel/PtiloMediaCarousel";
+import { computed, effect, Image, List, signal, Text, View, type ImageAsset, type ListRef } from "nsh";
+import { fitDetailMediaFrame, imageRatio } from "../carousel/venire_carousel_layout";
+import { VenireExpressiveCarousel } from "../carousel/VenireExpressiveCarousel";
 import {
   PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
   type PtiloImageLoadFrameConfig,
@@ -31,7 +32,9 @@ export interface DetailMediaProps {
   readonly showGrid: () => void;
   readonly failed?: (index: number) => boolean;
   readonly retry?: (index: number) => void;
+  /** Maximum available height, including when the inspector is docked. */
   readonly height: number;
+  readonly resolution?: string;
   readonly reader?: boolean;
   readonly zoom?: () => number;
   readonly rotation?: () => number;
@@ -44,7 +47,7 @@ function pageLabel(i: number): string {
 }
 
 export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
-  let scroll: ScrollRef | undefined;
+  let scroll: ListRef | undefined;
   const count = Math.max(0, Math.min(detailPageLimit, p.count));
   const indices = Array.from({ length: count }, (_, i) => i);
   const dim = Math.max(BASE_THUMB_SIZE - 2, 32);
@@ -55,6 +58,95 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
     const x = left();
     scroll?.scrollTo({ x, animated: true });
   });
+
+  const thumbnail = (i: number) => {
+    const isActive = () => p.active() === i;
+    const isFailed = () => Boolean(p.failed?.(i));
+    const hasImage = () => Boolean(p.image(i));
+    return (
+      <View
+        testID={`venire_side_detail_thumb_${i}`}
+        accessibilityLabel={tr("detail.switch_to_page_a11y", {page: i + 1})}
+        accessibilityState={{ selected: isActive() }}
+        onPress={() => p.select(i)}
+        class="overflow-hidden items-center justify-center"
+        style={{ cursor: "pointer",
+          width: size(i),
+          height: size(i),
+          borderRadius: isActive() ? size(i) / 2 : size(i) * 0.3,
+          backgroundColor: isActive()
+            ? p.scheme().primaryContainer
+            : isFailed()
+              ? detailAlphaBlend(
+                  p.scheme().error,
+                  p.scheme().isDark ? 0.24 : 0.14,
+                  p.scheme().surfaceContainerHigh,
+                )
+              : p.scheme().surfaceContainerHigh,
+          borderColor: isActive()
+            ? p.scheme().primary
+            : isFailed()
+              ? p.scheme().error
+              : p.scheme().outlineVariant,
+          borderWidth: isActive() ? 2 : 1,
+        }}
+      >
+        {(() => {
+          const url = p.image(i);
+          return url ? (
+            <View class="relative w-full h-full">
+              <Image src={url} class="w-full h-full object-cover" />
+              <View
+                class="absolute left-[2px] right-[2px] bottom-[2px] items-center"
+                style={{ pointerEvents: "none" }}
+              >
+                <View
+                  style={{
+                    paddingHorizontal: 4,
+                    paddingVertical: 0.5,
+                    borderRadius: 999,
+                    backgroundColor: isActive()
+                      ? p.scheme().primary
+                      : detailHexAlpha(p.scheme().surfaceContainerLowest, 0.85),
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 9,
+                      lineHeight: 11,
+                      fontWeight: isActive() ? "bold" : "normal",
+                      color: isActive()
+                        ? p.scheme().onPrimary
+                        : p.scheme().onSurface,
+                    }}
+                  >
+                    {i + 1}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ) : (
+            <Text
+              style={{
+                fontSize: 11,
+                lineHeight: 16,
+                fontWeight: isActive() ? "bold" : "normal",
+                color: isActive()
+                  ? p.scheme().onPrimaryContainer
+                  : isFailed()
+                    ? p.scheme().isDark
+                      ? p.scheme().error
+                      : p.scheme().onSurface
+                    : p.scheme().onSurfaceVariant,
+              }}
+            >
+              {i + 1}
+            </Text>
+          );
+        })()}
+      </View>
+    );
+  };
 
   return count > 1 ? (
       <View
@@ -73,7 +165,10 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
           ),
         }}
       >
-        <Scroll
+        <List<number>
+          each={indices}
+          estimatedItemSize={BASE_THUMB_SIZE}
+          contentStyle={{ gap: THUMB_GAP }}
           horizontal
           scrollbar={false}
           ref={(ref) => {
@@ -86,97 +181,8 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
             width: indices.length * (BASE_THUMB_SIZE + THUMB_GAP) + ACTIVE_GROW - THUMB_GAP,
           }}
         >
-          <View class="flex-row items-center" style={{ columnGap: THUMB_GAP }}>
-            {indices.map((i) => {
-              const isActive = () => p.active() === i;
-              const isFailed = () => Boolean(p.failed?.(i));
-              const hasImage = () => Boolean(p.image(i));
-              return (
-                <View
-                  testID={`venire_side_detail_thumb_${i}`}
-                  accessibilityLabel={tr("detail.switch_to_page_a11y", {page: i + 1})}
-                  accessibilityState={{ selected: isActive() }}
-                  onPress={() => p.select(i)}
-                  class="overflow-hidden items-center justify-center"
-                  style={{ cursor: "pointer",
-                    width: size(i),
-                    height: size(i),
-                    borderRadius: isActive() ? size(i) / 2 : size(i) * 0.3,
-                    backgroundColor: isActive()
-                      ? p.scheme().primaryContainer
-                      : isFailed()
-                        ? detailAlphaBlend(
-                            p.scheme().error,
-                            p.scheme().isDark ? 0.24 : 0.14,
-                            p.scheme().surfaceContainerHigh,
-                          )
-                        : p.scheme().surfaceContainerHigh,
-                    borderColor: isActive()
-                      ? p.scheme().primary
-                      : isFailed()
-                        ? p.scheme().error
-                        : p.scheme().outlineVariant,
-                    borderWidth: isActive() ? 2 : 1,
-                  }}
-                >
-                  {(() => {
-                    const url = p.image(i);
-                    return url ? (
-                      <View class="relative w-full h-full">
-                        <Image src={url} class="w-full h-full object-cover" />
-                        <View
-                          class="absolute left-[2px] right-[2px] bottom-[2px] items-center"
-                          style={{ pointerEvents: "none" }}
-                        >
-                          <View
-                            style={{
-                              paddingHorizontal: 4,
-                              paddingVertical: 0.5,
-                              borderRadius: 999,
-                              backgroundColor: isActive()
-                                ? p.scheme().primary
-                                : detailHexAlpha(p.scheme().surfaceContainerLowest, 0.85),
-                            }}
-                          >
-                            <Text
-                              style={{
-                                fontSize: 9,
-                                lineHeight: 11,
-                                fontWeight: isActive() ? "bold" : "normal",
-                                color: isActive()
-                                  ? p.scheme().onPrimary
-                                  : p.scheme().onSurface,
-                              }}
-                            >
-                              {i + 1}
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-                    ) : (
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          lineHeight: 16,
-                          fontWeight: isActive() ? "bold" : "normal",
-                          color: isActive()
-                            ? p.scheme().onPrimaryContainer
-                            : isFailed()
-                              ? p.scheme().isDark
-                                ? p.scheme().error
-                                : p.scheme().onSurface
-                              : p.scheme().onSurfaceVariant,
-                        }}
-                      >
-                        {i + 1}
-                      </Text>
-                    );
-                  })()}
-                </View>
-              );
-            })}
-          </View>
-        </Scroll>
+          {row => <View class="h-full justify-center">{thumbnail(row())}</View>}
+        </List>
         <View
           testID="venire_side_detail_strip_indicator"
           accessibilityLabel={tr("detail.pages_open_grid_a11y", {total: count})}
@@ -209,13 +215,67 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
 
 export function PtiloDetailMedia(p: DetailMediaProps) {
   const width = signal(0);
-  const tabs = () => !p.reader && width() >= 640;
   const count = Math.max(1, Math.min(detailPageLimit, p.count));
   const indices = Array.from({ length: count }, (_, i) => i);
+  // A summary describes the first image only. Prefer each page's actual pixels
+  // once decoded, and invalidate that measurement when its source changes.
+  const decoded = indices.map(() => signal<{ src: string; ratio: number } | null>(null));
+  const source = (src?: string | ImageAsset) => typeof src === "string" ? src : src?.url;
+  const aspect = computed(() => {
+    const i = p.active();
+    const media = p.mediaAt?.(i);
+    if (media && media.kind !== "image") return 0;
+    const src = p.image(i);
+    const known = decoded[i]?.();
+    if (known && known.src === source(src)) return known.ratio;
+    const natural = typeof src === "object" ? imageRatio(src.size) : 0;
+    const [w, h] = (p.resolution ?? "").split(/[×x]/).map(Number);
+    return natural || imageRatio(media) || (i === 0 ? imageRatio({ width: w, height: h }) : 0);
+  });
+  const frame = computed(() => fitDetailMediaFrame(
+    width(), p.height, count, p.reader ? 0 : aspect(), p.rotation?.() ?? 0,
+  ));
+  const tabs = () => !p.reader && width() >= 640;
+  const fit = (i: number) => p.reader || i === p.active() ? "contain" : "cover";
 
   const select = (i: number) => {
     const next = Math.max(0, Math.min(count - 1, i));
     if (next !== p.active()) p.select(next);
+  };
+
+  let tabList: ListRef | undefined;
+  effect(() => {
+    const index = p.active();
+    if (tabs() && count > 1) tabList?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+  });
+  const tab = (i: number) => {
+    const isActive = () => p.active() === i;
+    return (
+      <View
+        class="h-[34px] px-[12px] justify-center"
+        onPress={() => select(i)}
+        testID={`detail_tab_${i}`}
+        accessibilityLabel={
+          tr("detail.switch_to_page_a11y", {page: i + 1})
+        }
+        accessibilityState={{ selected: isActive() }}
+        style={{ cursor: "pointer",
+          borderBottomWidth: 2,
+          borderBottomColor: isActive() ? p.scheme().primary : "transparent",
+        }}
+      >
+        <Text
+          style={{
+            fontWeight: isActive() ? "bold" : "normal",
+            color: isActive()
+              ? p.scheme().primary
+              : p.scheme().onSurfaceVariant,
+          }}
+        >
+          {pageLabel(i)}
+        </Text>
+      </View>
+    );
   };
 
   const tile = (i: number) => {
@@ -225,7 +285,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
     const media = p.mediaAt?.(i);
     if (media?.needsProbe) {
       return <View class="relative flex-1 w-full items-center justify-center" onPress={() => isActive() ? p.open() : select(i)}>
-        {media.posterUrl ? <Image src={media.posterUrl} class="absolute inset-0" style={{objectFit:"contain"}}/> : null}
+        {media.posterUrl ? <Image src={media.posterUrl} class="absolute inset-0" style={{objectFit: fit(i)}}/> : null}
         {isActive() && isFailed() ? <Button variant="tonal" label={tr("common.retry")} onPress={()=>p.retry?.(i)}/> : null}
       </View>;
     }
@@ -249,7 +309,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             onOpenReader={p.open}
             fillContainer={true}
             compact={p.height < 300}
-          /> : media.posterUrl ? <Image src={media.posterUrl} class="w-full h-full" style={{objectFit:"contain"}}/> : null}
+          /> : media.posterUrl ? <Image src={media.posterUrl} class="w-full h-full" style={{objectFit: fit(i)}}/> : null}
         </View>
       );
     }
@@ -268,7 +328,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
         style={{ cursor: "pointer",
           opacity: p.reader || isActive() ? 1 : 0.88,
           borderRadius: p.reader ? 0 : 24,
-          borderWidth: p.reader ? 0 : (!hasImage() && !isFailed() && (p.imageLoadFrame?.().enabled ?? true) ? 2 : 1),
+          borderWidth: p.reader || hasImage() ? 0 : (!isFailed() && (p.imageLoadFrame?.().enabled ?? true) ? 2 : 1),
           borderColor: isFailed()
             ? detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.48 : 0.36)
             : !hasImage() && (p.imageLoadFrame?.().enabled ?? true)
@@ -298,11 +358,23 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
           return url ? (
             <Image
               src={url}
-              class="w-full h-full object-contain"
-              style={{transform: [
-                { rotate: isActive() ? p.rotation?.() ?? 0 : 0 },
-                { scale: isActive() ? p.zoom?.() ?? 1 : 1 },
-              ]}}
+              onLoad={({ size }) => {
+                const ratio = imageRatio(size);
+                const src = source(url);
+                if (!ratio || !src || src !== source(p.image(i))) return;
+                const last = decoded[i]();
+                if (last?.src !== src || last.ratio !== ratio) decoded[i].set({ src, ratio });
+              }}
+              style={{
+                width: isActive() && frame().rotated ? frame().height : "100%",
+                height: isActive() && frame().rotated ? frame().imageWidth : "100%",
+                flexShrink: 0,
+                objectFit: fit(i),
+                transform: [
+                  { rotate: isActive() ? p.rotation?.() ?? 0 : 0 },
+                  { scale: isActive() ? p.zoom?.() ?? 1 : 1 },
+                ],
+              }}
             />
           ) : null;
         })()}
@@ -375,15 +447,21 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
 
   return (
     <View class="w-full" onLayout={(e) => width.set(e.bounds.size.width)}>
-      <View class="relative w-full" style={{ height: p.height }}>
+      <View testID="detail-media-frame" class="relative"
+        style={{ alignSelf: "center", width: width() ? frame().width : "100%", height: frame().height }}>
         {count > 1 ? (
           <>
-          <PtiloMediaCarousel
+          <VenireExpressiveCarousel
             testID="ptilo_detail_media_pager"
             count={count}
             active={p.active}
             select={select}
-            layout={p.reader ? "full" : "centered"}
+            layout={p.reader ? "fullScreen" : "centerAlignedHero"}
+            axis="horizontal"
+            embedded
+            gap={p.reader ? 0 : frame().gap}
+            label={i => tr("detail.page_of_total_a11y", {page: i + 1, total: count})}
+            radius={p.reader ? 0 : 24}
             renderPage={tile}
           />
           {tabs() ? (
@@ -401,39 +479,11 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                 ),
               }}
             >
-              <Scroll horizontal scrollbar={false} testID="venire_side_detail_tabs">
-                <View class="flex-row">
-                  {indices.map((i) => {
-                    const isActive = () => p.active() === i;
-                    return (
-                      <View
-                        class="h-[34px] px-[12px] justify-center"
-                        onPress={() => select(i)}
-                        testID={`detail_tab_${i}`}
-                        accessibilityLabel={
-                          tr("detail.switch_to_page_a11y", {page: i + 1})
-                        }
-                        accessibilityState={{ selected: isActive() }}
-                        style={{ cursor: "pointer",
-                          borderBottomWidth: 2,
-                          borderBottomColor: isActive() ? p.scheme().primary : "transparent",
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontWeight: isActive() ? "bold" : "normal",
-                            color: isActive()
-                              ? p.scheme().primary
-                              : p.scheme().onSurfaceVariant,
-                          }}
-                        >
-                          {pageLabel(i)}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </Scroll>
+              <List<number> horizontal scrollbar={false} testID="venire_side_detail_tabs"
+                each={indices} estimatedItemSize={76} style={{ height: 34 }}
+                ref={ref => { tabList = ref; }} initialScrollIndex={p.active()}>
+                {row => <View>{tab(row())}</View>}
+              </List>
             </View>
           ) : null}
           </>
