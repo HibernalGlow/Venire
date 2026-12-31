@@ -49,6 +49,8 @@ export interface BreezeComicSummary {
   readonly description: string;
   readonly coverUrl: string;
   readonly tags: readonly string[];
+  /** Categories are displayed as chips, but cannot replace missing tag metadata. */
+  readonly hasTags?: boolean;
   readonly updatedAt?: string;
   readonly raw: Readonly<Record<string, unknown>>;
 }
@@ -109,7 +111,10 @@ function getFacade(): NativeBreezeFacade | null {
 }
 
 export function setBreezeFacadeForRuntime(facade: NativeBreezeFacade | null): void {
-  if (facadeOverride !== facade) storageInitialized = false;
+  if (facadeOverride !== facade) {
+    storageInitialized = false;
+    viewportRequests.clear();
+  }
   facadeOverride = facade;
 }
 
@@ -288,6 +293,7 @@ export function normalizeComicSummary(
     description: String(raw.description ?? ""),
     coverUrl: encodeBreezeCoverUrl(pluginId, decodeColumn(raw.cover) ?? raw.thumb ?? raw.coverUrl, comicId),
     tags,
+    hasTags: metadata.hasTags,
     updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
     raw,
   };
@@ -673,12 +679,17 @@ function offlineChapters(source: string, comicId: string, chapterId?: string) {
   return queryBookshelf("downloads.chapters", {source, comicId, chapterId}) as Row[];
 }
 
-// One viewport item shares its pending plugin call with a click. Keep no global
-// book index and never mark a follow as read while preparing a card.
-const viewportRequests = new WeakMap<BreezeComicSummary, Promise<Row>>();
+// List items can survive for the whole scroll session. Bound the heavier chapter
+// payloads separately, even when all the original summaries remain reachable.
+const viewportRequests = new Map<BreezeComicSummary, Promise<Row>>();
+const MAX_CARD_DETAILS = 48;
 function requestComicInfo(summary: BreezeComicSummary): Promise<Row> {
   const existing = viewportRequests.get(summary);
-  if (existing) return existing;
+  if (existing) {
+    viewportRequests.delete(summary);
+    viewportRequests.set(summary, existing);
+    return existing;
+  }
   const {pluginId, comicId} = summary;
   const facade = getFacade();
   if (!facade || !ensureRossiStorageInitialized()) return Promise.reject(Error("Breeze unavailable"));
@@ -688,9 +699,16 @@ function requestComicInfo(summary: BreezeComicSummary): Promise<Row> {
       const response = unwrap<Row>(raw);
       if (!response.ok) throw Error(response.error);
       const data = object(response.data?.data ?? response.data);
-      return object(data.normal ?? data);
+      const normal = object(data.normal ?? data);
+      if (!Object.keys(object(normal.comicInfo)).length && !Array.isArray(normal.eps)) {
+        throw Error("插件没有返回漫画详情");
+      }
+      return normal;
     });
   viewportRequests.set(summary, request);
+  if (viewportRequests.size > MAX_CARD_DETAILS) {
+    viewportRequests.delete(viewportRequests.keys().next().value!);
+  }
   request.catch(() => { if (viewportRequests.get(summary) === request) viewportRequests.delete(summary); });
   return request;
 }
@@ -748,9 +766,11 @@ export async function fetchBreezeComicDetail(summary: BreezeComicSummary) {
   });
   const {cover, creator, titleMeta, metadata} = full.raw;
   const highlights = new Set((await rossiHighlights([comic], true))[0]?.tags ?? []);
+  const {artists, circles} = comicMetadata(full.raw);
+  const labels = new Set([...comic.tags, ...artists, ...circles]);
   const source = listInstalledBreezePlugins().find(p => p.uuid === pluginId)?.name;
   return { comic, detail: {...detail, sourceLabel: source ? "Rossi · " + source : "Rossi",
-    tags: comic.tags.map(label => ({label, tone:highlights.has(label) ? "favorite" as const : "normal" as const})),
+    tags: [...labels].map(label => ({label, tone:highlights.has(label) ? "favorite" as const : "normal" as const})),
     breezeComments: !useLocal && normal.allowComments === true,
     breezeMetadata: {cover, creator, titleMeta, metadata}} };
 }

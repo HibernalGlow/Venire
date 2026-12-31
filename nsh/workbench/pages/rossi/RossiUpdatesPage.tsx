@@ -1,4 +1,4 @@
-import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
+import { SiteChrome, SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Independent Rossi Updates (追更 & Search Subscriptions) page (`NSH-95`).
  */
@@ -49,13 +49,17 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
     return queryBookshelf("subscriptions.list") as Record<string, unknown>[];
   };
 
+  const hasSiteChrome = Boolean(SiteChrome());
+
   return (
     <View testID="rossi-updates-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
-      <SiteTitle>
+      <SiteTitle divider={hasSiteChrome}>
         <View
-          class="flex-row flex-wrap items-center justify-between px-[16px] py-[12px]"
+          class="flex-row flex-wrap items-center justify-between py-[12px]"
           style={{
-            borderBottomWidth: 1,
+            paddingLeft: hasSiteChrome ? 8 : 16,
+            paddingRight: 16,
+            borderBottomWidth: hasSiteChrome ? 0 : 1,
             borderBottomColor: c().outlineVariant,
           }}
         >

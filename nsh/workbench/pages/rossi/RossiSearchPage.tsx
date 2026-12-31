@@ -1,14 +1,17 @@
+import { SiteChrome, SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Unified Rossi Search page (`NSH-96`):
  * - Concurrent multi-plugin aggregate search (Rust bounded concurrency + OpenCC mask filtering).
- * - Grouped-by-source horizontal strip view & merged grid toggle + per-source retry.
+ * - Grouped and merged results share the recommendation controls and layout.
  * - Single-source search mode with SearchBookmark & SearchSubscription save.
  */
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import { createRecommendLayout } from "../PtiloRecommendPage";
+import { BoardSettings } from "../../src/SettingWidgets";
 import { RossiFeed } from "./RossiFeed";
 import type { RossiSearchRequest } from "../../src/rossiDetail";
-import { cleanup, effect, untracked, Scroll, signal, Text, View } from "nsh";
+import { cleanup, effect, untracked, signal, Text, View } from "nsh";
 import { Button, Chip, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
@@ -31,6 +34,7 @@ export interface RossiSearchPageProps {
 
 export function RossiSearchPage(props: RossiSearchPageProps) {
   const prefs = loadRossiPreferences();
+  const layout = createRecommendLayout(BoardSettings() ?? undefined);
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const plugins = signal<readonly BreezePluginInfoRecord[]>(
@@ -136,71 +140,78 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
     });
   });
 
+  const firstGroup = () => outcomes().find(o => o.ok && o.items.length > 0);
   const mergedItems = () => outcomes().flatMap((o) => (o.ok ? o.items : []));
+
+  const hasSiteChrome = Boolean(SiteChrome());
 
   return (
     <View testID="rossi-search-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
-      <View
-        class="flex-col px-[16px] py-[12px]"
-        style={{
-          rowGap: 10,
-          borderBottomWidth: 1,
-          borderBottomColor: c().outlineVariant,
-        }}
-      >
-        <Text testID="rossi-search-scope" style={{color:c().onSurfaceVariant}}>
-          {singleSource() ? tr("rossi.source_search") + " · " + singleSource()!.name : tr("rossi.aggregate_search")}
-        </Text>
-        <View class="flex-row items-center" style={{ columnGap: 8 }}>
-          <View class="flex-1">
-            <TextField
-              testID="rossi-search-input"
-              value={query()}
-              onChange={(e) => { route = {}; invalidate(); query.set(e.value); }}
-              placeholder={tr("rossi.query")}
-              onSubmit={() => void runSearch()}
-            />
-          </View>
-          <Button
-            testID="rossi-search-submit-btn"
-            variant="filled"
-            label={loading() ? tr("rossi.searching") : tr("rossi.search")}
-            disabled={loading()}
-            onPress={() => void runSearch()}
-          />
-        </View>
-
-        <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
-          <View class="flex-row items-center flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
-            {plugins().map((p) => (
-              <Chip
-                label={p.name}
-                selected={selectedPluginIds().includes(p.uuid)}
-                onPress={() => togglePlugin(p.uuid)}
+      <SiteTitle divider={hasSiteChrome}>
+        <View
+          class="flex-col py-[12px]"
+          style={{
+            paddingLeft: hasSiteChrome ? 8 : 16,
+            paddingRight: 16,
+            rowGap: 10,
+            borderBottomWidth: hasSiteChrome ? 0 : 1,
+            borderBottomColor: c().outlineVariant,
+          }}
+        >
+          <Text testID="rossi-search-scope" style={{color:c().onSurfaceVariant}}>
+            {singleSource() ? tr("rossi.source_search") + " · " + singleSource()!.name : tr("rossi.aggregate_search")}
+          </Text>
+          <View class="flex-row items-center" style={{ columnGap: 8 }}>
+            <View class="flex-1">
+              <TextField
+                testID="rossi-search-input"
+                value={query()}
+                onChange={(e) => { route = {}; invalidate(); query.set(e.value); }}
+                placeholder={tr("rossi.query")}
+                onSubmit={() => void runSearch()}
               />
-            ))}
-          </View>
-          <View class="flex-row items-center" style={{ columnGap: 6 }}>
-            <Chip
-              label={tr("rossi.group")}
-              selected={viewLayout() === "grouped"}
-              onPress={() => viewLayout.set("grouped")}
+            </View>
+            <Button
+              testID="rossi-search-submit-btn"
+              variant="filled"
+              label={loading() ? tr("rossi.searching") : tr("rossi.search")}
+              disabled={loading()}
+              onPress={() => void runSearch()}
             />
-            <Chip
-              label={tr("rossi.merge")}
-              selected={viewLayout() === "merged"}
-              onPress={() => viewLayout.set("merged")}
-            />
-            {prefs.showSearchBookmark !== false ? <Button variant="text" size="small" testID="rossi-save-bookmark" label={tr("rossi.bookmark")} onPress={() => save(false)} /> : null}
-            {prefs.showSearchSubscription !== false ? <Button variant="text" size="small" testID="rossi-save-subscription" label={tr("rossi.subscribe")} onPress={() => save(true)} /> : null}
           </View>
+
+          <View class="flex-row items-center justify-between flex-wrap" style={{ rowGap: 8 }}>
+            <View class="flex-row items-center flex-wrap" style={{ columnGap: 6, rowGap: 6 }}>
+              {plugins().map((p) => (
+                <Chip
+                  label={p.name}
+                  selected={selectedPluginIds().includes(p.uuid)}
+                  onPress={() => togglePlugin(p.uuid)}
+                />
+              ))}
+            </View>
+            <View class="flex-row items-center" style={{ columnGap: 6 }}>
+              <Chip
+                label={tr("rossi.group")}
+                selected={viewLayout() === "grouped"}
+                onPress={() => viewLayout.set("grouped")}
+              />
+              <Chip
+                label={tr("rossi.merge")}
+                selected={viewLayout() === "merged"}
+                onPress={() => viewLayout.set("merged")}
+              />
+              {prefs.showSearchBookmark !== false ? <Button variant="text" size="small" testID="rossi-save-bookmark" label={tr("rossi.bookmark")} onPress={() => save(false)} /> : null}
+              {prefs.showSearchSubscription !== false ? <Button variant="text" size="small" testID="rossi-save-subscription" label={tr("rossi.subscribe")} onPress={() => save(true)} /> : null}
+            </View>
+          </View>
+
+          {notice() ? <Text style={{ fontSize: 12, color: c().primary }}>{notice()}</Text> : null}
+          {errorMsg() ? <Text style={{ fontSize: 12, color: c().error }}>{errorMsg()}</Text> : null}
         </View>
+      </SiteTitle>
 
-        {notice() ? <Text style={{ fontSize: 12, color: c().primary }}>{notice()}</Text> : null}
-        {errorMsg() ? <Text style={{ fontSize: 12, color: c().error }}>{errorMsg()}</Text> : null}
-      </View>
-
-      <Scroll style={{ flex: 1 }}>
+      <SiteScroll style={{ flex: 1 }}>
         <View class="flex-col p-[16px]" style={{ rowGap: 16 }}>
           {prefs.showSearchBookmark !== false && outcomes().length === 0 && bookmarks().length > 0 ? (
             <View class="flex-col" style={{ rowGap: 8 }}>
@@ -250,13 +261,13 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
                   <Text style={{ fontSize: 12, color: c().error }}>
                     {o.error ?? tr("rossi.request_failed")}
                   </Text>
-                ) : (
-                  <RossiFeed items={o.items} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
+                ) : !o.items.length ? <Text>{tr("rossi.empty")}</Text> : (
+                  <RossiFeed layout={layout} showHeader={o === firstGroup()} items={o.items} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
                 )}
               </View>
             ))
-          ) : (
-            <RossiFeed items={mergedItems()} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
+          ) : !mergedItems().length ? (outcomes().length ? <Text>{tr("rossi.empty")}</Text> : null) : (
+            <RossiFeed layout={layout} items={mergedItems()} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
           )}
           {outcomes().length ? (
             <View class="flex-row justify-center items-center gap-2">
@@ -267,7 +278,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
             </View>
           ) : null}
         </View>
-      </Scroll>
+      </SiteScroll>
     </View>
   );
 }

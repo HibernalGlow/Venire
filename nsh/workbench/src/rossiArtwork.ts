@@ -11,12 +11,16 @@ function coverSize(comic: BreezeComicSummary) {
 
 export function asArtwork(book: BreezeComicSummary, cover = "", highlight?: RossiHighlight): LivePtiloArtwork {
   const artistName = book.author || highlight?.artist || "";
-  const favorites = new Set(highlight?.tags ?? []);
+  // A circle or a second credit can match independently of the displayed author.
+  // Keep the real byline and make the separate match searchable in the same card.
+  const matched = highlight?.artist;
+  const favoriteAuthor = !!matched && matched === artistName;
+  const favorites = new Set(matched && !favoriteAuthor ? [matched, ...highlight?.tags ?? []] : highlight?.tags ?? []);
   const tags = Array.from(new Set([...favorites, ...book.tags]));
   return {
     id: "breeze:" + keyOf(book), title: book.title, ...coverSize(book), cover,
     sourceLabel: "Rossi", illustId: 0, authorId: 0, artistName, authorFollowed: false,
-    artistRelation: highlight?.artist ? "bookmarked" : "neutral",
+    artistRelation: favoriteAuthor ? "bookmarked" : "neutral",
     tags: tags.map(name => ({name, label:highlight?.labels?.[name], kind: favorites.has(name) ? "favorite" : undefined})),
     pageCount: Number(book.raw.pageCount) || 1, previewUrl: cover, pagePreviewUrls: [], pageUrls: [],
     isBookmarked: false, bookmarkCount: Number(book.raw.likesCount) || 0,

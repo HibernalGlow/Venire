@@ -41,6 +41,23 @@ test("only the complete legacy placeholder tuple is treated as missing list meta
     .toEqual(["example","placeholder"]);
 });
 
+test("bracketed artists survive metadata decoding and categories alone still need tags", () => {
+  const metadata = JSON.stringify([{type:"categories",value:["Series"]}]);
+  for (const author of ["[Studio]", "[123]"]) {
+    const book = normalizeComicSummary("p", {id:1, author, metadata});
+    expect(book.author).toBe(author);
+    expect(book.tags).toEqual(["Series"]);
+    expect(book.hasTags).toBe(false);
+    const full = normalizeComicSummary("p", {...book.raw,tags:["Sky"]});
+    expect(full.tags).toEqual(["Series","Sky"]);
+    expect(full.hasTags).toBe(true);
+    const card = asArtwork(book, "", {artist:"Coauthor"});
+    expect(card.artistName).toBe(author);
+    expect(card.artistRelation).toBe("neutral");
+    expect(card.tags?.[0]).toMatchObject({name:"Coauthor",kind:"favorite"});
+  }
+});
+
 test("shared artwork keeps native sizes, source IDs, favorite labels and the original tag action", async () => {
   const metadata = [
     {type:"tag:artist",value:[{name:"A",onTap:{type:"openSearch",payload:{keyword:"artist:A"}}}]},
@@ -72,6 +89,8 @@ test("shared artwork keeps native sizes, source IDs, favorite labels and the ori
   expect([card.artistName,card.artistRelation,card.authorFollowed]).toEqual(["A","bookmarked",false]);
   const {detail}=await fetchBreezeComicDetail(book);
   expect(detail.tags?.[1].tone).toBe("favorite");
+  expect(detail.tags?.map(tag => tag.label)).toEqual(["word","night","A","Studio"]);
+  expect(rossiTagSearch(detail,"A")?.keyword).toBe("artist:A");
   expect(detail.breezeComments).toBe(true);
   const action=rossiTagSearch(detail,"night")!;
   expect(action).toEqual({pluginId:"plugin",keyword:"tag:night",extern:{mode:"exact"}});
@@ -113,4 +132,20 @@ test("comment response distinguishes empty, failure and paged replies", async ()
   expect(first.comments[0].replies?.[0].text).toBe("reply");
   expect(await fetchBreezeComments("p","id",2)).toEqual({comments:[],more:false});
   await expect(fetchBreezeComments("p","id",3)).rejects.toThrow();
+});
+
+test("long feeds evict stale chapter payloads, retaining recent items and rejecting invalid replies", async () => {
+  const books = Array.from({length:100}, (_,id) => normalizeComicSummary("p",{id,title:"Test"}));
+  let calls = 0;
+  setup({callPlugin:async () => {
+    if (++calls===1) return ok({data:{}});
+    return ok({data:{normal:{comicInfo:{tags:["sky"]},eps:[{id:"ep-1"}]}}});
+  }});
+  await expect(breezeCardInfo(books[0])).rejects.toThrow();
+  for (const book of books) await breezeCardInfo(book);
+  expect(calls).toBe(101);
+  await breezeCardInfo(books[99]);
+  expect(calls).toBe(101);
+  await breezeCardInfo(books[0]);
+  expect(calls).toBe(102);
 });
