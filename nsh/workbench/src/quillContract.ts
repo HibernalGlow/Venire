@@ -96,6 +96,101 @@ export function buildQuillThemeCommand(isDark: boolean): QuillNativeCommand {
   return { type: "setTheme", mode: isDark ? "dark" : "light" };
 }
 
+export interface QuillThemePaletteOverrides {
+  readonly accent?: string;
+  readonly accentInk?: string;
+  readonly bg?: string;
+  readonly surface?: string;
+  readonly sidebar?: string;
+  readonly text?: string;
+  readonly textMuted?: string;
+  readonly border?: string;
+  readonly outlineVariant?: string;
+  readonly selection?: string;
+  readonly selectionText?: string;
+  readonly error?: string;
+}
+
+function normalizeQuillHex6(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) return `#${cleaned.toUpperCase()}`;
+  if (/^[0-9a-fA-F]{8}$/.test(cleaned)) return `#${cleaned.slice(0, 6).toUpperCase()}`;
+  return undefined;
+}
+
+function blendQuillHex(baseHex: string, tintHex: string, weight: number): string {
+  const b = parseInt(baseHex.slice(1), 16);
+  const t = parseInt(tintHex.slice(1), 16);
+  const mix = (shift: number) => {
+    const bv = (b >> shift) & 0xff;
+    const tv = (t >> shift) & 0xff;
+    return Math.round(bv * (1 - weight) + tv * weight)
+      .toString(16)
+      .padStart(2, "0")
+      .toUpperCase();
+  };
+  return `#${mix(16)}${mix(8)}${mix(0)}`;
+}
+
+function pickQuillContrastInk(hex: string): string {
+  const v = parseInt(hex.slice(1), 16);
+  const r = (v >> 16) & 0xff;
+  const g = (v >> 8) & 0xff;
+  const b = v & 0xff;
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luma > 160 ? "#111315" : "#FFFFFF";
+}
+
+/**
+ * Mirrors `buildSkwirThemePalette` so embedded Quill inherits Venire's exact
+ * MD3E / EnergyUI / AMOLED surface and accent colors as opaque `#RRGGBB` hex.
+ */
+export function buildQuillThemePalette(
+  dark: boolean,
+  overrides?: QuillThemePaletteOverrides,
+): Record<string, unknown> {
+  const bg = normalizeQuillHex6(overrides?.bg) ?? (dark ? "#0B0C0E" : "#F5F7FA");
+  const surface = normalizeQuillHex6(overrides?.surface) ?? (dark ? "#15171B" : "#FFFFFF");
+  const sidebar = normalizeQuillHex6(overrides?.sidebar) ?? (dark ? "#101215" : "#EEF1F6");
+  const text = normalizeQuillHex6(overrides?.text) ?? (dark ? "#F2F4F8" : "#16181D");
+  const textMuted = normalizeQuillHex6(overrides?.textMuted) ?? (dark ? "#9097A3" : "#5D6472");
+  const border = normalizeQuillHex6(overrides?.border) ?? (dark ? "#2A2E36" : "#D5DAE3");
+  const accent = normalizeQuillHex6(overrides?.accent) ?? (dark ? "#4BA8FF" : "#0A6ED1");
+  const accentInk = normalizeQuillHex6(overrides?.accentInk) ?? pickQuillContrastInk(accent);
+  const outlineVariant = normalizeQuillHex6(overrides?.outlineVariant) ?? accent;
+  const selection =
+    normalizeQuillHex6(overrides?.selection) ?? blendQuillHex(surface, accent, dark ? 0.3 : 0.2);
+  const selectionText = normalizeQuillHex6(overrides?.selectionText) ?? text;
+  const error = normalizeQuillHex6(overrides?.error) ?? (dark ? "#FF5E7E" : "#D9304E");
+
+  return {
+    dark,
+    bg,
+    surface,
+    sidebar,
+    text,
+    textMuted,
+    border,
+    outlineVariant,
+    accent,
+    accentInk,
+    selection,
+    selectionText,
+    error,
+  };
+}
+
+export function buildQuillSetOptionsCommand(opts: {
+  readonly locale?: string;
+  readonly theme?: Record<string, unknown> | string;
+}): Record<string, unknown> {
+  const payload: Record<string, unknown> = { type: "setOptions" };
+  if (opts.locale) payload.locale = opts.locale;
+  if (opts.theme !== undefined) payload.theme = opts.theme;
+  return payload;
+}
+
 /**
  * Builds `VenireSidebar` destination specs for the standalone Telegram site
  * (`PtiloStandaloneSiteShell` parity): outer `VenireSidebar` stays intact while

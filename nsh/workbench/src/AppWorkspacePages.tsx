@@ -306,6 +306,8 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           compact={compact}
           hideSidebar={true}
           isDark={props.isDark}
+          locale={props.sharedStore.resolvedLocale() ?? undefined}
+          amoledBlack={props.sharedStore.resolveThemeSeedConfig().amoledBlack}
           onToggleTheme={props.onToggleDarkMode}
           pendingCommand={props.quillPendingCommand}
           onChatClosed={id => {

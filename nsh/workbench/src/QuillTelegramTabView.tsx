@@ -25,15 +25,16 @@ import {
 } from "nsh";
 import { Input } from "nsh/base";
 import { QuillNative } from "venire-quill-native";
+import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
-import { VENIRE_EXPRESSIVE_SURFACES } from "../../packages/venire-ui/src/tokens/venire_theme";
 import {
   QUILL_SIDEBAR_ACTIONS,
   QUILL_SIDEBAR_TABS,
   buildQuillNavigateCommand,
   buildQuillSearchCommand,
+  buildQuillSetOptionsCommand,
   buildQuillTabCommand,
-  buildQuillThemeCommand,
+  buildQuillThemePalette,
   normalizeQuillOutboundEvent,
   type QuillMenuAction,
   type QuillNativeCommand,
@@ -42,16 +43,18 @@ import {
 } from "./quillContract";
 
 const QuillNativeView = nativeComponent<
-  { tab?: string; theme?: Record<string, unknown> | string },
+  { tab?: string; theme?: Record<string, unknown> | string; locale?: string },
   { event: Record<string, unknown> }
 >("dev.venire/quill", {
-  props: ["tab", "theme"],
+  props: ["tab", "theme", "locale"],
   events: ["event"],
 });
 
 export interface QuillTelegramTabViewProps {
   readonly compact: boolean;
   readonly isDark: () => boolean;
+  readonly locale?: string;
+  readonly amoledBlack?: boolean;
   readonly onToggleTheme: () => void;
   readonly onChatClosed?: (chatId:string) => void;
   readonly onOutboundEvent?: (event: QuillOutboundEvent) => void;
@@ -104,18 +107,36 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
   const actionNote = signal<string | null>(null);
   const nativeRef = signal<NativeComponentRef | null>(null);
 
+  const expressiveTheme = useVenireExpressiveTheme();
+  const c = () => expressiveTheme().colors;
   const dark = () => props.isDark();
-  const palette = () =>
-    dark() ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
-  const bg = () => palette().canvas;
-  const cardBg = () => palette().surfaceLow;
-  const panelBg = () => palette().sidebarBg;
-  const borderColor = () => palette().outlineHairline;
-  const surfaceHigh = () => palette().surfaceHigh;
-  const textPrimary = () => palette().onSurface;
-  const textMuted = () => palette().onSurfaceVariant;
-  const accent = () => (dark() ? "#4BA8FF" : "#0A6ED1");
-  const accentSoft = () => (dark() ? "rgba(75,168,255,0.16)" : "rgba(10,110,209,0.12)");
+  const bg = () => (dark() && props.amoledBlack ? "#000000" : c().surface);
+  const cardBg = () => c().surfaceContainerLow;
+  const panelBg = () => c().surfaceContainerLowest;
+  const borderColor = () => c().outlineVariant;
+  const surfaceHigh = () => c().surfaceContainerHigh;
+  const textPrimary = () => c().onSurface;
+  const textMuted = () => c().onSurfaceVariant;
+  const accent = () => c().primary;
+  const accentSoft = () => c().secondaryContainer;
+
+  const quillTheme = (): Record<string, unknown> => {
+    const colors = c();
+    return buildQuillThemePalette(dark(), {
+      accent: colors.primary,
+      accentInk: colors.onPrimary,
+      bg: dark() && props.amoledBlack ? "#000000" : colors.surface,
+      surface: colors.surfaceContainerLow,
+      sidebar: colors.surfaceContainerLowest,
+      text: colors.onSurface,
+      textMuted: colors.onSurfaceVariant,
+      border: colors.outlineVariant,
+      outlineVariant: colors.primary,
+      selection: colors.secondaryContainer,
+      selectionText: colors.onSecondaryContainer,
+      error: colors.error,
+    });
+  };
 
   const sendCommand = (cmd: { readonly type: string; readonly [k: string]: unknown }) => {
     if (nativeAvailable) nativeRef()?.command(cmd.type, cmd);
@@ -148,7 +169,12 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
 
   const handleToggleNightMode = () => {
     props.onToggleTheme();
-    sendCommand(buildQuillThemeCommand(props.isDark()));
+    sendCommand(
+      buildQuillSetOptionsCommand({
+        locale: props.locale,
+        theme: quillTheme(),
+      }),
+    );
   };
 
   const handleLaunchExternal = () => {
@@ -295,8 +321,19 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
             }}
             testID="telegram-quill-native"
             tab={activeTab()}
-            theme={dark() ? "dark" : "light"}
+            theme={quillTheme()}
+            locale={props.locale}
             onEvent={(raw) => {
+              if (raw?.type === "ready") {
+                nativeRef()?.command(
+                  "setOptions",
+                  buildQuillSetOptionsCommand({
+                    locale: props.locale,
+                    theme: quillTheme(),
+                  }),
+                );
+                return;
+              }
               if (raw?.type === "failed") {
                 nativeFailed.set(String(raw.reason ?? "libvenire_quill_view.dylib 加载失败"));
                 return;

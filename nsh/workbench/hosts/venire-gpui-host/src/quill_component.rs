@@ -121,13 +121,20 @@ struct QuillComponent {
     context: ComponentContext,
     id: i64,
     mounted: Option<MountedQuill>,
-    dark: bool,
+    pending_theme: Option<JsonValue>,
+    pending_locale: Option<String>,
 }
 
 impl QuillComponent {
     fn new(context: ComponentContext) -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        Self { context, id, mounted: None, dark: true }
+        Self {
+            context,
+            id,
+            mounted: None,
+            pending_theme: Some(json!("dark")),
+            pending_locale: None,
+        }
     }
 
     fn ensure_view(&mut self, window: &mut Window, cx: &mut App) -> &MountedQuill {
@@ -137,9 +144,37 @@ impl QuillComponent {
                 contexts.get_or_insert_with(HashMap::new).insert(self.id, self.context.clone());
             }
             EmbeddedQuill::set_event_sink(self.id, Some(on_event as EventCallback));
-            mounted.view.set_theme(self.dark, window, cx);
+            if let Some(locale) = &self.pending_locale {
+                mounted.view.set_locale(locale, cx);
+            }
+            if let Some(theme) = &self.pending_theme {
+                mounted.view.set_theme_value(theme, window, cx);
+            }
+            self.context.emit("event", json!({ "type": "ready", "native": COMPONENT_NAME }));
             mounted
         })
+    }
+
+    fn apply_theme(&mut self, value: &JsonValue, window: &mut Window, cx: &mut App) {
+        if self.pending_theme.as_ref() == Some(value) {
+            return;
+        }
+        self.pending_theme = Some(value.clone());
+        if let Some(mounted) = &self.mounted {
+            mounted.view.set_theme_value(value, window, cx);
+        }
+    }
+
+    fn apply_locale(&mut self, raw: &str, cx: &mut App) {
+        let trimmed = raw.trim();
+        let next = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+        if self.pending_locale == next {
+            return;
+        }
+        self.pending_locale = next;
+        if let Some(mounted) = &self.mounted {
+            mounted.view.set_locale(trimmed, cx);
+        }
     }
 }
 
@@ -151,12 +186,13 @@ impl NativeComponent for QuillComponent {
     fn set_prop(&mut self, name: &str, value: Option<&JsonValue>, window: &mut Window, cx: &mut App) {
         match name {
             "theme" => {
-                self.dark = value
-                    .and_then(JsonValue::as_str)
-                    .is_none_or(|theme| theme != "light");
-                if let Some(mounted) = &self.mounted {
-                    mounted.view.set_theme(self.dark, window, cx);
+                if let Some(val) = value {
+                    self.apply_theme(val, window, cx);
                 }
+            }
+            "locale" => {
+                let raw = value.and_then(JsonValue::as_str).unwrap_or("");
+                self.apply_locale(raw, cx);
             }
             "tab" => {
                 let tab = value.and_then(JsonValue::as_str).unwrap_or("chats");
@@ -170,6 +206,22 @@ impl NativeComponent for QuillComponent {
     }
 
     fn command(&mut self, name: &str, args: &JsonValue, window: &mut Window, cx: &mut App) {
+        match name {
+            "setOptions" => {
+                if let Some(locale) = args.get("locale").and_then(JsonValue::as_str) {
+                    self.apply_locale(locale, cx);
+                }
+                if let Some(theme) = args.get("theme") {
+                    self.apply_theme(theme, window, cx);
+                }
+                return;
+            }
+            "setTheme" => {
+                self.apply_theme(args, window, cx);
+                return;
+            }
+            _ => {}
+        }
         let mounted = self.ensure_view(window, cx);
         let mut command = args.clone();
         if command.get("type").and_then(JsonValue::as_str).is_none() {
