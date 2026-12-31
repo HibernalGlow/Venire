@@ -78,6 +78,7 @@ export interface PtiloQuickReviewPageAdapterProps {
   readonly onCycleLayout?: (next: QuickReviewPresentationMode) => void;
   readonly onOpenSettings: () => void;
   readonly onOpenBubbles?: () => void;
+  readonly onOpenEmojiReaction?: (artwork: PtiloQuickReviewArtworkItem | undefined) => void;
   readonly onTogglePresentation?: () => void;
   readonly onOpenDetail?: (artwork: PtiloQuickReviewArtworkItem) => void;
   readonly onOpenArtist?: (artistId: string, artistName: string) => void;
@@ -128,7 +129,12 @@ export function PtiloQuickReviewPageAdapter(props: PtiloQuickReviewPageAdapterPr
       case "open_settings":
         props.onOpenSettings();
         break;
-      case "open_emoji_reaction":
+      case "open_emoji_reaction": {
+        const items = props.artworks();
+        const safeIdx = Math.max(0, Math.min(stackIndex(), Math.max(0, items.length - 1)));
+        props.onOpenEmojiReaction?.(items.length > 0 ? items[safeIdx] : undefined);
+        break;
+      }
       case "none":
         break;
     }
@@ -327,6 +333,7 @@ export interface PtiloScopedQuickReviewProps {
   readonly onNextBatch?: () => void;
   readonly onPreviousBatch?: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onOpenEmojiReaction?: (artwork: PtiloQuickReviewArtworkItem | undefined) => void;
   readonly onOpenDetail?: (artwork: PtiloQuickReviewArtworkItem) => void;
   readonly onOpenArtist?: (artistId: string, artistName: string) => void;
   readonly onClose: () => void;
@@ -446,6 +453,7 @@ export function PtiloScopedQuickReviewAdapter(props: PtiloScopedQuickReviewProps
             props.onClose();
           }}
           onOpenSettings={handleOpenSettings}
+          onOpenEmojiReaction={props.onOpenEmojiReaction}
           onOpenDetail={(art) => {
             props.onClose();
             props.onOpenDetail?.(art);

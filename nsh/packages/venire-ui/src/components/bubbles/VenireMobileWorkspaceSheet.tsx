@@ -6,6 +6,7 @@
 import { Scroll, Text, View, signal } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { AppGlyphs, VenireGlyph } from "../icons/VenireGlyph";
+import { normalizeSafeAreaBottom } from "../mobile/mobileDockLayout";
 import {
   getBubbleScheme,
   hexWithAlpha,
@@ -29,6 +30,8 @@ export interface VenireMobileWorkspaceSheetProps {
   readonly viewportHeight: () => number;
   readonly isDark: () => boolean;
   readonly themeMode?: () => BubbleThemeMode;
+  /** Optional native bottom safe-area inset (px or reactive getter) to clear system gesture bars. */
+  readonly safeAreaBottom?: number | (() => number);
   readonly menuTitle?: string;
   readonly manageLabel?: string;
   readonly currentBadgeLabel?: string;
@@ -52,9 +55,12 @@ export function VenireMobileWorkspaceSheet(props: VenireMobileWorkspaceSheetProp
   const categories = () => extractCategories(props.workspaces, 6);
   const visible = () => filterWorkspaces(props.workspaces, selectedCategory(), "");
   const useBentoGrid = () => props.workspaces.length <= 6;
-  const maxSheetH = () => Math.max(260, Math.round(props.viewportHeight() * 0.78));
+  const safeBottom = () => normalizeSafeAreaBottom(props.safeAreaBottom);
+  const sheetMarginBottom = () => (safeBottom() > 0 ? safeBottom() + 8 : 8);
+  const maxSheetH = () =>
+    Math.max(260, Math.round(props.viewportHeight() * 0.78) - safeBottom());
   const scrollMaxH = () =>
-    Math.max(140, maxSheetH() - 78 - (categories().length > 0 ? 40 : 0));
+    Math.max(140, maxSheetH() - 90 - (categories().length > 0 ? 54 : 0));
 
   const sections = () => {
     const map = new Map<string, VenireSwitcherWorkspaceItem[]>();
@@ -93,8 +99,9 @@ export function VenireMobileWorkspaceSheet(props: VenireMobileWorkspaceSheetProp
 
       <View
         testID="venire-mobile-workspace-sheet"
-        class="mx-[8px] mb-[8px] flex-col overflow-hidden"
+        class="mx-[8px] flex-col overflow-hidden"
         style={{
+          marginBottom: sheetMarginBottom(),
           maxHeight: maxSheetH(),
           borderRadius: 28,
           backgroundColor: scheme().surfaceContainerLow,
@@ -145,7 +152,7 @@ export function VenireMobileWorkspaceSheet(props: VenireMobileWorkspaceSheetProp
               role="button"
               accessibilityLabel={manageLabel}
               onPress={() => props.onManageWorkspaces?.()}
-              class="flex-row items-center gap-[4px] h-[32px] px-[10px] rounded-full ml-[8px]"
+              class="flex-row items-center gap-[4px] min-h-[44px] h-[44px] px-[14px] rounded-full ml-[8px]"
               style={{ backgroundColor: scheme().m3eTonalBg }}
             >
               <VenireGlyph
@@ -167,11 +174,11 @@ export function VenireMobileWorkspaceSheet(props: VenireMobileWorkspaceSheetProp
         {categories().length > 0 ? (
           <View class="px-[12px] pb-[6px]">
             <Scroll horizontal>
-              <View class="flex-row items-center gap-[3px]">
+              <View class="flex-row items-center gap-[4px]">
                 <View
                   role="button"
                   onPress={() => selectedCategory.set(null)}
-                  class="flex-row items-center gap-[4px] h-[28px] px-[11px] rounded-full"
+                  class="flex-row items-center gap-[4px] min-h-[44px] h-[44px] px-[14px] rounded-full"
                   style={{
                     backgroundColor:
                       selectedCategory() === null
@@ -210,7 +217,7 @@ export function VenireMobileWorkspaceSheet(props: VenireMobileWorkspaceSheetProp
                     <View
                       role="button"
                       onPress={() => selectedCategory.set(cat.label)}
-                      class="flex-row items-center gap-[4px] h-[28px] px-[10px] rounded-full"
+                      class="flex-row items-center gap-[4px] min-h-[44px] h-[44px] px-[14px] rounded-full"
                       style={{
                         backgroundColor: sel()
                           ? scheme().secondaryContainer

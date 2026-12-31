@@ -315,6 +315,33 @@ function pickOverrideHex(
   return null;
 }
 
+function channelToLinear(byte: number): number {
+  const s = byte / 255;
+  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+}
+
+function relativeLuminance(hex: string): number {
+  const clean = hex.trim().slice(1);
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  return 0.2126 * channelToLinear(r) + 0.7152 * channelToLinear(g) + 0.0722 * channelToLinear(b);
+}
+
+function contrastRatio(fgHex: string, bgHex: string): number {
+  const l1 = relativeLuminance(fgHex);
+  const l2 = relativeLuminance(bgHex);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+/** Pick `#FFFFFF` or `#111318` with higher WCAG 2.1 contrast against `bgHex`. */
+function pickAccessibleOnColor(bgHex: string, preferred: string): string {
+  if (!normalizeHex(bgHex)) return preferred;
+  const lightInk = "#FFFFFF";
+  const darkInk = "#111318";
+  return contrastRatio(lightInk, bgHex) >= contrastRatio(darkInk, bgHex) ? lightInk : darkInk;
+}
+
 function buildStaticFallbackCssVars(
   options: ThemeOptions,
   appearance: "light" | "dark",
@@ -324,10 +351,12 @@ function buildStaticFallbackCssVars(
   const seed = normalizeHex(options.seed ?? null);
   const pick = (role: keyof ColorOverrides, fallback: string) =>
     (ov ? pickOverrideHex(ov[role], appearance) : null) ?? fallback;
+  const resolvedPrimary = pick("primary", seed ?? fb.primary);
+  const preferredOnPrimary = appearance === "dark" ? "#111318" : "#FFFFFF";
 
   return {
-    "m3-primary": pick("primary", seed ?? fb.primary),
-    "m3-on-primary": pick("onPrimary", appearance === "dark" ? "#111318" : "#FFFFFF"),
+    "m3-primary": resolvedPrimary,
+    "m3-on-primary": pick("onPrimary", pickAccessibleOnColor(resolvedPrimary, preferredOnPrimary)),
     "m3-primary-container": pick("primaryContainer", fb.primaryContainer),
     "m3-on-primary-container": pick("onPrimaryContainer", fb.onPrimaryContainer),
     "m3-secondary": pick("secondary", fb.primary),

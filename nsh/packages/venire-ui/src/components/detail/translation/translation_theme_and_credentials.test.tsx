@@ -120,8 +120,8 @@ test("PtiloCloudCredentialsDialog enforces masked input, zero initial secret pro
   expect(src).toContain("clearEphemeralState");
   expect(src).toMatch(/clearEphemeralState\(\)[\s\S]*onCancel/);
   expect(src).toMatch(/clearEphemeralState\(\)[\s\S]*onSubmit/);
-  expect(src).toMatch(/setAccount\(""\)/);
-  expect(src).toMatch(/setSecret\(""\)/);
+  expect(src).toMatch(/account\.set\(""\)/);
+  expect(src).toMatch(/secret\.set\(""\)/);
 });
 
 test("PtiloLocalModelDialog blocks embedded credentials or tokens in endpoint URLs", () => {
