@@ -3,7 +3,15 @@
 import { tr } from "../../i18n/nsh_i18n";
 import { effect, Image, Scroll, signal, Text, View, type ImageAsset, type ScrollRef } from "nsh";
 import { Carousel, CarouselContent, CarouselItem } from "nsh/base";
+import {
+  PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
+  type PtiloImageLoadFrameConfig,
+} from "./detail_customizer_contract";
 import { detailAlphaBlend, detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
+import type { VenireMediaDescriptor } from "./media_playback_session";
+import { PtiloImageLoadProgressBadge } from "./PtiloDetailImageLoadProgressCard";
+import type { UgoiraResolvedGif } from "./ptilo_detail_ugoira_player_parts";
+import { VenireUnifiedMediaSurface } from "./VenireUnifiedMediaSurface";
 
 export const detailPageLimit = 200;
 const BASE_THUMB_SIZE = 40;
@@ -15,6 +23,8 @@ export interface DetailMediaProps {
   readonly active: () => number;
   readonly scheme: () => VenireDetailScheme;
   readonly image: (index: number) => string | ImageAsset | undefined;
+  readonly mediaAt?: (index: number) => VenireMediaDescriptor | undefined;
+  readonly resolveUgoira?: (illustId: number) => Promise<UgoiraResolvedGif | null>;
   readonly select: (index: number) => void;
   readonly open: () => void;
   readonly showGrid: () => void;
@@ -24,6 +34,7 @@ export interface DetailMediaProps {
   readonly reader?: boolean;
   readonly zoom?: () => number;
   readonly rotation?: () => number;
+  readonly imageLoadFrame?: () => PtiloImageLoadFrameConfig;
   readonly onDoubleTap?: () => void;
 }
 
@@ -110,7 +121,37 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
                   {(() => {
                     const url = p.image(i);
                     return url ? (
-                      <Image src={url} class="w-full h-full object-cover" />
+                      <View class="relative w-full h-full">
+                        <Image src={url} class="w-full h-full object-cover" />
+                        <View
+                          class="absolute left-[2px] right-[2px] bottom-[2px] items-center"
+                          style={{ pointerEvents: "none" }}
+                        >
+                          <View
+                            style={{
+                              paddingHorizontal: 4,
+                              paddingVertical: 0.5,
+                              borderRadius: 999,
+                              backgroundColor: isActive()
+                                ? p.scheme().primary
+                                : detailHexAlpha(p.scheme().surfaceContainerLowest, 0.85),
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 9,
+                                lineHeight: 11,
+                                fontWeight: isActive() ? "bold" : "normal",
+                                color: isActive()
+                                  ? p.scheme().onPrimary
+                                  : p.scheme().onSurface,
+                              }}
+                            >
+                              {i + 1}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
                     ) : (
                       <Text
                         style={{
@@ -180,6 +221,31 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
     const isActive = () => i === p.active();
     const isFailed = () => Boolean(p.failed?.(i));
     const hasImage = () => Boolean(p.image(i));
+    const media = p.mediaAt?.(i);
+    if (media && (media.kind === "video" || media.kind === "ugoira")) {
+      const posterFromImage = p.image(i);
+      const enrichedMedia: VenireMediaDescriptor =
+        !media.posterUrl && typeof posterFromImage === "string"
+          ? { ...media, posterUrl: posterFromImage }
+          : media;
+      return (
+        <View
+          testID={`ptilo_detail_media_${media.kind}_${i}`}
+          class="flex-1 w-full h-full overflow-hidden"
+          style={{ borderRadius: p.reader ? 0 : 24 }}
+        >
+          {isActive() ? <VenireUnifiedMediaSurface
+            media={enrichedMedia}
+            surfaceRole="detail"
+            scheme={p.scheme()}
+            resolveUgoira={p.resolveUgoira}
+            onOpenReader={p.open}
+            fillContainer={true}
+            compact={p.height < 300}
+          /> : null}
+        </View>
+      );
+    }
     return (
       <View
         testID={`ptilo_detail_image_${i}`}
@@ -193,20 +259,23 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
         }}
         class="flex-1 w-full overflow-hidden items-center justify-center"
         style={{ cursor: "pointer",
+          opacity: p.reader || isActive() ? 1 : 0.88,
           borderRadius: p.reader ? 0 : 24,
-          borderWidth: p.reader ? 0 : 1,
+          borderWidth: p.reader ? 0 : (!hasImage() && !isFailed() && (p.imageLoadFrame?.().enabled ?? true) ? 2 : 1),
           borderColor: isFailed()
             ? detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.48 : 0.36)
-            : detailHexAlpha(
-                p.scheme().outlineVariant,
-                isActive() && count > 1
-                  ? p.scheme().isDark
-                    ? 0.34
-                    : 0.26
-                  : p.scheme().isDark
-                    ? 0.2
-                    : 0.14,
-              ),
+            : !hasImage() && (p.imageLoadFrame?.().enabled ?? true)
+              ? p.scheme().primary
+              : detailHexAlpha(
+                  p.scheme().outlineVariant,
+                  isActive() && count > 1
+                    ? p.scheme().isDark
+                      ? 0.34
+                      : 0.26
+                    : p.scheme().isDark
+                      ? 0.2
+                      : 0.14,
+                ),
           backgroundColor: p.reader
             ? p.scheme().surfaceContainerLowest
             : count > 1
@@ -257,41 +326,41 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             </Text>
           </View>
         ) : !hasImage() ? (
-          <View
-            class="px-3 py-2 rounded-full items-center justify-center"
-            style={{
-              backgroundColor: isFailed()
-                ? detailAlphaBlend(
-                    p.scheme().error,
-                    p.scheme().isDark ? 0.24 : 0.14,
-                    p.scheme().surfaceContainerHigh,
-                  )
-                : detailHexAlpha(
-                    p.scheme().surfaceContainerHigh,
-                    p.scheme().isDark ? 0.88 : 0.92,
-                  ),
-              borderWidth: 1,
-              borderColor: isFailed()
-                ? detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.4 : 0.28)
-                : detailHexAlpha(
-                    p.scheme().outlineVariant,
-                    p.scheme().isDark ? 0.28 : 0.2,
-                  ),
-            }}
-          >
-            <Text
+          isFailed() ? (
+            <View
+              class="px-3 py-2 rounded-full items-center justify-center"
               style={{
-                fontSize: 12,
-                color: isFailed()
-                  ? p.scheme().isDark
-                    ? p.scheme().error
-                    : p.scheme().onSurface
-                  : p.scheme().onSurfaceVariant,
+                backgroundColor: detailAlphaBlend(
+                  p.scheme().error,
+                  p.scheme().isDark ? 0.24 : 0.14,
+                  p.scheme().surfaceContainerHigh,
+                ),
+                borderWidth: 1,
+                borderColor: detailHexAlpha(p.scheme().error, p.scheme().isDark ? 0.4 : 0.28),
               }}
             >
-              {isFailed() ? tr("detail.page_load_failed", {page: i+1, total: count}) : tr("detail.loading_image")}
-            </Text>
-          </View>
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: p.scheme().isDark ? p.scheme().error : p.scheme().onSurface,
+                }}
+              >
+                {tr("detail.page_load_failed", {page: i+1, total: count})}
+              </Text>
+            </View>
+          ) : (
+            <View class="items-center justify-center gap-[6px]">
+              <PtiloImageLoadProgressBadge
+                indicatorStyle={(p.imageLoadFrame?.() ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME).indicatorStyle}
+                progress={0.68}
+                showPercentage={(p.imageLoadFrame?.() ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME).showPercentage}
+                scheme={p.scheme}
+              />
+              <Text style={{ fontSize: 11, color: p.scheme().onSurfaceVariant }}>
+                {tr("detail.loading_image")}
+              </Text>
+            </View>
+          )
         ) : null}
       </View>
     );
@@ -376,7 +445,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
           </>
         ) : tile(0)}
       </View>
-      {!tabs() && count > 1 ? (
+      {count > 1 ? (
         <View class="items-center mt-[8px]">
           <VenireDetailThumbnailStrip {...p} count={count} select={select} />
         </View>

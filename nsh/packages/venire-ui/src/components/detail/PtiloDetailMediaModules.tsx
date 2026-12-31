@@ -26,6 +26,7 @@ import {
   type PtiloDetailDesktopLayoutMode,
   type PtiloDetailMobileLayoutMode,
   type PtiloDetailModuleId,
+  type PtiloImageLoadFrameConfig,
 } from "./detail_customizer_contract";
 import {
   detailHexAlpha,
@@ -347,8 +348,10 @@ export interface PtiloDetailMediaStageProps {
   readonly mobileMode: () => PtiloDetailMobileLayoutMode;
   readonly zoom: () => number;
   readonly rotationDeg?: () => number;
+  readonly imageLoadFrame?: () => PtiloImageLoadFrameConfig;
   readonly coverLoadError?: () => boolean;
   readonly onRetryCover?: () => void;
+  readonly resolveUgoira?: (illustId: number) => Promise<import("./ptilo_detail_ugoira_player_parts").UgoiraResolvedGif | null>;
   readonly onSelectPage: (index: number) => void;
   readonly onPreloadPageIndices?: (indices: readonly number[]) => void;
   readonly onDoubleTapZoom: () => void;
@@ -380,6 +383,10 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
     }
     grid.set(false);
   };
+  const isActivePlayableMedia = () => {
+    const m = artwork.mediaItems?.[props.safePageIndex()];
+    return Boolean(m && (m.kind === "video" || m.kind === "ugoira"));
+  };
   return (
     <View class="relative">
       <PtiloDetailMedia
@@ -387,6 +394,8 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
         height={height()}
         active={props.safePageIndex}
         image={image}
+        mediaAt={(i) => artwork.mediaItems?.[i]}
+        resolveUgoira={props.resolveUgoira}
         failed={props.imageFailed ?? (i => i === props.safePageIndex() && Boolean(props.coverLoadError?.()))}
         retry={props.retryImage ?? props.onRetryCover}
         scheme={props.scheme}
@@ -396,7 +405,9 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
         onDoubleTap={props.onOpenReader ? undefined : props.onDoubleTapZoom}
         zoom={effectiveZoom}
         rotation={props.rotationDeg}
+        imageLoadFrame={props.imageLoadFrame}
       />
+      {!isActivePlayableMedia() ? (
       <View class="absolute right-[10px] flex-row items-center rounded-full"
         style={{bottom: artwork.pageCount > 1 ? 72 : 8,
           backgroundColor: detailHexAlpha(props.scheme().surfaceContainer, 0.92)}}>
@@ -463,6 +474,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           <Icon source={tools() ? CLOSE : LAYERS} size={16} color={props.scheme().onSurface} />
         </IconButton>
       </View>
+      ) : null}
       {grid() ? (
         <View class="absolute inset-0 p-[8px] rounded-[20px]" style={{backgroundColor: props.scheme().surfaceContainer}}>
           <View class="flex-row items-center justify-between">

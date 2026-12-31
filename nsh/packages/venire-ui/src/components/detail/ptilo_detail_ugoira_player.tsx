@@ -62,7 +62,7 @@ export interface PtiloDetailUgoiraPlayerProps {
   readonly visible?: () => boolean;
   readonly loading?: boolean;
   readonly failed?: boolean;
-  readonly fallback?: unknown;
+  readonly fallback?: import("nsh").JSX.Element;
   readonly onResolveGif?: (illustId: number) => Promise<UgoiraResolvedGif | null>;
   readonly onPlayingChanged?: (playing: boolean) => void;
   readonly onFrameChanged?: (frame: number) => void;
@@ -236,17 +236,17 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
     >
       <View
         testID="ugoira_player_stage"
-        style={() => ({
+        style={{
           minHeight: 180,
           borderRadius: 16,
           overflow: "hidden",
           padding: resolvedGifPath() ? 0 : 12,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: theme().scheme.surfaceContainerLow,
+          backgroundColor: theme().colors.surfaceContainerLow,
           borderWidth: 1,
-          borderColor: theme().scheme.outlineVariant,
-        })}
+          borderColor: theme().colors.outlineVariant,
+        }}
       >
         {resolvedGifPath() ? (
           <Image
@@ -267,13 +267,13 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
             <DetailGlyph
               name="layers"
               size={18}
-              color={() => theme().scheme.primary}
+              color={() => theme().colors.primary}
             />
             <Text
-              style={() => ({
+              style={{
                 fontSize: 12,
-                color: theme().scheme.onSurfaceVariant,
-              })}
+                color: theme().colors.onSurfaceVariant,
+              }}
             >
               {stageLabel}
             </Text>
@@ -298,22 +298,22 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
         <View
           testID="ugoira_error_container"
           accessibilityLabel="动图加载失败"
-          style={() => ({
+          style={{
             padding: 10,
             borderRadius: 14,
-            backgroundColor: theme().scheme.error,
+            backgroundColor: theme().colors.error,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 8,
-          })}
+          }}
         >
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               fontWeight: "600",
-              color: theme().scheme.onError,
-            })}
+              color: theme().colors.onError,
+            }}
           >
             动图解码失败，请重试
           </Text>
@@ -333,10 +333,10 @@ export function PtiloDetailUgoiraPlayerLayout(props: PtiloDetailUgoiraPlayerProp
           style={{ alignItems: "center", paddingVertical: 8 }}
         >
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
-              color: theme().scheme.onSurfaceVariant,
-            })}
+              color: theme().colors.onSurfaceVariant,
+            }}
           >
             正在解码动图帧…
           </Text>

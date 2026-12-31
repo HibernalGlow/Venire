@@ -30,6 +30,7 @@ import {
   clampPtiloDetailZoom,
   normalizePtiloDetailCustomizerConfig,
   PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
+  PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
   PTILO_DETAIL_DESKTOP_LAYOUT_MODES,
   PTILO_DETAIL_MOBILE_LAYOUT_MODES,
   PTILO_DETAIL_ZOOM_BOUNDS,
@@ -292,12 +293,14 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       mobileMode={() => currentConfig().layout.mobileMode}
       zoom={effectiveZoom}
       rotationDeg={effectiveRotation}
+      imageLoadFrame={() => currentConfig().imageLoadFrame ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME}
       coverLoadError={props.coverLoadError}
       onRetryCover={props.onRetryCover}
       onSelectPage={props.onSelectPage}
       onPreloadPageIndices={props.onPreloadPageIndices}
       onDoubleTapZoom={toggleDoubleTapZoom}
       onOpenReader={props.onOpenReader}
+      resolveUgoira={props.resolveUgoira}
       onZoomChange={handleZoomChange}
       onRotateStep={handleRotateStep}
     />
@@ -348,6 +351,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       onMoveModule={moveModule}
       onToggleModuleHidden={toggleModuleHidden}
       onPersistModuleOrder={props.onPersistModuleOrder}
+      onClose={() => (props.wideLayout ? drawerOpen.set(false) : mobilePanel.set("none"))}
     />
   );
 

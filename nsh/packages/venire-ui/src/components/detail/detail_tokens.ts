@@ -537,6 +537,11 @@ export interface PtiloArtworkDetailData {
   readonly relatedWorks?: readonly DetailRelatedArtworkItem[];
   readonly pageColors?: readonly string[];
   readonly pageImages?: readonly (string | import("nsh").ImageAsset | undefined)[];
+  /** Unified per-page media descriptors (`image` | `video` | `ugoira`) for Detail & Reader playback. */
+  readonly mediaItems?: readonly import("./media_playback_session").VenireMediaDescriptor[];
+  /** Explicit Pixiv Ugoira flags so Detail & Reader resolve animation metadata without URL hacks. */
+  readonly isUgoira?: boolean;
+  readonly ugoiraIllustId?: number;
   /** Original, non-compacted slots for the native Reader. */
   readonly readerSlots?: readonly string[];
   readonly seriesId?: number;

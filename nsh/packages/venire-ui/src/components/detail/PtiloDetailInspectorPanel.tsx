@@ -1,21 +1,27 @@
 /**
- * Extracted `PtiloDetailInspectorPanel` — Interactive customization controls for
- * `PtiloImageDetailPage` (desktop `VenireNonModalSideDrawer` Inspector and mobile
- * inline expandable panel).
+ * `PtiloDetailInspectorPanel` — 1:1 NSH port of Flutter's
+ * `PtiloDetailLiveSettingsSheet` (`detail-customize.png`).
  *
- * Reuses `nsh-m3@0.3.3` (`Button`, `ButtonGroup`, `ButtonGroupItem`, `Card`,
- * `Chip`, `Icon`, `IconButton`, `Slider`, `Switch`) + verified `nsh-m3/icons/rounded` icons.
- * Directly consumes `detail_customizer_contract.ts` bounds and keys (`~/.freya/`).
+ * Sections matching Flutter 1:1:
+ * 1. M3E cookie icon badge header (`自定义详情页与工具区`) + round `✕` close button
+ * 2. Horizontal scrollable scope pills (`全局默认`, `推荐`, `动态`, `快速回顾`, `画师页`, `发现`, `搜索`, `榜单`) with `· 独立` indicator
+ * 3. Inheritance status banner (`「...」当前继承全局默认，修改任意项将自动独立覆盖`)
+ * 4. `PtiloDetailLivePreviewStage` (`[← 返回]` + live `68%` indicator + live Quick-Strip + `↺ 恢复跟随默认`)
+ * 5. `PtiloDetailImageLoadProgressCard` (6-style 2×3 visual preview grid + `显示加载边框`)
+ * 6. 「图片交互」 (`图片上滚轮横向滚动`, `左右滑动切换作品`, `多图轮播距离翻页` + threshold slider, `侧栏留存`)
+ * 7. 「标签展示」 (`标签默认按分类分组`)
+ * 8. 「展开方式与固定（持久化）」 (Connected mode group + sidebar width slider + tap-to-collapse)
+ * 9. 「详情页多标签」 (Placement + Style connected groups + Max width slider)
+ * 10. 「详情页模块顺序」 & 「工具区按钮顺序」
+ * 11. 「画布弹幕控制」 (`关 | 开` connected group)
  */
 
-import { signal, Text, View } from "nsh";
+import { Canvas, Scroll, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
   ButtonGroup,
   ButtonGroupItem,
-  Card,
-  Chip,
   Icon,
   IconButton,
   Slider,
@@ -24,23 +30,36 @@ import {
 import {
   ARROW_BACK as ARROW_DOWNWARD,
   CHEVRON_RIGHT as ARROW_UPWARD,
+  CLOSE,
   REFRESH as RESTART_ALT,
   CLOSE as VISIBILITY_OFF,
 } from "nsh-m3/icons/rounded";
 import {
   PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
+  PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION,
+  PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
   PTILO_DETAIL_DESKTOP_LAYOUT_MODES,
   PTILO_DETAIL_FREYA_KEYS,
   PTILO_DETAIL_MOBILE_LAYOUT_MODES,
   PTILO_DETAIL_SIDE_DRAWER_BOUNDS,
+  PTILO_DETAIL_TABS_MODES,
+  PTILO_DETAIL_TABS_STYLES,
+  PTILO_DETAIL_TABS_WIDTH_BOUNDS,
   type PtiloDetailContextId,
   type PtiloDetailCustomizerConfig,
   type PtiloDetailDesktopLayoutMode,
+  type PtiloDetailImageInteractionConfig,
   type PtiloDetailMobileLayoutMode,
   type PtiloDetailModuleId,
+  type PtiloDetailTabsMode,
+  type PtiloDetailTabsStyle,
   type PtiloDetailToolbarActionId,
+  type PtiloDetailZoneConfig,
+  type PtiloImageLoadFrameConfig,
 } from "./detail_customizer_contract";
-import type { VenireDetailScheme } from "./detail_tokens";
+import { detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
+import { PtiloDetailImageLoadProgressCard } from "./PtiloDetailImageLoadProgressCard";
+import { PtiloDetailLivePreviewStage } from "./PtiloDetailLivePreviewStage";
 import type { PtiloDetailSidebarMode } from "./PtiloDetailSidebarModes";
 import {
   PtiloDetailModuleOrderCustomizer,
@@ -57,6 +76,20 @@ const SCENE_SCOPE_OPTIONS: readonly { readonly id: "global" | PtiloDetailContext
   { id: "search", label: "搜索" },
   { id: "ranking", label: "榜单" },
 ];
+
+const TABS_MODE_LABELS: Readonly<Record<PtiloDetailTabsMode, string>> = {
+  inline: "内联",
+  hover: "悬停",
+  belowImage: "图下",
+  module: "模块",
+};
+
+const TABS_STYLE_LABELS: Readonly<Record<PtiloDetailTabsStyle, string>> = {
+  standard: "封面+标题",
+  compact: "紧凑",
+  coverOnly: "仅封面",
+  labelOnly: "仅标题",
+};
 
 export const DETAIL_MODULE_LABELS: Readonly<Record<PtiloDetailModuleId, string>> = {
   tabs: "关联标签页",
@@ -138,6 +171,38 @@ export function detailMobileModeLabel(mode: PtiloDetailMobileLayoutMode): string
   return tr(keys[mode]);
 }
 
+function drawCookieHeaderBadge(ctx: CanvasRenderingContext2D, bgColor: string, iconColor: string) {
+  ctx.clearRect(0, 0, 34, 34);
+  const cx = 17;
+  const cy = 17;
+  const baseR = 14.5;
+  const lobes = 9;
+  const amp = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i <= 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const r = baseR + Math.cos(a * lobes) * amp;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = bgColor;
+  ctx.fill();
+
+  // Inner customize window icon
+  ctx.strokeStyle = iconColor;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(11, 12, 12, 10, 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(11, 15.5);
+  ctx.lineTo(23, 15.5);
+  ctx.stroke();
+}
+
 export interface PtiloDetailInspectorPanelProps {
   readonly config: () => PtiloDetailCustomizerConfig;
   readonly scheme: () => VenireDetailScheme;
@@ -158,13 +223,16 @@ export interface PtiloDetailInspectorPanelProps {
   readonly onMoveModule: (id: PtiloDetailModuleId, delta: -1 | 1) => void;
   readonly onToggleModuleHidden: (id: PtiloDetailModuleId) => void;
   readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
+  readonly onClose?: () => void;
 }
 
 export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps) {
   const cfg = () => props.config();
   const s = () => props.scheme();
-  const selectedScope = signal<"global" | PtiloDetailContextId>("global");
-  const activeZone = () => {
+  const selectedScope = signal<"global" | PtiloDetailContextId>(
+    props.activeContextId ?? "global",
+  );
+  const activeZone = (): PtiloDetailZoneConfig => {
     const scope = selectedScope();
     if (scope === "global") return cfg().globalZone;
     return cfg().contextOverrides[scope] ?? cfg().globalZone;
@@ -173,95 +241,217 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
     const scope = selectedScope();
     return scope !== "global" && Boolean(cfg().contextOverrides[scope]);
   };
-  const toolbarActions = () => activeZone().toolbarActions;
-  const moduleOrder = () => activeZone().moduleOrder;
-  const localSwipeEnabled = signal(false);
+  const scopeLabel = () => {
+    const scope = selectedScope();
+    return SCENE_SCOPE_OPTIONS.find((o) => o.id === scope)?.label ?? "全局默认";
+  };
+
+  const imageLoadFrame = (): PtiloImageLoadFrameConfig =>
+    cfg().imageLoadFrame ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME;
+
+  const imageInteraction = (): PtiloDetailImageInteractionConfig =>
+    cfg().imageInteraction ?? PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION;
+
   const localKeepPlaceholder = signal(true);
   const swipeEnabled = () =>
-    props.swipeSwitchArtwork ? props.swipeSwitchArtwork() : localSwipeEnabled();
+    props.swipeSwitchArtwork
+      ? props.swipeSwitchArtwork()
+      : imageInteraction().swipeSwitchArtwork;
   const keepPlaceholder = () =>
-    props.keepPlaceholderWhenCollapsed ? props.keepPlaceholderWhenCollapsed() : localKeepPlaceholder();
+    props.keepPlaceholderWhenCollapsed
+      ? props.keepPlaceholderWhenCollapsed()
+      : localKeepPlaceholder();
 
-  const resetSceneOverride = () => {
+  const updateZone = (patch: Partial<PtiloDetailZoneConfig>) => {
     const scope = selectedScope();
-    if (scope === "global") return;
+    const nextZone: PtiloDetailZoneConfig = { ...activeZone(), ...patch };
+    if (scope === "global") {
+      props.onUpdateConfig({ ...cfg(), globalZone: nextZone });
+    } else {
+      props.onUpdateConfig({
+        ...cfg(),
+        contextOverrides: { ...cfg().contextOverrides, [scope]: nextZone },
+      });
+    }
+  };
+
+  const updateImageLoadFrame = (next: PtiloImageLoadFrameConfig) => {
+    props.onUpdateConfig({ ...cfg(), imageLoadFrame: next });
+  };
+
+  const updateInteraction = (patch: Partial<PtiloDetailImageInteractionConfig>) => {
+    const next: PtiloDetailImageInteractionConfig = { ...imageInteraction(), ...patch };
+    props.onUpdateConfig({ ...cfg(), imageInteraction: next });
+  };
+
+  const handleResetScope = () => {
+    const scope = selectedScope();
+    if (scope === "global") {
+      props.onUpdateConfig(PTILO_DETAIL_CUSTOMIZER_DEFAULTS);
+      return;
+    }
     const nextOverrides = { ...cfg().contextOverrides };
     delete nextOverrides[scope];
     props.onUpdateConfig({ ...cfg(), contextOverrides: nextOverrides });
   };
 
+  const toolbarActions = () => activeZone().toolbarActions;
+  const moduleOrder = () => activeZone().moduleOrder;
+
+  const cardStyle = () => ({
+    borderRadius: 20,
+    padding: 14,
+    gap: 10,
+    backgroundColor: s().surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: detailHexAlpha(s().outlineVariant, 0.32),
+  });
+
   return (
-    <View class="flex-col gap-[10px]">
-      {/* Scene Scope Selector (Flutter detail-customize.png parity) */}
-      <Card
-        testID="detail-customizer-scope-card"
-        variant="outlined"
-        containerColor="surfaceContainerLow"
-        style={{
-          padding: 10,
-          gap: 6,
-          backgroundColor: s().surfaceContainerLow,
-          borderColor: s().outlineVariant,
-        }}
-      >
-        <View class="flex-row items-center justify-between gap-[6px]">
+    <View testID="detail-customizer-panel" class="flex-col gap-[12px]">
+      {/* 1. Header with M3E 9-sided Cookie Badge + Round Close Button (detail-customize.png) */}
+      <View class="flex-row items-center justify-between gap-[10px]">
+        <View class="flex-row items-center gap-[10px]" style={{ flex: 1, minWidth: 0 }}>
+          <Canvas
+            width={34}
+            height={34}
+            onDraw={(ctx) => drawCookieHeaderBadge(ctx, s().primaryContainer, s().onPrimaryContainer)}
+          />
           <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
-            <Text class="text-[13px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
+            <Text class="text-[14.5px] leading-[19px] font-bold" style={{ color: s().onSurface }}>
               自定义详情页与工具区
             </Text>
             <Text class="text-[11px] leading-[15px]" style={{ color: s().onSurfaceVariant }}>
               支持全局默认与按场景独立覆盖，修改即时持久化生效
             </Text>
           </View>
-          {hasSceneOverride() ? (
-            <Button
-              testID="detail-customizer-reset-scope"
-              variant="text"
-              size="extraSmall"
-              label="恢复跟随默认"
-              onPress={resetSceneOverride}
-            />
-          ) : null}
         </View>
-        <View class="flex-row flex-wrap gap-[5px]">
+        {props.onClose ? (
+          <View
+            testID="detail-customizer-close-btn"
+            accessibilityLabel="关闭自定义面板"
+            class="w-[34px] h-[34px] items-center justify-center"
+            style={{
+              cursor: "pointer",
+              borderRadius: 17,
+              backgroundColor: s().surfaceContainerHigh,
+            }}
+            onPress={props.onClose}
+          >
+            <Icon source={CLOSE} size={16} color={s().onSurfaceVariant} />
+          </View>
+        ) : null}
+      </View>
+
+      {/* 2. Horizontal Scrollable Scope Pills (全局默认 / 推荐 / 动态·独立 / 快速回顾·独立 / ...) */}
+      <Scroll horizontal scrollbar={false} testID="detail-customizer-scope-strip">
+        <View class="flex-row items-center gap-[6px]">
           {SCENE_SCOPE_OPTIONS.map((opt) => {
-            const selected = selectedScope() === opt.id;
+            const isSelected = () => selectedScope() === opt.id;
+            const isOverridden = () =>
+              opt.id !== "global" && Boolean(cfg().contextOverrides[opt.id]);
+            const pillLabel = () => (isOverridden() ? `${opt.label} · 独立` : opt.label);
             return (
-              <Chip
-                variant="filter"
-                label={opt.label}
-                selected={selected}
-                accessibilityLabel={`作用范围：${opt.label}`}
-                accessibilityState={{ selected }}
+              <View
+                testID={`detail-scope-pill-${opt.id}`}
+                accessibilityLabel={`作用范围：${pillLabel()}`}
+                accessibilityState={{ selected: isSelected() }}
+                class="px-[11px] h-[32px] items-center justify-center"
+                style={{
+                  cursor: "pointer",
+                  borderRadius: 11,
+                  backgroundColor: isSelected()
+                    ? s().primaryContainer
+                    : s().surfaceContainerHigh,
+                  borderWidth: 1,
+                  borderColor: isSelected()
+                    ? s().primary
+                    : detailHexAlpha(s().outlineVariant, 0.28),
+                }}
                 onPress={() => selectedScope.set(opt.id)}
-              />
+              >
+                <Text
+                  class="text-[11.5px] font-semibold"
+                  style={{
+                    color: isSelected() ? s().onPrimaryContainer : s().onSurfaceVariant,
+                  }}
+                >
+                  {pillLabel()}
+                </Text>
+              </View>
             );
           })}
         </View>
-      </Card>
+      </Scroll>
 
-      {/* Image Interaction & Retention (左右滑动手势 & 留存) */}
-      <Card
-        testID="detail-customizer-interaction-card"
-        variant="outlined"
-        containerColor="surfaceContainerLow"
+      {/* 3. Inheritance Status Banner */}
+      <View
+        testID="detail-scope-status-banner"
+        class="flex-row items-center gap-[6px] px-[12px] py-[8px]"
         style={{
-          padding: 10,
-          gap: 8,
-          backgroundColor: s().surfaceContainerLow,
-          borderColor: s().outlineVariant,
+          borderRadius: 12,
+          backgroundColor: s().surfaceContainer,
+          borderWidth: 1,
+          borderColor: detailHexAlpha(s().outlineVariant, 0.35),
         }}
       >
-        <Text class="text-[12px] leading-[16px] font-bold" style={{ color: s().onSurface }}>
-          手势交互与侧栏留存
+        <Text class="text-[11.5px] leading-[16px]" style={{ color: s().onSurfaceVariant }}>
+          {selectedScope() === "global"
+            ? "正在编辑「全局默认」，未独立覆盖的场景将自动继承此配置"
+            : hasSceneOverride()
+              ? `「${scopeLabel()}」当前使用独立配置，点击下方「恢复跟随默认」可重新继承`
+              : `「${scopeLabel()}」当前继承全局默认，修改任意项将自动独立覆盖`}
         </Text>
+      </View>
+
+      {/* 4. Live Preview Stage (detail-customize.png) */}
+      <PtiloDetailLivePreviewStage
+        scheme={props.scheme}
+        imageLoadFrame={imageLoadFrame}
+        danmakuEnabled={() => imageInteraction().danmakuEnabled}
+        isGlobalScope={() => selectedScope() === "global"}
+        hasSceneOverride={hasSceneOverride}
+        onReset={handleResetScope}
+      />
+
+      {/* 5. 「图片加载进度」 6-Style Visual Preview Grid + Show Loading Border */}
+      <PtiloDetailImageLoadProgressCard
+        config={imageLoadFrame}
+        scheme={props.scheme}
+        onChange={updateImageLoadFrame}
+      />
+
+      {/* 6. 「图片交互」 Card (1:1 ptilo_detail_image_interaction_card.dart) */}
+      <View testID="detail-customizer-interaction-card" class="flex-col" style={cardStyle()}>
+        <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
+          图片交互
+        </Text>
+
         <View class="flex-row items-center justify-between gap-[8px]">
           <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
-            <Text class="text-[12px]" style={{ color: s().onSurface }}>
+            <Text class="text-[12.5px] font-medium" style={{ color: s().onSurface }}>
+              图片上滚轮横向滚动
+            </Text>
+            <Text class="text-[10.5px]" style={{ color: s().onSurfaceVariant }}>
+              指针在图片上滚轮横向切换多图，图片外滚动详情页
+            </Text>
+          </View>
+          <Switch
+            testID="detail-wheel-horizontal-toggle"
+            checked={imageInteraction().wheelHorizontalScroll}
+            accessibilityLabel="图片上滚轮横向滚动"
+            accessibilityState={{ checked: imageInteraction().wheelHorizontalScroll }}
+            onChange={(event) => updateInteraction({ wheelHorizontalScroll: event.checked })}
+          />
+        </View>
+
+        <View class="flex-row items-center justify-between gap-[8px]">
+          <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
+            <Text class="text-[12.5px] font-medium" style={{ color: s().onSurface }}>
               左右滑动切换作品
             </Text>
             <Text class="text-[10.5px]" style={{ color: s().onSurfaceVariant }}>
-              默认关闭以优先保留多图画廊滑动；键盘 ←/→ 与底部切图始终可用
+              默认关闭；键盘 ←/→ 与底部切图始终可用
             </Text>
           </View>
           <Switch
@@ -270,14 +460,59 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
             accessibilityLabel="左右滑动切换作品"
             accessibilityState={{ checked: swipeEnabled() }}
             onChange={(event) => {
-              localSwipeEnabled.set(event.checked);
+              updateInteraction({ swipeSwitchArtwork: event.checked });
               props.onToggleSwipeSwitchArtwork?.(event.checked);
             }}
           />
         </View>
+
         <View class="flex-row items-center justify-between gap-[8px]">
           <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
-            <Text class="text-[12px]" style={{ color: s().onSurface }}>
+            <Text class="text-[12.5px] font-medium" style={{ color: s().onSurface }}>
+              多图轮播距离翻页
+            </Text>
+            <Text class="text-[10.5px]" style={{ color: s().onSurfaceVariant }}>
+              按单次滑动距离连续翻多页，而非每次仅翻 1 张
+            </Text>
+          </View>
+          <Switch
+            testID="detail-carousel-distance-paging-toggle"
+            checked={imageInteraction().carouselDistancePaging}
+            accessibilityLabel="多图轮播距离翻页"
+            accessibilityState={{ checked: imageInteraction().carouselDistancePaging }}
+            onChange={(event) => updateInteraction({ carouselDistancePaging: event.checked })}
+          />
+        </View>
+
+        {imageInteraction().carouselDistancePaging ? (
+          <View class="flex-col gap-[4px]">
+            <View class="flex-row items-center justify-between">
+              <Text class="text-[11.5px]" style={{ color: s().onSurfaceVariant }}>
+                翻页距离阈值
+              </Text>
+              <Text class="text-[11.5px] font-bold" style={{ color: s().primary }}>
+                {`${imageInteraction().carouselDistanceThresholdPercent}%`}
+              </Text>
+            </View>
+            <Slider
+              value={imageInteraction().carouselDistanceThresholdPercent}
+              min={10}
+              max={100}
+              step={5}
+              accessibilityLabel="翻页距离阈值"
+              onChange={(event) => {
+                const v = typeof event.value === "number" ? event.value : event.value[0];
+                if (Number.isFinite(v)) {
+                  updateInteraction({ carouselDistanceThresholdPercent: Math.round(v) });
+                }
+              }}
+            />
+          </View>
+        ) : null}
+
+        <View class="flex-row items-center justify-between gap-[8px]">
+          <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
+            <Text class="text-[12.5px] font-medium" style={{ color: s().onSurface }}>
               收起侧栏时保留多标签与历史留存
             </Text>
             <Text class="text-[10.5px]" style={{ color: s().onSurfaceVariant }}>
@@ -295,109 +530,76 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
             }}
           />
         </View>
-      </Card>
+      </View>
 
-      {/* Layout mode + Desktop Side Drawer variant/width slider */}
-      <Card
-        variant="outlined"
-        containerColor="surfaceContainerLow"
-        style={{
-          padding: 10,
-          gap: 8,
-          backgroundColor: s().surfaceContainerLow,
-          borderColor: s().outlineVariant,
-        }}
-      >
-        <Text
-          class="text-[12px] leading-[16px] font-bold"
-          style={{ color: s().onSurface }}
-        >
-          {props.wideLayout ? tr("detail.desktop_layout_mode") : tr("detail.mobile_layout_mode")}
+      {/* 7. 「标签展示」 Card */}
+      <View testID="detail-customizer-tags-card" class="flex-col" style={cardStyle()}>
+        <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
+          标签展示
         </Text>
-        <View class="flex-row flex-wrap gap-[6px]">
-          {props.wideLayout
-            ? PTILO_DETAIL_DESKTOP_LAYOUT_MODES.map((m) => {
-                const selected = cfg().layout.desktopMode === m;
-                const label = detailDesktopModeLabel(m);
-                return (
-                  <Chip
-                    variant="filter"
-                    label={label}
-                    selected={selected}
-                    accessibilityLabel={label}
-                    accessibilityState={{ selected }}
-                    onPress={() => props.onSetDesktopMode(m)}
-                  />
-                );
-              })
-            : PTILO_DETAIL_MOBILE_LAYOUT_MODES.map((m) => {
-                const selected = cfg().layout.mobileMode === m;
-                const label = detailMobileModeLabel(m);
-                return (
-                  <Chip
-                    variant="filter"
-                    label={label}
-                    selected={selected}
-                    accessibilityLabel={label}
-                    accessibilityState={{ selected }}
-                    onPress={() => props.onSetMobileMode(m)}
-                  />
-                );
-              })}
+        <View class="flex-row items-center justify-between gap-[8px]">
+          <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
+            <Text class="text-[12.5px] font-medium" style={{ color: s().onSurface }}>
+              标签默认按分类分组
+            </Text>
+            <Text class="text-[10.5px]" style={{ color: s().onSurfaceVariant }}>
+              自动按词典分类折叠展示作品标签
+            </Text>
+          </View>
+          <Switch
+            testID="detail-tags-group-toggle"
+            checked={imageInteraction().tagsGroupByCategory}
+            accessibilityLabel="标签默认按分类分组"
+            accessibilityState={{ checked: imageInteraction().tagsGroupByCategory }}
+            onChange={(event) => updateInteraction({ tagsGroupByCategory: event.checked })}
+          />
         </View>
+      </View>
 
+      {/* 8. 「展开方式与固定（持久化）」 Card */}
+      <View class="flex-col" style={cardStyle()}>
+        <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
+          {props.wideLayout ? "展开方式与固定（持久化）" : tr("detail.mobile_layout_mode")}
+        </Text>
         {props.wideLayout ? (
           <View class="flex-col gap-[8px]">
             <ButtonGroup variant="connected" size="small">
-              <ButtonGroupItem
-                label={tr("detail.desktop_inspector_preset")}
-                selected={cfg().sideDrawer.variant === "desktopInspector"}
-                accessibilityLabel={tr("detail.desktop_inspector_preset")}
-                accessibilityState={{ selected: cfg().sideDrawer.variant === "desktopInspector" }}
-                onPress={() =>
-                  props.onUpdateConfig({
-                    ...cfg(),
-                    sideDrawer: {
-                      ...cfg().sideDrawer,
-                      variant: "desktopInspector",
-                      width: PTILO_DETAIL_SIDE_DRAWER_BOUNDS.defaultInspectorWidth,
-                    },
-                  })
-                }
-              />
-              <ButtonGroupItem
-                label={tr("detail.landscape_split_preset")}
-                selected={cfg().sideDrawer.variant === "landscapeSplit"}
-                accessibilityLabel={tr("detail.landscape_split_preset")}
-                accessibilityState={{ selected: cfg().sideDrawer.variant === "landscapeSplit" }}
-                onPress={() =>
-                  props.onUpdateConfig({
-                    ...cfg(),
-                    sideDrawer: {
-                      ...cfg().sideDrawer,
-                      variant: "landscapeSplit",
-                      width: PTILO_DETAIL_SIDE_DRAWER_BOUNDS.defaultLandscapeSplitWidth,
-                    },
-                  })
-                }
-              />
+              {(["dockedLeft", "dockedRight", "center", "floatingRight"] as const).map((m) => (
+                <ButtonGroupItem
+                  label={detailDesktopModeLabel(m)}
+                  selected={cfg().layout.desktopMode === m}
+                  accessibilityLabel={detailDesktopModeLabel(m)}
+                  accessibilityState={{ selected: cfg().layout.desktopMode === m }}
+                  onPress={() => {
+                    props.onSetDesktopMode(m);
+                    if (props.onSidebarModeChange) {
+                      const mapped: PtiloDetailSidebarMode =
+                        m === "dockedLeft"
+                          ? "dockedLeft"
+                          : m === "center"
+                            ? "floatingCenter"
+                            : m === "floatingRight"
+                              ? "fullFloating"
+                              : "dockedRight";
+                      props.onSidebarModeChange(mapped);
+                    }
+                  }}
+                />
+              ))}
             </ButtonGroup>
 
             {/* Interactive Side Drawer Width Slider */}
             <View class="flex-col gap-[4px]">
               <View class="flex-row items-center justify-between">
-                <Text
-                  class="text-[12px]"
-                  style={{ color: s().onSurfaceVariant }}
-                >
+                <Text class="text-[12px]" style={{ color: s().onSurfaceVariant }}>
                   {tr("detail.sidebar_width")}
                 </Text>
                 <Text
-                  class="text-[12px] font-bold"
+                  class="text-[11.5px] font-bold"
                   style={{
                     color: s().onPrimaryContainer,
                     backgroundColor: s().primaryContainer,
-                    paddingHorizontal: 6,
+                    paddingHorizontal: 7,
                     paddingVertical: 1,
                     borderRadius: 6,
                   }}
@@ -414,17 +616,11 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 valueIndicator={true}
                 accessibilityLabel={tr("detail.sidebar_width")}
                 onChange={(event) => {
-                  const nextW =
-                    typeof event.value === "number"
-                      ? event.value
-                      : event.value[0];
+                  const nextW = typeof event.value === "number" ? event.value : event.value[0];
                   if (Number.isFinite(nextW)) {
                     props.onUpdateConfig({
                       ...cfg(),
-                      sideDrawer: {
-                        ...cfg().sideDrawer,
-                        width: Math.round(nextW),
-                      },
+                      sideDrawer: { ...cfg().sideDrawer, width: Math.round(nextW) },
                     });
                   }
                 }}
@@ -432,10 +628,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
             </View>
 
             <View class="flex-row items-center justify-between gap-[8px]">
-              <Text
-                class="flex-1 text-[12px]"
-                style={{ color: s().onSurfaceVariant }}
-              >
+              <Text class="flex-1 text-[12px]" style={{ color: s().onSurfaceVariant }}>
                 {tr("detail.tap_main_collapse_sidebar")}
               </Text>
               <Switch
@@ -445,228 +638,147 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 onChange={(event) =>
                   props.onUpdateConfig({
                     ...cfg(),
-                    sideDrawer: {
-                      ...cfg().sideDrawer,
-                      dismissOnContentTap: event.checked,
-                    },
+                    sideDrawer: { ...cfg().sideDrawer, dismissOnContentTap: event.checked },
                   })
                 }
               />
             </View>
           </View>
-        ) : null}
-      </Card>
+        ) : (
+          <ButtonGroup variant="connected" size="small">
+            {PTILO_DETAIL_MOBILE_LAYOUT_MODES.map((m) => (
+              <ButtonGroupItem
+                label={detailMobileModeLabel(m)}
+                selected={cfg().layout.mobileMode === m}
+                accessibilityLabel={detailMobileModeLabel(m)}
+                accessibilityState={{ selected: cfg().layout.mobileMode === m }}
+                onPress={() => props.onSetMobileMode(m)}
+              />
+            ))}
+          </ButtonGroup>
+        )}
+      </View>
 
-      {/* Toolbar Actions Reordering (up/down) & Visibility */}
-      <Card
-        variant="outlined"
-        containerColor="surfaceContainerLow"
-        style={{
-          padding: 10,
-          gap: 6,
-          backgroundColor: s().surfaceContainerLow,
-          borderColor: s().outlineVariant,
-        }}
-      >
-        <Text
-          class="text-[12px] leading-[16px] font-bold"
-          style={{ color: s().onSurface }}
-        >
-          {tr("detail.toolbar_order_visibility")}
+      {/* 9. 「详情页多标签」 Card */}
+      <View testID="detail-customizer-tabs-card" class="flex-col" style={cardStyle()}>
+        <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
+          详情页多标签
         </Text>
-        {toolbarActions().length === 0 ? (
-          <View
-            class="flex-col gap-[2px]"
-            style={{
-              padding: 10,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: s().outlineVariant,
-              backgroundColor: s().surfaceContainer,
-            }}
-          >
-            <Text class="text-[12px] font-bold" style={{ color: s().onSurface }}>
-              暂无可配置的工具栏操作
+        <ButtonGroup variant="connected" size="small">
+          {PTILO_DETAIL_TABS_MODES.map((mode) => (
+            <ButtonGroupItem
+              label={TABS_MODE_LABELS[mode]}
+              selected={activeZone().tabsMode === mode}
+              accessibilityLabel={`多标签位置：${TABS_MODE_LABELS[mode]}`}
+              accessibilityState={{ selected: activeZone().tabsMode === mode }}
+              onPress={() => updateZone({ tabsMode: mode })}
+            />
+          ))}
+        </ButtonGroup>
+        <ButtonGroup variant="connected" size="small">
+          {PTILO_DETAIL_TABS_STYLES.map((style) => (
+            <ButtonGroupItem
+              label={TABS_STYLE_LABELS[style]}
+              selected={activeZone().tabsStyle === style}
+              accessibilityLabel={`多标签样式：${TABS_STYLE_LABELS[style]}`}
+              accessibilityState={{ selected: activeZone().tabsStyle === style }}
+              onPress={() => updateZone({ tabsStyle: style })}
+            />
+          ))}
+        </ButtonGroup>
+        <View class="flex-col gap-[4px]">
+          <View class="flex-row items-center justify-between">
+            <Text class="text-[11.5px]" style={{ color: s().onSurfaceVariant }}>
+              标签最大宽度
             </Text>
-            <Text class="text-[11px]" style={{ color: s().onSurfaceVariant }}>
-              可点击下方“恢复默认”重新载入工具栏按钮
+            <Text class="text-[11.5px] font-bold" style={{ color: s().primary }}>
+              {`${activeZone().tabsMaxWidth}px`}
             </Text>
           </View>
-        ) : (
-          toolbarActions().map((rule, idx) => {
-            const label = detailToolbarLabel(rule.id);
-            const atTop = idx === 0;
-            const atBottom = idx === toolbarActions().length - 1;
-            return (
-              <View
-                class="flex-row items-center justify-between gap-[4px]"
-                style={{
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                  borderRadius: 8,
-                  borderWidth: rule.visible ? 0 : 1,
-                  borderColor: s().outlineVariant,
-                  backgroundColor: rule.visible
-                    ? s().surfaceContainer
-                    : s().surfaceContainerLowest,
-                }}
-              >
-                <Text
-                  class="flex-1 text-[12px]"
-                  style={{
-                    color: rule.visible ? s().onSurface : s().onSurfaceVariant,
-                  }}
-                >
-                  {`${idx + 1}. ${label}${rule.visible ? "" : tr("detail.panel_hidden_suffix")}`}
-                </Text>
-                <IconButton
-                  accessibilityLabel={tr("detail.move_tool_up", { label })}
-                  accessibilityState={{ disabled: atTop }}
-                  variant="text"
-                  size="small"
-                  disabled={atTop}
-                  onPress={() => props.onMoveToolbarAction(rule.id, -1)}
-                >
-                  <Icon source={ARROW_UPWARD} size={14} color={s().onSurfaceVariant} />
-                </IconButton>
-                <IconButton
-                  accessibilityLabel={tr("detail.move_tool_down", { label })}
-                  accessibilityState={{ disabled: atBottom }}
-                  variant="text"
-                  size="small"
-                  disabled={atBottom}
-                  onPress={() => props.onMoveToolbarAction(rule.id, 1)}
-                >
-                  <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
-                </IconButton>
-                <IconButton
-                  accessibilityLabel={tr("detail.toggle_tool", { label })}
-                  accessibilityState={{ checked: rule.visible, selected: !rule.visible }}
-                  variant={rule.visible ? "text" : "tonal"}
-                  size="small"
-                  onPress={() => props.onToggleToolbarAction(rule.id)}
-                >
-                  <Icon
-                    source={VISIBILITY_OFF}
-                    size={14}
-                    color={rule.visible ? "onSurfaceVariant" : "error"}
-                  />
-                </IconButton>
-              </View>
-            );
-          })
-        )}
-      </Card>
+          <Slider
+            value={activeZone().tabsMaxWidth}
+            min={PTILO_DETAIL_TABS_WIDTH_BOUNDS.min}
+            max={PTILO_DETAIL_TABS_WIDTH_BOUNDS.max}
+            step={8}
+            accessibilityLabel="标签最大宽度"
+            onChange={(event) => {
+              const v = typeof event.value === "number" ? event.value : event.value[0];
+              if (Number.isFinite(v)) updateZone({ tabsMaxWidth: Math.round(v) });
+            }}
+          />
+        </View>
+      </View>
 
-      {/* Module Reordering & Visibility */}
-      <Card
-        variant="outlined"
-        containerColor="surfaceContainerLow"
-        style={{
-          padding: 10,
-          gap: 6,
-          backgroundColor: s().surfaceContainerLow,
-          borderColor: s().outlineVariant,
-        }}
-      >
-        <Text
-          class="text-[12px] leading-[16px] font-bold"
-          style={{ color: s().onSurface }}
-        >
+      {/* 10. 「详情页模块顺序」 & 「工具区按钮顺序」 */}
+      <View class="flex-col" style={cardStyle()}>
+        <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
           {tr("detail.module_order_visibility")}
         </Text>
-        {moduleOrder().length === 0 ? (
-          <View
-            class="flex-col gap-[2px]"
-            style={{
-              padding: 10,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: s().outlineVariant,
-              backgroundColor: s().surfaceContainer,
-            }}
-          >
-            <Text class="text-[12px] font-bold" style={{ color: s().onSurface }}>
-              暂无可排序的侧栏模块
-            </Text>
-            <Text class="text-[11px]" style={{ color: s().onSurfaceVariant }}>
-              可点击下方“恢复默认”重新载入默认模块顺序
-            </Text>
-          </View>
-        ) : (
-          moduleOrder().map((id, idx) => {
-            const hidden = cfg().globalZone.hiddenModules.includes(id);
-            const label = detailModuleLabel(id);
-            const atTop = idx === 0;
-            const atBottom = idx === moduleOrder().length - 1;
-            return (
-              <View
-                class="flex-row items-center justify-between gap-[4px]"
-                style={{
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                  borderRadius: 8,
-                  borderWidth: hidden ? 1 : 0,
-                  borderColor: s().outlineVariant,
-                  backgroundColor: hidden
-                    ? s().surfaceContainerLowest
-                    : s().surfaceContainer,
-                }}
+        {moduleOrder().map((id, idx) => {
+          const hidden = activeZone().hiddenModules.includes(id);
+          const label = detailModuleLabel(id);
+          const atTop = idx === 0;
+          const atBottom = idx === moduleOrder().length - 1;
+          return (
+            <View
+              class="flex-row items-center justify-between gap-[4px]"
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 10,
+                backgroundColor: hidden ? s().surfaceContainerLowest : s().surfaceContainer,
+              }}
+            >
+              <Text
+                class="flex-1 text-[12px]"
+                style={{ color: hidden ? s().onSurfaceVariant : s().onSurface }}
               >
-                <Text
-                  class="flex-1 text-[12px]"
-                  style={{
-                    color: hidden ? s().onSurfaceVariant : s().onSurface,
-                  }}
-                >
-                  {`${idx + 1}. ${label}${hidden ? tr("detail.panel_hidden_suffix") : ""}`}
-                </Text>
-                <IconButton
-                  accessibilityLabel={tr("detail.move_module_up", { label })}
-                  accessibilityState={{ disabled: atTop }}
-                  variant="text"
-                  size="small"
-                  disabled={atTop}
-                  onPress={() => props.onMoveModule(id, -1)}
-                >
-                  <Icon source={ARROW_UPWARD} size={14} color={s().onSurfaceVariant} />
-                </IconButton>
-                <IconButton
-                  accessibilityLabel={tr("detail.move_module_down", { label })}
-                  accessibilityState={{ disabled: atBottom }}
-                  variant="text"
-                  size="small"
-                  disabled={atBottom}
-                  onPress={() => props.onMoveModule(id, 1)}
-                >
-                  <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
-                </IconButton>
-                <IconButton
-                  accessibilityLabel={tr("detail.toggle_module", { label })}
-                  accessibilityState={{ checked: !hidden, selected: hidden }}
-                  variant={hidden ? "tonal" : "text"}
-                  size="small"
-                  onPress={() => props.onToggleModuleHidden(id)}
-                >
-                  <Icon
-                    source={VISIBILITY_OFF}
-                    size={14}
-                    color={hidden ? "error" : "onSurfaceVariant"}
-                  />
-                </IconButton>
-              </View>
-            );
-          })
-        )}
-      </Card>
+                {`${idx + 1}. ${label}${hidden ? tr("detail.panel_hidden_suffix") : ""}`}
+              </Text>
+              <IconButton
+                accessibilityLabel={tr("detail.move_module_up", { label })}
+                accessibilityState={{ disabled: atTop }}
+                variant="text"
+                size="small"
+                disabled={atTop}
+                onPress={() => props.onMoveModule(id, -1)}
+              >
+                <Icon source={ARROW_UPWARD} size={14} color={s().onSurfaceVariant} />
+              </IconButton>
+              <IconButton
+                accessibilityLabel={tr("detail.move_module_down", { label })}
+                accessibilityState={{ disabled: atBottom }}
+                variant="text"
+                size="small"
+                disabled={atBottom}
+                onPress={() => props.onMoveModule(id, 1)}
+              >
+                <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
+              </IconButton>
+              <IconButton
+                accessibilityLabel={tr("detail.toggle_module", { label })}
+                accessibilityState={{ checked: !hidden, selected: hidden }}
+                variant={hidden ? "tonal" : "text"}
+                size="small"
+                onPress={() => props.onToggleModuleHidden(id)}
+              >
+                <Icon
+                  source={VISIBILITY_OFF}
+                  size={14}
+                  color={hidden ? "error" : "onSurfaceVariant"}
+                />
+              </IconButton>
+            </View>
+          );
+        })}
+      </View>
 
-      {/* Sidebar module order customizer (persists to ~/.freya/) */}
       {props.onPersistModuleOrder ? (
         <PtiloDetailModuleOrderCustomizer
           modules={moduleOrder().map((id) => ({
             id,
             label: detailModuleLabel(id),
-            visible: !cfg().globalZone.hiddenModules.includes(id),
+            visible: !activeZone().hiddenModules.includes(id),
           }))}
           onChange={(next, serialized) => {
             props.onPersistModuleOrder?.(next, serialized);
@@ -677,24 +789,99 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
               .filter((entry) => !entry.visible)
               .map((entry) => entry.id)
               .filter((id): id is PtiloDetailModuleId => id in DETAIL_MODULE_LABELS);
-            props.onUpdateConfig({
-              ...cfg(),
-              globalZone: {
-                ...cfg().globalZone,
-                moduleOrder: nextOrder,
-                hiddenModules: nextHidden,
-              },
-            });
+            updateZone({ moduleOrder: nextOrder, hiddenModules: nextHidden });
           }}
         />
       ) : null}
 
-      {/* Footer: persistence key + Reset */}
-      <View class="flex-row items-center justify-between gap-[8px]">
-        <Text
-          class="flex-1 text-[10px]"
-          style={{ color: s().onSurfaceVariant }}
-        >
+      <View class="flex-col" style={cardStyle()}>
+        <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
+          {tr("detail.toolbar_order_visibility")}
+        </Text>
+        {toolbarActions().map((rule, idx) => {
+          const label = detailToolbarLabel(rule.id);
+          const atTop = idx === 0;
+          const atBottom = idx === toolbarActions().length - 1;
+          return (
+            <View
+              class="flex-row items-center justify-between gap-[4px]"
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 10,
+                backgroundColor: rule.visible ? s().surfaceContainer : s().surfaceContainerLowest,
+              }}
+            >
+              <Text
+                class="flex-1 text-[12px]"
+                style={{ color: rule.visible ? s().onSurface : s().onSurfaceVariant }}
+              >
+                {`${idx + 1}. ${label}${rule.visible ? "" : tr("detail.panel_hidden_suffix")}`}
+              </Text>
+              <IconButton
+                accessibilityLabel={tr("detail.move_tool_up", { label })}
+                accessibilityState={{ disabled: atTop }}
+                variant="text"
+                size="small"
+                disabled={atTop}
+                onPress={() => props.onMoveToolbarAction(rule.id, -1)}
+              >
+                <Icon source={ARROW_UPWARD} size={14} color={s().onSurfaceVariant} />
+              </IconButton>
+              <IconButton
+                accessibilityLabel={tr("detail.move_tool_down", { label })}
+                accessibilityState={{ disabled: atBottom }}
+                variant="text"
+                size="small"
+                disabled={atBottom}
+                onPress={() => props.onMoveToolbarAction(rule.id, 1)}
+              >
+                <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
+              </IconButton>
+              <IconButton
+                accessibilityLabel={tr("detail.toggle_tool", { label })}
+                accessibilityState={{ checked: rule.visible, selected: !rule.visible }}
+                variant={rule.visible ? "text" : "tonal"}
+                size="small"
+                onPress={() => props.onToggleToolbarAction(rule.id)}
+              >
+                <Icon
+                  source={VISIBILITY_OFF}
+                  size={14}
+                  color={rule.visible ? "onSurfaceVariant" : "error"}
+                />
+              </IconButton>
+            </View>
+          );
+        })}
+      </View>
+
+      {/* 11. 「画布弹幕控制」 Card */}
+      <View testID="detail-customizer-danmaku-card" class="flex-col" style={cardStyle()}>
+        <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
+          画布弹幕控制
+        </Text>
+        <ButtonGroup variant="connected" size="small">
+          <ButtonGroupItem
+            label="关"
+            selected={!imageInteraction().danmakuEnabled}
+            accessibilityLabel="关闭画布弹幕"
+            accessibilityState={{ selected: !imageInteraction().danmakuEnabled }}
+            onPress={() => updateInteraction({ danmakuEnabled: false })}
+          />
+          <ButtonGroupItem
+            label="开"
+            selected={imageInteraction().danmakuEnabled}
+            accessibilityLabel="开启画布弹幕"
+            accessibilityState={{ selected: imageInteraction().danmakuEnabled }}
+            onPress={() => updateInteraction({ danmakuEnabled: true })}
+          />
+        </ButtonGroup>
+      </View>
+
+      {/* Footer persistence key + Reset */}
+      <View class="flex-row items-center justify-between gap-[8px] pt-[2px]">
+        <Text class="flex-1 text-[10px]" style={{ color: s().onSurfaceVariant }}>
           {PTILO_DETAIL_FREYA_KEYS.toolbarCustomization}
         </Text>
         <Button

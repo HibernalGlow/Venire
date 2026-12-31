@@ -1,4 +1,19 @@
 export * from "./detail_tokens";
+export * from "./media_playback_session";
+export {
+  PtiloDetailUgoiraPlayerLayout,
+  type PtiloDetailUgoiraPlayerProps,
+} from "./ptilo_detail_ugoira_player";
+export {
+  VenireUnifiedMediaSurface,
+  formatPlaybackClock,
+  type VenireUnifiedMediaSurfaceProps,
+} from "./VenireUnifiedMediaSurface";
+export type {
+  UgoiraFrameMeta,
+  UgoiraResolvedGif,
+  UgoiraTimetable,
+} from "./ptilo_detail_ugoira_player_parts";
 export { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 export {
   VenireDetailTagChip,

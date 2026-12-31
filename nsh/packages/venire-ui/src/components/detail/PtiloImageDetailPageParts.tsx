@@ -3,7 +3,7 @@
  * action specs, and props contract for `PtiloImageDetailPage.tsx` (V29-R176 split).
  */
 
-import { Scroll, signal, Text, View, type JSX } from "nsh";
+import { Canvas, Scroll, signal, Text, View, type JSX } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
@@ -96,6 +96,7 @@ export interface PtiloImageDetailPageProps {
   readonly onDownload?: () => void;
   readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: (index?: number) => void;
+  readonly resolveUgoira?: (illustId: number) => Promise<import("./ptilo_detail_ugoira_player_parts").UgoiraResolvedGif | null>;
   readonly onClose: () => void;
   readonly sessionError?: () => string | null;
   readonly onRetrySession?: () => void;
@@ -271,6 +272,39 @@ export interface PtiloDetailQuickStripToolbarProps {
   readonly onClose: () => void;
 }
 
+function drawQuickStripGridDots(ctx: CanvasRenderingContext2D, color: string) {
+  ctx.clearRect(0, 0, 16, 16);
+  ctx.fillStyle = color;
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      ctx.beginPath();
+      ctx.arc(4 + c * 4, 4 + r * 4, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawQuickStripDockRight(ctx: CanvasRenderingContext2D, color: string) {
+  ctx.clearRect(0, 0, 16, 16);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(2, 3, 12, 10, 2.2);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fillRect(9.8, 4.4, 2.8, 7.2);
+}
+
+function drawQuickStripMoreVert(ctx: CanvasRenderingContext2D, color: string) {
+  ctx.clearRect(0, 0, 16, 16);
+  ctx.fillStyle = color;
+  for (const cy of [4, 8, 12]) {
+    ctx.beginPath();
+    ctx.arc(8, cy, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbarProps) {
   const moreMenuOpen = signal(false);
   const s = () => props.scheme();
@@ -293,28 +327,33 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
       class="flex-col px-[10px] pt-[6px] pb-[8px] gap-[6px]"
       style={{ backgroundColor: s().surface }}
     >
-      {/* Top centered drag handle pill (Flutter detail-dockedRight.png) */}
+      {/* Top centered drag handle pill (Flutter detail-dockedRight.png sage-green handle) */}
       <View class="w-full items-center pb-[2px]">
         <View
           style={{
-            width: moreMenuOpen() ? 44 : 36,
+            width: moreMenuOpen() ? 46 : 38,
             height: 4,
             borderRadius: 999,
-            backgroundColor: detailHexAlpha(s().outlineVariant, 0.65),
+            backgroundColor: detailHexAlpha(s().primary, 0.72),
           }}
         />
       </View>
 
-      {/* Single expressive Quick-Strip Row */}
+      {/* Single expressive Quick-Strip Row (1:1 detail-dockedRight.png) */}
       <View class="flex-row items-center justify-between gap-[6px]" style={{ minHeight: 36 }}>
-        {/* Left: Author & Recommend tonal pill (flips to Collapse when inspector open) */}
+        {/* Left: [👤 作者·推荐 >] subtle tonal pill */}
         <View
           testID="detail-quick-strip-author-pill"
           accessibilityLabel={inspectorActive() ? "收起侧边面板" : "作者与推荐"}
-          class="flex-row items-center gap-[5px] px-[10px] h-[34px]"
+          class="flex-row items-center gap-[5px] px-[11px] h-[34px]"
           style={{
+            cursor: "pointer",
             borderRadius: 17,
-            backgroundColor: inspectorActive() ? s().primaryContainer : s().secondaryContainer,
+            backgroundColor: inspectorActive() ? s().primaryContainer : s().surfaceContainerHigh,
+            borderWidth: 1,
+            borderColor: inspectorActive()
+              ? detailHexAlpha(s().primary, 0.4)
+              : detailHexAlpha(s().outlineVariant, 0.35),
             flexShrink: 1,
             minWidth: 0,
           }}
@@ -331,12 +370,12 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
           <Icon
             source={inspectorActive() ? CHEVRON_LEFT : PERSON}
             size={15}
-            color={inspectorActive() ? s().onPrimaryContainer : s().onSecondaryContainer}
+            color={inspectorActive() ? s().onPrimaryContainer : s().primary}
           />
           <Text
             class="text-[12px] font-semibold"
             style={{
-              color: inspectorActive() ? s().onPrimaryContainer : s().onSecondaryContainer,
+              color: inspectorActive() ? s().onPrimaryContainer : s().onSurface,
               textOverflow: "ellipsis",
               flexShrink: 1,
               minWidth: 0,
@@ -345,13 +384,13 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
             {inspectorActive() ? "收起面板" : "作者·推荐"}
           </Text>
           {!inspectorActive() ? (
-            <Icon source={CHEVRON_RIGHT} size={14} color={s().onSecondaryContainer} />
+            <Icon source={CHEVRON_RIGHT} size={14} color={s().onSurfaceVariant} />
           ) : null}
         </View>
 
-        {/* Right: Window Connected Group + Split [阅读 | 更多] Connected Group + Customize */}
+        {/* Right: [⊞ | ◫] Connected Group + [📖 阅读 | 收起 ∨ / 更多 ∧] Split Group + Circular [⋮] */}
         <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
-          {/* Window / Layout Connected Group */}
+          {/* Window / Layout 2-icon Connected Group */}
           <View
             testID="detail-quick-strip-window-group"
             class="flex-row items-center"
@@ -363,15 +402,20 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
                 accessibilityLabel="收起侧栏"
                 class="w-[32px] h-[34px] items-center justify-center"
                 style={{
+                  cursor: "pointer",
                   backgroundColor: s().surfaceContainerHigh,
                   borderTopLeftRadius: 17,
                   borderBottomLeftRadius: 17,
-                  borderTopRightRadius: 6,
-                  borderBottomRightRadius: 6,
+                  borderTopRightRadius: 4,
+                  borderBottomRightRadius: 4,
                 }}
                 onPress={props.onToggleSidebarExpanded}
               >
-                <Icon source={VIEW_AGENDA} size={15} color={s().onSurfaceVariant} />
+                <Canvas
+                  width={16}
+                  height={16}
+                  onDraw={(ctx) => drawQuickStripGridDots(ctx, s().onSurfaceVariant)}
+                />
               </View>
             ) : null}
             <View
@@ -379,19 +423,24 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               accessibilityLabel="切换停靠与悬浮布局"
               class="w-[32px] h-[34px] items-center justify-center"
               style={{
+                cursor: "pointer",
                 backgroundColor: s().surfaceContainerHigh,
-                borderTopLeftRadius: props.onToggleSidebarExpanded ? 6 : 17,
-                borderBottomLeftRadius: props.onToggleSidebarExpanded ? 6 : 17,
+                borderTopLeftRadius: props.onToggleSidebarExpanded ? 4 : 17,
+                borderBottomLeftRadius: props.onToggleSidebarExpanded ? 4 : 17,
                 borderTopRightRadius: 17,
                 borderBottomRightRadius: 17,
               }}
               onPress={cycleSidebarMode}
             >
-              <Icon source={LAYERS} size={15} color={s().onSurfaceVariant} />
+              <Canvas
+                width={16}
+                height={16}
+                onDraw={(ctx) => drawQuickStripDockRight(ctx, s().onSurfaceVariant)}
+              />
             </View>
           </View>
 
-          {/* Primary Split Connected Group: [📖 阅读 | 更多 ∧] */}
+          {/* Primary Split Connected Group: [📖 阅读 | 更多 ∧ / 收起 ∨] */}
           <View
             testID="detail-quick-strip-split-group"
             class="flex-row items-center"
@@ -401,13 +450,14 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               <View
                 testID="detail-quick-strip-reader-btn"
                 accessibilityLabel="打开阅读器"
-                class="flex-row items-center justify-center gap-[4px] px-[10px] h-[34px]"
+                class="flex-row items-center justify-center gap-[4px] px-[11px] h-[34px]"
                 style={{
+                  cursor: "pointer",
                   backgroundColor: s().primaryContainer,
                   borderTopLeftRadius: 17,
                   borderBottomLeftRadius: 17,
-                  borderTopRightRadius: 6,
-                  borderBottomRightRadius: 6,
+                  borderTopRightRadius: 4,
+                  borderBottomRightRadius: 4,
                 }}
                 onPress={props.onOpenReader}
               >
@@ -421,11 +471,12 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               testID="detail-quick-strip-more-toggle"
               accessibilityLabel={moreMenuOpen() ? "收起更多菜单" : "展开更多菜单"}
               accessibilityState={{ expanded: moreMenuOpen() }}
-              class="flex-row items-center justify-center gap-[3px] px-[10px] h-[34px]"
+              class="flex-row items-center justify-center gap-[3px] px-[11px] h-[34px]"
               style={{
+                cursor: "pointer",
                 backgroundColor: moreMenuOpen() ? s().tertiaryContainer : s().surfaceContainerHigh,
-                borderTopLeftRadius: props.onOpenReader ? 6 : 17,
-                borderBottomLeftRadius: props.onOpenReader ? 6 : 17,
+                borderTopLeftRadius: props.onOpenReader ? 4 : 17,
+                borderBottomLeftRadius: props.onOpenReader ? 4 : 17,
                 borderTopRightRadius: 17,
                 borderBottomRightRadius: 17,
               }}
@@ -445,21 +496,29 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
             </View>
           </View>
 
-          {/* Direct Customize Toggle Button */}
-          <IconButton
+          {/* Far-Right Circular [⋮] Button (opens Customizer 1:1 with detail-dockedRight.png) */}
+          <View
             testID="detail-customize-toggle"
             accessibilityLabel={tr("detail.customize_detail")}
             accessibilityState={{ selected: props.customizeActive }}
-            variant={props.customizeActive ? "filled" : "tonal"}
-            size="small"
+            class="w-[34px] h-[34px] items-center justify-center"
+            style={{
+              cursor: "pointer",
+              borderRadius: 17,
+              backgroundColor: props.customizeActive ? s().primary : s().surfaceContainerHigh,
+            }}
             onPress={() => props.onOpenInspector("customize")}
           >
-            <Icon
-              source={props.customizeActive ? CLOSE : TUNE}
-              size={16}
-              color={props.customizeActive ? "onPrimary" : "onSecondaryContainer"}
-            />
-          </IconButton>
+            {props.customizeActive ? (
+              <Icon source={CLOSE} size={16} color={s().onPrimary} />
+            ) : (
+              <Canvas
+                width={16}
+                height={16}
+                onDraw={(ctx) => drawQuickStripMoreVert(ctx, s().onSurfaceVariant)}
+              />
+            )}
+          </View>
         </View>
       </View>
 

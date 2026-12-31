@@ -180,7 +180,7 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
     <Card
       variant="filled"
       radius={18}
-      containerColor={theme().scheme.surfaceContainerHighest}
+      containerColor="surfaceContainerHighest"
     >
       <View
         testID="ugoira_controls_bar"
@@ -197,21 +197,21 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
           testID="ugoira_play_toggle"
           accessibilityLabel={playing() ? "暂停动图播放" : "开始动图播放"}
           accessibilityState={{ pressed: playing() }}
-          onClick={props.onTogglePlay}
-          style={() => ({
+          onPress={props.onTogglePlay}
+          style={{
             cursor: "pointer",
             paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: 999,
-            backgroundColor: theme().scheme.primaryContainer,
-          })}
+            backgroundColor: theme().colors.primaryContainer,
+          }}
         >
           <Text
-            style={() => ({
+            style={{
               fontSize: 11,
               fontWeight: "700",
-              color: theme().scheme.onPrimaryContainer,
-            })}
+              color: theme().colors.onPrimaryContainer,
+            }}
           >
             {playing() ? "暂停" : "播放"}
           </Text>
@@ -221,35 +221,35 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
           testID="ugoira_prev_frame"
           accessibilityLabel="上一帧"
           accessibilityState={{ disabled: frame() <= 0 }}
-          onClick={() => { if (!(frame() <= 0)) { props.onStepFrame(-1); } }}
-          style={() => ({
+          onPress={() => { if (!(frame() <= 0)) { props.onStepFrame(-1); } }}
+          style={{
             cursor: (frame() <= 0) ? "default" : "pointer",
             width: 28,
             height: 28,
             borderRadius: 999,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme().scheme.surfaceContainerHigh,
+            backgroundColor: theme().colors.surfaceContainerHigh,
             opacity: frame() <= 0 ? 0.45 : 1,
-          })}
+          }}
         >
           <DetailGlyph
             name="back"
             size={14}
-            color={() => theme().scheme.onSurfaceVariant}
+            color={() => theme().colors.onSurfaceVariant}
           />
         </View>
 
         <Text
           testID="ugoira_frame_counter"
           accessibilityLabel={`当前第 ${frame() + 1} 帧，共 ${totalFrames()} 帧`}
-          style={() => ({
+          style={{
             flex: 1,
             fontSize: 11,
             fontWeight: "600",
             textAlign: "center",
-            color: theme().scheme.onSurfaceVariant,
-          })}
+            color: theme().colors.onSurfaceVariant,
+          }}
         >
           {`帧 ${frame() + 1} / ${totalFrames()}`}
         </Text>
@@ -258,43 +258,43 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
           testID="ugoira_next_frame"
           accessibilityLabel="下一帧"
           accessibilityState={{ disabled: frame() >= totalFrames() - 1 }}
-          onClick={() => { if (!(frame() >= totalFrames() - 1)) { props.onStepFrame(1); } }}
-          style={() => ({
+          onPress={() => { if (!(frame() >= totalFrames() - 1)) { props.onStepFrame(1); } }}
+          style={{
             cursor: (frame() >= totalFrames() - 1) ? "default" : "pointer",
             width: 28,
             height: 28,
             borderRadius: 999,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme().scheme.surfaceContainerHigh,
+            backgroundColor: theme().colors.surfaceContainerHigh,
             opacity: frame() >= totalFrames() - 1 ? 0.45 : 1,
-          })}
+          }}
         >
           <DetailGlyph
             name="chevronRight"
             size={14}
-            color={() => theme().scheme.onSurfaceVariant}
+            color={() => theme().colors.onSurfaceVariant}
           />
         </View>
 
         <View
           testID="ugoira_speed_cycle"
           accessibilityLabel={`切换倍速，当前 ${speed()} 倍速`}
-          onClick={props.onCycleSpeed}
-          style={() => ({
+          onPress={props.onCycleSpeed}
+          style={{
             cursor: "pointer",
             paddingHorizontal: 8,
             paddingVertical: 5,
             borderRadius: 999,
-            backgroundColor: theme().scheme.tertiaryContainer,
-          })}
+            backgroundColor: theme().colors.tertiaryContainer,
+          }}
         >
           <Text
-            style={() => ({
+            style={{
               fontSize: 10,
               fontWeight: "700",
-              color: theme().scheme.onTertiaryContainer,
-            })}
+              color: theme().colors.onTertiaryContainer,
+            }}
           >
             {`${speed()}×`}
           </Text>
@@ -311,25 +311,25 @@ export function UgoiraControlsBar(props: UgoiraControlsBarProps) {
                   testID={`ugoira_speed_${String(s).replace(".", "_")}`}
                   accessibilityLabel={`设置播放倍速为 ${s} 倍`}
                   accessibilityState={{ selected: active(), checked: active() }}
-                  onClick={() => props.onSelectSpeed(s)}
-                  style={() => ({
+                  onPress={() => props.onSelectSpeed(s)}
+                  style={{
             cursor: "pointer",
                     paddingHorizontal: 7,
                     paddingVertical: 4,
                     borderRadius: 999,
                     backgroundColor: active()
-                      ? theme().scheme.secondaryContainer
-                      : theme().scheme.surfaceContainerHigh,
-                  })}
+                      ? theme().colors.secondaryContainer
+                      : theme().colors.surfaceContainerHigh,
+                  }}
                 >
                   <Text
-                    style={() => ({
+                    style={{
                       fontSize: 10,
                       fontWeight: active() ? "700" : "500",
                       color: active()
-                        ? theme().scheme.onSecondaryContainer
-                        : theme().scheme.onSurfaceVariant,
-                    })}
+                        ? theme().colors.onSecondaryContainer
+                        : theme().colors.onSurfaceVariant,
+                    }}
                   >
                     {`${s}x`}
                   </Text>

@@ -42,6 +42,18 @@ export const PTILO_DETAIL_FREYA_KEYS = {
   sideDrawerConfig: "detail.sideDrawer.config",
   /** Optional per-context zone overrides map (`Record<PtiloDetailContextId, PtiloDetailZoneConfig>`). */
   contextZones: "detail.toolbarCustomization.zones",
+  /** Image loading frame & progress indicator keys (exact match with `ptilo_side_detail_settings.dart`). */
+  imageLoadFrameEnabled: "appearance.detailImageLoadFrameEnabled",
+  imageLoadFrameStyle: "appearance.detailImageLoadFrameStyle",
+  imageLoadFrameCenterIndicator: "appearance.detailImageLoadFrameCenterIndicator",
+  imageLoadFrameIndicatorStyle: "appearance.detailImageLoadFrameIndicatorStyle",
+  imageLoadFrameShowPercentage: "appearance.detailImageLoadFrameShowPercentage",
+  /** Image interaction & tag grouping keys (exact match with `ptilo_side_detail_settings.dart`). */
+  imageWheelHorizontalScroll: "appearance.detailImageWheelHorizontalScroll",
+  swipeSwitchArtwork: "appearance.detailSwipeSwitchArtwork",
+  carouselDistancePaging: "appearance.detailCarouselDistancePaging",
+  carouselDistanceThresholdPercent: "appearance.detailCarouselDistanceThresholdPercent",
+  tagsGroupByCategory: "appearance.detailTagsGroupByCategory",
 } as const;
 
 export type PtiloDetailFreyaKey =
@@ -245,6 +257,62 @@ export const PTILO_DETAIL_SIDE_DRAWER_BOUNDS = {
 // 6. Top-level Customizer Contract & Safe Defaults
 // ---------------------------------------------------------------------------
 
+export const PTILO_IMAGE_LOAD_INDICATOR_STYLES = [
+  "circular_wavy",
+  "circular",
+  "wavy",
+  "morph",
+  "percent",
+  "wavy_ring",
+] as const;
+
+export type PtiloImageLoadIndicatorStyle =
+  (typeof PTILO_IMAGE_LOAD_INDICATOR_STYLES)[number];
+
+export const PTILO_IMAGE_LOAD_FRAME_STYLES = [
+  "auto",
+  "energy",
+  "expressive",
+  "static",
+] as const;
+
+export type PtiloImageLoadFrameStyle =
+  (typeof PTILO_IMAGE_LOAD_FRAME_STYLES)[number];
+
+export interface PtiloImageLoadFrameConfig {
+  readonly enabled: boolean;
+  readonly style: PtiloImageLoadFrameStyle;
+  readonly showCenterIndicator: boolean;
+  readonly indicatorStyle: PtiloImageLoadIndicatorStyle;
+  readonly showPercentage: boolean;
+}
+
+export interface PtiloDetailImageInteractionConfig {
+  readonly wheelHorizontalScroll: boolean;
+  readonly swipeSwitchArtwork: boolean;
+  readonly carouselDistancePaging: boolean;
+  readonly carouselDistanceThresholdPercent: number;
+  readonly tagsGroupByCategory: boolean;
+  readonly danmakuEnabled: boolean;
+}
+
+export const PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME: PtiloImageLoadFrameConfig = {
+  enabled: true,
+  style: "auto",
+  showCenterIndicator: true,
+  indicatorStyle: "circular_wavy",
+  showPercentage: true,
+};
+
+export const PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION: PtiloDetailImageInteractionConfig = {
+  wheelHorizontalScroll: true,
+  swipeSwitchArtwork: false,
+  carouselDistancePaging: false,
+  carouselDistanceThresholdPercent: 35,
+  tagsGroupByCategory: true,
+  danmakuEnabled: false,
+};
+
 export interface PtiloDetailCustomizerConfig {
   readonly schemaVersion: 1;
   readonly layout: PtiloDetailLayoutConfig;
@@ -255,6 +323,8 @@ export interface PtiloDetailCustomizerConfig {
   >;
   readonly controlDial: PtiloDetailControlDialBindings;
   readonly sideDrawer: PtiloDetailSideDrawerConfig;
+  readonly imageLoadFrame?: PtiloImageLoadFrameConfig;
+  readonly imageInteraction?: PtiloDetailImageInteractionConfig;
 }
 
 export const PTILO_DETAIL_DEFAULT_TOOLBAR_ACTIONS: readonly PtiloDetailToolbarActionRule[] =
@@ -310,6 +380,8 @@ export const PTILO_DETAIL_CUSTOMIZER_DEFAULTS: PtiloDetailCustomizerConfig = {
   contextOverrides: {},
   controlDial: PTILO_DETAIL_DEFAULT_DIAL_BINDINGS,
   sideDrawer: PTILO_DETAIL_DEFAULT_SIDE_DRAWER_CONFIG,
+  imageLoadFrame: PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
+  imageInteraction: PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION,
 };
 
 // ---------------------------------------------------------------------------
@@ -623,6 +695,49 @@ export function normalizePtiloDetailCustomizerConfig(
     }
   }
 
+  const frameRaw = raw?.imageLoadFrame;
+  const indicatorStyle: PtiloImageLoadIndicatorStyle =
+    frameRaw?.indicatorStyle &&
+    (PTILO_IMAGE_LOAD_INDICATOR_STYLES as readonly string[]).includes(frameRaw.indicatorStyle)
+      ? frameRaw.indicatorStyle
+      : PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME.indicatorStyle;
+  const frameStyle: PtiloImageLoadFrameStyle =
+    frameRaw?.style &&
+    (PTILO_IMAGE_LOAD_FRAME_STYLES as readonly string[]).includes(frameRaw.style)
+      ? frameRaw.style
+      : PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME.style;
+  const imageLoadFrame: PtiloImageLoadFrameConfig = {
+    enabled: frameRaw?.enabled ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME.enabled,
+    style: frameStyle,
+    showCenterIndicator:
+      frameRaw?.showCenterIndicator ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME.showCenterIndicator,
+    indicatorStyle,
+    showPercentage:
+      frameRaw?.showPercentage ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME.showPercentage,
+  };
+
+  const interRaw = raw?.imageInteraction;
+  const imageInteraction: PtiloDetailImageInteractionConfig = {
+    wheelHorizontalScroll:
+      interRaw?.wheelHorizontalScroll ?? PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION.wheelHorizontalScroll,
+    swipeSwitchArtwork:
+      interRaw?.swipeSwitchArtwork ?? PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION.swipeSwitchArtwork,
+    carouselDistancePaging:
+      interRaw?.carouselDistancePaging ?? PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION.carouselDistancePaging,
+    carouselDistanceThresholdPercent: Math.round(
+      clamp(
+        interRaw?.carouselDistanceThresholdPercent ??
+          PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION.carouselDistanceThresholdPercent,
+        10,
+        100,
+      ),
+    ),
+    tagsGroupByCategory:
+      interRaw?.tagsGroupByCategory ?? PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION.tagsGroupByCategory,
+    danmakuEnabled:
+      interRaw?.danmakuEnabled ?? PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION.danmakuEnabled,
+  };
+
   return {
     schemaVersion: 1,
     layout,
@@ -630,6 +745,8 @@ export function normalizePtiloDetailCustomizerConfig(
     contextOverrides,
     controlDial,
     sideDrawer,
+    imageLoadFrame,
+    imageInteraction,
   };
 }
 
@@ -653,6 +770,8 @@ export function encodePtiloDetailCustomizerConfig(
       radialActions: [...normalized.controlDial.radialActions],
     },
     sideDrawer: { ...normalized.sideDrawer },
+    imageLoadFrame: { ...(normalized.imageLoadFrame ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME) },
+    imageInteraction: { ...(normalized.imageInteraction ?? PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION) },
   };
 }
 
