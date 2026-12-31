@@ -125,7 +125,7 @@ pub(crate) fn core_lock() -> &'static Mutex<ReaderCore> {
 }
 
 fn send(command: Command) {
-    #[cfg(feature = "image-viewport")]
+    #[cfg(any(feature = "image-viewport",feature="appkit-media"))]
     if core_lock().lock().unwrap_or_else(|e| e.into_inner()).image_command(command) {
         return;
     }
@@ -136,14 +136,16 @@ fn send(command: Command) {
 
 fn open_internal(source_descriptor: JsonValue) -> Result<u32, &'static str> {
     static NEXT: AtomicU32 = AtomicU32::new(1);
+    let mixed = source_descriptor["mixedMedia"] == true;
     let Some(source) = Open::parse(source_descriptor) else {
         let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
         core.on_open_failed("invalid_source_descriptor");
         return Err("invalid_source_descriptor");
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    #[cfg(feature = "image-viewport")]
-    if let Source::BreezeComic { pages, .. } = &source.source {
+    #[cfg(any(feature = "image-viewport",feature="appkit-media"))]
+    if let Source::BreezeComic { pages, .. } | Source::Ptilo { pages, .. } = &source.source
+        && (mixed || (cfg!(feature = "image-viewport") && matches!(source.source,Source::BreezeComic{..}))) {
         if let Some(old) = SESSION.lock().unwrap_or_else(|e| e.into_inner()).take() {
             old.send(Command::Close);
         }
@@ -181,6 +183,34 @@ pub struct Reader;
 
 #[module]
 impl Reader {
+    pub fn media_reader_visible(visible:bool){
+        #[cfg(unix)]
+        playback::reader_visible(visible);
+    }
+    pub fn media_available() -> bool {
+        cfg!(all(unix,any(feature="image-viewport", all(target_os="macos",feature="appkit-media"))))
+    }
+    pub fn media_attach(input: JsonValue) -> u32 {
+        #[cfg(unix)]
+        return playback::mount(input);
+        #[cfg(not(unix))]
+        0
+    }
+    pub fn media_detach(ticket:u32) {
+        #[cfg(unix)]
+        playback::unmount(ticket);
+    }
+    pub fn media_status(ticket:u32) -> String {
+        #[cfg(unix)]
+        return playback::status(ticket).to_string();
+        #[cfg(not(unix))]
+        String::from("null")
+    }
+    pub fn media_control(ticket:u32,command:JsonValue){
+        #[cfg(unix)]
+        playback::control(ticket,command);
+    }
+
     /// Open a local path or Ptilo page list. Returns a session ID or zero on invalid input.
     pub fn open(source_descriptor: JsonValue) -> u32 {
         open_internal(source_descriptor).unwrap_or(0)
@@ -821,3 +851,13 @@ mod tests;
 mod trace;
 pub mod translate;
 mod viewport;
+
+#[cfg(unix)]
+pub mod playback;
+#[cfg(all(target_os="macos",feature="appkit-media"))]
+mod appkit_media;
+#[cfg(all(target_os="macos",feature="appkit-media"))]
+#[nsh_core::prelude::native_components(macos)]
+fn register_macos_native_components(components:&nsh_platform_macos::Components){
+    appkit_media::register(components);
+}

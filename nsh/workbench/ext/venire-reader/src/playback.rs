@@ -1,0 +1,354 @@
+//! NSH-101. Serialize decoder operations off the UI thread. A NativeComponent
+//! holds a ticket, never the player. The decoder survives view replacement.
+use serde_json::{Value, json};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicU32, Ordering},
+        mpsc,
+    },
+    time::{Duration, Instant},
+};
+use venire_media_core::{
+    MediaTransportCommand as Command, MpvOp, mpv_ffi::SoftwarePlayer, translate_transport_command,
+};
+use venire_state_core::playback::{Effect, Event, Playback, Surface};
+
+pub struct Frame {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+#[derive(Default)]
+struct Published {
+    ticket: u32,
+    frame: Option<Arc<Frame>>,
+    status: Value,
+}
+static OUTPUT: Mutex<Published> = Mutex::new(Published {
+    ticket: 0,
+    frame: None,
+    status: Value::Null,
+});
+static NEXT: AtomicU32 = AtomicU32::new(1);
+pub fn reader_visible(visible:bool){send(Request::ReaderVisible(visible))}
+enum Request {
+    ReaderVisible(bool),
+    Mount(Surface, Value),
+    Unmount(u32),
+    Control(u32, Value),
+}
+fn send(request: Request) {
+    static WORKER: OnceLock<mpsc::Sender<Request>> = OnceLock::new();
+    let _ = WORKER
+        .get_or_init(|| {
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || Worker::default().run(rx));
+            tx
+        })
+        .send(request);
+}
+pub fn mount(input: Value) -> u32 {
+    let Some(key) = input["mediaKey"].as_str().filter(|s| !s.is_empty()) else {
+        return 0;
+    };
+    let Some(src) = input["src"].as_str() else {
+        return 0;
+    };
+    if !["https://", "http://", "file:///", "/"]
+        .iter()
+        .any(|prefix| src.starts_with(prefix))
+    {
+        return 0;
+    }
+    let ticket = NEXT.fetch_add(1, Ordering::Relaxed);
+    send(Request::Mount(
+        Surface {
+            ticket,
+            key: key.into(),
+            reader: input["owner"] == "reader",
+        },
+        input,
+    ));
+    ticket
+}
+pub fn unmount(ticket: u32) {
+    send(Request::Unmount(ticket))
+}
+pub fn control(ticket: u32, cmd: Value) {
+    send(Request::Control(ticket, cmd))
+}
+pub fn frame(ticket: u32) -> Option<Arc<Frame>> {
+    let p = OUTPUT.lock().ok()?;
+    if ticket == 0 || p.ticket != ticket {
+        return None;
+    }
+    p.frame.clone()
+}
+pub fn status(ticket: u32) -> Value {
+    OUTPUT
+        .lock()
+        .ok()
+        .filter(|p| p.ticket == ticket && ticket != 0)
+        .map(|p| p.status.clone())
+        .unwrap_or(Value::Null)
+}
+
+#[derive(Default)]
+struct Worker {
+    model: Playback,
+    inputs: HashMap<u32, Value>,
+    decoder: Option<SoftwarePlayer>,
+    key: String,
+    instance: u32,
+    expires: Option<Instant>,
+    resume: VecDeque<(String, Value)>,
+    state: Value,
+    last_tick: Option<Instant>,
+}
+impl Worker {
+    fn run(&mut self, rx: mpsc::Receiver<Request>) {
+        loop {
+            let wait = if self.decoder.is_some() || self.expires.is_some() {
+                Duration::from_millis(8)
+            } else {
+                Duration::from_secs(60)
+            };
+            let result = match rx.recv_timeout(wait) {
+                Ok(req) => self.handle(req),
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(_) => Ok(()),
+            }
+            .and_then(|_| self.tick());
+            if let Err(error) = result {
+                self.decoder = None;
+                self.state["error"] = json!(error);
+                self.state["playing"] = json!(false);
+                self.publish();
+            }
+        }
+    }
+    fn handle(&mut self, req: Request) -> Result<(), String> {
+        let effect = match req {
+            Request::ReaderVisible(open)=>self.model.update(Event::ReaderVisible(open)),
+            Request::Mount(surface, input) => {
+                self.inputs.insert(surface.ticket, input);
+                self.model.update(Event::Mount(surface))
+            }
+            Request::Unmount(ticket) => {
+                self.inputs.remove(&ticket);
+                self.model.update(Event::Unmount(ticket))
+            }
+            Request::Control(ticket, command) => {
+                if !self.model.owner().is_some_and(|s| s.ticket == ticket) {
+                    return Ok(());
+                }
+                if command["type"] == "retry" {
+                    return self.open(ticket);
+                }
+                let Some(player) = self.decoder.as_mut() else {
+                    return Ok(());
+                };
+                let Ok(cmd) = serde_json::from_value::<Command>(command) else {
+                    return Ok(());
+                };
+                match cmd {
+                    Command::Play if player.flag(c"eof-reached") => player.op(MpvOp::Command {
+                        args: vec!["seek".into(), "0".into(), "absolute".into()],
+                    })?,
+                    Command::Play
+                    | Command::Pause
+                    | Command::Seek { .. }
+                    | Command::SetRate { .. }
+                    | Command::SetMuted { .. }
+                    | Command::SetVolume { .. }
+                    | Command::SetLoopFile { .. } => {}
+                    _ => return Ok(()),
+                }
+                for op in translate_transport_command(&cmd) {
+                    player.op(op)?
+                }
+                self.last_tick = None;
+                return Ok(());
+            }
+        };
+        match effect {
+            Effect::Keep => (),
+            Effect::Open(ticket) => self.open(ticket)?,
+            Effect::Transfer(ticket) => {
+                if self.expires.take().is_some()
+                    && let Some(player) = self.decoder.as_mut()
+                {
+                    player.set(
+                        "pause",
+                        if self.state["playing"] == true {
+                            "no"
+                        } else {
+                            "yes"
+                        },
+                    )?;
+                }
+                if let Ok(mut p) = OUTPUT.lock() {
+                    p.ticket = ticket;
+                    p.status = self.state.clone();
+                }
+            }
+            Effect::Suspend => {
+                self.expires = Some(Instant::now() + Duration::from_millis(500));
+                if let Ok(mut p) = OUTPUT.lock() {
+                    p.ticket = 0
+                }
+                if let Some(player) = self.decoder.as_mut() {
+                    player.set("pause", "yes")?;
+                }
+            }
+            Effect::Close => unreachable!(),
+        }
+        Ok(())
+    }
+    fn save(&mut self) {
+        if self.state["ready"] != true || !self.state["error"].is_null() {
+            return;
+        }
+        self.resume.retain(|(k, _)| k != &self.key);
+        self.resume
+            .push_front((self.key.clone(), self.state.clone()));
+        self.resume.truncate(32);
+    }
+    fn open(&mut self, ticket: u32) -> Result<(), String> {
+        self.save();
+        self.decoder = None;
+        self.expires = None;
+        self.instance += 1;
+        let input = &self.inputs[&ticket];
+        self.key = input["mediaKey"].as_str().unwrap_or_default().to_owned();
+        let prior = self
+            .resume
+            .iter()
+            .find(|(k, _)| k == &self.key)
+            .map(|(_, v)| v)
+            .unwrap_or(input);
+        self.state = json!({"instance":self.instance,"ready":false,"playing":prior["playing"]!=false,
+            "muted":prior["muted"]!=false,"volume":prior["volume"].as_f64().unwrap_or(1.).clamp(0.,1.),
+            "rate":prior["rate"].as_f64().unwrap_or(1.).clamp(0.25,4.),
+            "currentTimeSec":prior["currentTimeSec"].as_f64().unwrap_or(0.).max(0.),
+            "durationSec":0.,"error":null});
+        if let Ok(mut p) = OUTPUT.lock() {
+            *p = Published {
+                ticket,
+                frame: None,
+                status: self.state.clone(),
+            }
+        }
+        let mut player = SoftwarePlayer::new()?;
+        player.set("keep-open", "yes")?;
+        player.set(
+            "loop-file",
+            if input["repeat"] != false {
+                "inf"
+            } else {
+                "no"
+            },
+        )?;
+        player.set(
+            "mute",
+            if self.state["muted"] == true {
+                "yes"
+            } else {
+                "no"
+            },
+        )?;
+        player.set(
+            "volume",
+            &(self.state["volume"].as_f64().unwrap_or(1.) * 100.).to_string(),
+        )?;
+        player.set("speed", &self.state["rate"].to_string())?;
+        player.set(
+            "pause",
+            if self.state["playing"] == true {
+                "no"
+            } else {
+                "yes"
+            },
+        )?;
+        if self.state["currentTimeSec"].as_f64().unwrap_or(0.) > 0. {
+            player.set("start", &self.state["currentTimeSec"].to_string())?;
+        }
+        if let Some(headers) = input["headers"].as_object() {
+            let fields = headers
+                .iter()
+                .filter_map(|(k, v)| {
+                    let value = v.as_str()?;
+                    (k.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+                        && !value.contains(['\r', '\n']))
+                    .then(|| format!("{k}: {}", value.replace(',', "\\,")))
+                })
+                .collect::<Vec<_>>();
+            player.set("http-header-fields", &fields.join(","))?;
+        }
+        player.op(MpvOp::Command {
+            args: vec![
+                "loadfile".into(),
+                input["src"].as_str().unwrap_or_default().into(),
+                "replace".into(),
+            ],
+        })?;
+        self.decoder = Some(player);
+        self.last_tick = None;
+        Ok(())
+    }
+    fn publish(&self) {
+        if let Ok(mut p) = OUTPUT.lock() {
+            p.status = self.state.clone()
+        }
+    }
+    fn tick(&mut self) -> Result<(), String> {
+        if self.expires.is_some_and(|due| due <= Instant::now())
+            && self.model.update(Event::Expire) == Effect::Close
+        {
+            self.save();
+            self.decoder = None;
+            self.expires = None;
+            if let Ok(mut p) = OUTPUT.lock() {
+                *p = Published::default()
+            }
+        }
+        let Some(player) = self.decoder.as_mut() else {
+            return Ok(());
+        };
+        player.poll()?;
+        if let Some((width, height, pixels)) = player.frame()? {
+            self.state["ready"] = json!(true);
+            if let Ok(mut p) = OUTPUT.lock() {
+                p.frame = Some(Arc::new(Frame {
+                    width,
+                    height,
+                    pixels,
+                }))
+            }
+        }
+        if self.expires.is_some()
+            || self
+                .last_tick
+                .is_some_and(|t| t.elapsed() < Duration::from_millis(80))
+        {
+            return Ok(());
+        }
+        self.last_tick = Some(Instant::now());
+        for (name, property) in [
+            ("currentTimeSec", c"time-pos"),
+            ("durationSec", c"duration"),
+            ("rate", c"speed"),
+        ] {
+            if let Some(value) = player.number(property) {
+                self.state[name] = json!(value);
+            }
+        }
+        self.state["playing"] = json!(!player.flag(c"pause"));
+        self.state["muted"] = json!(player.flag(c"mute"));
+        self.state["volume"] = json!(player.number(c"volume").unwrap_or(100.) / 100.);
+        self.publish();
+        Ok(())
+    }
+}

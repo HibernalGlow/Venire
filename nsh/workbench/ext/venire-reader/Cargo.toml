@@ -7,10 +7,20 @@ publish = false
 [workspace]
 
 [features]
+default = ["appkit-media"]
+appkit-media = ["dep:nsh-platform-macos", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2", "dep:block2"]
 # GPUI currently skips NSH GpuView mounts. Use the same reader model with NSH Image.
 image-viewport = []
 
+[target.'cfg(target_os = "macos")'.dependencies]
+nsh-platform-macos = { version = "=0.11.1", optional = true }
+objc2-app-kit = { version = "0.3.2", optional = true }
+objc2-foundation = { version = "0.3.2", optional = true }
+objc2 = { version = "0.6.5", optional = true }
+block2 = { version = "0.6", optional = true }
+
 [dependencies]
+venire_media_core = { path = "../../../../core/venire_media_core" }
 anyhow = "1"
 bytemuck = "1"
 nsh-core = "=0.11.1"
