@@ -26,7 +26,7 @@ const store = {
   setCardInfoStyle:async (style: string) => { preferences.style = style; },
   setCardAspectMode:async (aspect: string) => { preferences.aspect = aspect; },
   setCardDensityOffset:async (density: number) => { preferences.density = density; },
-  cardShowTags:() => true, stringValue:() => "ALL", boolValue:() => true,
+  cardShowTags:() => true, stringValue:() => "ALL", boolValue:(_key:string, fallback:boolean) => fallback,
 };
 mock.module("../../nsh/workbench/src/SettingWidgets", () => ({BoardSettings:() => store}));
 mock.module("../../nsh/workbench/src/MobileSiteChrome", () => ({SiteChrome:null,SiteScroll:null,SiteTitle:null}));
@@ -72,6 +72,8 @@ test("Rossi and recommendation layouts read live preferences and persist through
 });
 
 test("1,000 books, 12 mounted rows, only 12 previews and at most two concurrent requests", async () => {
+  preferences.mode = "masonry";
+  preferences.style = "overlay";
   let requests = 0, running = 0, peak = 0, matched = 0, done = 0;
   let resolve!: () => void;
   const finished = new Promise<void>(ready => { resolve = ready; });
@@ -112,4 +114,22 @@ test("1,000 books, 12 mounted rows, only 12 previews and at most two concurrent 
   node.props.prepareArtwork(rows[0]);
   await Bun.sleep(0);
   expect(requests).toBe(12);
+});
+
+test("repacking the weighted wall uses the feed's batch favorite keys, never per-book storage reads", () => {
+  const reads:string[] = [];
+  backend.setBreezeFacadeForRuntime({
+    initStorage:()=>ok({}),
+    cardHighlights:async()=>ok([]),
+    bookshelfQuery:(op:string) => {
+      reads.push(op);
+      return ok(["source:1"]);
+    },
+  } as unknown as Parameters<typeof backend.setBreezeFacadeForRuntime>[0]);
+  const layout = createRecommendLayout({...store, boolValue:()=>true} as unknown as Store);
+  const items = [1,2].map(id => backend.normalizeComicSummary("source",{id}));
+  const node = RossiFeed({items,layout,onSearch(){},onOpenComic(){}});
+  const [first,second] = node.props.liveWorks();
+  expect(node.props.getItemWeight(first)).toBeGreaterThan(node.props.getItemWeight(second));
+  expect(new Set(reads)).toEqual(new Set(["favorites.active_keys"]));
 });
