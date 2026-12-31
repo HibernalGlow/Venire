@@ -296,8 +296,8 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     const index = currentPage();
     const item = launch.mediaItems?.[index];
     let live = true;
-    checked.set(null);
     if (!item?.needsProbe) return;
+    checked.set(null);
     cleanup(() => { live = false; });
     void resolveOriginalMedia(item).then(media => {
       if (live) checked.set({index, media});
@@ -362,7 +362,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
         ...(progress.descriptor.kind!=="local" && mixed ? {
           pages:progress.descriptor.pages.map((p,i)=>({
             ...p, standalone:!!launch.mediaItems?.[i]?.needsProbe || !!resolveReaderMediaAt(launch,i),
-            src:i===currentPage() && checked()?.media ? checked()!.media!.src : p.src,
+            src:i===currentPage() && checked()?.index===i && checked()?.media ? checked()!.media!.src : p.src,
           }))
         } : {})}}
       rossiPreferences={loadRossiPreferences(launch.source.kind === "breezeComic"

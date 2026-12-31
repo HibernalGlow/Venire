@@ -5,7 +5,7 @@ import { buildBaseDetailData, toFileUrl, type LivePtiloArtwork } from "./ptiloBa
 /** Resolve the clicked file before dropping unmaterialized album neighbors.
  * Never substitute a poster or a different Telegram message for a missing clip. */
 export function quillMedia(event: QuillOutboundEvent) {
-  const index = event.type === "open_in_reader" ? event.initialIndex : 0;
+  const index = event.initialIndex ?? 0;
   const items = event.mediaItems.filter(item => item.localPath &&
     (item.kind !== "document" || /^(video|image)\//i.test(item.mimeType ?? "")));
   const selected = event.mediaItems[index];

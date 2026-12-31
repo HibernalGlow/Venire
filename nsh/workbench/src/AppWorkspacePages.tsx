@@ -68,7 +68,7 @@ export interface AppWorkspacePagesProps {
   isTelegramWorkspace?: () => boolean;
   isRossiWorkspace?: () => boolean;
   onCloseTelegramDetail?: (id:string)=>void;
-  onOpenExternalDetail?: (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork) => void;
+  onOpenExternalDetail?: (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork, page?: number) => void;
   quillPendingCommand?: () => { readonly seq: number; readonly command: QuillNativeCommand } | null;
   sharedStore: FreyaSharedStore;
   isDark: () => boolean;
@@ -318,7 +318,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
             const target = quillMedia(event);
             if (!target) return;
             if (event.type === "open_in_reader") void openImage(target.artwork,target.page);
-            else props.onOpenExternalDetail?.(target.detail,target.artwork);
+            else props.onOpenExternalDetail?.(target.detail,target.artwork,target.page);
           }}
         />
       ) : props.isRossiWorkspace?.() &&

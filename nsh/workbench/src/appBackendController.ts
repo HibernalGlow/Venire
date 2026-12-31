@@ -458,9 +458,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     return items;
   };
 
-  const openExternalDetail = (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork) => {
+  const openExternalDetail = (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork, page = 0) => {
     externalDetailArtwork.set(artwork);
-    inspector.open(artwork, false, detail);
+    inspector.open(artwork, false, detail, page);
   };
 
   return {

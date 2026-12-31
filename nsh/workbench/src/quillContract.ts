@@ -194,6 +194,7 @@ export interface QuillOpenInReaderEvent {
 
 export interface QuillOpenImageDetailEvent {
   readonly type: "open_image_detail";
+  readonly initialIndex?: number;
   readonly sourceKind: "telegram";
   readonly chatId: string;
   readonly messageId: string;
@@ -271,14 +272,12 @@ export function normalizeQuillOutboundEvent(raw: unknown): QuillOutboundEvent | 
 
   const albumId = safeNonEmpty(obj.albumId) ?? undefined;
 
+  const rawIndex = typeof obj.initialIndex === "number" && Number.isFinite(obj.initialIndex)
+    ? Math.floor(obj.initialIndex) : 0;
+  const target = normalized[Math.max(0, Math.min(rawIndex, normalized.length - 1))];
+  if (!target) return null;
+  const initialIndex = mediaItems.indexOf(target);
   if (type === "open_in_reader") {
-    const rawIndex =
-      typeof obj.initialIndex === "number" && Number.isFinite(obj.initialIndex)
-        ? Math.floor(obj.initialIndex)
-        : 0;
-    const target = normalized[Math.max(0, Math.min(rawIndex, normalized.length - 1))];
-    if (!target) return null;
-    const initialIndex = mediaItems.indexOf(target);
     return {
       type: "open_in_reader",
       sourceKind: "telegram",
@@ -303,6 +302,7 @@ export function normalizeQuillOutboundEvent(raw: unknown): QuillOutboundEvent | 
 
   return {
     type: "open_image_detail",
+    initialIndex,
     sourceKind: "telegram",
     chatId,
     messageId,
