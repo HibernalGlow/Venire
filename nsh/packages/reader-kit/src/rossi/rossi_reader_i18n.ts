@@ -55,6 +55,20 @@ const labels = {
   cancel: ["取消", "Cancel"],
   pinTop: ["固定顶栏", "Pin top bar"],
   pinBottom: ["固定底栏", "Pin bottom bar"],
+  upscale: ["超分", "Upscale"],
+  upscaleApplied: ["已超分", "Upscaled"],
+  upscaleBook: ["本书超分", "Book upscale"],
+  upscaleForce: ["临时强制", "Force"],
+  upscaleDenoise: ["降噪", "Denoise"],
+  upscaleCompare: ["原图对比", "Original"],
+  upscaleSkipped: ["已跳过", "Skipped"],
+  translate: ["翻译", "Translate"],
+  translatePage: ["翻译当前页", "Translate page"],
+  translateOverlay: ["叠层", "Overlay"],
+  translateBaked: ["烘焙", "Baked"],
+  translateBilingual: ["双语对照", "Bilingual"],
+  translateChapter: ["整章预译", "Pre-translate"],
+  translateComparing: ["原图对比", "Original"],
 } as const;
 
 let registered = false;

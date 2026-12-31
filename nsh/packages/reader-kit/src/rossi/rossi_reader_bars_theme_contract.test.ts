@@ -283,7 +283,7 @@ describe("RossiNativeReader chrome visibility & pin contract (rossi-32)", () => 
 describe("RossiNativeReader title trim fallback & thumbnail toggle contract (rossi-44, rossi-60)", () => {
   test("rossi-44 trims title and falls back through source name/artworkId to i18n reading label", () => {
     const readerSrc = readFileSync(join(ROSSI_DIR, "RossiNativeReader.tsx"), "utf8");
-    expect(readerSrc).toContain('const title = (source.kind === "local" ? source.path.split("/").pop() : source.artworkId)?.trim() || undefined;');
+    expect(readerSrc).toContain('const title = (source.kind === "local" ? source.path.split("/").pop() : source.kind === "ptilo" ? source.artworkId : `${source.comicId}/${source.chapterId}`)?.trim() || undefined;');
     expect(readerSrc).toContain('<RossiReaderTopBar title={props.title?.trim() || title || readerLabel("reading")}');
     expect(readerSrc).toContain("subtitle={scaleText()}");
     expect(readerSrc).toContain("currentPage={page()} totalPages={count()}");

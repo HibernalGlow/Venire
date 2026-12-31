@@ -148,7 +148,8 @@ test("NSH-84 renderer registration, animated props and event names match the TSX
     }
   }
   expect(tsx).toContain("pinchScale={pinch}");
-  expect(tsx).not.toMatch(/on(PanMove|Pinch|Wheel|Scroll)=/);
+  expect(tsx).not.toMatch(/on(PanMove|Pinch|Scroll)=/);
+  expect(tsx).toContain("onWheel={e => { dispatchInput(wheelEventToInputDescriptor(e)); }}");
   const bar = readFileSync(join(import.meta.dir, "RossiReaderBottomBar.tsx"), "utf8");
   expect(bar).toMatch(/onChange=\{[^}]*preview\.set\([^}]*\}/);
   expect(bar).toMatch(/onChangeEnd=\{[^}]*props\.onPageChange\(/);
@@ -235,7 +236,7 @@ test("rossi-42 session close is idempotent and dismiss follows popup -> panel ->
   expect(tsx).toMatch(/let closing = false;/);
   expect(tsx).toMatch(/const close = \(\) => \{\s*if \(closing\) return;\s*closing = true;\s*session\(\)\?\.dispose\(\);\s*props\.onClose\(\);\s*\};/);
   expect(tsx).toMatch(
-    /const dismiss = \(\) => \{\s*if \(popup\(\)\) popup\.set\(null\);\s*else if \(panel\(\)\) panel\.set\(null\);\s*else if \(loupe\(\)\) loupe\.set\(false\);\s*else close\(\);\s*\};/,
+    /const dismiss = \(\) => \{\s*if \(radialOpen\(\)\) radialOpen\.set\(false\);\s*else if \(popup\(\)\) popup\.set\(null\);\s*else if \(panel\(\)\) panel\.set\(null\);\s*else if \(loupe\(\)\) loupe\.set\(false\);\s*else close\(\);\s*\};/,
   );
   expect(tsx).toContain('keymap.bind("escape", dismiss);');
   expect(tsx).toContain("onBack={close}");

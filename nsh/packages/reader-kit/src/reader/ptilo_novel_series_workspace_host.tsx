@@ -2,7 +2,7 @@
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-READER-APP-R44]).
 
 import { Each, Scroll, signal, Text, View } from "nsh";
-import { Button, Card, Chip, Icon, IconButton, TextField } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, Chip, Icon, IconButton, TextField } from "nsh-m3";
 import { CLOSE, FOLDER_OPEN, UPLOAD_FILE } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 
@@ -132,22 +132,20 @@ export function Tree__PtiloNovelSeriesWorkspaceHostState_build(
           {props.title ?? "小说系列工作台"}
         </Text>
         <View class="flex-row items-center gap-[6px]">
-          <Button
-            testID="novel-series-import-btn"
-            variant="tonal"
-            size="small"
-            label="导入 TXT"
-            leadingIcon={<Icon source={UPLOAD_FILE} size={16} color="onSecondaryContainer" />}
-            onPress={() => showImportDialog.set(true)}
-          />
-          {props.onOpenMergeStudio ? (
-            <Button
-              variant="outlined"
-              size="small"
-              label="批量合并"
-              onPress={props.onOpenMergeStudio}
+          <ButtonGroup variant="connected" size="small" spacing={2} accessibilityLabel="小说系列操作">
+            <ButtonGroupItem
+              testID="novel-series-import-btn"
+              label="导入 TXT"
+              leadingIcon={<Icon source={UPLOAD_FILE} size={16} color="onSecondaryContainer" />}
+              onPress={() => showImportDialog.set(true)}
             />
-          ) : null}
+            {props.onOpenMergeStudio ? (
+              <ButtonGroupItem
+                label="批量合并"
+                onPress={props.onOpenMergeStudio}
+              />
+            ) : null}
+          </ButtonGroup>
           {props.onClose ? (
             <IconButton
               size="small"

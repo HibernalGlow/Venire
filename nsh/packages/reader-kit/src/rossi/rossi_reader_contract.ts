@@ -24,7 +24,9 @@ export type RossiReaderPanelId =
   | "rotate"
   | "layout"
   | "slideshow"
-  | "magnifier";
+  | "magnifier"
+  | "upscale"
+  | "translate";
 
 export type RossiReaderSortOrder = "name_asc" | "name_desc" | "natural";
 

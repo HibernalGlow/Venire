@@ -38,6 +38,92 @@ export interface RossiControlsFacade extends RossiReaderFacade {
   pauseSlideshow(paused: boolean): void;
 }
 
+export type UpscalePhase =
+  | "disabled"
+  | "idle"
+  | "queued"
+  | "processing"
+  | "applied"
+  | "skipped"
+  | "original_preview"
+  | "failed";
+
+export interface ReaderUpscaleState {
+  readonly bookEnabled: boolean;
+  readonly forceUpscale: boolean;
+  readonly denoiseEnabled: boolean;
+  readonly originalPreview: boolean;
+  readonly phase: UpscalePhase;
+  readonly modelId: string;
+  readonly scale: number;
+  readonly sourceWidth: number;
+  readonly sourceHeight: number;
+  readonly enhancedWidth: number;
+  readonly enhancedHeight: number;
+  readonly skipReason?: string;
+  readonly error?: string;
+}
+
+export type TranslatePhase =
+  | "idle"
+  | "building"
+  | "showing"
+  | "blocked_by_original_preview"
+  | "failed";
+
+export type TranslateDisplayMode = "overlay" | "baked";
+export type ChapterPreTranslatePhase = "idle" | "running" | "paused" | "completed" | "failed";
+
+export interface ReaderTranslatedBlock {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly sourceText: string;
+  readonly translatedText: string;
+  readonly vertical: boolean;
+}
+
+export interface ReaderTranslateState {
+  readonly pageEnabled: boolean;
+  readonly phase: TranslatePhase;
+  readonly displayMode: TranslateDisplayMode;
+  readonly bilingualOpen: boolean;
+  readonly targetLang: string;
+  readonly chapterPhase: ChapterPreTranslatePhase;
+  readonly chapterDone: number;
+  readonly chapterTotal: number;
+  readonly blocks?: readonly ReaderTranslatedBlock[];
+  readonly notice?: string;
+  readonly error?: string;
+}
+
+export const DEFAULT_READER_UPSCALE_STATE: ReaderUpscaleState = {
+  bookEnabled: false,
+  forceUpscale: false,
+  denoiseEnabled: false,
+  originalPreview: false,
+  phase: "disabled",
+  modelId: "realcugan_4x",
+  scale: 4,
+  sourceWidth: 0,
+  sourceHeight: 0,
+  enhancedWidth: 0,
+  enhancedHeight: 0,
+};
+
+export const DEFAULT_READER_TRANSLATE_STATE: ReaderTranslateState = {
+  pageEnabled: false,
+  phase: "idle",
+  displayMode: "overlay",
+  bilingualOpen: false,
+  targetLang: "zh-CN",
+  chapterPhase: "idle",
+  chapterDone: 0,
+  chapterTotal: 0,
+};
+
 export type ReaderSort = "original" | "name" | "name_desc" | "reverse";
 export type ReaderSettings = {
   session: number;
@@ -97,7 +183,7 @@ export function applyReaderScale(
   reader.zoomTo(zoom);
 }
 
-export function openReaderSession<T extends RossiReaderFacade>(facade: T, source: RossiSourceDescriptor) {
+export function openReaderSession<T extends RossiReaderFacade>(facade: T, source: RossiSourceDescriptor, afterCommand?: () => void) {
   const session = facade.open(source);
   if (!Number.isSafeInteger(session) || session <= 0) return null;
   active = session;
@@ -124,7 +210,7 @@ export function openReaderSession<T extends RossiReaderFacade>(facade: T, source
       update(page, pageCount, changed, sourcePage);
     },
     run(command: (reader: T) => void) {
-      if (owns(session)) command(facade);
+      if (owns(session)) { command(facade); afterCommand?.(); }
     },
     dispose() {
       if (!owns(session)) return;

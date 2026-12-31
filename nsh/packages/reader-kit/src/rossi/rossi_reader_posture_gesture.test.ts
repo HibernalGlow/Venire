@@ -212,7 +212,7 @@ describe("static coordination audit: posture.ts vs Rossi chrome & surface", () =
 
     // Bottom bar keeps safeAreaBottom padding floor and RTL strip mirroring.
     expect(bottomSrc).toContain("Math.max(10, props.safeAreaBottom ?? 0)");
-    expect(bottomSrc).toContain("return props.rtl ? base.reverse() : base;");
+    expect(bottomSrc).toContain("inverted={props.rtl}");
 
     // R65 closed-loop wiring assertions: posture.ts, epoch stale drop, vertical onPageChange,
     // deduplicated buildReaderDetailImagePayload, and viewport restore are all wired.

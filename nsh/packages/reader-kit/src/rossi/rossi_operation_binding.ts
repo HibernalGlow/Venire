@@ -398,6 +398,12 @@ export function migrateBindingBundle(
   }
 }
 
+function isGridTap(input: InputDescriptor, device: "mouse" | "touch") {
+  if (input.device !== device) return false;
+  return device === "mouse" ? input.button === 0 && input.action === "click"
+    : input.gesture === "tap" && (input.fingers ?? 1) === 1;
+}
+
 export function getNineGridActionMap(
   bindings: readonly OperationBindingEntry[],
   device: "mouse" | "touch" = "mouse",
@@ -406,11 +412,13 @@ export function getNineGridActionMap(
     NineGridArea,
     string | null
   >;
-  for (const b of bindings) {
-    if (!b.enabled || b.input.device !== device) continue;
-    const area = b.input.area as NineGridArea | undefined;
-    if (area && area in map) {
-      map[area] = b.action;
+  // Match the reader's context priority. Video and modal gestures never
+  // override an identically positioned cell in the comic preview.
+  for (const context of ["reader", "global"]) {
+    for (const b of bindings) {
+      if (!b.enabled || b.context !== context || !isGridTap(b.input, device)) continue;
+      const area = b.input.area as NineGridArea | undefined;
+      if (area && map[area] === null) map[area] = b.action;
     }
   }
   return map;
@@ -424,7 +432,7 @@ export function setNineGridCellAction(
 ): readonly OperationBindingEntry[] {
   const id = `custom-nine-grid-${device}-${area}`;
   const filtered = bindings.filter(
-    (b) => !(b.input.device === device && b.input.area === area && b.context === "reader"),
+    (b) => !(isGridTap(b.input, device) && b.input.area === area && b.context === "reader"),
   );
   if (!actionId) return filtered;
   const entry: OperationBindingEntry = {

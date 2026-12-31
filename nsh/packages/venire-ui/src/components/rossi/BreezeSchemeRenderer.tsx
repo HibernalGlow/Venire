@@ -4,7 +4,7 @@
  * `list`, `chip-list`, `action-grid`, `comic-section-list`, `comic-grid`.
  */
 
-import { Image, Scroll, Text, View } from "nsh";
+import { cleanup, effect, Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -17,6 +17,7 @@ export interface BreezeAction {
 export interface BreezeSchemeNode {
   readonly type?: string;
   readonly title?: string;
+  readonly key?: string;
   readonly dataKey?: string;
   readonly sourceKey?: string;
   readonly items?: readonly Record<string, unknown>[];
@@ -27,6 +28,7 @@ export interface BreezeSchemeNode {
 export interface BreezeSchemeRendererProps {
   readonly scheme: Readonly<Record<string, unknown>>;
   readonly data: Readonly<Record<string, unknown>>;
+  readonly resolveCover?: (item: Record<string, unknown>) => Promise<string>;
   readonly onAction: (action: BreezeAction) => void;
   readonly onLoadMore?: () => void;
   readonly loadingMore?: boolean;
@@ -39,7 +41,7 @@ function resolveItems(
   data: Readonly<Record<string, unknown>>,
 ): readonly Record<string, unknown>[] {
   if (Array.isArray(node.items)) return node.items;
-  const key = node.dataKey || node.sourceKey;
+  const key = node.key || node.dataKey || node.sourceKey;
   if (key && Array.isArray(data[key])) {
     return data[key] as readonly Record<string, unknown>[];
   }
@@ -64,17 +66,38 @@ function coverUrlOf(item: Record<string, unknown>): string {
   return String(item.coverUrl ?? item.thumbUrl ?? "");
 }
 
+function SchemeCover(props: {
+  item: Record<string, unknown>;
+  resolveCover: BreezeSchemeRendererProps["resolveCover"];
+  width: number;
+  height: number;
+}) {
+  const path = signal("");
+  effect(() => {
+    const item = props.item;
+    let active = true;
+    cleanup(() => { active = false; });
+    if (props.resolveCover) {
+      void props.resolveCover(item).then(src => { if (active) path.set(src); });
+    }
+  });
+  return <View style={{width: props.width, height: props.height, borderRadius: 10, overflow: "hidden"}}>
+    {path() || !props.resolveCover ? <Image src={path() || coverUrlOf(props.item)}
+      style={{width: props.width, height: props.height, objectFit: "cover"}} /> : null}
+  </View>;
+}
+
 export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
-  const rootBody = (props.scheme.body ?? props.scheme) as BreezeSchemeNode;
+  const rootBody = () => (props.scheme.body ?? props.scheme) as BreezeSchemeNode;
 
   const renderNode = (node: BreezeSchemeNode, key: string) => {
     const kind = String(node.type ?? "");
     switch (kind) {
       case "list":
         return (
-          <View key={key} class="flex-col" style={{ rowGap: 14 }}>
+          <View class="flex-col" style={{ rowGap: 14 }}>
             {(node.children ?? []).map((child, idx) => renderNode(child, `${key}-${idx}`))}
           </View>
         );
@@ -82,13 +105,12 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
         const items = resolveItems(node, props.data);
         if (items.length === 0) return null;
         return (
-          <View key={key} class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
+          <View class="flex-row flex-wrap" style={{ columnGap: 8, rowGap: 8 }}>
             {items.map((item, idx) => {
               const label = String(item.label ?? item.title ?? item.name ?? "");
               const act = actionOf(item.action);
               return (
                 <Chip
-                  key={`${key}-chip-${idx}`}
                   label={label}
                   onPress={() => {
                     if (act) props.onAction(act);
@@ -103,15 +125,15 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
         const items = resolveItems(node, props.data);
         if (items.length === 0) return null;
         return (
-          <View key={key} class="flex-row flex-wrap" style={{ columnGap: 12, rowGap: 12 }}>
+          <View class="flex-row flex-wrap" style={{ columnGap: 12, rowGap: 12 }}>
             {items.map((item, idx) => {
               const title = String(item.title ?? item.label ?? "");
               const cover = coverUrlOf(item);
               const act = actionOf(item.action);
               return (
                 <View
-                  key={`${key}-act-${idx}`}
                   role="button"
+                  testID={`rossi-action-${key}-${idx}`}
                   accessibilityLabel={title}
                   onPress={() => {
                     if (act) props.onAction(act);
@@ -126,10 +148,7 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
                   }}
                 >
                   {cover ? (
-                    <Image
-                      src={cover}
-                      style={{ width: 96, height: 96, borderRadius: 10 }}
-                    />
+                    <SchemeCover item={item} resolveCover={props.resolveCover} width={96} height={96} />
                   ) : (
                     <View
                       class="items-center justify-center rounded-[10px]"
@@ -161,7 +180,7 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
         const items = resolveItems(node, props.data);
         if (items.length === 0) return null;
         return (
-          <View key={key} class="flex-col" style={{ rowGap: 12 }}>
+          <View class="flex-col" style={{ rowGap: 12 }}>
             {items.map((section, idx) => {
               const secTitle = String(section.title ?? "");
               const secComics = Array.isArray(section.comics)
@@ -171,7 +190,7 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
                   : [];
               const moreAct = actionOf(section.action);
               return (
-                <View key={`${key}-sec-${idx}`} class="flex-col" style={{ rowGap: 8 }}>
+                <View class="flex-col" style={{ rowGap: 8 }}>
                   <View class="flex-row items-center justify-between">
                     <Text style={{ fontSize: 15, fontWeight: "700", color: c().onSurface }}>
                       {secTitle}
@@ -201,7 +220,7 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
         if (items.length === 0) return null;
         const headerAct = actionOf(node.action);
         return (
-          <View key={key} class="flex-col" style={{ rowGap: 10 }}>
+          <View class="flex-col" style={{ rowGap: 10 }}>
             {node.title ? (
               <View class="flex-row items-center justify-between">
                 <Text style={{ fontSize: 15, fontWeight: "700", color: c().onSurface }}>
@@ -235,7 +254,6 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
     const id = String(comic.id ?? comic.comicId ?? "");
     return (
       <View
-        key={key}
         role="button"
         accessibilityLabel={title}
         onPress={() =>
@@ -253,7 +271,7 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
         }}
       >
         {cover ? (
-          <Image src={cover} style={{ width: 146, height: 196 }} />
+          <SchemeCover item={comic} resolveCover={props.resolveCover} width={146} height={196} />
         ) : (
           <View
             class="items-center justify-center"
@@ -280,7 +298,7 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
 
   return (
     <View testID="breeze-scheme-renderer" class="flex-col" style={{ rowGap: 16 }}>
-      {renderNode(rootBody, "root")}
+      {renderNode(rootBody(), "root")}
       {props.errorText ? (
         <View class="flex-row items-center justify-center" style={{ columnGap: 10 }}>
           <Text style={{ fontSize: 12, color: c().error }}>{props.errorText}</Text>
