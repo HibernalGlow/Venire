@@ -1,6 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_selection_bar.dart
 
 import { Scroll, Text, View } from "nsh";
+import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -158,76 +159,41 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
         </Text>
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-        <View
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+        <ButtonGroupItem
+          disabled={!hasSelection()}
           accessibilityLabel={
             hasSelection()
               ? `批量收藏已选 ${selected()} 项`
               : "批量收藏（请先选择作品）"
           }
-          accessibilityState={() => ({ disabled: !hasSelection() })}
-          disabled={() => !hasSelection()}
-          onClick={() => props.onBatchBookmark?.()}
-          style={actionButtonStyle}
+          onPress={() => props.onBatchBookmark?.()}
         >
-          <DetailGlyph name="heartFilled" size={14} color={actionFgColor} />
-          <Text
-            style={() => ({
-              fontSize: 12,
-              fontWeight: "700",
-              color: actionFgColor(),
-            })}
-          >
-            收藏
-          </Text>
-        </View>
-
-        <View
+          收藏
+        </ButtonGroupItem>
+        <ButtonGroupItem
+          disabled={!hasSelection()}
           accessibilityLabel={
             hasSelection()
               ? `批量加入 Keep 已选 ${selected()} 项`
               : "批量加入 Keep（请先选择作品）"
           }
-          accessibilityState={() => ({ disabled: !hasSelection() })}
-          disabled={() => !hasSelection()}
-          onClick={() => props.onBatchKeep?.()}
-          style={actionButtonStyle}
+          onPress={() => props.onBatchKeep?.()}
         >
-          <DetailGlyph name="bookmarkFilled" size={14} color={actionFgColor} />
-          <Text
-            style={() => ({
-              fontSize: 12,
-              fontWeight: "700",
-              color: actionFgColor(),
-            })}
-          >
-            Keep
-          </Text>
-        </View>
-
-        <View
+          Keep
+        </ButtonGroupItem>
+        <ButtonGroupItem
+          disabled={!hasSelection()}
           accessibilityLabel={
             hasSelection()
               ? `批量下载已选 ${selected()} 项`
               : "批量下载（请先选择作品）"
           }
-          accessibilityState={() => ({ disabled: !hasSelection() })}
-          disabled={() => !hasSelection()}
-          onClick={() => props.onBatchDownload?.()}
-          style={actionButtonStyle}
+          onPress={() => props.onBatchDownload?.()}
         >
-          <DetailGlyph name="download" size={14} color={actionFgColor} />
-          <Text
-            style={() => ({
-              fontSize: 12,
-              fontWeight: "700",
-              color: actionFgColor(),
-            })}
-          >
-            下载
-          </Text>
-        </View>
-      </View>
+          下载
+        </ButtonGroupItem>
+      </ButtonGroup>
 
       {() =>
         props.onBatchAddReactions || props.onBatchRemoveReactions ? (

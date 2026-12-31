@@ -61,6 +61,7 @@ import {
 import {
   PTILO_DETAIL_DIAL_ACTION_SPECS,
   PtiloDetailMobileInspectorCard,
+  PtiloDetailQuickStripToolbar,
   PtiloDetailSessionErrorBanner,
   PtiloDetailSidebarDrawerContent,
   PtiloDetailToolbar,
@@ -71,11 +72,13 @@ import {
 export {
   PTILO_DETAIL_DIAL_ACTION_SPECS,
   PtiloDetailMobileInspectorCard,
+  PtiloDetailQuickStripToolbar,
   PtiloDetailSessionErrorBanner,
   PtiloDetailSidebarDrawerContent,
   PtiloDetailToolbar,
   sideDrawerVariantLabel,
   type PtiloDetailMobileInspectorCardProps,
+  type PtiloDetailQuickStripToolbarProps,
   type PtiloDetailSessionErrorBannerProps,
   type PtiloDetailSidebarDrawerContentProps,
   type PtiloDetailToolbarProps,
@@ -330,6 +333,13 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       scheme={scheme}
       wideLayout={props.wideLayout === true}
       drawerWidth={drawerWidth}
+      activeContextId={props.contextId}
+      sidebarMode={effectiveSidebarMode}
+      onSidebarModeChange={props.onSidebarModeChange}
+      swipeSwitchArtwork={props.swipeSwitchArtwork}
+      onToggleSwipeSwitchArtwork={props.onToggleSwipeSwitchArtwork}
+      keepPlaceholderWhenCollapsed={props.keepPlaceholderWhenCollapsed}
+      onToggleKeepPlaceholder={props.onToggleKeepPlaceholder}
       onUpdateConfig={updateConfig}
       onSetDesktopMode={setDesktopMode}
       onSetMobileMode={setMobileMode}
@@ -421,6 +431,15 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       ) : null}
     </>
   );
+  const commentsCount = props.commentsFloors
+    ? props.commentsFloors().length
+    : (artwork.comments?.length ?? 0);
+
+  const isCustomizeActive = () =>
+    props.wideLayout ? drawerOpen() && drawerPanel() === "customize" : mobilePanel() === "customize";
+  const isCommentsActive = () =>
+    props.wideLayout ? drawerOpen() && drawerPanel() === "comments" : mobilePanel() === "comments";
+
   const mainStage = (
     <View testID="detail-page-root" class="flex-1 relative" style={{backgroundColor: scheme().surface}}>
       <PtiloDetailSpatialLayout
@@ -435,17 +454,37 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         swap={() => ["dockedLeft", "floatingLeft"].includes(currentConfig().layout.desktopMode)}
         header={header}
         toolbar={
-      <PtiloDetailToolbar
-        scheme={scheme}
-        wideLayout={props.wideLayout === true}
-        pageCount={artwork.pageCount}
-        resolution={artwork.resolution}
-        primaryActions={toolbarReflow().primary}
-        customizeActive={props.wideLayout ? drawerOpen() && drawerPanel() === "customize" : mobilePanel() === "customize"}
-        onBackClose={handleBackClose}
-        onOpenInspector={openInspector}
-        onCycleLayout={cycleLayoutMode}
-      />
+          props.useQuickStripToolbar ? (
+            <PtiloDetailQuickStripToolbar
+              scheme={scheme}
+              pageCount={artwork.pageCount}
+              commentsCount={commentsCount}
+              customizeActive={isCustomizeActive()}
+              commentsActive={isCommentsActive()}
+              sidebarMode={props.sidebarMode}
+              sidebarExpanded={props.sidebarExpanded}
+              onSidebarModeChange={props.onSidebarModeChange}
+              onToggleSidebarExpanded={props.onSidebarExpandedChange ? () => props.onSidebarExpandedChange!(!effectiveSidebarExpanded()) : undefined}
+              onToggleModuleOrder={props.onToggleModuleOrder}
+              onOpenReader={props.onOpenReader ? () => props.onOpenReader!(safePageIndex()) : undefined}
+              onOpenPixivArtist={props.onOpenPixivArtist}
+              onOpenInspector={openInspector}
+              onCycleLayout={cycleLayoutMode}
+              onClose={props.onClose}
+            />
+          ) : (
+            <PtiloDetailToolbar
+              scheme={scheme}
+              wideLayout={props.wideLayout === true}
+              pageCount={artwork.pageCount}
+              resolution={artwork.resolution}
+              primaryActions={toolbarReflow().primary}
+              customizeActive={isCustomizeActive()}
+              onBackClose={handleBackClose}
+              onOpenInspector={openInspector}
+              onCycleLayout={cycleLayoutMode}
+            />
+          )
         }
         footer={
           <View class="items-center">
@@ -484,6 +523,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         currentIndex={props.artworkIndex ? props.artworkIndex() : 0}
         itemCount={props.artworkCount ?? 1}
         unitLabel={tr("detail.unit_work")}
+        swipeGestureEnabled={props.swipeSwitchArtwork ? props.swipeSwitchArtwork() : false}
         onIndexChange={props.onStepArtwork}
         onBack={handleBackClose}
       >
@@ -492,10 +532,6 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     ) : (
       mainStage
     );
-
-  const commentsCount = props.commentsFloors
-    ? props.commentsFloors().length
-    : (artwork.comments?.length ?? 0);
 
   const sidebarDrawerContent = (
     <PtiloDetailSidebarDrawerContent

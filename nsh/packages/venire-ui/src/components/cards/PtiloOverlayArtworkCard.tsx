@@ -15,6 +15,7 @@
  *   Motion tokens with `reducedMotion` degradation.
  */
 
+import { PtiloArtworkScrim } from "./PtiloArtworkScrim";
 import { Canvas, Image, signal, Text, View, type ImageAsset, type ViewRef } from "nsh";
 import {
   configureVenireLayoutSpring,
@@ -209,7 +210,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const height = props.height ?? 248;
   const isTight = height < 168 || width / height > 1.02;
   const badgeInset = isTight ? 6 : 8;
-  const overlayTopStop = isTight ? 0.48 : 0.34;
+  const overlayTopStop = isTight ? 48 : 34;
 
   const art = props.artwork;
   const hasTopBadges = props.showBadges !== false && (
@@ -432,26 +433,11 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
       )}
 
       {/* Layer 2: Bottom Dark Gradient Scrim (exact 3-stop Dart match) */}
-      <Canvas
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          pointerEvents: "none",
-        }}
-        draw={(ctx, size) => {
-          if (normalizedInfoStyle !== "overlay") return;
-          const grad = ctx.createLinearGradient(0, 0, 0, size.height);
-          const scrimHex = colors().scrim;
-          grad.addColorStop(overlayTopStop, hexWithAlpha(scrimHex, 0));
-          grad.addColorStop(0.74, hexWithAlpha(scrimHex, 0.60));
-          grad.addColorStop(1.0, hexWithAlpha(scrimHex, 0.91));
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, size.width, size.height);
-        }}
-      />
+      {normalizedInfoStyle === "overlay" ? (
+        <PtiloArtworkScrim
+          stops={`${hexWithAlpha(colors().scrim, 0)} ${overlayTopStop}%, ${hexWithAlpha(colors().scrim, 0.60)} 74%, ${hexWithAlpha(colors().scrim, 0.91)} 100%`}
+        />
+      ) : null}
 
       {/* Layer 3: Top-Left Badges */}
       {props.showBadges !== false ? <View

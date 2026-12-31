@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_spatial_dock.dart
 
 import { Show, signal, Text, View } from "nsh";
-import { Button, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -131,36 +131,34 @@ export interface PtiloDetailUnifiedToolbarProps {
 
 export function PtiloDetailUnifiedToolbar(props: PtiloDetailUnifiedToolbarProps) {
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-      <Show when={() => Boolean(props.onTogglePinned)}>
-        <Chip
-          variant="filter"
+    <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="详情空间工具栏">
+      {props.onTogglePinned ? (
+        <ButtonGroupItem
           selected={Boolean(props.sidebarPinned)}
           label={props.sidebarPinned ? "已固定" : "悬浮"}
           onPress={() => props.onTogglePinned?.()}
         />
-      </Show>
-      <Show when={() => Boolean(props.onPinToBubble)}>
-        <Chip variant="assist" label="气泡" onPress={() => props.onPinToBubble?.()} />
-      </Show>
-      <Show when={() => Boolean(props.onCycleLayout)}>
-        <Chip variant="assist" label="布局" onPress={() => props.onCycleLayout?.()} />
-      </Show>
-      <Show when={() => Boolean(props.onToggleDanmaku)}>
-        <Chip
-          variant="filter"
+      ) : null}
+      {props.onPinToBubble ? (
+        <ButtonGroupItem label="气泡" onPress={() => props.onPinToBubble?.()} />
+      ) : null}
+      {props.onCycleLayout ? (
+        <ButtonGroupItem label="布局" onPress={() => props.onCycleLayout?.()} />
+      ) : null}
+      {props.onToggleDanmaku ? (
+        <ButtonGroupItem
           selected={Boolean(props.danmakuEnabled)}
           label="弹幕"
           onPress={() => props.onToggleDanmaku?.()}
         />
-      </Show>
-      <Show when={() => Boolean(props.onCustomize)}>
-        <Chip variant="assist" label="自定义" onPress={() => props.onCustomize?.()} />
-      </Show>
-      <Show when={() => Boolean(props.onClose)}>
-        <Chip variant="assist" label="关闭" onPress={() => props.onClose?.()} />
-      </Show>
-    </View>
+      ) : null}
+      {props.onCustomize ? (
+        <ButtonGroupItem label="自定义" onPress={() => props.onCustomize?.()} />
+      ) : null}
+      {props.onClose ? (
+        <ButtonGroupItem label="关闭" onPress={() => props.onClose?.()} />
+      ) : null}
+    </ButtonGroup>
   );
 }
 

@@ -1,3 +1,4 @@
+import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_ai_compare_viewer.dart
 // AI 对比查看器的独立 UI 面板与控制组件（由 ptilo_ai_compare_viewer.tsx 拆分并再导出）。
 
@@ -180,48 +181,27 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
           />
         </View>
 
-        {AI_COMPARE_SPLIT_PRESETS.map((preset) => {
-          const isSelected = () => props.activePreset() === preset;
-          const percent = Math.round(preset * 100);
-          const label = `${percent}%`;
-          return (
-            <View
-              testID={`ai_compare_preset_${percent}`}
-              accessibilityLabel={
-                isSelected()
-                  ? `当前分屏比例 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
-                  : `切换分屏比例为 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
-              }
-              accessibilityState={{ selected: isSelected() }}
-              onClick={() => props.onSelectPreset(preset)}
-              style={{
-                cursor: "pointer",
-                paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: isSelected()
-                    ? theme().scheme.primaryContainer
-                    : theme().scheme.surfaceContainerHigh,
-                  borderWidth: 1,
-                  borderColor: isSelected()
-                    ? theme().scheme.primary
-                    : theme().scheme.outlineVariant,
-                }}
-              >
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: "700",
-                  color: isSelected()
-                    ? theme().scheme.onPrimaryContainer
-                    : theme().scheme.onSurfaceVariant,
-                }}
-              >
-                {label}
-              </Text>
-            </View>
-          );
-        })}
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="分屏比例预设">
+          {AI_COMPARE_SPLIT_PRESETS.map((preset) => {
+            const isSelected = () => props.activePreset() === preset;
+            const percent = Math.round(preset * 100);
+            const label = `${percent}%`;
+            return (
+              <ButtonGroupItem
+                testID={`ai_compare_preset_${percent}`}
+                label={label}
+                selected={isSelected()}
+                accessibilityLabel={
+                  isSelected()
+                    ? `当前分屏比例 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
+                    : `切换分屏比例为 ${label}（原图 ${label} / AI 增强 ${100 - percent}%）`
+                }
+                accessibilityState={{ selected: isSelected() }}
+                onPress={() => props.onSelectPreset(preset)}
+              />
+            );
+          })}
+        </ButtonGroup>
 
         <View
           testID="ai_compare_nudge_right"

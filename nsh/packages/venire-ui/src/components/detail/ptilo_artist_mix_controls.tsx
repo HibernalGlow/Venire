@@ -1,6 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_mix_controls.dart
 
 import { Input, Show, Text, View } from "nsh";
+import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -31,44 +32,17 @@ export function PtiloArtistMixToolbar(props: PtiloArtistMixToolbarProps) {
 
   return (
     <View style={{ flexDirection: "column", gap: 8 }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {SORT_OPTIONS.map((opt) => {
-            const isSelected = () => activeSort() === opt.value;
-            return (
-              <View
-                accessibilityLabel={opt.accessibilityLabel}
-                accessibilityState={{ selected: activeSort() === opt.value }}
-                onClick={() => props.onChangeSort?.(opt.value)}
-                style={() => ({
-                  cursor: "pointer",
-                  paddingHorizontal: 12,
-                  paddingVertical: 7,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  borderColor: isSelected()
-                    ? theme().scheme.primary
-                    : theme().scheme.outlineVariant,
-                  backgroundColor: isSelected()
-                    ? theme().scheme.primaryContainer
-                    : theme().scheme.surfaceContainerHigh,
-                })}
-              >
-                <Text
-                  style={() => ({
-                    fontSize: 13,
-                    lineHeight: 18,
-                    fontWeight: isSelected() ? "700" : "500",
-                    color: isSelected()
-                      ? theme().scheme.onPrimaryContainer
-                      : theme().scheme.onSurface,
-                  })}
-                >
-                  {opt.label}
-                </Text>
-              </View>
-            );
-          })}
-      </View>
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+        {SORT_OPTIONS.map((opt) => (
+          <ButtonGroupItem
+            selected={activeSort() === opt.value}
+            accessibilityLabel={opt.accessibilityLabel}
+            onPress={() => props.onChangeSort?.(opt.value)}
+          >
+            {opt.label}
+          </ButtonGroupItem>
+        ))}
+      </ButtonGroup>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View

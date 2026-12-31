@@ -13,10 +13,7 @@
 
 import { signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
-import { Button, Icon } from "nsh-m3";
-import {
-  BOOKMARK as TAG,
-} from "nsh-m3/icons/rounded";
+import { Button } from "nsh-m3";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
@@ -46,6 +43,7 @@ export interface VenireDetailIdentityActionCardProps {
   readonly isDark: () => boolean;
   readonly themeMode?: () => VenireThemeMode;
   readonly onToggleBookmark: () => void;
+  readonly comic?: boolean;
   readonly onToggleFollow: () => void;
   readonly onToggleKeep?: () => void;
   readonly onToggleWatchLater?: () => void;
@@ -66,18 +64,59 @@ export function VenireDetailIdentityActionCard(
   const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
   const accent = () => props.artistAccentHex ?? scheme().primary;
   const localKept = signal(false);
+  const localWatchLater = signal(false);
+  const localTranslated = signal(false);
+  const localStarred = signal(false);
+  const localReviewNote = signal("");
+  const reviewComposerOpen = signal(false);
 
   const kept = () => (props.isKept ? props.isKept() : localKept());
+  const watchLater = () => (props.isWatchLater ? props.isWatchLater() : localWatchLater());
+  const translated = () => (props.isTranslated ? props.isTranslated() : localTranslated());
+
   const handleToggleKeep = () => {
-    if (!props.isKept) {
-      localKept.set(!localKept());
-    }
+    if (!props.isKept) localKept.set(!localKept());
     props.onToggleKeep?.();
+  };
+  const handleToggleWatchLater = () => {
+    if (!props.isWatchLater) localWatchLater.set(!localWatchLater());
+    props.onToggleWatchLater?.();
+  };
+  const handleToggleTranslate = () => {
+    if (!props.isTranslated) localTranslated.set(!localTranslated());
+    props.onToggleTranslate?.();
   };
   const heartScale = () =>
     props.heartBounceProgress
       ? detailHeartBounceScale(props.heartBounceProgress())
       : 1.0;
+
+  const connectedActionIds = () => {
+    const ids: ("download" | "bookmark" | "watchLater" | "keep" | "reader" | "openBrowser")[] = [];
+    if (props.onDownload) ids.push("download");
+    ids.push("bookmark", "watchLater", "keep", "reader");
+    if (props.onOpenInBrowser) ids.push("openBrowser");
+    return ids;
+  };
+
+  const connectedSlotRadii = (index: number, total: number, selected: boolean) => {
+    if (selected) {
+      return {
+        borderTopLeftRadius: 999,
+        borderBottomLeftRadius: 999,
+        borderTopRightRadius: 999,
+        borderBottomRightRadius: 999,
+      };
+    }
+    const isFirst = index === 0;
+    const isLast = index === total - 1;
+    return {
+      borderTopLeftRadius: isFirst ? 19 : 6,
+      borderBottomLeftRadius: isFirst ? 19 : 6,
+      borderTopRightRadius: isLast ? 19 : 6,
+      borderBottomRightRadius: isLast ? 19 : 6,
+    };
+  };
 
   return (
     <VenireDetailBentoSurface
@@ -115,7 +154,7 @@ export function VenireDetailIdentityActionCard(
         </View>
 
         <View
-          accessibilityLabel={props.isFollowed() ? "取消关注画师" : "关注画师"}
+          accessibilityLabel={props.comic ? (props.isFollowed() ? "取消追更" : "追更") : (props.isFollowed() ? "取消关注画师" : "关注画师")}
           accessibilityState={{ selected: props.isFollowed() }}
           style={{ flexShrink: 0 }}
         >
@@ -124,7 +163,8 @@ export function VenireDetailIdentityActionCard(
             size="small"
             shape={props.isFollowed() ? "square" : "round"}
             radius={props.isFollowed() ? 10 : 999}
-            label={props.isFollowed() ? tr("detail.following") : "+ " + tr("detail.follow")}
+            testID={props.comic ? "rossi-follow-comic" : undefined}
+            label={props.comic ? (props.isFollowed() ? "已追更" : "追更") : props.isFollowed() ? tr("detail.following") : "+ " + tr("detail.follow")}
             onPress={props.onToggleFollow}
           />
         </View>
@@ -173,175 +213,319 @@ export function VenireDetailIdentityActionCard(
             : props.downloadState() === "ready" ? tr("detail.saved") : tr("detail.save_failed")}
         </Text>
       ) : null}
-      {/* ConnectedButtonGroup + standalone Translate action pill (`nsh-m3` Button) */}
+
+      {/* ConnectedButtonGroup (Download · Bookmark · WatchLater · Keep · Reader · External)
+          + Connected Translate Split Pill (`文A | ∨`) + Rating Star (`☆`) + `+ 添加评价` */}
       <View class="mt-[10px] flex-row flex-wrap items-center gap-[8px]">
         <View
-          class="flex-row flex-wrap items-center gap-[2px] p-[2px]"
+          testID="detail-action-connected-group"
+          class="flex-row items-center gap-[2px] p-[2px]"
           style={{
-            borderRadius: 999,
+            borderRadius: 21,
             backgroundColor: scheme().surfaceContainer,
           }}
         >
-          {props.onDownload ? (
-            <View testID="detail-action-download-btn" accessibilityLabel={tr("detail.download_work")}
-              disabled={props.downloadState?.() === "pending"} onPress={props.onDownload}
-              class="w-[38px] h-[38px] items-center justify-center rounded-full"
-              style={{backgroundColor: scheme().surfaceContainerHigh}}>
-              <DetailGlyph name="download" size={17} color={() => props.downloadState?.() === "ready"
-                ? scheme().primary : scheme().onSurfaceVariant} />
-            </View>
-          ) : null}
+          {connectedActionIds().map((actionId, idx) => {
+            const total = connectedActionIds().length;
+            if (actionId === "download") {
+              const ready = props.downloadState?.() === "ready";
+              return (
+                <View
+                  testID="detail-action-download-btn"
+                  accessibilityLabel={tr("detail.download_work")}
+                  disabled={props.downloadState?.() === "pending"}
+                  onPress={props.onDownload}
+                  class="w-[38px] h-[38px] items-center justify-center"
+                  style={{
+                    cursor: "pointer",
+                    flexShrink: 0,
+                    ...connectedSlotRadii(idx, total, ready),
+                    backgroundColor: ready
+                      ? scheme().secondaryContainer
+                      : scheme().surfaceContainerHigh,
+                  }}
+                >
+                  <DetailGlyph
+                    name="download"
+                    size={17}
+                    color={() => (ready ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
+                  />
+                </View>
+              );
+            }
+            if (actionId === "bookmark") {
+              const selected = props.isBookmarked();
+              return (
+                <View
+                  testID="detail-action-bookmark-btn"
+                  accessibilityLabel={selected ? "取消收藏" : "收藏作品"}
+                  accessibilityState={{ selected }}
+                  onPress={props.onToggleBookmark}
+                  class="w-[38px] h-[38px] items-center justify-center"
+                  style={{
+                    cursor: "pointer",
+                    flexShrink: 0,
+                    ...connectedSlotRadii(idx, total, selected),
+                    backgroundColor: selected
+                      ? scheme().secondaryContainer
+                      : scheme().surfaceContainerHigh,
+                  }}
+                >
+                  <View style={{ transform: [{ scale: heartScale() }] }}>
+                    <DetailGlyph
+                      name={selected ? "heartFilled" : "heart"}
+                      size={17}
+                      color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
+                    />
+                  </View>
+                </View>
+              );
+            }
+            if (actionId === "watchLater") {
+              const selected = watchLater();
+              return (
+                <View
+                  testID="detail-action-watch-later-btn"
+                  accessibilityLabel={selected ? "从稍后查看移除" : "加入稍后查看"}
+                  accessibilityState={{ selected }}
+                  onPress={handleToggleWatchLater}
+                  class="w-[38px] h-[38px] items-center justify-center"
+                  style={{
+                    cursor: "pointer",
+                    flexShrink: 0,
+                    ...connectedSlotRadii(idx, total, selected),
+                    backgroundColor: selected
+                      ? scheme().secondaryContainer
+                      : scheme().surfaceContainerHigh,
+                  }}
+                >
+                  <DetailGlyph
+                    name="clock"
+                    size={17}
+                    color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
+                  />
+                </View>
+              );
+            }
+            if (actionId === "keep") {
+              const selected = kept();
+              return (
+                <View
+                  testID="detail-action-keep-btn"
+                  accessibilityLabel={selected ? "取消保留" : "保留作品"}
+                  accessibilityState={{ selected }}
+                  onPress={handleToggleKeep}
+                  class="w-[38px] h-[38px] items-center justify-center"
+                  style={{
+                    cursor: "pointer",
+                    flexShrink: 0,
+                    ...connectedSlotRadii(idx, total, selected),
+                    backgroundColor: selected
+                      ? scheme().secondaryContainer
+                      : scheme().surfaceContainerHigh,
+                  }}
+                >
+                  <DetailGlyph
+                    name={selected ? "bookmarkFilled" : "bookmark"}
+                    size={17}
+                    color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
+                  />
+                </View>
+              );
+            }
+            if (actionId === "reader") {
+              return (
+                <View
+                  testID="detail-action-reader-btn"
+                  accessibilityLabel="在阅读器中打开"
+                  onPress={() => props.onOpenReader?.()}
+                  class="w-[38px] h-[38px] items-center justify-center"
+                  style={{
+                    cursor: "pointer",
+                    flexShrink: 0,
+                    ...connectedSlotRadii(idx, total, false),
+                    backgroundColor: scheme().surfaceContainerHigh,
+                  }}
+                >
+                  <DetailGlyph
+                    name="openBook"
+                    size={17}
+                    color={() => scheme().onSurfaceVariant}
+                  />
+                </View>
+              );
+            }
+            return (
+              <View
+                testID="detail-action-external-btn"
+                accessibilityLabel="在浏览器中打开"
+                onPress={() => props.onOpenInBrowser?.()}
+                class="w-[38px] h-[38px] items-center justify-center"
+                style={{
+                  cursor: "pointer",
+                  flexShrink: 0,
+                  ...connectedSlotRadii(idx, total, false),
+                  backgroundColor: scheme().surfaceContainerHigh,
+                }}
+              >
+                <DetailGlyph
+                  name="openExternal"
+                  size={16}
+                  color={() => scheme().onSurfaceVariant}
+                />
+              </View>
+            );
+          })}
+        </View>
 
-          {/* Bookmark (heart bounce) */}
+        {/* Connected Split Button for Translate (`文A | ∨`, 1:1 with Flutter baseline) */}
+        <View
+          testID="detail-action-translate-split"
+          class="flex-row items-center gap-[2px]"
+          style={{ flexShrink: 0 }}
+        >
           <View
-            accessibilityLabel={props.isBookmarked() ? "取消收藏" : "收藏作品"}
-            accessibilityState={{ selected: props.isBookmarked() }}
-            onPress={props.onToggleBookmark}
-            class="w-[38px] h-[38px] items-center justify-center"
-            style={{ cursor: "pointer",
-              flexShrink: 0,
-              borderRadius: props.isBookmarked() ? 999 : 8,
-              backgroundColor: props.isBookmarked()
-                ? scheme().secondaryContainer
-                : scheme().surfaceContainerHigh,
-            }}
-          >
-            <View style={{ transform: [{ scale: heartScale() }] }}>
-              <DetailGlyph
-                name={props.isBookmarked() ? "heartFilled" : "heart"}
-                size={17}
-                color={() =>
-                  props.isBookmarked()
-                    ? scheme().onSecondaryContainer
-                    : scheme().onSurfaceVariant
-                }
-              />
-            </View>
-          </View>
-
-          {/* WatchLater */}
-          {props.onToggleWatchLater ? (
-            <View
-              accessibilityLabel={props.isWatchLater?.() ? "从稍后查看移除" : "加入稍后查看"}
-              accessibilityState={{ selected: Boolean(props.isWatchLater?.()) }}
-              onPress={() => props.onToggleWatchLater?.()}
-              class="w-[38px] h-[38px] items-center justify-center"
-              style={{ cursor: "pointer",
-                flexShrink: 0,
-                borderRadius: props.isWatchLater?.() ? 999 : 8,
-                backgroundColor: props.isWatchLater?.()
-                  ? scheme().secondaryContainer
-                  : scheme().surfaceContainerHigh,
-              }}
-            >
-              <DetailGlyph
-                name="clock"
-                size={17}
-                color={() =>
-                  props.isWatchLater?.()
-                    ? scheme().onSecondaryContainer
-                    : scheme().onSurfaceVariant
-                }
-              />
-            </View>
-          ) : null}
-
-          {/* Keep */}
-          <View
-            testID="detail-action-keep-btn"
-            accessibilityLabel={kept() ? "取消保留" : "保留作品"}
-            accessibilityState={{ selected: kept() }}
-            onPress={handleToggleKeep}
-            class="w-[38px] h-[38px] items-center justify-center"
-            style={{ cursor: "pointer",
-              flexShrink: 0,
-              borderRadius: kept() ? 999 : 8,
-              backgroundColor: kept()
-                ? scheme().secondaryContainer
-                : scheme().surfaceContainerHigh,
+            testID="detail-action-translate-btn"
+            accessibilityLabel={translated() ? "切换为原文" : "翻译作品信息"}
+            accessibilityState={{ selected: translated() }}
+            onPress={handleToggleTranslate}
+            class="h-[38px] px-[12px] items-center justify-center"
+            style={{
+              cursor: "pointer",
+              borderTopLeftRadius: 19,
+              borderBottomLeftRadius: 19,
+              borderTopRightRadius: 6,
+              borderBottomRightRadius: 6,
+              backgroundColor: translated()
+                ? scheme().primaryContainer
+                : scheme().secondaryContainer,
             }}
           >
             <DetailGlyph
-              name={kept() ? "bookmarkFilled" : "bookmark"}
-              size={17}
+              name="translate"
+              size={16}
               color={() =>
-                kept()
-                  ? scheme().onSecondaryContainer
-                  : scheme().onSurfaceVariant
+                translated() ? scheme().onPrimaryContainer : scheme().onSecondaryContainer
               }
             />
           </View>
-
-          {/* Reader */}
           <View
-            accessibilityLabel="在阅读器中打开"
-            onPress={() => props.onOpenReader?.()}
-            class="w-[38px] h-[38px] items-center justify-center"
-            style={{ cursor: "pointer",
-              flexShrink: 0,
-              borderRadius: props.onOpenInBrowser ? 8 : undefined,
-              borderTopLeftRadius: 8,
-              borderBottomLeftRadius: 8,
-              borderTopRightRadius: props.onOpenInBrowser ? 8 : 999,
-              borderBottomRightRadius: props.onOpenInBrowser ? 8 : 999,
+            testID="detail-action-translate-menu"
+            accessibilityLabel="翻译选项"
+            onPress={handleToggleTranslate}
+            class="w-[32px] h-[38px] items-center justify-center"
+            style={{
+              cursor: "pointer",
+              borderTopLeftRadius: 6,
+              borderBottomLeftRadius: 6,
+              borderTopRightRadius: 19,
+              borderBottomRightRadius: 19,
               backgroundColor: scheme().surfaceContainerHigh,
             }}
           >
             <DetailGlyph
-              name="openBook"
-              size={17}
+              name="chevronDown"
+              size={14}
               color={() => scheme().onSurfaceVariant}
             />
           </View>
-
-          {/* Open in Browser */}
-          {props.onOpenInBrowser ? (
-            <View
-              accessibilityLabel="在浏览器中打开"
-              onPress={() => props.onOpenInBrowser?.()}
-              class="w-[38px] h-[38px] items-center justify-center"
-              style={{ cursor: "pointer",
-                flexShrink: 0,
-                borderTopLeftRadius: 8,
-                borderBottomLeftRadius: 8,
-                borderTopRightRadius: 999,
-                borderBottomRightRadius: 999,
-                backgroundColor: scheme().surfaceContainerHigh,
-              }}
-            >
-              <DetailGlyph
-                name="openExternal"
-                size={16}
-                color={() => scheme().onSurfaceVariant}
-              />
-            </View>
-          ) : null}
         </View>
 
-        {/* Standalone Translate Action Pill (`nsh-m3` Button) */}
-        {props.onToggleTranslate ? (
-          <View
-            accessibilityLabel={props.isTranslated?.() ? "切换为原文" : "翻译作品信息"}
-            accessibilityState={{ selected: Boolean(props.isTranslated?.()) }}
-            style={{ flexShrink: 0 }}
+        {/* Rating Star Badge (`☆`) + `+ 添加评价` pill (matching Flutter detail-dockedRight.png) */}
+        <View
+          testID="detail-action-star-btn"
+          accessibilityLabel={localStarred() ? "取消精选评分" : "标记精选评分"}
+          accessibilityState={{ selected: localStarred() }}
+          onPress={() => localStarred.update((v) => !v)}
+          class="w-[36px] h-[36px] items-center justify-center"
+          style={{
+            cursor: "pointer",
+            flexShrink: 0,
+            borderRadius: localStarred() ? 999 : 12,
+            backgroundColor: localStarred()
+              ? scheme().tertiaryContainer
+              : scheme().surfaceContainerHigh,
+            borderWidth: 1,
+            borderColor: detailHexAlpha(scheme().outlineVariant, props.isDark() ? 0.36 : 0.24),
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 15,
+              color: localStarred() ? scheme().onTertiaryContainer : scheme().onSurfaceVariant,
+            }}
           >
-            <Button
-              variant={props.isTranslated?.() ? "tonal" : "outlined"}
-              size="small"
-              shape="round"
-              label={props.isTranslated?.() ? "原文" : "翻译"}
-              leadingIcon={
-                <Icon
-                  source={TAG}
-                  size={14}
-                  color={props.isTranslated?.() ? "onPrimaryContainer" : "onSurfaceVariant"}
-                />
-              }
-              onPress={() => props.onToggleTranslate?.()}
-            />
-          </View>
-        ) : null}
+            {localStarred() ? "★" : "☆"}
+          </Text>
+        </View>
+
+        <View
+          testID="detail-action-add-review-btn"
+          accessibilityLabel={localReviewNote() ? `已添加评价：${localReviewNote()}` : "添加评价"}
+          onPress={() => reviewComposerOpen.update((v) => !v)}
+          class="h-[34px] px-[12px] rounded-full flex-row items-center justify-center gap-[4px]"
+          style={{
+            cursor: "pointer",
+            flexShrink: 0,
+            backgroundColor: localReviewNote()
+              ? scheme().secondaryContainer
+              : scheme().surfaceContainerHigh,
+            borderWidth: 1,
+            borderColor: detailHexAlpha(scheme().outlineVariant, props.isDark() ? 0.32 : 0.2),
+          }}
+        >
+          <Text
+            class="text-[12px] font-semibold"
+            style={{
+              color: localReviewNote()
+                ? scheme().onSecondaryContainer
+                : scheme().onSurfaceVariant,
+            }}
+          >
+            {localReviewNote() ? `✓ ${localReviewNote()}` : "+ 添加评价"}
+          </Text>
+        </View>
       </View>
+
+      {reviewComposerOpen() ? (
+        <View
+          class="mt-[8px] flex-row flex-wrap items-center gap-[6px]"
+          style={{
+            padding: 8,
+            borderRadius: 12,
+            backgroundColor: scheme().surfaceContainer,
+          }}
+        >
+          {["神作", "构图佳", "配色舒服", "待临摹"].map((preset) => (
+            <View
+              onPress={() => {
+                localReviewNote.set(localReviewNote() === preset ? "" : preset);
+                reviewComposerOpen.set(false);
+              }}
+              class="px-[10px] py-[4px] rounded-full"
+              style={{
+                cursor: "pointer",
+                backgroundColor:
+                  localReviewNote() === preset
+                    ? scheme().primaryContainer
+                    : scheme().surfaceContainerHigh,
+              }}
+            >
+              <Text
+                class="text-[11px] font-semibold"
+                style={{
+                  color:
+                    localReviewNote() === preset
+                      ? scheme().onPrimaryContainer
+                      : scheme().onSurface,
+                }}
+              >
+                {preset}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </VenireDetailBentoSurface>
   );
 }

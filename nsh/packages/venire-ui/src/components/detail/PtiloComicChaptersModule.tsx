@@ -5,12 +5,16 @@
  * and multi-select batch download / batch mark-read.
  */
 
+import { tr } from "../../i18n/nsh_i18n";
 import { signal, Text, View } from "nsh";
 import { Button, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface ComicChapterItem {
   readonly chapterId: string;
+  readonly requestId?: string;
+  readonly storageChapterId?: string;
+  readonly extern?: Readonly<Record<string, unknown>>;
   readonly title: string;
   readonly order?: number;
   readonly volume?: string;
@@ -33,6 +37,10 @@ export function PtiloComicChaptersModule(props: PtiloComicChaptersModuleProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const descending = signal(false);
+  // Only mount a small window of a long catalog. Selection spans windows.
+  const windowSize = 8;
+  const lastIndex = () => props.chapters.findIndex(ch => ch.chapterId === props.lastReadChapterId);
+  const offset = signal(Math.floor(Math.max(0, lastIndex()) / windowSize) * windowSize);
   const selectMode = signal(false);
   const selectedIds = signal<readonly string[]>([]);
 
@@ -42,7 +50,7 @@ export function PtiloComicChaptersModule(props: PtiloComicChaptersModuleProps) {
   const ordered = () => {
     const base = [...props.chapters];
     if (descending()) base.reverse();
-    return base;
+    return base.slice(offset(), offset() + windowSize);
   };
 
   const resumeTarget = (): { chapter: ComicChapterItem; page: number; hasHistory: boolean } | null => {
@@ -96,7 +104,7 @@ export function PtiloComicChaptersModule(props: PtiloComicChaptersModuleProps) {
             variant="text"
             size="small"
             label={descending() ? "倒序" : "正序"}
-            onPress={() => descending.update((v) => !v)}
+            onPress={() => { offset.set(0); descending.update((v) => !v); }}
           />
           <Button
             testID="comic-chapters-select-btn"
@@ -124,6 +132,18 @@ export function PtiloComicChaptersModule(props: PtiloComicChaptersModuleProps) {
         />
       ) : null}
 
+      {props.chapters.length > windowSize ? (
+        <View class="flex-row items-center justify-between">
+          <Button testID="comic-chapters-prev" size="small" variant="text" label={tr("rossi.previous")}
+            disabled={!offset()} onPress={() => offset.update(v => Math.max(0, v - windowSize))} />
+          <Text style={{fontSize: 12, color: c().onSurfaceVariant}}>
+            {offset() + 1}–{Math.min(offset() + windowSize, props.chapters.length)} / {props.chapters.length}
+          </Text>
+          <Button testID="comic-chapters-next" size="small" variant="text" label={tr("rossi.next")}
+            disabled={offset() + windowSize >= props.chapters.length}
+            onPress={() => offset.update(v => v + windowSize)} />
+        </View>
+      ) : null}
       {selectMode() && selectedIds().length > 0 ? (
         <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>
           <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>

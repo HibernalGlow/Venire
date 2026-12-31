@@ -7,12 +7,17 @@ import { mount, Scroll, signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
 import {
   DetailGlyph,
-  getDetailScheme,
+  detailHexAlpha,
+  detailSchemeFromExpressiveColors,
   VenireDetailBentoModuleCard,
   VenireDetailBentoSurface,
   VenireDetailCollapsePill,
   VenireDetailTagChip,
 } from "../packages/venire-ui/src/components/detail";
+import {
+  useVenireExpressiveTheme,
+  VenireExpressiveThemeProvider,
+} from "../packages/venire-ui/src/components/expressive/expressive_theme";
 
 const TAGS: ReadonlyArray<{
   label: string;
@@ -40,11 +45,18 @@ const STATES: readonly ParityState[] = [
   { isDark: true, wide: true },
 ];
 
-function DetailParityShowcase() {
-  const idx = signal(0);
-  const cur = () => STATES[idx() % STATES.length];
-  const isDark = () => cur().isDark;
-  const scheme = () => getDetailScheme(isDark());
+function DetailParityContent(props: {
+  readonly cur: () => ParityState;
+  readonly onNext: () => void;
+}) {
+  const theme = useVenireExpressiveTheme();
+  const isDark = () => props.cur().isDark;
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(
+      theme().colors,
+      isDark(),
+      theme().amoledBlack,
+    );
 
   const tagsCard = (
     <VenireDetailBentoModuleCard
@@ -109,9 +121,7 @@ function DetailParityShowcase() {
               backgroundColor: scheme().surfaceContainerLow,
               borderRadius: 28,
               borderWidth: 1,
-              borderColor: isDark()
-                ? "rgba(64,72,76,0.28)"
-                : "rgba(191,200,205,0.28)",
+              borderColor: detailHexAlpha(scheme().outlineVariant, 0.28),
             }}
           >
             {/* Header (exact 48px minHeight matching IconButton in venire_bento_detail_surface.dart) */}
@@ -152,7 +162,7 @@ function DetailParityShowcase() {
             </VenireDetailBentoSurface>
 
             {/* Responsive 3:2 Split (tags | gallery) */}
-            {cur().wide ? (
+            {props.cur().wide ? (
               <View class="flex-row items-start gap-[12px]">
                 <View style={{ flex: 3 }}>{tagsCard}</View>
                 <View style={{ flex: 2 }}>{galleryCard}</View>
@@ -218,9 +228,26 @@ function DetailParityShowcase() {
       </Scroll>
 
       <View class="absolute right-0 bottom-0" style={{ opacity: 0.01 }}>
-        <Button onPress={() => idx.update((n) => n + 1)}>NEXT_STATE</Button>
+        <Button onPress={props.onNext}>NEXT_STATE</Button>
       </View>
     </View>
+  );
+}
+
+function DetailParityShowcase() {
+  const idx = signal(0);
+  const cur = () => STATES[idx() % STATES.length];
+
+  return (
+    <VenireExpressiveThemeProvider
+      preset="fuyunjian"
+      appearanceOverride={cur().isDark ? "dark" : "light"}
+    >
+      <DetailParityContent
+        cur={cur}
+        onNext={() => idx.update((n) => n + 1)}
+      />
+    </VenireExpressiveThemeProvider>
   );
 }
 

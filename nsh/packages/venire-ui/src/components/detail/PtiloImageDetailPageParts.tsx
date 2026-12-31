@@ -3,7 +3,7 @@
  * action specs, and props contract for `PtiloImageDetailPage.tsx` (V29-R176 split).
  */
 
-import { Scroll, Text, View, type JSX } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
@@ -17,6 +17,7 @@ import {
 import {
   BOOKMARK,
   ARROW_BACK as CHEVRON_LEFT,
+  CHEVRON_RIGHT,
   CLOSE,
   APPS as DASHBOARD,
   FAVORITE,
@@ -41,14 +42,19 @@ import type {
   PtiloDetailDialActionId,
   PtiloDetailToolbarActionId,
 } from "./detail_customizer_contract";
-import type {
-  detailSchemeFromExpressiveColors,
-  DetailRelatedArtworkItem,
-  PtiloArtworkDetailData,
+import {
+  detailHexAlpha,
+  type detailSchemeFromExpressiveColors,
+  type DetailRelatedArtworkItem,
+  type PtiloArtworkDetailData,
 } from "./detail_tokens";
+import { DetailGlyph } from "./DetailGlyph";
 import type { ComicChapterItem } from "./PtiloComicChaptersModule";
 import type { PtiloCommentFloorItem } from "./PtiloDetailCommentsAndSwipe";
-import type { PtiloDetailSidebarMode } from "./PtiloDetailSidebarModes";
+import {
+  PtiloSidebarModeSwitcher,
+  type PtiloDetailSidebarMode,
+} from "./PtiloDetailSidebarModes";
 import type { PtiloDetailModuleEntry } from "./PtiloDetailSidebarTabsAndOrder";
 
 type DetailColorScheme = ReturnType<typeof detailSchemeFromExpressiveColors>;
@@ -133,11 +139,17 @@ export interface PtiloImageDetailPageProps {
   readonly artworkIndex?: () => number;
   readonly artworkCount?: number;
   readonly onStepArtwork?: (nextIndex: number) => void;
+  readonly swipeSwitchArtwork?: () => boolean;
+  readonly onToggleSwipeSwitchArtwork?: (enabled: boolean) => void;
+  readonly keepPlaceholderWhenCollapsed?: () => boolean;
+  readonly onToggleKeepPlaceholder?: (enabled: boolean) => void;
+  readonly useQuickStripToolbar?: boolean;
   readonly enableSidebarModes?: boolean;
   readonly sidebarMode?: () => PtiloDetailSidebarMode;
   readonly sidebarExpanded?: () => boolean;
   readonly onSidebarModeChange?: (mode: PtiloDetailSidebarMode) => void;
   readonly onSidebarExpandedChange?: (expanded: boolean) => void;
+  readonly onToggleModuleOrder?: () => void;
   readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
   // NSH-93 Breeze comic chapters wiring (all optional for Pixiv/Booru compatibility)
   readonly onOpenComicChapter?: (chapter: ComicChapterItem, pageIndex?: number) => void;
@@ -237,6 +249,296 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
             color={props.customizeActive ? "onPrimary" : "onSecondaryContainer"} />
         </IconButton>
       </View>
+    </View>
+  );
+}
+
+export interface PtiloDetailQuickStripToolbarProps {
+  readonly scheme: () => DetailColorScheme;
+  readonly pageCount: number;
+  readonly commentsCount: number;
+  readonly customizeActive: boolean;
+  readonly commentsActive: boolean;
+  readonly sidebarMode?: () => PtiloDetailSidebarMode;
+  readonly sidebarExpanded?: () => boolean;
+  readonly onSidebarModeChange?: (mode: PtiloDetailSidebarMode) => void;
+  readonly onToggleSidebarExpanded?: () => void;
+  readonly onToggleModuleOrder?: () => void;
+  readonly onOpenReader?: () => void;
+  readonly onOpenPixivArtist?: () => void;
+  readonly onOpenInspector: (panel: "customize" | "comments") => void;
+  readonly onCycleLayout: () => void;
+  readonly onClose: () => void;
+}
+
+export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbarProps) {
+  const moreMenuOpen = signal(false);
+  const s = () => props.scheme();
+  const inspectorActive = () => props.customizeActive || props.commentsActive;
+  const currentMode = (): PtiloDetailSidebarMode => props.sidebarMode ? props.sidebarMode() : "dockedRight";
+
+  const cycleSidebarMode = () => {
+    if (props.onSidebarModeChange) {
+      const order: readonly PtiloDetailSidebarMode[] = ["dockedRight", "dockedLeft", "floatingCenter", "fullFloating"];
+      const idx = order.indexOf(currentMode());
+      props.onSidebarModeChange(order[(idx + 1) % order.length]);
+      return;
+    }
+    props.onCycleLayout();
+  };
+
+  return (
+    <View
+      testID="detail-quick-strip-toolbar"
+      class="flex-col px-[10px] pt-[6px] pb-[8px] gap-[6px]"
+      style={{ backgroundColor: s().surface }}
+    >
+      {/* Top centered drag handle pill (Flutter detail-dockedRight.png) */}
+      <View class="w-full items-center pb-[2px]">
+        <View
+          style={{
+            width: moreMenuOpen() ? 44 : 36,
+            height: 4,
+            borderRadius: 999,
+            backgroundColor: detailHexAlpha(s().outlineVariant, 0.65),
+          }}
+        />
+      </View>
+
+      {/* Single expressive Quick-Strip Row */}
+      <View class="flex-row items-center justify-between gap-[6px]" style={{ minHeight: 36 }}>
+        {/* Left: Author & Recommend tonal pill (flips to Collapse when inspector open) */}
+        <View
+          testID="detail-quick-strip-author-pill"
+          accessibilityLabel={inspectorActive() ? "收起侧边面板" : "作者与推荐"}
+          class="flex-row items-center gap-[5px] px-[10px] h-[34px]"
+          style={{
+            borderRadius: 17,
+            backgroundColor: inspectorActive() ? s().primaryContainer : s().secondaryContainer,
+            flexShrink: 1,
+            minWidth: 0,
+          }}
+          onPress={() => {
+            if (inspectorActive()) {
+              props.onOpenInspector(props.customizeActive ? "customize" : "comments");
+            } else if (props.onOpenPixivArtist) {
+              props.onOpenPixivArtist();
+            } else {
+              props.onOpenInspector("comments");
+            }
+          }}
+        >
+          <Icon
+            source={inspectorActive() ? CHEVRON_LEFT : PERSON}
+            size={15}
+            color={inspectorActive() ? s().onPrimaryContainer : s().onSecondaryContainer}
+          />
+          <Text
+            class="text-[12px] font-semibold"
+            style={{
+              color: inspectorActive() ? s().onPrimaryContainer : s().onSecondaryContainer,
+              textOverflow: "ellipsis",
+              flexShrink: 1,
+              minWidth: 0,
+            }}
+          >
+            {inspectorActive() ? "收起面板" : "作者·推荐"}
+          </Text>
+          {!inspectorActive() ? (
+            <Icon source={CHEVRON_RIGHT} size={14} color={s().onSecondaryContainer} />
+          ) : null}
+        </View>
+
+        {/* Right: Window Connected Group + Split [阅读 | 更多] Connected Group + Customize */}
+        <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
+          {/* Window / Layout Connected Group */}
+          <View
+            testID="detail-quick-strip-window-group"
+            class="flex-row items-center"
+            style={{ gap: 2 }}
+          >
+            {props.onToggleSidebarExpanded ? (
+              <View
+                testID="detail-quick-strip-collapse-btn"
+                accessibilityLabel="收起侧栏"
+                class="w-[32px] h-[34px] items-center justify-center"
+                style={{
+                  backgroundColor: s().surfaceContainerHigh,
+                  borderTopLeftRadius: 17,
+                  borderBottomLeftRadius: 17,
+                  borderTopRightRadius: 6,
+                  borderBottomRightRadius: 6,
+                }}
+                onPress={props.onToggleSidebarExpanded}
+              >
+                <Icon source={VIEW_AGENDA} size={15} color={s().onSurfaceVariant} />
+              </View>
+            ) : null}
+            <View
+              testID="detail-quick-strip-layout-btn"
+              accessibilityLabel="切换停靠与悬浮布局"
+              class="w-[32px] h-[34px] items-center justify-center"
+              style={{
+                backgroundColor: s().surfaceContainerHigh,
+                borderTopLeftRadius: props.onToggleSidebarExpanded ? 6 : 17,
+                borderBottomLeftRadius: props.onToggleSidebarExpanded ? 6 : 17,
+                borderTopRightRadius: 17,
+                borderBottomRightRadius: 17,
+              }}
+              onPress={cycleSidebarMode}
+            >
+              <Icon source={LAYERS} size={15} color={s().onSurfaceVariant} />
+            </View>
+          </View>
+
+          {/* Primary Split Connected Group: [📖 阅读 | 更多 ∧] */}
+          <View
+            testID="detail-quick-strip-split-group"
+            class="flex-row items-center"
+            style={{ gap: 2 }}
+          >
+            {props.onOpenReader ? (
+              <View
+                testID="detail-quick-strip-reader-btn"
+                accessibilityLabel="打开阅读器"
+                class="flex-row items-center justify-center gap-[4px] px-[10px] h-[34px]"
+                style={{
+                  backgroundColor: s().primaryContainer,
+                  borderTopLeftRadius: 17,
+                  borderBottomLeftRadius: 17,
+                  borderTopRightRadius: 6,
+                  borderBottomRightRadius: 6,
+                }}
+                onPress={props.onOpenReader}
+              >
+                <DetailGlyph name="openBook" size={15} color={() => s().onPrimaryContainer} />
+                <Text class="text-[12px] font-bold" style={{ color: s().onPrimaryContainer }}>
+                  阅读
+                </Text>
+              </View>
+            ) : null}
+            <View
+              testID="detail-quick-strip-more-toggle"
+              accessibilityLabel={moreMenuOpen() ? "收起更多菜单" : "展开更多菜单"}
+              accessibilityState={{ expanded: moreMenuOpen() }}
+              class="flex-row items-center justify-center gap-[3px] px-[10px] h-[34px]"
+              style={{
+                backgroundColor: moreMenuOpen() ? s().tertiaryContainer : s().surfaceContainerHigh,
+                borderTopLeftRadius: props.onOpenReader ? 6 : 17,
+                borderBottomLeftRadius: props.onOpenReader ? 6 : 17,
+                borderTopRightRadius: 17,
+                borderBottomRightRadius: 17,
+              }}
+              onPress={() => moreMenuOpen.update((v) => !v)}
+            >
+              <Text
+                class="text-[12px] font-semibold"
+                style={{ color: moreMenuOpen() ? s().onTertiaryContainer : s().onSurface }}
+              >
+                {moreMenuOpen() ? "收起" : "更多"}
+              </Text>
+              <DetailGlyph
+                name={moreMenuOpen() ? "chevronDown" : "chevronUp"}
+                size={13}
+                color={() => moreMenuOpen() ? s().onTertiaryContainer : s().onSurfaceVariant}
+              />
+            </View>
+          </View>
+
+          {/* Direct Customize Toggle Button */}
+          <IconButton
+            testID="detail-customize-toggle"
+            accessibilityLabel={tr("detail.customize_detail")}
+            accessibilityState={{ selected: props.customizeActive }}
+            variant={props.customizeActive ? "filled" : "tonal"}
+            size="small"
+            onPress={() => props.onOpenInspector("customize")}
+          >
+            <Icon
+              source={props.customizeActive ? CLOSE : TUNE}
+              size={16}
+              color={props.customizeActive ? "onPrimary" : "onSecondaryContainer"}
+            />
+          </IconButton>
+        </View>
+      </View>
+
+      {/* Anchored More Menu Popover (mode Connected Group + comments/customize/order/close) */}
+      {moreMenuOpen() ? (
+        <Card
+          testID="detail-quick-strip-more-menu"
+          variant="outlined"
+          style={{
+            padding: 10,
+            gap: 8,
+            borderRadius: 16,
+            backgroundColor: s().surfaceContainerLow,
+            borderColor: detailHexAlpha(s().outlineVariant, 0.55),
+          }}
+        >
+          {props.onSidebarModeChange ? (
+            <View class="flex-col gap-[6px]">
+              <Text class="text-[11px] font-semibold" style={{ color: s().onSurfaceVariant }}>
+                停靠与悬浮模式
+              </Text>
+              <PtiloSidebarModeSwitcher
+                mode={currentMode()}
+                expanded={props.sidebarExpanded ? props.sidebarExpanded() : true}
+                compact={true}
+                onChangeMode={(next) => {
+                  props.onSidebarModeChange?.(next);
+                  moreMenuOpen.set(false);
+                }}
+                onToggleExpanded={props.onToggleSidebarExpanded}
+              />
+            </View>
+          ) : null}
+          <View class="flex-row flex-wrap items-center gap-[6px]">
+            <Button
+              testID="detail-more-comments-btn"
+              variant={props.commentsActive ? "filled" : "tonal"}
+              size="extraSmall"
+              label={`全部评论 (${props.commentsCount})`}
+              onPress={() => {
+                moreMenuOpen.set(false);
+                props.onOpenInspector("comments");
+              }}
+            />
+            <Button
+              testID="detail-more-customize-btn"
+              variant={props.customizeActive ? "filled" : "tonal"}
+              size="extraSmall"
+              label="自定义详情页与工具区"
+              onPress={() => {
+                moreMenuOpen.set(false);
+                props.onOpenInspector("customize");
+              }}
+            />
+            {props.onToggleModuleOrder ? (
+              <Button
+                testID="detail-more-module-order-btn"
+                variant="tonal"
+                size="extraSmall"
+                label="模块排序"
+                onPress={() => {
+                  moreMenuOpen.set(false);
+                  props.onToggleModuleOrder?.();
+                }}
+              />
+            ) : null}
+            <Button
+              testID="detail-more-close-btn"
+              variant="outlined"
+              size="extraSmall"
+              label="关闭详情"
+              onPress={() => {
+                moreMenuOpen.set(false);
+                props.onClose();
+              }}
+            />
+          </View>
+        </Card>
+      ) : null}
     </View>
   );
 }

@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/translation/ptilo_detail_translation_action.dart
 
 import { Text, View, signal } from "nsh";
-import { Button, Card, Chip, TextField } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../expressive";
 import { DetailGlyph } from "../DetailGlyph";
 import {
@@ -236,19 +236,18 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
           >
             {`推荐模型：${formatIndexTranslationModelLabel(model())}`}
           </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="推荐翻译模型">
             {INDEX_TRANSLATION_MODEL_OPTIONS.map((item) => (
-              <Chip
+              <ButtonGroupItem
+                label={item.label}
                 selected={model() === item.id}
                 onPress={() => {
                   model.set(item.id);
                   if (errorText()) errorText.set("");
                 }}
-              >
-                {item.label}
-              </Chip>
+              />
             ))}
-          </View>
+          </ButtonGroup>
         </View>
 
         <TextField

@@ -124,9 +124,10 @@ test("NSH-93: fetchBreezeChapterPages + breezeComicReaderLaunch + recordBreezeRe
       pageCount: 2,
     });
     expect(wrote).toBe(true);
-    expect(mutations.map((m) => m.op)).toEqual(["histories.put", "reader.chapter_put"]);
-    expect(mutations[0].payload.uniqueKey).toBe("jm:93001");
-    expect(mutations[1].payload.uniqueKey).toBe("jm:93001:ch-2");
+    expect(mutations.map((m) => m.op)).toEqual(["reader.progress"]);
+    expect(mutations[0].payload).toMatchObject({
+      source: "jm", comicId: "93001", chapterId: "ch-2", chapterOrder: 2, pageIndex: 1,
+    });
   } finally {
     setBreezeFacadeForRuntime(null);
   }

@@ -125,6 +125,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
     case "identity":
       return (
         <VenireDetailIdentityActionCard
+          comic={Boolean(artwork.breezePluginId)}
           title={artwork.title}
           artistName={artwork.artistName}
           artistHandle={artwork.artistHandle}

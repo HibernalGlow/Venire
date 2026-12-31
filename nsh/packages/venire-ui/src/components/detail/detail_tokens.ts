@@ -542,15 +542,9 @@ export interface PtiloArtworkDetailData {
   readonly seriesId?: number;
   /** Optional Rossi / Breeze comic extensions (`NSH-93`). */
   readonly breezePluginId?: string;
+  readonly breezeMetadata?: {cover?: unknown; creator?: unknown; titleMeta?: unknown; metadata?: unknown};
   readonly comicId?: string;
-  readonly chapters?: readonly {
-    readonly chapterId: string;
-    readonly title: string;
-    readonly order?: number;
-    readonly volume?: string;
-    readonly pageCount?: number;
-    readonly updatedAt?: string;
-  }[];
+  readonly chapters?: readonly import("./PtiloComicChaptersModule").ComicChapterItem[];
   readonly lastReadChapterId?: string;
   readonly lastReadPageIndex?: number;
   readonly isFollowedComic?: boolean;

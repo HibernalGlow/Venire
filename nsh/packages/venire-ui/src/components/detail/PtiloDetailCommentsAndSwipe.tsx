@@ -307,6 +307,8 @@ export interface PtiloDetailSwipeContainerProps {
   thresholdPx?: number;
   /** Label describing the unit (e.g. `页` or `作品`). */
   unitLabel?: string;
+  /** Whether horizontal touch/pointer drag switches items (default true for standalone, gated by user setting in app). */
+  swipeGestureEnabled?: boolean;
   /** Callback invoked when index changes via swipe, button, or arrow keys. */
   onIndexChange?: (nextIndex: number) => void;
   /** Callback invoked when Escape key is handled. */
@@ -349,6 +351,7 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
   };
 
   const handleDragStart = (clientX: number) => {
+    if (props.swipeGestureEnabled === false) return;
     if (!Number.isFinite(clientX)) return;
     dragStartX.set(clientX);
   };
@@ -356,6 +359,7 @@ export function PtiloDetailSwipeContainer(props: PtiloDetailSwipeContainerProps)
   const handleDragEnd = (clientX: number) => {
     const start = dragStartX();
     dragStartX.set(null);
+    if (props.swipeGestureEnabled === false) return;
     if (start === null || !Number.isFinite(clientX)) return;
     const deltaX = clientX - start;
     if (Math.abs(deltaX) < 12) return;

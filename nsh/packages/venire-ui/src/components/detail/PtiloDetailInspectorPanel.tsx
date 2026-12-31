@@ -8,7 +8,7 @@
  * Directly consumes `detail_customizer_contract.ts` bounds and keys (`~/.freya/`).
  */
 
-import { Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
@@ -33,6 +33,7 @@ import {
   PTILO_DETAIL_FREYA_KEYS,
   PTILO_DETAIL_MOBILE_LAYOUT_MODES,
   PTILO_DETAIL_SIDE_DRAWER_BOUNDS,
+  type PtiloDetailContextId,
   type PtiloDetailCustomizerConfig,
   type PtiloDetailDesktopLayoutMode,
   type PtiloDetailMobileLayoutMode,
@@ -40,10 +41,22 @@ import {
   type PtiloDetailToolbarActionId,
 } from "./detail_customizer_contract";
 import type { VenireDetailScheme } from "./detail_tokens";
+import type { PtiloDetailSidebarMode } from "./PtiloDetailSidebarModes";
 import {
   PtiloDetailModuleOrderCustomizer,
   type PtiloDetailModuleEntry,
 } from "./PtiloDetailSidebarTabsAndOrder";
+
+const SCENE_SCOPE_OPTIONS: readonly { readonly id: "global" | PtiloDetailContextId; readonly label: string }[] = [
+  { id: "global", label: "全局默认" },
+  { id: "recommend", label: "推荐" },
+  { id: "following", label: "动态" },
+  { id: "quickReview", label: "快速回顾" },
+  { id: "artist", label: "画师页" },
+  { id: "discover", label: "发现" },
+  { id: "search", label: "搜索" },
+  { id: "ranking", label: "榜单" },
+];
 
 export const DETAIL_MODULE_LABELS: Readonly<Record<PtiloDetailModuleId, string>> = {
   tabs: "关联标签页",
@@ -130,6 +143,13 @@ export interface PtiloDetailInspectorPanelProps {
   readonly scheme: () => VenireDetailScheme;
   readonly wideLayout: boolean;
   readonly drawerWidth: () => number;
+  readonly activeContextId?: PtiloDetailContextId;
+  readonly sidebarMode?: () => PtiloDetailSidebarMode;
+  readonly onSidebarModeChange?: (mode: PtiloDetailSidebarMode) => void;
+  readonly swipeSwitchArtwork?: () => boolean;
+  readonly onToggleSwipeSwitchArtwork?: (enabled: boolean) => void;
+  readonly keepPlaceholderWhenCollapsed?: () => boolean;
+  readonly onToggleKeepPlaceholder?: (enabled: boolean) => void;
   readonly onUpdateConfig: (next: PtiloDetailCustomizerConfig) => void;
   readonly onSetDesktopMode: (mode: PtiloDetailDesktopLayoutMode) => void;
   readonly onSetMobileMode: (mode: PtiloDetailMobileLayoutMode) => void;
@@ -143,11 +163,140 @@ export interface PtiloDetailInspectorPanelProps {
 export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps) {
   const cfg = () => props.config();
   const s = () => props.scheme();
-  const toolbarActions = () => cfg().globalZone.toolbarActions;
-  const moduleOrder = () => cfg().globalZone.moduleOrder;
+  const selectedScope = signal<"global" | PtiloDetailContextId>("global");
+  const activeZone = () => {
+    const scope = selectedScope();
+    if (scope === "global") return cfg().globalZone;
+    return cfg().contextOverrides[scope] ?? cfg().globalZone;
+  };
+  const hasSceneOverride = () => {
+    const scope = selectedScope();
+    return scope !== "global" && Boolean(cfg().contextOverrides[scope]);
+  };
+  const toolbarActions = () => activeZone().toolbarActions;
+  const moduleOrder = () => activeZone().moduleOrder;
+  const localSwipeEnabled = signal(false);
+  const localKeepPlaceholder = signal(true);
+  const swipeEnabled = () =>
+    props.swipeSwitchArtwork ? props.swipeSwitchArtwork() : localSwipeEnabled();
+  const keepPlaceholder = () =>
+    props.keepPlaceholderWhenCollapsed ? props.keepPlaceholderWhenCollapsed() : localKeepPlaceholder();
+
+  const resetSceneOverride = () => {
+    const scope = selectedScope();
+    if (scope === "global") return;
+    const nextOverrides = { ...cfg().contextOverrides };
+    delete nextOverrides[scope];
+    props.onUpdateConfig({ ...cfg(), contextOverrides: nextOverrides });
+  };
 
   return (
     <View class="flex-col gap-[10px]">
+      {/* Scene Scope Selector (Flutter detail-customize.png parity) */}
+      <Card
+        testID="detail-customizer-scope-card"
+        variant="outlined"
+        containerColor="surfaceContainerLow"
+        style={{
+          padding: 10,
+          gap: 6,
+          backgroundColor: s().surfaceContainerLow,
+          borderColor: s().outlineVariant,
+        }}
+      >
+        <View class="flex-row items-center justify-between gap-[6px]">
+          <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
+            <Text class="text-[13px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
+              自定义详情页与工具区
+            </Text>
+            <Text class="text-[11px] leading-[15px]" style={{ color: s().onSurfaceVariant }}>
+              支持全局默认与按场景独立覆盖，修改即时持久化生效
+            </Text>
+          </View>
+          {hasSceneOverride() ? (
+            <Button
+              testID="detail-customizer-reset-scope"
+              variant="text"
+              size="extraSmall"
+              label="恢复跟随默认"
+              onPress={resetSceneOverride}
+            />
+          ) : null}
+        </View>
+        <View class="flex-row flex-wrap gap-[5px]">
+          {SCENE_SCOPE_OPTIONS.map((opt) => {
+            const selected = selectedScope() === opt.id;
+            return (
+              <Chip
+                variant="filter"
+                label={opt.label}
+                selected={selected}
+                accessibilityLabel={`作用范围：${opt.label}`}
+                accessibilityState={{ selected }}
+                onPress={() => selectedScope.set(opt.id)}
+              />
+            );
+          })}
+        </View>
+      </Card>
+
+      {/* Image Interaction & Retention (左右滑动手势 & 留存) */}
+      <Card
+        testID="detail-customizer-interaction-card"
+        variant="outlined"
+        containerColor="surfaceContainerLow"
+        style={{
+          padding: 10,
+          gap: 8,
+          backgroundColor: s().surfaceContainerLow,
+          borderColor: s().outlineVariant,
+        }}
+      >
+        <Text class="text-[12px] leading-[16px] font-bold" style={{ color: s().onSurface }}>
+          手势交互与侧栏留存
+        </Text>
+        <View class="flex-row items-center justify-between gap-[8px]">
+          <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
+            <Text class="text-[12px]" style={{ color: s().onSurface }}>
+              左右滑动切换作品
+            </Text>
+            <Text class="text-[10.5px]" style={{ color: s().onSurfaceVariant }}>
+              默认关闭以优先保留多图画廊滑动；键盘 ←/→ 与底部切图始终可用
+            </Text>
+          </View>
+          <Switch
+            testID="detail-swipe-switch-toggle"
+            checked={swipeEnabled()}
+            accessibilityLabel="左右滑动切换作品"
+            accessibilityState={{ checked: swipeEnabled() }}
+            onChange={(event) => {
+              localSwipeEnabled.set(event.checked);
+              props.onToggleSwipeSwitchArtwork?.(event.checked);
+            }}
+          />
+        </View>
+        <View class="flex-row items-center justify-between gap-[8px]">
+          <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
+            <Text class="text-[12px]" style={{ color: s().onSurface }}>
+              收起侧栏时保留多标签与历史留存
+            </Text>
+            <Text class="text-[10.5px]" style={{ color: s().onSurfaceVariant }}>
+              切换导航或折叠侧栏时不清空已打开的详情标签
+            </Text>
+          </View>
+          <Switch
+            testID="detail-keep-placeholder-toggle"
+            checked={keepPlaceholder()}
+            accessibilityLabel="收起侧栏时保留留存状态"
+            accessibilityState={{ checked: keepPlaceholder() }}
+            onChange={(event) => {
+              localKeepPlaceholder.set(event.checked);
+              props.onToggleKeepPlaceholder?.(event.checked);
+            }}
+          />
+        </View>
+      </Card>
+
       {/* Layout mode + Desktop Side Drawer variant/width slider */}
       <Card
         variant="outlined"

@@ -2,8 +2,8 @@
 // Pure detail sidebar mode motion calculations + 4-mode switcher component.
 // Split from `PtiloDetailSidebarModes.tsx` and re-exported there for zero caller breakage.
 
-import { Text, View } from "nsh";
-import { Button } from "nsh-m3";
+import { View } from "nsh";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import {
   buildVenireTransitionStyle,
   configureVenireLayoutSpring,
@@ -15,8 +15,6 @@ import {
   type VenireMotionTier,
   type VenireTransitionStyle,
 } from "../expressive/expressive_motion";
-import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { detailHexAlpha } from "./detail_tokens";
 import {
   PTILO_DETAIL_SIDEBAR_MODE_LIST,
   type PtiloDetailSidebarMode,
@@ -133,12 +131,9 @@ export interface PtiloSidebarModeSwitcherProps {
   readonly testID?: string;
 }
 
-/** Compact 4-mode switcher with optional expand/collapse trigger using `useVenireExpressiveTheme()`. */
+/** Compact 4-mode ConnectedButtonGroup switcher with optional expand/collapse trigger. */
 export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
-  const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
-  const c = () => theme().colors;
-  const isDark = () => theme().isDark;
   const effectiveTier = (): VenireMotionTier => props.motionTier ?? motion().tier;
   const isReduced = (): boolean =>
     motion().systemReducedMotion || Boolean(props.reducedMotion);
@@ -152,71 +147,38 @@ export function PtiloSidebarModeSwitcher(props: PtiloSidebarModeSwitcherProps) {
       class="flex-row items-center flex-wrap"
       style={{ columnGap: 6, rowGap: 6 }}
     >
-      {PTILO_DETAIL_SIDEBAR_MODE_LIST.map((item) => {
-        const active = props.mode === item.mode;
-        return (
-          <View
-            testID={`ptilo_sidebar_mode_${item.mode}`}
-            accessibilityLabel={
-              active
-                ? `当前侧边栏形态：${item.label}，${item.subtitle}`
-                : `切换侧边栏形态：${item.label}，${item.subtitle}`
-            }
-            accessibilityState={{ selected: active }}
-            onPress={() => {
-              configureVenireLayoutSpring(
-                resolveDetailSidebarMotionRole(item.mode),
-                effectiveTier(),
-                isReduced(),
-              );
-              props.onChangeMode(item.mode);
-            }}
-            class="flex-row items-center justify-center"
-            style={{ cursor: "pointer",
-              flexShrink: 0,
-              paddingHorizontal: iconOnly() ? 7 : props.compact ? 9 : 12,
-              paddingVertical: iconOnly() ? 5 : props.compact ? 5 : 6,
-              minWidth: iconOnly() ? 28 : undefined,
-              columnGap: iconOnly() ? 0 : props.compact ? 5 : 6,
-              borderRadius: 999,
-              borderCurve: "continuous",
-              backgroundColor: active
-                ? c().secondaryContainer
-                : isDark()
-                  ? c().surfaceContainerHigh
-                  : c().surfaceContainerHighest,
-              borderWidth: 1,
-              borderColor: active
-                ? detailHexAlpha(c().primary, isDark() ? 0.68 : 0.78)
-                : detailHexAlpha(c().outlineVariant, isDark() ? 0.56 : 0.86),
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12,
-                color: active ? c().onSecondaryContainer : c().onSurface,
+      <ButtonGroup
+        variant="connected"
+        size={props.compact || iconOnly() ? "extraSmall" : "small"}
+      >
+        {PTILO_DETAIL_SIDEBAR_MODE_LIST.map((item) => {
+          const active = props.mode === item.mode;
+          const label = iconOnly()
+            ? item.glyph
+            : `${item.glyph} ${props.compact ? item.shortLabel : item.label}`;
+          return (
+            <ButtonGroupItem
+              testID={`ptilo_sidebar_mode_${item.mode}`}
+              selected={active}
+              label={label}
+              accessibilityLabel={
+                active
+                  ? `当前侧边栏形态：${item.label}，${item.subtitle}`
+                  : `切换侧边栏形态：${item.label}，${item.subtitle}`
+              }
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                configureVenireLayoutSpring(
+                  resolveDetailSidebarMotionRole(item.mode),
+                  effectiveTier(),
+                  isReduced(),
+                );
+                props.onChangeMode(item.mode);
               }}
-            >
-              {item.glyph}
-            </Text>
-            {!iconOnly() ? (
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: active ? "700" : "500",
-                  color: active
-                    ? c().onSecondaryContainer
-                    : isDark()
-                      ? c().onSurfaceVariant
-                      : c().onSurface,
-                }}
-              >
-                {props.compact ? item.shortLabel : item.label}
-              </Text>
-            ) : null}
-          </View>
-        );
-      })}
+            />
+          );
+        })}
+      </ButtonGroup>
 
       {props.onToggleExpanded !== undefined ? (
         <View

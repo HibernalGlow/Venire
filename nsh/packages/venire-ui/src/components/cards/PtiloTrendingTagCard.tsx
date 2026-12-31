@@ -10,7 +10,7 @@
  *   (critically damped), with tactile press (`0.985`) & `reducedMotion` degradation.
  */
 
-import { Canvas, Image, signal, Text, View, type ImageAsset } from "nsh";
+import { Image, signal, Text, View, type ImageAsset } from "nsh";
 import {
   configureVenireLayoutSpring,
   useVenireMotion,
@@ -82,14 +82,11 @@ function PreviewTile(props: {
           }}
         />
       ) : (
-        <Canvas
-          style={{ width: "100%", height: "100%" }}
-          draw={(ctx, size) => {
-            const g = ctx.createLinearGradient(0, 0, 0, size.height);
-            g.addColorStop(0, props.fallback[0]);
-            g.addColorStop(1, props.fallback[1]);
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, size.width, size.height);
+        <View
+          style={{
+            width: "100%",
+            height: "100%",
+            backgroundImage: `linear-gradient(180deg, ${props.fallback[0]}, ${props.fallback[1]})`,
           }}
         />
       )}

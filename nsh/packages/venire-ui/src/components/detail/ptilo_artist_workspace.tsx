@@ -1,6 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace.dart
 
 import { Scroll, Text, View } from "nsh";
+import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 import {
@@ -307,42 +308,20 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
             }
 
             <Scroll horizontal={true}>
-              <View style={{ flexDirection: "row", gap: 6 }}>
-                {() =>
-                  availableTabs().map((tab) => {
-                    const active = () => currentTab() === tab;
-                    const tabLabel = TAB_LABELS[tab] ?? "分页";
-                    return (
-                      <View
-                        accessibilityLabel={tabLabel}
-                        accessibilityState={() => ({ selected: active() })}
-                        onClick={() => props.onSelectTab?.(tab)}
-                        style={() => ({ cursor: "pointer",
-                          paddingHorizontal: 12,
-                          paddingVertical: 6,
-                          borderRadius: 999,
-                          flexShrink: 0,
-                          backgroundColor: active()
-                            ? theme().scheme.primaryContainer
-                            : theme().scheme.surfaceContainerHigh,
-                        })}
-                      >
-                        <Text
-                          style={() => ({
-                            fontSize: 12,
-                            fontWeight: active() ? "800" : "600",
-                            color: active()
-                              ? theme().scheme.onPrimaryContainer
-                              : theme().scheme.onSurfaceVariant,
-                          })}
-                        >
-                          {tabLabel}
-                        </Text>
-                      </View>
-                    );
-                  })
-                }
-              </View>
+              <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                {availableTabs().map((tab) => {
+                  const tabLabel = TAB_LABELS[tab] ?? "分页";
+                  return (
+                    <ButtonGroupItem
+                      selected={currentTab() === tab}
+                      accessibilityLabel={tabLabel}
+                      onPress={() => props.onSelectTab?.(tab)}
+                    >
+                      {tabLabel}
+                    </ButtonGroupItem>
+                  );
+                })}
+              </ButtonGroup>
             </Scroll>
 
             {() =>

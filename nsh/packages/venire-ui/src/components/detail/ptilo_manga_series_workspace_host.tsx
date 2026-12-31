@@ -1,7 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_manga_series_workspace_host.dart
 
 import { Show, signal, Text, View } from "nsh";
-import { Button, Card, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 
@@ -121,28 +121,24 @@ export function PtiloMangaSeriesWorkspaceHost(props: PtiloMangaSeriesWorkspacePr
           </View>
 
           <Show when={() => Boolean(firstWork)}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              <Button
-                variant="filled"
+            <ButtonGroup variant="connected" size="small" spacing={2} accessibilityLabel="漫画系列阅读操作">
+              <ButtonGroupItem
+                selected={true}
+                label="从第 1 话开看"
                 onPress={() => firstWork && props.onOpenWork?.(firstWork, true)}
-              >
-                从第 1 话开看
-              </Button>
-              <Show when={() => Boolean(latestWork)}>
-                <Button
-                  variant="tonal"
+              />
+              {latestWork ? (
+                <ButtonGroupItem
+                  label="最新话"
                   onPress={() => latestWork && props.onOpenWork?.(latestWork, true)}
-                >
-                  最新话
-                </Button>
-              </Show>
-              <Button
-                variant="tonal"
+                />
+              ) : null}
+              <ButtonGroupItem
+                selected={reversed()}
+                label={reversed() ? "倒序" : "正序"}
                 onPress={() => reversed.set(!reversed())}
-              >
-                {reversed() ? "倒序" : "正序"}
-              </Button>
-            </View>
+              />
+            </ButtonGroup>
           </Show>
         </View>
       </Card>

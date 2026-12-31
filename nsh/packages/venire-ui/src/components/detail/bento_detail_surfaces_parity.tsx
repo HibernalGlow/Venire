@@ -6,7 +6,7 @@
  *   `VenireBentoDetailModuleCard`, `VenireBentoDetailSurface`
  */
 
-import { Text, View } from "nsh";
+import { Text, View, type ViewStyle } from "nsh";
 import {
   VENIRE_DETAIL_SCHEME_CALM_DARK,
   detailHexAlpha,
@@ -47,7 +47,8 @@ export interface BentoTileSurfaceProps {
   readonly pressed?: boolean;
   readonly containerColor?: string;
   readonly semanticLabel?: string;
-  readonly scheme?: VenireDetailScheme;
+  readonly scheme?: Pick<VenireDetailScheme, "primary" | "primaryContainer" | "surfaceContainerHigh">;
+  readonly layout?: ViewStyle;
   readonly testID?: string;
 }
 
@@ -62,19 +63,21 @@ export function BentoTileSurface(props: BentoTileSurfaceProps) {
   const actionable = enabled && props.onTap !== undefined;
   const pressed = actionable && Boolean(props.pressed);
   const radius = pressed ? (props.pressedCornerRadius ?? 16) : (props.cornerRadius ?? 28);
-  const bg = props.selected
+  const bg = () => props.selected
     ? s.primaryContainer
     : (props.containerColor ?? s.surfaceContainerHigh);
   const a11yLabel = props.semanticLabel ?? (props.selected ? "已选中的便当磁贴" : "便当磁贴");
 
   return (
     <View
+      role={actionable ? "button" : undefined}
       testID={props.testID}
+      activeStyle={actionable ? { borderRadius: props.pressedCornerRadius ?? 16, transform: [{ scale: 0.965 }] } : undefined}
       accessibilityLabel={a11yLabel}
       accessibilityState={{ selected: props.selected, disabled: !actionable }}
       onPress={actionable ? props.onTap : undefined}
-      style={{ cursor: "pointer",
-        backgroundColor: bg,
+      style={{ ...props.layout, cursor: "pointer",
+        backgroundColor: bg(),
         borderRadius: radius,
         borderWidth: props.selected ? 2.5 : 0,
         borderColor: props.selected ? s.primary : "transparent",
