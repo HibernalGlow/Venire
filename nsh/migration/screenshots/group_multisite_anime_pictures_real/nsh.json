@@ -3,7 +3,10 @@
   "id": "io.github.hibernalglow.venire.animepictures",
   "version": "1.0.0",
   "build": 1,
-  "dependencies": {
-    "nsh-m3": "0.3.3"
+  "resolve": {
+    "alias": {
+      "nsh-m3": "./nsh-m3.shim.tsx",
+      "nsh-m3/icons/rounded": "./nsh-m3-icons.shim.ts"
+    }
   }
 }
