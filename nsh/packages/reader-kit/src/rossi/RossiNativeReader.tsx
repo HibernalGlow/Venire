@@ -153,8 +153,11 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const images = signal<readonly { index: number; src: string }[]>([]);
   const ready = signal(false);
   let epoch = 0;
+  const localReader = Reader as typeof Reader & {
+    prepareLocal(session: number): Promise<boolean>;
+    localPageUri(session: number, index: number): Promise<string>;
+  };
   function syncProjection() {
-    if (source.kind === "local") return;
     const view: Snapshot = JSON.parse(Reader.getViewModel()).data;
     const pages = view?.imagePages;
     if (!pages?.length || !session()?.owns(view.session)) return;
@@ -174,8 +177,9 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
       images.set([]);
       const ticket = ++epoch;
       void Promise.all(pages.filter(index => !props.isMediaPage?.(index)).map(async index => {
-        const url = source.pages[index].src;
-        const path = props.resolveImage ? await props.resolveImage(url) : url;
+        const path = source.kind === "local"
+          ? await localReader.localPageUri(view.session, index)
+          : props.resolveImage ? await props.resolveImage(source.pages[index].src) : source.pages[index].src;
         if (!path) throw Error(readerLabel("failed"));
         return {index, src: path.startsWith("/") ? "file://" + path : path};
       })).then(result => {
@@ -231,7 +235,19 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
             reader.setMode(mode === 0 ? "vertical" : preferences.doublePageMode ? "double" : "paged");
           });
         }
-        syncProjection();
+        if (source.kind === "local" && typeof localReader.prepareLocal === "function") {
+          void localReader.prepareLocal(handle.session).then(ok => {
+            if (!handle.owns(handle.session)) return;
+            if (!ok) throw Error(readerLabel("failed"));
+            syncProjection();
+          }).catch(() => {
+            if (!handle.owns(handle.session)) return;
+            loading.set(false);
+            error.set(readerLabel("failed"));
+          });
+        } else {
+          syncProjection();
+        }
         syncEnhancementState();
       }
       else error.set(readerLabel("failed"));
@@ -454,7 +470,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 style={{backgroundColor: "#121212", pointerEvents: "none"}}>
                 {images().map(item => (
                   <Image src={item.src} testID={`rossi-reader-page-${item.index}`}
-                    onLoad={() => loaded(item.index)}
+                    onLoad={() => { if (images().includes(item)) loaded(item.index); }}
                     onError={() => {
                       if (!images().includes(item)) return;
                       loading.set(false);
@@ -743,8 +759,8 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
             <View class="gap-3 p-4">
               <Text>{error()}</Text>
               <View class="flex-row gap-2">
-                <Button variant="text" label={readerLabel("back")} onPress={close} />
-                <Button label={readerLabel("retry")} onPress={open} />
+                <Button testID="reader-error-back" variant="text" label={readerLabel("back")} onPress={close} />
+                <Button testID="reader-error-retry" label={readerLabel("retry")} onPress={open} />
               </View>
             </View>
           </Card>
