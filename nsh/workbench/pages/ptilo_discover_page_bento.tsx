@@ -57,7 +57,8 @@ export function DiscoverHottestHeroBento(props: {
           <VenireCoverTintedBentoCard
             testID="discover-hot-hero-card"
             variant="rankHero"
-            coverSeedColor={theme().isEnergy ? theme().seed : theme().colors.primary}
+            coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.primary}
+            tintFraction={theme().isEnergy ? 0 : undefined}
             rankBadgeText="#1"
             durationBadgeText={(hero.pageCount ?? 1) > 1 ? `${hero.pageCount}P` : tr("discover.hottest_now")}
             title={hero.title}
@@ -96,7 +97,8 @@ export function DiscoverHottestHeroBento(props: {
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-2"
               variant="rankSubCard"
-              coverSeedColor={theme().isEnergy ? theme().seed : theme().colors.secondary}
+              coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.secondary}
+              tintFraction={theme().isEnergy ? 0 : undefined}
               rankBadgeText="#2"
               title={second.title}
               subtitle={second.artistName}
@@ -115,7 +117,8 @@ export function DiscoverHottestHeroBento(props: {
             <VenireCoverTintedBentoCard
               testID="discover-hot-sub-card-3"
               variant="rankSubCard"
-              coverSeedColor={theme().isEnergy ? theme().seed : theme().colors.tertiary}
+              coverSeedColor={theme().isEnergy ? theme().colors.surfaceContainerHigh : theme().colors.tertiary}
+              tintFraction={theme().isEnergy ? 0 : undefined}
               rankBadgeText="#3"
               title={third.title}
               subtitle={third.artistName}

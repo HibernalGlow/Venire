@@ -1,6 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_shaft_rank_view.dart
 import { Input, Scroll, signal, Text, View, type VNode } from "nsh";
-import { Badge, Button, Card, Chip } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloShaftRankViewProps {
@@ -116,25 +116,24 @@ export function Tree__PtiloShaftRankViewState__buildFilterRow(
   return (
     <View style={{ rowGap: 6 }}>
       <Scroll horizontal style={{ width: "100%" }}>
-        <View style={{ flexDirection: "row", columnGap: 6 }}>
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="榜单分类">
           {categories.map((cat) => (
-              <Chip
-                variant="filter"
-                selected={(props.category ?? localCat()) === cat}
-                label={cat}
-                accessibilityLabel={`榜单分类：${cat}`}
-                onPress={() => {
-                  localCat.set(cat);
-                  props.onCategoryChange?.(cat);
-                }}
-              />
-            ))}
-        </View>
+            <ButtonGroupItem
+              selected={(props.category ?? localCat()) === cat}
+              label={cat}
+              accessibilityLabel={`榜单分类：${cat}`}
+              onPress={() => {
+                localCat.set(cat);
+                props.onCategoryChange?.(cat);
+              }}
+            />
+          ))}
+        </ButtonGroup>
       </Scroll>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-        {windows.map((win) => (
-            <Chip
-              variant="filter"
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 6 }}>
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="时间窗口">
+          {windows.map((win) => (
+            <ButtonGroupItem
               selected={(props.window ?? localWin()) === win}
               label={win}
               accessibilityLabel={`时间窗口：${win}`}
@@ -144,6 +143,7 @@ export function Tree__PtiloShaftRankViewState__buildFilterRow(
               }}
             />
           ))}
+        </ButtonGroup>
         {props.selectedYear ? (
           <Badge inline label={props.selectedYear} accessibilityLabel={`年份 ${props.selectedYear}`} containerColor={scheme().secondaryContainer} contentColor={scheme().onSecondaryContainer} />
         ) : null}

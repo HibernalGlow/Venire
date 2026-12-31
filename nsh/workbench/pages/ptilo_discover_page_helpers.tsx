@@ -31,6 +31,7 @@ export interface DiscoverHeaderBarProps {
   readonly onOpenSearch?: () => void;
   readonly onRefresh: () => void;
   readonly onOpenSettings?: () => void;
+  readonly onOpenTopBarCustomizer?: () => void;
 }
 
 export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
@@ -110,6 +111,7 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
             onSearch={props.onOpenSearch}
             onRefresh={props.onRefresh}
             onSettings={props.onOpenSettings}
+            onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           />
         </View>
       </View>
@@ -160,6 +162,7 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
           onSearch={props.onOpenSearch}
           onRefresh={props.onRefresh}
           onSettings={props.onOpenSettings}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
         />
       </View>
     </View>

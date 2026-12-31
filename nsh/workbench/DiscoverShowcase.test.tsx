@@ -9,6 +9,8 @@ import {
   contrastRatio,
   deriveCoverTintedSurface,
   guardDarkCalmContainer,
+  parseHexRgb,
+  withHexAlpha,
 } from "../packages/venire-ui/src/components/expressive";
 import { resolveMobileBottomPadding } from "../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
 import {
@@ -90,6 +92,21 @@ test("PtiloDiscoverPage supports Dark / Light / Energy three themes and calm con
   expect(darkTint.surface).not.toBe(lightTint.surface);
   expect(contrastRatio(darkTint.onSurface, darkTint.surface)).toBeGreaterThanOrEqual(4.5);
   expect(contrastRatio(lightTint.onSurface, lightTint.surface)).toBeGreaterThanOrEqual(4.5);
+
+  // 8-digit CSS `#RRGGBBAA` colors returned by `M3.theme()` must parse RGB from prefix,
+  // never shifting trailing `FF` alpha into the blue channel.
+  expect(parseHexRgb("#231917FF")).toEqual({ r: 0x23, g: 0x19, b: 0x17 });
+  expect(withHexAlpha("#231917FF", 0.84)).toBe("rgba(35,25,23,0.840)");
+  const warmDark = resolveDiscoverPalette({ customSeedColor: "#9C4146", appearance: "dark" });
+  const warmMonthly = parseHexRgb(guardDarkCalmContainer(warmDark.secondaryContainer, true))!;
+  expect(warmMonthly.r).toBeGreaterThan(warmMonthly.b);
+  const warmHero = deriveCoverTintedSurface({
+    baseScheme: warmDark,
+    coverSeed: warmDark.primary,
+    isDark: true,
+  });
+  const warmHeroRgb = parseHexRgb(warmHero.surface)!;
+  expect(warmHeroRgb.r).toBeGreaterThan(warmHeroRgb.b);
 });
 
 test("PtiloDiscoverPage channel, ranking period, and Shaft board contracts stay complete", async () => {

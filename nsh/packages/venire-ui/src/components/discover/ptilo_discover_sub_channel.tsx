@@ -89,7 +89,6 @@ export function Tree__PtiloDiscoverSubChannel__buildSubChannelContentForWidth(
           <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="发现子频道">
             {CHANNEL_TABS.map((tab) => (
               <ButtonGroupItem
-                key={tab.id}
                 label={tab.label}
                 selected={props.channel === tab.id}
                 accessibilityLabel={`切换到${tab.label}频道`}
@@ -99,33 +98,31 @@ export function Tree__PtiloDiscoverSubChannel__buildSubChannelContentForWidth(
           </ButtonGroup>
         </View>
 
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-          {props.onCycleLayout ? (
-            <Button
-              variant="tonal"
-              size="extraSmall"
-              label={layoutMode === "stream" ? "信息流" : "瀑布流"}
-              accessibilityLabel="切换作品流布局"
-              onPress={props.onCycleLayout}
-            />
-          ) : null}
-          {props.onRefresh ? (
-            <Button
-              variant="text"
-              size="extraSmall"
-              label="刷新"
-              accessibilityLabel="刷新子频道作品"
-              onPress={props.onRefresh}
-            />
-          ) : null}
-        </View>
+        {(props.onCycleLayout || props.onRefresh) ? (
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="子频道工具栏">
+            {props.onCycleLayout ? (
+              <ButtonGroupItem
+                label={layoutMode === "stream" ? "信息流" : "瀑布流"}
+                selected={layoutMode === "stream"}
+                accessibilityLabel="切换作品流布局"
+                onPress={props.onCycleLayout}
+              />
+            ) : null}
+            {props.onRefresh ? (
+              <ButtonGroupItem
+                label="刷新"
+                accessibilityLabel="刷新子频道作品"
+                onPress={props.onRefresh}
+              />
+            ) : null}
+          </ButtonGroup>
+        ) : null}
       </View>
 
       {props.channel === "ranking" ? (
         <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="排行榜周期">
           {RANKING_PERIODS.map((p) => (
             <ButtonGroupItem
-              key={p.id}
               label={p.label}
               selected={(props.rankingPeriod ?? "day") === p.id}
               accessibilityLabel={`切换排行榜周期 ${p.label}`}

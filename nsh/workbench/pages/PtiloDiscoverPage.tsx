@@ -6,7 +6,7 @@ import { DEFAULT_DISCOVER_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src
 /** Standalone Ptilo 「发现 (Discover)」 page (NSH 0.11 + `nsh-m3@0.3.3` + Batch 2 Expressive). */
 
 import { computed, Scroll, signal, Text, View } from "nsh";
-import { Button, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Chip } from "nsh-m3";
 import {
   VENIRE_SHAPE_TOKENS,
   VenireExpressiveThemeProvider,
@@ -268,23 +268,25 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                 onOpenSearch={props.onOpenSearch}
                 onRefresh={handleRefresh}
                 onOpenSettings={props.onOpenSettings}
+                onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
               />
             </View>
 
             {/* Category Filter & Channel Quick-Switch Strip */}
             <Scroll horizontal={true} accessibilityLabel={tr("discover.filter_strip_label")}>
               <View class="flex-row items-center" style={{ gap: 8 }}>
-                {DISCOVER_MEDIA_LENSES.map((lens) => (
-                  <Chip
-                    variant="filter"
-                    testID={`discover-lens-chip-${lens.id}`}
-                    label={lens.label}
-                    selected={mediaLens() === lens.id}
-                    accessibilityLabel={tr("discover.lens_filter_a11y", { label: lens.label })}
-                    accessibilityState={{ selected: mediaLens() === lens.id }}
-                    onPress={() => mediaLens.set(lens.id)}
-                  />
-                ))}
+                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+                  {DISCOVER_MEDIA_LENSES.map((lens) => (
+                    <ButtonGroupItem
+                      testID={`discover-lens-chip-${lens.id}`}
+                      label={lens.label}
+                      selected={mediaLens() === lens.id}
+                      accessibilityLabel={tr("discover.lens_filter_a11y", { label: lens.label })}
+                      accessibilityState={{ selected: mediaLens() === lens.id }}
+                      onPress={() => mediaLens.set(lens.id)}
+                    />
+                  ))}
+                </ButtonGroup>
                 <View
                   style={{
                     width: 1,

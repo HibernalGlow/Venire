@@ -149,6 +149,7 @@ export interface PtiloDiscoverPageProps {
   /** Optional direct search callback (with optional query). */
   readonly onSearch?: (query: string) => void;
   readonly onOpenSettings?: () => void;
+  readonly onOpenTopBarCustomizer?: () => void;
   /** Optional callback fired when the Discover 「更多」 menu opens. */
   readonly onOpenMore?: () => void;
   /** Optional external loading state to show Bento skeleton placeholders. */
@@ -229,19 +230,20 @@ export function DiscoverIcon(props: { name: PtiloDiscoverGlyphName; size: number
   return <Icon source={DISCOVER_ICON_SVGS[props.name]} size={props.size} color={props.color ?? null} />;
 }
 
-const CONTRAST_FALLBACK_LIGHT = "#F6F8FA";
-const CONTRAST_FALLBACK_DARK = "#121417";
-
 /**
- * Picks the higher-contrast foreground (`preferredFg` if WCAG >= 4.5, else light/dark fallback ink)
- * using Batch 2 `contrastRatio`.
+ * Picks the higher-contrast foreground (`preferredFg` if WCAG >= 4.5, else active theme's
+ * higher-contrast ink) using Batch 2 `contrastRatio`.
  */
-function pickContrastInk(bgHex: string, preferredFg: string): string {
+function pickContrastInk(
+  bgHex: string,
+  preferredFg: string,
+  lightInk: string,
+  darkInk: string,
+): string {
   if (contrastRatio(preferredFg, bgHex) >= 4.5) return preferredFg;
-  return contrastRatio(CONTRAST_FALLBACK_LIGHT, bgHex) >=
-    contrastRatio(CONTRAST_FALLBACK_DARK, bgHex)
-    ? CONTRAST_FALLBACK_LIGHT
-    : CONTRAST_FALLBACK_DARK;
+  return contrastRatio(lightInk, bgHex) >= contrastRatio(darkInk, bgHex)
+    ? lightInk
+    : darkInk;
 }
 
 /**
@@ -254,6 +256,8 @@ export function useDiscoverSemanticPalette() {
     const t = theme();
     const c = t.colors;
     const dark = t.isDark;
+    const lightInk = dark ? c.onSurface : c.surfaceContainerLowest;
+    const darkInk = dark ? c.surfaceContainerLowest : c.onSurface;
     const tealCardBg = t.isEnergy
       ? c.surfaceContainer
       : guardDarkCalmContainer(c.tertiaryContainer, dark);
@@ -277,12 +281,12 @@ export function useDiscoverSemanticPalette() {
       outlineHairline: c.outlineVariant,
       error: c.error,
       tealCardBg,
-      tealCardFg: t.isEnergy ? c.onSurface : pickContrastInk(tealCardBg, c.onTertiaryContainer),
+      tealCardFg: t.isEnergy ? c.onSurface : pickContrastInk(tealCardBg, c.onTertiaryContainer, lightInk, darkInk),
       tealBadgeBg: t.isEnergy ? c.onSurface : c.tertiary,
       monthlyCardBg,
-      monthlyCardFg: t.isEnergy ? c.onSurface : pickContrastInk(monthlyCardBg, c.onSecondaryContainer),
+      monthlyCardFg: t.isEnergy ? c.onSurface : pickContrastInk(monthlyCardBg, c.onSecondaryContainer, lightInk, darkInk),
       monthlyBadgeBg: t.isEnergy ? c.surfaceContainerHigh : c.secondary,
-      monthlyBadgeFg: t.isEnergy ? c.onSurface : pickContrastInk(c.secondary, c.onSecondary),
+      monthlyBadgeFg: t.isEnergy ? c.onSurface : pickContrastInk(c.secondary, c.onSecondary, lightInk, darkInk),
       articleCardBg: c.surfaceContainerLow,
     };
   };
@@ -343,6 +347,7 @@ export function DiscoverActionCluster(props: {
   onSearch?: () => void;
   onRefresh?: () => void;
   onSettings?: () => void;
+  onOpenTopBarCustomizer?: () => void;
 }) {
   const iconSize = props.compact ? 17 : 18;
   const isMoreOpen = () => (props.moreOpen ? props.moreOpen() : false);
@@ -408,6 +413,17 @@ export function DiscoverActionCluster(props: {
           </IconButton>
         }
       >
+        {props.onOpenTopBarCustomizer ? (
+          <MenuItem
+            testID="discover-menu-customize-topbar"
+            label="自定义顶部功能区"
+            leadingIcon={<DiscoverIcon name="sliders" size={16} />}
+            onSelect={() => {
+              props.onMoreOpenChange?.(false);
+              props.onOpenTopBarCustomizer?.();
+            }}
+          />
+        ) : null}
         <MenuItem
           testID="discover-menu-edit"
           label={props.isEditing() ? tr("discover.edit_layout_done") : tr("discover.edit_layout_a11y")}

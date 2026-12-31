@@ -11,7 +11,7 @@
  * `SliverMasonryGrid` / `MasonryGridView.count`.
  */
 
-import { View, type JSX } from "nsh";
+import { computed, List, View, type JSX } from "nsh";
 
 export type PtiloCardAspectMode = "masonry" | "square" | "portrait" | "landscape";
 export type PtiloCardInfoStyle = "overlay" | "below" | "classic" | "pure" | "minimal";
@@ -224,6 +224,9 @@ export interface PtiloMasonryGridProps<T> {
   /** Set true only inside fixed-height grid slots; defaults to false (`minHeight: 144`). */
   readonly boundedHeight?: boolean;
   readonly getItemSize?: (item: T, index: number) => PtiloMasonryItemSize;
+  /** In a Scroll, supply a stable unique key to virtualize each column in that viewport.
+   * Leave unset for small, standalone previews without a scrolling ancestor. */
+  readonly itemKey?: (item: T) => string;
   readonly renderItem: (item: T, geometry: PtiloMasonryCellGeometry) => JSX.Element;
   readonly testID?: string;
 }
@@ -233,42 +236,80 @@ export interface PtiloMasonryGridProps<T> {
  * aspect-ratio cards pack without row gaps, matching Flutter's masonry sliver.
  */
 export function PtiloMasonryGrid<T>(props: PtiloMasonryGridProps<T>) {
-  const layoutMode = props.layoutMode ?? "masonry";
-  const spacing = resolvePtiloGridSpacing(props.spacing ?? PTILO_WATERFALL_SPACING_DEFAULT);
-  const crossAxisSpacing = props.crossAxisSpacing ?? spacing;
-  const mainAxisSpacing = props.mainAxisSpacing ?? spacing;
-  const columnCount = props.columnCount ?? resolvePtiloWaterfallColumns({
-    width: props.viewportWidth,
-    layoutMode,
-    densityOffset: props.densityOffset,
-    cardMinWidthDp: props.cardMinWidthDp,
-    spacing,
+  if (!props.itemKey && props.items.length === 0) return null;
+  const layout = computed(() => {
+    const layoutMode = props.layoutMode ?? "masonry";
+    const spacing = resolvePtiloGridSpacing(props.spacing ?? PTILO_WATERFALL_SPACING_DEFAULT);
+    const crossAxisSpacing = props.crossAxisSpacing ?? spacing;
+    const mainAxisSpacing = props.mainAxisSpacing ?? spacing;
+    const columnCount = props.columnCount ?? resolvePtiloWaterfallColumns({
+      width: props.viewportWidth,
+      layoutMode,
+      densityOffset: props.densityOffset,
+      cardMinWidthDp: props.cardMinWidthDp,
+      spacing,
+    });
+    const columnWidth = Math.max(
+      1,
+      (props.viewportWidth - crossAxisSpacing * (columnCount - 1)) / columnCount,
+    );
+    const columns = distributePtiloMasonryColumns(props.items, {
+      columnCount,
+      columnWidth,
+      spacing: mainAxisSpacing,
+      aspectMode: props.aspectMode,
+      boundedHeight: props.boundedHeight,
+      getItemSize: props.getItemSize,
+    });
+    return { columns, columnWidth, crossAxisSpacing, mainAxisSpacing };
   });
-  const columnWidth = Math.max(
-    1,
-    (props.viewportWidth - crossAxisSpacing * (columnCount - 1)) / columnCount,
-  );
-  const columns = distributePtiloMasonryColumns(props.items, {
-    columnCount,
-    columnWidth,
-    spacing: mainAxisSpacing,
-    aspectMode: props.aspectMode,
-    boundedHeight: props.boundedHeight,
-    getItemSize: props.getItemSize,
-  });
-  if (props.items.length === 0) return null;
+  const key = props.itemKey;
   return (
     <View
       testID={props.testID}
-      style={{ flexDirection: "row", alignItems: "flex-start", columnGap: crossAxisSpacing }}
+      style={{ flexDirection: "row", alignItems: "flex-start", columnGap: layout().crossAxisSpacing }}
     >
-      {columns.map((col) => (
-        <View
-          style={{ width: columnWidth, flexShrink: 0, rowGap: mainAxisSpacing }}
-        >
-          {col.cells.map((cell) => props.renderItem(cell.item, cell.geometry))}
-        </View>
-      ))}
+      <Each of={layout().columns} key={(col) => col.column}>
+        {(col) => key ? (
+          <List
+            viewport="parent"
+            style={{ width: layout().columnWidth, flexShrink: 0 }}
+            contentStyle={{ gap: layout().mainAxisSpacing }}
+            each={col().cells}
+            keyExtractor={(cell) => key(cell.item)}
+            estimatedItemSize={estimateCellHeight(col(), layout().mainAxisSpacing)}
+          >
+            {(row) => {
+              // A page append repacks the columns. Keep unchanged mounted cards alive,
+              // while replacing their content and handlers when a row is recycled.
+              const cell = computed(() => row(), { equals: sameMasonryCell });
+              return <View>{props.renderItem(cell().item, cell().geometry)}</View>;
+            }}
+          </List>
+        ) : (
+          <View style={{ width: layout().columnWidth, flexShrink: 0, rowGap: layout().mainAxisSpacing }}>
+            {col().cells.map((cell) => props.renderItem(cell.item, cell.geometry))}
+          </View>
+        )}
+      </Each>
     </View>
   );
+}
+
+function sameMasonryCell<T>(
+  a: PtiloMasonryColumn<T>["cells"][number],
+  b: PtiloMasonryColumn<T>["cells"][number],
+) {
+  if (a === b) return true;
+  if (!a || !b || a.item !== b.item) return false;
+  const x = a.geometry;
+  const y = b.geometry;
+  return x.index === y.index && x.column === y.column && x.width === y.width
+    && x.height === y.height && x.aspectRatio === y.aspectRatio;
+}
+
+// NSH adds the gap itself and refines this estimate as variable-height rows are measured.
+function estimateCellHeight<T>(column: PtiloMasonryColumn<T>, gap: number) {
+  const n = column.cells.length;
+  return n ? Math.max(1, Math.round((column.height - gap * (n - 1)) / n)) : PTILO_MASONRY_MIN_CARD_HEIGHT;
 }

@@ -130,10 +130,9 @@ export function DiscoverSubChannelView(props: {
         <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
           {props.channel === "ranking" ? (
             <Scroll horizontal={true} class="flex-1">
-              <View class="flex-row items-center" style={{ gap: 6 }}>
+              <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
                 {PTILO_DISCOVER_RANKING_PERIODS.map((period) => (
-                  <Chip
-                    variant="filter"
+                  <ButtonGroupItem
                     accessibilityLabel={tr("discover.period_a11y", { label: period.label })}
                     accessibilityState={{ selected: props.rankingPeriod() === period.id }}
                     label={period.label}
@@ -141,7 +140,7 @@ export function DiscoverSubChannelView(props: {
                     onPress={() => props.onSelectPeriod(period.id)}
                   />
                 ))}
-              </View>
+              </ButtonGroup>
             </Scroll>
           ) : (
             <Text style={{ fontSize: 12, fontWeight: "600", color: p().onSurfaceVariant, minWidth: 0, flexShrink: 1 }}>
@@ -336,10 +335,9 @@ export function DiscoverShaftRankBoardView(props: {
           </View>
         </View>
         <Scroll horizontal={true}>
-          <View class="flex-row" style={{ gap: 6 }}>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
             {PTILO_SHAFT_RANK_CHANNELS.map((ch) => (
-              <Chip
-                variant="filter"
+              <ButtonGroupItem
                 accessibilityLabel={tr("discover.shaft_board_channel_a11y", { label: ch.shortLabel, subtitle: ch.subtitle })}
                 accessibilityState={{ selected: props.activeChannel === ch.id }}
                 label={ch.shortLabel}
@@ -347,7 +345,7 @@ export function DiscoverShaftRankBoardView(props: {
                 onPress={() => props.onSelectChannel(ch.id)}
               />
             ))}
-          </View>
+          </ButtonGroup>
         </Scroll>
       </View>
 
