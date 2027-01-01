@@ -195,6 +195,89 @@ class VenireSettingEntry {
       widgetId == recentSettingsWidgetId ||
       widgetId == frequentSettingsWidgetId;
 
+  /// 从 Rust `SettingDefinition` JSON（camelCase）构建兼容映射，保留全部 UI 构造参数由前端持有。
+  factory VenireSettingEntry.fromDefinition(
+    Map<String, dynamic> definition, {
+    required IconData icon,
+    required WidgetBuilder editorBuilder,
+    String? label,
+    String? subtitle,
+    String? description,
+    String? sectionLabel,
+    List<String>? keywords,
+    Widget Function(BuildContext context, VenireWidgetScope scope)?
+    widgetBuilder,
+    List<WidgetSpan> supportedSpans = const <WidgetSpan>[
+      WidgetSpan.compact1x1,
+      WidgetSpan.wide2x1,
+      WidgetSpan.medium2x2,
+    ],
+    WidgetSpan? defaultSpan,
+    bool? visible,
+    ValueChanged<bool>? onVisibleChanged,
+    VenireLivePreviewPlacement previewPlacement =
+        VenireLivePreviewPlacement.auto,
+    VenireLivePreviewInteraction previewInteraction =
+        VenireLivePreviewInteraction.editor,
+    VoidCallback? onCycle,
+    Color? accentColor,
+    int? importance,
+    double? bentoWeight,
+    VenireSettingChoiceSpec? choiceSpec,
+    VenireSettingSliderSpec? sliderSpec,
+    VoidCallback? onOpenInSettings,
+  }) {
+    final id = (definition['id'] as String? ?? '').trim();
+    final rawKeys = definition['keys'];
+    final keys = rawKeys is List
+        ? rawKeys.whereType<String>().toList(growable: false)
+        : const <String>[];
+    final rawKeywords = definition['keywords'];
+    final defKeywords = rawKeywords is List
+        ? rawKeywords.whereType<String>().toList(growable: false)
+        : const <String>[];
+    final resolvedSpan = defaultSpan ?? _spanFromDef(definition['defaultSpan']);
+    final defLabel =
+        (definition['labelFallback'] as String?) ??
+        (definition['labelKey'] as String?) ??
+        id;
+    return VenireSettingEntry(
+      id: id,
+      keys: keys,
+      label: label ?? defLabel,
+      subtitle: subtitle ?? definition['subtitleKey'] as String?,
+      description: description,
+      sectionLabel: sectionLabel ?? definition['sectionId'] as String?,
+      keywords: keywords ?? defKeywords,
+      icon: icon,
+      editorBuilder: editorBuilder,
+      widgetBuilder: widgetBuilder,
+      supportedSpans: supportedSpans,
+      defaultSpan: resolvedSpan,
+      visible: visible,
+      onVisibleChanged: onVisibleChanged,
+      previewPlacement: previewPlacement,
+      previewInteraction: previewInteraction,
+      onCycle: onCycle,
+      accentColor: accentColor,
+      importance: importance ?? (definition['importance'] as num?)?.toInt() ?? 1,
+      bentoWeight: bentoWeight,
+      choiceSpec: choiceSpec,
+      sliderSpec: sliderSpec,
+      onOpenInSettings: onOpenInSettings,
+    );
+  }
+
+  static WidgetSpan _spanFromDef(Object? raw) {
+    if (raw is Map) {
+      final cols = (raw['cols'] as num?)?.toInt() ?? 2;
+      final rows = (raw['rows'] as num?)?.toInt() ?? 1;
+      if (cols <= 1 && rows <= 1) return WidgetSpan.compact1x1;
+      if (cols >= 2 && rows >= 2) return WidgetSpan.medium2x2;
+    }
+    return WidgetSpan.wide2x1;
+  }
+
   /// 转换为实时预览项（[anchorId] 默认取 [id]，兼容历史短锚点名如 `title`）。
   VenireLivePreviewItem toLivePreviewItem({String? anchorId}) {
     return VenireLivePreviewItem(
