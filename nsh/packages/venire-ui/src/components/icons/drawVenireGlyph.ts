@@ -34,7 +34,10 @@ export function resolveVenireGlyph(
   name: SharedGlyphName | Glyph,
 ): { glyph: Glyph; defaultFill: number } {
   if (typeof name !== "string") {
-    return { glyph: name, defaultFill: 0 };
+    if (name && typeof name === "object" && "shapes" in name) {
+      return { glyph: name, defaultFill: 0 };
+    }
+    return { glyph: AppGlyphs.dot, defaultFill: 0 };
   }
   switch (name) {
     case "user":
