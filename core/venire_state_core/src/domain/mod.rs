@@ -51,3 +51,4 @@ pub mod pawchive_site;
 pub mod site_switch;
 pub mod native_primitives;
 pub mod titlebar_gesture;
+pub mod top_bar_config;
