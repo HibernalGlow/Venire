@@ -646,11 +646,20 @@ export async function executeNovelsSearch(opts: {
   };
 }
 
+export type {
+  LocalRankingRevisionItem,
+  LocalRankingRunStatusSnapshot,
+  LocalRankingSortKey,
+  LocalRankingTimeRangeKey,
+} from "./searchBackendTypes";
+
 export async function executeLocalRankingSearch(opts: {
   presetId: string;
   keyword: string;
   filters: SearchFilterState;
   mediaPill: SearchMediaPill;
+  sortKey?: import("./searchBackendTypes").LocalRankingSortKey;
+  timeRange?: import("./searchBackendTypes").LocalRankingTimeRangeKey;
   offset?: number;
   limit?: number;
 }): Promise<SearchWorksResult> {
@@ -661,32 +670,118 @@ export async function executeLocalRankingSearch(opts: {
     最新: "date",
     最早: "date_asc",
   };
+  const sort = opts.sortKey ?? sortMap[opts.filters.sortLabel] ?? "bookmarks";
   const mediaType =
     opts.mediaPill === "illust" || opts.mediaPill === "manga"
       ? opts.mediaPill
       : "";
-  const data = await dispatchRpc<{
-    items?: RawIllustSummary[];
-    totalCount?: number;
-  }>("local_ranking.list", {
+  const params: Record<string, unknown> = {
     presetId: opts.presetId,
-    sort: sortMap[opts.filters.sortLabel] ?? "bookmarks",
+    sort,
     hideAi: opts.filters.aiMode === "hide",
     hideR18: opts.filters.r18Mode === "hide",
     mediaType,
     keyword: opts.keyword.trim(),
     limit,
     offset,
-  });
+  };
+  if (opts.timeRange && opts.timeRange !== "all") {
+    params.timeRange = opts.timeRange;
+  }
+  const data = await dispatchRpc<{
+    items?: RawIllustSummary[];
+    totalCount?: number;
+  }>("local_ranking.list", params);
   const rawItems = extractRawList<RawIllustSummary>(data);
   const totalCount = Number(data?.totalCount ?? rawItems.length);
-  const mapped = rawItems.map(mapIllust);
+  const mapped = rawItems.map((raw, idx) => ({
+    ...mapIllust(raw),
+    rankBadge: offset + idx + 1,
+  }));
+  prefetchRemoteImages(
+    mapped.map((m) => (typeof m.cover === "string" ? m.cover : "")),
+    16,
+  );
   const hasMore = offset + rawItems.length < totalCount;
   return {
     items: mapped,
+    totalCount,
     nextOffset: hasMore ? offset + rawItems.length : null,
     nextPage: null,
     hasMore,
     sourceMethod: "local_ranking.list",
   };
+}
+
+export async function collectLocalRanking(opts: {
+  presetId: string;
+  mode?: "incremental" | "full" | "backfill";
+  unrestricted?: boolean;
+  resume?: boolean;
+}): Promise<Record<string, unknown>> {
+  return dispatchRpc<Record<string, unknown>>("local_ranking.collect", {
+    presetId: opts.presetId,
+    mode: opts.mode ?? "incremental",
+    unrestricted: Boolean(opts.unrestricted),
+    resume: Boolean(opts.resume),
+  });
+}
+
+export async function controlLocalRankingRun(
+  presetId: string,
+  action: "pause" | "resume" | "cancel",
+): Promise<Record<string, unknown>> {
+  return dispatchRpc<Record<string, unknown>>("local_ranking.run.control", {
+    presetId,
+    action,
+  });
+}
+
+export async function getLocalRankingRunStatus(
+  presetId: string,
+): Promise<import("./searchBackendTypes").LocalRankingRunStatusSnapshot | null> {
+  try {
+    const raw = await dispatchRpc<Record<string, unknown> | null>(
+      "local_ranking.run.status",
+      { presetId },
+    );
+    if (!raw || typeof raw !== "object") return null;
+    const run = (
+      raw.run && typeof raw.run === "object"
+        ? (raw.run as Record<string, unknown>)
+        : raw
+    ) as Record<string, unknown>;
+    return {
+      presetId,
+      status: String(run.status ?? ""),
+      pages: Number(run.pages ?? 0),
+      newWorks: Number(run.newWorks ?? 0),
+      updatedWorks: Number(run.updatedWorks ?? 0),
+      retryAt: typeof run.retryAt === "number" ? run.retryAt : null,
+      updatedAt: typeof run.updatedAt === "number" ? run.updatedAt : null,
+      reason: typeof run.reason === "string" ? run.reason : null,
+      error: typeof run.error === "string" ? run.error : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearLocalRanking(presetId: string): Promise<void> {
+  await dispatchRpc("local_ranking.clear", { presetId });
+}
+
+export async function listLocalRankingRevisions(
+  presetId: string,
+): Promise<import("./searchBackendTypes").LocalRankingRevisionItem[]> {
+  try {
+    const data = await dispatchRpc<
+      | { items?: import("./searchBackendTypes").LocalRankingRevisionItem[] }
+      | import("./searchBackendTypes").LocalRankingRevisionItem[]
+    >("local_ranking.revisions.list", { presetId });
+    if (Array.isArray(data)) return data;
+    return Array.isArray(data?.items) ? data.items : [];
+  } catch {
+    return [];
+  }
 }

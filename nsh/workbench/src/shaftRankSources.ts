@@ -15,29 +15,32 @@ type Facet = {year?: string; tag?: string; displayName?: string};
 
 /** Preserve the Rust service's rank order, translation, cover URLs and facet values. */
 export function shaftRankSources(rpc: RpcDispatcher, cover: (url: string) => Promise<string>) {
-  async function page<T>(method: string, args: Record<string, unknown>) {
-    const reply = await rpc<{items: T[]; error?: string}>("shaft_discover." + method, args);
+  async function page<T>(method: string, args: Record<string, unknown>, forceRefresh = false) {
+    const reply = await rpc<{items: T[]; error?: string}>(
+      "shaft_discover." + method,
+      forceRefresh ? { ...args, forceRefresh: true } : args,
+    );
     if (reply.error) throw new Error(reply.error);
     return reply.items;
   }
   return {
-    async facets(channel: "era" | "tag") {
-      const items = await page<Facet>(channel === "era" ? "years" : "tags", {type: "illust", limit: 24});
+    async facets(channel: "era" | "tag", forceRefresh = false) {
+      const items = await page<Facet>(channel === "era" ? "years" : "tags", {type: "illust", limit: 24}, forceRefresh);
       return items.map(item => {
         const value = item.year ?? item.tag ?? "";
         return { value, label: item.displayName || value };
       });
     },
-    async series() {
-      const items = await page<Series>("series", {type: "manga", limit: 12});
+    async series(forceRefresh = false) {
+      const items = await page<Series>("series", {type: "manga", limit: 12}, forceRefresh);
       return Promise.all(items.map(async item => ({ ...item, coverUrl: await cover(item.coverUrl) })));
     },
-    async works(channel: WorkChannel, facet?: string) {
+    async works(channel: WorkChannel, facet?: string, forceRefresh = false) {
       if ((channel === "tag" || channel === "era") && !facet) return [];
       const items = await page<RawIllustSummary>("works", {
         channel: channels[channel], workType: "illust", limit: 12,
         ...(channel === "tag" ? { tag: facet } : channel === "era" ? { year: facet } : {}),
-      });
+      }, forceRefresh);
       return Promise.all(items.map(async (raw, i) => mapIllustSummary(raw, await cover(raw.previewUrl ?? ""), i)));
     },
   };

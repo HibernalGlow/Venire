@@ -18,6 +18,34 @@ const rankingModes = {
   day: "day", month: "month", week: "week", original: "week_original", rookie: "week_rookie",
 } as const;
 type ImageResolver = (url: string) => Promise<string | null>;
+
+// Bounded cross-remount session cache so switching away from Discover and back
+// renders frame-0 instantaneously while Rust L1/L2 handles persistence across restarts.
+const MAX_WIDGET_SESSION_ENTRIES = 64;
+const widgetSessionCache = new Map<string, readonly unknown[]>();
+
+function readWidgetSession<V>(cacheKey: string): readonly V[] | undefined {
+  const hit = widgetSessionCache.get(cacheKey);
+  if (!hit) return undefined;
+  widgetSessionCache.delete(cacheKey);
+  widgetSessionCache.set(cacheKey, hit);
+  return hit as readonly V[];
+}
+
+function writeWidgetSession<V>(cacheKey: string, items: readonly V[]): void {
+  widgetSessionCache.delete(cacheKey);
+  widgetSessionCache.set(cacheKey, items);
+  while (widgetSessionCache.size > MAX_WIDGET_SESSION_ENTRIES) {
+    const oldest = widgetSessionCache.keys().next().value;
+    if (oldest === undefined) break;
+    widgetSessionCache.delete(oldest);
+  }
+}
+
+export function clearDiscoverWidgetSessionCache(): void {
+  widgetSessionCache.clear();
+}
+
 export function discoverWidgetSources(rpc: RpcDispatcher = dispatchRpc, resolve: ImageResolver = resolveCachedImageUrl) {
   const cover = async (url: string) => {
     if (!url) return "";
@@ -27,34 +55,44 @@ export function discoverWidgetSources(rpc: RpcDispatcher = dispatchRpc, resolve:
   };
   return {
     ...shaftRankSources(rpc, cover),
-    async channel(name: "recommend" | "following") {
+    async channel(name: "recommend" | "following", forceRefresh = false) {
+      const base = name === "following" ? { restrict: "all", limit: 24 } : { limit: 24 };
       const page = await rpc<{items: RawIllustSummary[]}>(
         name === "following" ? "feed.following" : "feed.home",
-        name === "following" ? { restrict: "all", limit: 24 } : { limit: 24 },
+        forceRefresh ? { ...base, forceRefresh: true } : base,
       );
       return Promise.all(page.items.map(async raw =>
         mapIllustSummary(raw, await cover(raw.previewUrl ?? raw.pagePreviewUrls?.[0] ?? ""))));
     },
-    async ranking(period: PtiloDiscoverRankingPeriod) {
-      const page = await rpc<{items: RawIllustSummary[]}>("ranking.feed", {
-        mode: rankingModes[period], limit: 24, offset: 0, filterMuted: true,
-      });
+    async ranking(period: PtiloDiscoverRankingPeriod, forceRefresh = false) {
+      const base = { mode: rankingModes[period], limit: 24, offset: 0, filterMuted: true };
+      const page = await rpc<{items: RawIllustSummary[]}>(
+        "ranking.feed",
+        forceRefresh ? { ...base, forceRefresh: true } : base,
+      );
       return Promise.all(page.items.map(async (raw, index) =>
         mapIllustSummary(raw, await cover(raw.previewUrl ?? raw.pagePreviewUrls?.[0] ?? ""), index)));
     },
-    async articles() {
-      const page = await rpc<{items: Article[]}>("spotlight.articles", { category: "all", limit: 6 });
+    async articles(forceRefresh = false) {
+      const base = { category: "all", limit: 6 };
+      const page = await rpc<{items: Article[]}>(
+        "spotlight.articles",
+        forceRefresh ? { ...base, forceRefresh: true } : base,
+      );
       return Promise.all(page.items.slice(0, 6).map(async a => ({
         id: String(a.id), title: a.title, categoryLabel: a.subcategoryLabel || a.category,
         publishDate: a.publishDate, thumbnail: await cover(a.thumbnailUrl), articleUrl: a.articleUrl,
       })));
     },
-    async artists(channel: PtiloShaftRankChannelId) {
+    async artists(channel: PtiloShaftRankChannelId, forceRefresh = false) {
       const trending = channel === "trendingArtist";
       if (!trending && channel !== "artistTotal" && channel !== "artistAvg") return [];
+      const base = trending
+        ? { window: "week", limit: 12 }
+        : { sort: channel === "artistAvg" ? "avg" : "total", limit: 12 };
       const page = await rpc<{items: Artist[]; error?: string}>(
         trending ? "shaft_discover.trending_artists" : "shaft_discover.artists",
-        trending ? { window: "week", limit: 12 } : { sort: channel === "artistAvg" ? "avg" : "total", limit: 12 },
+        forceRefresh ? { ...base, forceRefresh: true } : base,
       );
       if (page.error) throw new Error(page.error);
       return Promise.all(page.items.map(async a => ({
@@ -75,29 +113,62 @@ export function bindDiscoverWidgets(
   section: () => PtiloDiscoverChannel | null,
 ) {
   const api = discoverWidgetSources();
-  function bind<K extends string, V>(source: () => K | null, fetch: (key: K) => Promise<V[]>) {
+  function bind<K extends string, V>(
+    widgetName: string,
+    source: () => K | null,
+    fetch: (key: K, forceRefresh?: boolean) => Promise<V[]>,
+  ) {
+    let forceNext = false;
     const request = () => {
       const id = account(), key = source();
       return id === null || !key ? null : { id, key };
     };
-    const reply = resource(request, async ({ id, key }) => ({ id, key, items: await fetch(key) }));
+    const cacheKeyOf = (id: number, key: K) => `${id}:${widgetName}:${key}`;
+    const reply = resource(request, async ({ id, key }) => {
+      const bypass = forceNext;
+      forceNext = false;
+      const ck = cacheKeyOf(id, key);
+      if (!bypass) {
+        const cached = readWidgetSession<V>(ck);
+        if (cached && cached.length > 0) {
+          return { id, key, items: [...cached] };
+        }
+      }
+      const items = await fetch(key, bypass);
+      if (items.length > 0) writeWidgetSession(ck, items);
+      return { id, key, items };
+    });
     return {
       items() {
-        if (!request() || reply.error()) return [];
+        const req = request();
+        if (!req || reply.error()) return [];
         const value = reply();
-        return value && value.id === account() && value.key === source() ? value.items : [];
+        if (value && value.id === req.id && value.key === req.key) return value.items;
+        const cached = readWidgetSession<V>(cacheKeyOf(req.id, req.key));
+        return cached ? [...cached] : [];
       },
-      refresh() { if (request()) reply.refetch(); },
+      refresh() {
+        const req = request();
+        if (!req) return;
+        widgetSessionCache.delete(cacheKeyOf(req.id, req.key));
+        forceNext = true;
+        reply.refetch();
+      },
       error: () => request() ? reply.error() : undefined,
-      loading: () => !!request() && reply.loading(),
+      loading: () => {
+        const req = request();
+        if (!req) return false;
+        const cached = readWidgetSession<V>(cacheKeyOf(req.id, req.key));
+        return !cached && reply.loading();
+      },
     };
   }
-  const day = bind(() => "day" as const, api.ranking);
-  const month = bind(() => "month" as const, api.ranking);
-  const extra = bind(() => section() !== "ranking" || ["day", "month"].includes(period()) ? null : period(), api.ranking);
-  const spotlight = bind(() => "all" as const, api.articles);
-  const artists = bind(channel, api.artists);
-  const feed = bind(() => {
+  const day = bind("ranking", () => "day" as const, api.ranking);
+  const month = bind("ranking", () => "month" as const, api.ranking);
+  const extra = bind("ranking", () => section() !== "ranking" || ["day", "month"].includes(period()) ? null : period(), api.ranking);
+  const spotlight = bind("spotlight", () => "all" as const, (_key, forceRefresh) => api.articles(forceRefresh));
+  const artists = bind("artists", channel, api.artists);
+  const feed = bind("channel", () => {
     const ch = section();
     return ch === "recommend" || ch === "following" ? ch : null;
   }, api.channel);

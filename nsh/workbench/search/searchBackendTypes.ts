@@ -80,6 +80,7 @@ export interface SearchFilterState {
 
 export interface SearchWorksResult {
   readonly items: PtiloOverlayArtworkData[];
+  readonly totalCount?: number;
   readonly nextOffset: number | null;
   readonly nextPage: number | null;
   readonly nextCursor?: string | null;
@@ -87,6 +88,27 @@ export interface SearchWorksResult {
   readonly sourceMethod: string;
   readonly smartRoute?: { kind: string; id: string } | null;
   readonly note?: string;
+}
+
+export type LocalRankingSortKey = "bookmarks" | "views" | "rate" | "date" | "date_asc";
+export type LocalRankingTimeRangeKey = "all" | "24h" | "7d" | "1m" | "6m" | "1y";
+
+export interface LocalRankingRunStatusSnapshot {
+  readonly presetId: string;
+  readonly status: string;
+  readonly pages: number;
+  readonly newWorks: number;
+  readonly updatedWorks: number;
+  readonly retryAt?: number | null;
+  readonly updatedAt?: number | null;
+  readonly reason?: string | null;
+  readonly error?: string | null;
+}
+
+export interface LocalRankingRevisionItem {
+  readonly id?: string;
+  readonly createdAt?: number;
+  readonly archivedAt?: number | null;
 }
 
 export interface SearchArtistsResult {
