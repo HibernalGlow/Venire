@@ -1,3 +1,6 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
+import { SystemMaterialSettings } from "./SystemMaterialSettings";
+import { supportsSidebarMaterial } from "../src/sidebarMaterial";
 import { SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { stageActions } from "../src/settingsStageActions";
 import { PinSettingMenu } from "../src/PinSettingMenu";
@@ -132,6 +135,7 @@ function paneState({ selectedSection, showDetailOnCompact }: ReturnType<typeof c
 }
 
 function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnType<typeof paneState> }) {
+  const material = SystemMaterial();
   const store = props.store;
   const themeState = useVenireExpressiveTheme();
   const tc = () => themeState().colors;
@@ -306,7 +310,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
   const renderBentoHome = (mobile: boolean) => {
     const sc = scheme();
     return (
-      <View style={{ flex: 1, backgroundColor: railBg(sc) }}>
+      <View style={{ flex: 1, backgroundColor: material.content(railBg(sc)) }}>
         <SiteTitle>
           <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8, rowGap: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
@@ -374,7 +378,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     const sc = scheme();
     const spec = SECTION_BY_ID[selectedSection()];
     if (spec.id === "diagnostics") {
-      return <View style={{ flex: 1, minWidth: 0, backgroundColor: paneBg(sc) }}>
+      return <View style={{ flex: 1, minWidth: 0, backgroundColor: material.content(paneBg(sc)) }}>
         <SettingsDiagnostics store={store} write={writeSetting} rpc={props.diagnosticsRpc}
           onBack={showBack ? () => showDetailOnCompact.set(false) : undefined} />
         {lastWriteError() ? <Text style={{ color: sc.error }}>{lastWriteError()}</Text> : null}
@@ -384,7 +388,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     const scene = workspace?.state(spec.id);
     const supportsPreview = spec.id !== "about" && spec.id !== "fushiMedia";
     return (
-      <View style={{ flex: 1, backgroundColor: paneBg(sc) }}>
+      <View style={{ flex: 1, backgroundColor: material.content(paneBg(sc)) }}>
         <SiteTitle>
           <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingTop: showBack ? 12 : 16, paddingBottom: 8, rowGap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
@@ -457,6 +461,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
         </SiteTitle>
         <SiteScroll class="flex-1" testID="settings-detail-scroll">
           <View style={{ paddingHorizontal: showBack ? 14 : 22, paddingBottom: 24, rowGap: 10 }}>
+            {spec.id === "appearance" && supportsSidebarMaterial() ? <SystemMaterialSettings ctx={sectionCtx} /> : null}
             {renderDetailBody()}
           </View>
         </SiteScroll>
@@ -467,7 +472,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
   return (
     <View
       testID={props.testID ?? "ptilo-settings-page"}
-      style={{ flex: 1, flexDirection: isCompact() ? "column" : "row", backgroundColor: tc().surface }}
+      style={{ flex: 1, flexDirection: isCompact() ? "column" : "row", backgroundColor: material.content(tc().surface) }}
       onLayout={(e) => {
         if (e.bounds.size.width > 0 && Math.abs(e.bounds.size.width - viewportWidth()) > 4) {
           viewportWidth.set(e.bounds.size.width);
@@ -501,7 +506,7 @@ export function PtiloSettingsPage(props: PtiloSettingsPageProps) {
       customSeedColor={cfg().customSeedColor}
       amoledBlack={cfg().amoledBlack}
       appearanceOverride={cfg().isDark ? "dark" : "light"}
-      containerColor="surface"
+      containerColor={null}
     >
       <StageWorkspace.Provider value={viewport.workspace}>
         <PtiloSettingsPageInner {...props} pane={pane} />
