@@ -128,6 +128,10 @@ mod reader_stub {
 }
 
 #[cfg(not(feature = "with-state"))]
+#[path = "../../../ext/venire-state-nshm/src/dev_launcher.rs"]
+mod dev_launcher;
+
+#[cfg(not(feature = "with-state"))]
 mod state_stub {
     use nsh_core::prelude::*;
 
@@ -157,7 +161,7 @@ mod state_stub {
 
     pub fn registry() -> Registry {
         let mut reg = Registry::ui_set("venire-state-nshm");
-        reg.module::<StateFacade>();
+        reg.module::<StateFacade>().module::<super::dev_launcher::DevLauncher>();
         reg
     }
 }

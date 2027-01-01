@@ -4,23 +4,29 @@ use app_venire_reader::{local_viewport, reader_core::ReaderFit};
 use nsh_platform_gpui::{
     ComponentContext, Components, NativeComponent,
     gpui::{
-        AnyElement, App, AppContext, Bounds, Entity, IntoElement, RenderImage, Styled, Window,
-        canvas, point, size,
+        AnyElement, App, AppContext, Bounds, Entity, IntoElement, Pixels, RenderImage, Styled,
+        Window, canvas, point, size,
     },
 };
 use serde_json::Value;
 use std::{
+    cell::Cell,
     rc::Rc,
     sync::{Arc, Mutex},
 };
 
-type Textures = Arc<Vec<([f32; 4], Arc<RenderImage>)>>;
+struct PageTextures {
+    tiles: Vec<([f32; 4], Arc<RenderImage>)>,
+    _display_lease: Option<Arc<()>>,
+}
+type Textures = Arc<PageTextures>;
 type Pending = Mutex<Option<Textures>>;
 struct Page {
     ctx: ComponentContext,
     pending: Arc<Pending>,
     requested: Option<Request>,
-    shown: Option<Entity<Textures>>,
+    shown: Option<Textures>,
+    uploaded: Option<Entity<Rc<[Cell<bool>]>>>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -77,6 +83,10 @@ impl NativeComponent for Page {
             return;
         }
         let Some(key) = value.and_then(|v| parse(v, window.scale_factor())) else {
+            self.pending = Arc::default();
+            self.requested = None;
+            self.shown = None;
+            self.uploaded = None;
             self.ctx.emit("settled", Value::Bool(false));
             return;
         };
@@ -122,7 +132,10 @@ impl NativeComponent for Page {
                 let Some(slot) = pending.upgrade() else {
                     return;
                 };
-                *slot.lock().unwrap() = Some(Arc::new(images));
+                *slot.lock().unwrap() = Some(Arc::new(PageTextures {
+                    tiles: images,
+                    _display_lease: frame.display_lease,
+                }));
                 // The pending layer is transparent until this event. Its render()
                 // may not run at all until promotion, so acknowledge here.
                 ctx.emit(
@@ -137,19 +150,38 @@ impl NativeComponent for Page {
         }
     }
 
+    fn placed(&mut self, bounds: Option<Bounds<Pixels>>) {
+        if bounds.is_none() {
+            // Keep the decoded frame for a transition or a quick return.
+            // The surface no longer paints it, so release just the atlas.
+            self.uploaded = None;
+        }
+    }
+
     fn render(&mut self, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
         if let Some(image) = self.pending.lock().unwrap().take() {
-            self.shown = Some(cx.new(|cx| {
-                cx.on_release(|images: &mut Textures, cx| {
-                    for (_, image) in images.iter() {
-                        cx.drop_image(image.clone(), None);
-                    }
-                })
-                .detach();
-                image
-            }));
+            self.uploaded = None;
+            self.shown = Some(image);
         }
-        let image = self.shown.as_ref()?.read(cx).clone();
+        let image = self.shown.clone()?;
+        let uploaded = self
+            .uploaded
+            .get_or_insert_with(|| {
+                let held = image.clone();
+                cx.new(|cx| {
+                    cx.on_release(move |flags: &mut Rc<[Cell<bool>]>, cx| {
+                        for (painted, (_, tile)) in flags.iter().zip(&held.tiles) {
+                            if painted.get() {
+                                cx.drop_image(tile.clone(), None);
+                            }
+                        }
+                    })
+                    .detach();
+                    (0..image.tiles.len()).map(|_| Cell::new(false)).collect()
+                })
+            })
+            .read(cx)
+            .clone();
         Some(
             // The outer node already has Rosier's fitted box. A GPUI Img
             // adds its own intrinsic aspect ratio to flex layout and can
@@ -160,9 +192,12 @@ impl NativeComponent for Page {
                     let mask = window.content_mask().bounds;
                     let x = |n: f32| bounds.origin.x + bounds.size.width * n;
                     let y = |n: f32| bounds.origin.y + bounds.size.height * n;
-                    for &([l, t, r, b], ref tile) in image.iter() {
+                    for (painted, &([l, t, r, b], ref tile)) in uploaded.iter().zip(&image.tiles) {
                         let dest = Bounds::new(point(x(l), y(t)), size(x(r) - x(l), y(b) - y(t)));
                         if !mask.intersects(&dest) {
+                            if painted.replace(false) {
+                                let _ = window.drop_image(tile.clone());
+                            }
                             continue;
                         }
                         if let Err(error) = window.paint_image(
@@ -174,6 +209,8 @@ impl NativeComponent for Page {
                             false,
                         ) {
                             eprintln!("Reader page paint failed: {error}");
+                        } else {
+                            painted.set(true);
                         }
                     }
                 },
@@ -193,6 +230,7 @@ pub(super) fn register(components: &Components) {
                 pending: Arc::default(),
                 requested: None,
                 shown: None,
+                uploaded: None,
             })
         }),
     );
