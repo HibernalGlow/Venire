@@ -1,4 +1,5 @@
 pub mod account_sync;
+pub mod anime_pictures_site;
 pub mod artist_workspace;
 pub mod booruflow_site;
 pub mod bubbles;
@@ -40,3 +41,6 @@ pub mod detail_panel;
 pub mod system_material;
 pub mod motion_config;
 pub mod detail_dynamic_color;
+pub mod pawchive_site;
+pub mod site_switch;
+pub mod native_primitives;
