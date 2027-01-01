@@ -6,11 +6,14 @@
  * Keep ("暂存") + Emoji Reaction + Rating experience backed by Rust Crux.
  */
 
-import { computed, signal, Text, View } from "nsh";
+import { computed, effect, Overlay, signal, Text, View, windowSize, type Point } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { Button, Card } from "nsh-m3";
 import { detailHexAlpha } from "../detail/detail_tokens";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireReactionPickerDialog } from "./VenireReactionPickerAndEditor";
+import { ReactionGlyph } from "./ReactionGlyph";
+import { ReactionScoreColumn } from "./ReactionScoreColumn";
 import { VenireReactionWheel } from "./VenireReactionWheel";
 import type { ReactionController, ReactionEmoji, ReactionSubject } from "./types";
 
@@ -19,6 +22,7 @@ export interface VenireReactionInlineRowProps {
   readonly subject?: ReactionSubject;
   readonly subjectKey: string;
   readonly isDark: () => boolean;
+  readonly keepAnchor?: () => Point | null;
   readonly onKeepChanged?: (isKept: boolean) => void;
 }
 
@@ -29,8 +33,31 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
   const c = () => theme().colors;
   const subject: ReactionSubject = props.subject ?? "artwork";
 
-  const activeOverlay = signal<"none" | "wheel" | "picker" | "rating">("none");
+  const activeOverlay = signal<"none" | "wheel" | "picker" | "rating" | "presets">("none");
 
+  const anchor = signal<Point>({ x: 0, y: 0 });
+  let triggerWidth = 32, scoreWidth = 32;
+  let drag = false;
+  let wheelPointer: ((point: Point, commit: boolean) => boolean) | undefined;
+  const close = () => {
+    drag = false;
+    wheelPointer = undefined;
+    activeOverlay.set("none");
+  };
+  const openWheel = (point: Point, hold = false) => {
+    anchor.set(point);
+    drag = hold;
+    activeOverlay.set("wheel");
+  };
+  effect(() => {
+    const point = props.keepAnchor?.();
+    if (point) openWheel(point);
+  });
+  effect(() => {
+    props.subjectKey;
+    props.controller.account?.();
+    close();
+  });
   const state = computed(() => props.controller.subjectState(subject, props.subjectKey));
   const catalog = () => props.controller.view().catalog;
   const catalogMap = computed(() => new Map(catalog().map((e) => [e.emojiId, e])));
@@ -42,7 +69,7 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
   const currentRating = () => state().rating ?? null;
   const lastUndo = () => {
     const u = props.controller.view().lastUndo;
-    if (!u) return null;
+    if (!u || u.token.startsWith("pending:")) return null;
     return u.subject === subject && u.subjectKey === props.subjectKey ? u : null;
   };
 
@@ -77,14 +104,18 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
               : "添加作品评分"
           }
           accessibilityState={{ selected: currentRating() !== null }}
-          onPress={() =>
-            activeOverlay.set(activeOverlay() === "rating" ? "none" : "rating")
-          }
-          class="h-[36px] px-[10px] flex-row items-center justify-center gap-[4px]"
+          role="button"
+          onLayout={e => { scoreWidth = e.bounds.size.width; }}
+          onLongPress={e => { anchor.set(e.pagePosition); activeOverlay.set("presets"); }}
+          onPress={e => {
+            anchor.set({x: e.pagePosition.x - e.position.x + scoreWidth / 2, y: e.pagePosition.y - e.position.y + 16});
+            activeOverlay.set(activeOverlay() === "rating" ? "none" : "rating");
+          }}
+          class="h-[32px] px-[8px] flex-row items-center justify-center gap-[4px]"
           style={{
             cursor: "pointer",
             flexShrink: 0,
-            minWidth: 36,
+            minWidth: 32,
             borderRadius: currentRating() !== null ? 999 : 12,
             backgroundColor:
               currentRating() !== null
@@ -135,7 +166,7 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
               borderColor: detailHexAlpha(c().secondary, 0.45),
             }}
           >
-            <Text style={{ fontSize: 14 }}>{emoji.glyph || "★"}</Text>
+            <ReactionGlyph item={emoji} size={15} />
             <Text
               class="text-[12px] font-bold"
               style={{ color: c().onSecondaryContainer }}
@@ -154,9 +185,27 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
               : "打开表情轮盘添加评价"
           }
           accessibilityState={{ expanded: activeOverlay() === "wheel" }}
-          onPress={() =>
-            activeOverlay.set(activeOverlay() === "wheel" ? "none" : "wheel")
-          }
+          role="button"
+          onLayout={e => { triggerWidth = e.bounds.size.width; }}
+          onPress={e => {
+            if (e.clickCount === 0) {
+              anchor.set(e.pagePosition);
+              activeOverlay.set("picker");
+              return;
+            }
+            openWheel({x: e.pagePosition.x - e.position.x + triggerWidth / 2,
+                       y: e.pagePosition.y - e.position.y + 17});
+          }}
+          delayLongPress={props.controller.view().wheelConfig.longPressDelayMs}
+          onLongPress={e => openWheel(e.pagePosition, true)}
+          onTouchMove={e => { if (drag) wheelPointer?.({x: e.pageX, y: e.pageY}, false); }}
+          onTouchEnd={e => {
+            if (!drag) return;
+            // Flutter finishDrag leaves an uncommitted long press sticky.
+            drag = false;
+            if (wheelPointer?.({x: e.pageX, y: e.pageY}, true)) close();
+          }}
+          onTouchCancel={() => { if (drag) close(); }}
           class="h-[34px] px-[12px] rounded-full flex-row items-center justify-center gap-[4px]"
           style={{
             cursor: "pointer",
@@ -181,11 +230,13 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
                   : c().onSurfaceVariant,
             }}
           >
-            {activeEmojis().length > 0 ? "+ 评价" : "+ 添加评价"}
+            {activeEmojis().length > 0 ? "+" : "+ " + tr("detail.add_reaction")}
           </Text>
         </View>
       </View>
 
+      {props.controller.lastError?.() ? <Text accessibilityLiveRegion="polite"
+        style={{color:c().error,fontSize:12}}>{tr("detail.action_failed")}</Text> : null}
       {/* Undo Banner */}
       {lastUndo() ? (
         <View
@@ -204,7 +255,7 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
             testID="reaction-undo-btn"
             variant="text"
             size="extraSmall"
-            label="撤销"
+            label={tr("detail.undo")}
             onPress={() => {
               props.controller.undoLast();
               const next = props.controller.subjectState(subject, props.subjectKey);
@@ -216,8 +267,17 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
 
       {/* Quick Rating Popover */}
       {activeOverlay() === "rating" ? (
+        <Overlay anchor={anchor()} placement="top" margin={10} offset={24}
+          onCancel={close} onPressOutside={close} style={{width:72}}>
+          <ReactionScoreColumn controller={props.controller} rating={currentRating}
+            commit={handleSetRating} clear={() => {handleSetRating(null); close();}} />
+        </Overlay>
+      ) : null}
+      {activeOverlay() === "presets" ? (
+        <Overlay anchor={anchor()} margin={8} offset={6} onCancel={close} onPressOutside={close}
+          style={{width: Math.min(328, windowSize().width - 16)}}>
         <Card
-          testID="reaction-rating-popover"
+          testID="reaction-rating-presets"
           variant="outlined"
           style={{
             padding: 10,
@@ -286,44 +346,49 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
                 testID="rating-clear-btn"
                 variant="text"
                 size="extraSmall"
-                label="清除评分"
+                label={tr("detail.rating_clear")}
                 onPress={() => handleSetRating(null)}
               />
             ) : null}
           </View>
         </Card>
+        </Overlay>
       ) : null}
 
       {/* Full Radial Emoji Wheel */}
       {activeOverlay() === "wheel" ? (
-        <View class="items-center pt-[2px]">
+        <Overlay testID="reaction-anchor-layer" onCancel={close}
+          style={{left: 0, top: 0, right: 0, bottom: 0}}>
           <VenireReactionWheel
+            anchor={anchor()}
+            stageWidth={windowSize().width}
+            stageHeight={windowSize().height}
+            bindPointer={handler => { wheelPointer = handler; }}
             controller={props.controller}
             activeEmojiIds={() => state().emojiIds}
             currentRating={currentRating}
-            shortcutEmojiIds={() =>
-              subject === "artist"
-                ? props.controller.view().recentArtistIds
-                : props.controller.view().recentArtworkIds
-            }
+            shortcutEmojiIds={() => props.controller.shortcuts?.(subject) ?? []}
             hasRatingBar={true}
             onSelectEmoji={handleToggleEmoji}
             onSelectRating={handleSetRating}
             onOpenMore={() => activeOverlay.set("picker")}
-            onClose={() => activeOverlay.set("none")}
+            onClose={close}
           />
-        </View>
+        </Overlay>
       ) : null}
 
       {/* Full Emoji Picker + Custom Emoji Creator */}
       {activeOverlay() === "picker" ? (
+        <Overlay anchor={anchor()} margin={8} onCancel={close} onPressOutside={close}
+          style={{width: Math.min(376, windowSize().width - 16)}}>
         <VenireReactionPickerDialog
           controller={props.controller}
           subject={subject}
           activeEmojiIds={() => state().emojiIds}
           onSelectEmoji={handleToggleEmoji}
-          onClose={() => activeOverlay.set("none")}
+          onClose={close}
         />
+        </Overlay>
       ) : null}
     </View>
   );

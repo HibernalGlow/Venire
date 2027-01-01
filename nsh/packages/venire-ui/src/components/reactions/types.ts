@@ -139,6 +139,10 @@ export type WheelOptionKey =
   | "hapticsEnabled";
 
 export interface ReactionController {
+  readonly shortcuts?: (subject:ReactionSubject) => readonly string[];
+  readonly account?: () => number;
+  readonly lastError?: () => string | null;
+  readonly artworkKey?: (id: string) => string;
   readonly view: () => ReactionsView;
   readonly revision: () => number;
   readonly subjectState: (subject: ReactionSubject, subjectKey: string) => SubjectReactionState;

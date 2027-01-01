@@ -6,9 +6,11 @@
  * via `controller.computeLayout(...)` (Crux 0.20).
  */
 
-import { Canvas, type CanvasRenderingContext2D, computed, signal, Text, View } from "nsh";
+import { Canvas, createMotion, type CanvasRenderingContext2D, computed, signal, Text, View } from "nsh";
+import { ReactionGlyph } from "./ReactionGlyph";
 import { tr } from "../../i18n/nsh_i18n";
 import { detailHexAlpha } from "../detail/detail_tokens";
+import { useVenireMotionRole } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type {
   ReactionController,
@@ -28,7 +30,7 @@ export interface VenireReactionWheelProps {
   readonly hasRatingBar?: boolean;
   readonly previewMode?: boolean;
   readonly anchor?: WheelPoint;
-  readonly bindPointer?: (handler: (pointer: WheelPoint, commit: boolean) => void) => void;
+  readonly bindPointer?: (handler: (pointer: WheelPoint, commit: boolean) => boolean) => void;
   readonly stageWidth?: number;
   readonly stageHeight?: number;
   readonly onSelectEmoji: (emojiId: string) => void;
@@ -65,6 +67,11 @@ function drawAnnularSector(
 
 export function VenireReactionWheel(props: VenireReactionWheelProps) {
   const theme = useVenireExpressiveTheme();
+  const motion = useVenireMotionRole("overlayPopover")();
+  const entrance = createMotion(props.anchor && !motion.isInstant ? {enter:{
+    keyframes: {opacity:[0,1],scale:[motion.enableSpatialTransform ? motion.enterScale : 1,1]},
+    duration:motion.durationMs,
+  }} : undefined);
   const hoveredKey = signal<string | null>(null);
   const previewRating = signal<number | null>(null);
 
@@ -89,18 +96,8 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
           .filter((x): x is ReactionEmoji => Boolean(x))
       : [],
   );
-  const shortcutItems = computed(() => {
-    const ids = props.shortcutEmojiIds?.() ?? [];
-    const used = new Set([
-      ...innerItems().map((e) => e.emojiId),
-      ...outerItems().map((e) => e.emojiId),
-    ]);
-    return ids
-      .filter((id) => !used.has(id))
-      .slice(0, 4)
-      .map((id) => catalogMap().get(id))
-      .filter((x): x is ReactionEmoji => Boolean(x));
-  });
+  const shortcutItems = computed(() => (props.shortcutEmojiIds?.() ?? [])
+    .map(id => catalogMap().get(id)).filter((item): item is ReactionEmoji => !!item));
 
   const stageW = () =>
     props.stageWidth ??
@@ -136,13 +133,17 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
     const hit = props.controller.hitTest(pointer, layout(), props.currentRating() !== null, cfg());
     hoveredKey.set(hit.kind === "slot" && !commit ? hit.ring + ":" + hit.index : null);
     previewRating.set(hit.kind === "rating_bar" && !commit ? hit.rating : null);
-    if (!commit) return;
+    if (!commit) return false;
     if (hit.kind === "rating_bar") props.onSelectRating(hit.rating);
     else if (hit.kind === "rating_clear") props.onSelectRating(null);
     else if (hit.kind === "slot") {
       const item = [innerItems(), outerItems(), shortcutItems()][hit.ring]?.[hit.index];
       if (item) props.onSelectEmoji(item.emojiId);
-    } else if (dismissOutside) props.onClose?.();
+    } else {
+      if (dismissOutside) props.onClose?.();
+      return false;
+    }
+    return true;
   };
   props.bindPointer?.(pointAt);
 
@@ -299,19 +300,7 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
             height: nodeSize,
           }}
         >
-          <Text
-            style={{
-              fontSize: showLabels ? 18 : 21,
-              lineHeight: showLabels ? 21 : 24,
-              color: isHover
-                ? c.onPrimaryContainer
-                : isActive
-                  ? c.onSecondaryContainer
-                  : c.onSurface,
-            }}
-          >
-            {item.glyph || "★"}
-          </Text>
+          <ReactionGlyph item={item} size={showLabels ? 18 : 21} />
           {showLabels ? (
             <Text
               class="text-[9px] leading-[11px] font-bold truncate"
@@ -340,6 +329,8 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
       testID={props.previewMode ? "reaction-wheel-preview" : "reaction-wheel-stage"}
       class="relative overflow-hidden"
       style={{
+        ...entrance.style,
+        transformOrigin: [layout().origin.x, layout().origin.y],
         width: stageW(),
         height: stageH(),
         borderRadius: props.anchor ? 0 : 22,
@@ -353,7 +344,13 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
 
       <View class="absolute inset-0"
         onPress={e => pointAt(e.position, true, !!props.anchor)}
-        onMouseMove={e => pointAt(e.position, false)}
+        onMouseMove={e => {
+          const box = paintBox();
+          const p = e.position;
+          if (p.x >= box.left && p.x <= box.left + box.width &&
+              p.y >= box.top && p.y <= box.top + box.height) pointAt(p, false);
+          else { hoveredKey.set(null); previewRating.set(null); }
+        }}
         onMouseLeave={() => { hoveredKey.set(null); previewRating.set(null); }}
       />
       {renderSlotNodes(layout().innerSlots, innerItems(), 0)}

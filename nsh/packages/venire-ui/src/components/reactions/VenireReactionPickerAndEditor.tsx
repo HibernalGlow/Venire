@@ -3,6 +3,8 @@
  * Search) and Custom Emoji Create/Edit Modal, backed by Rust Crux `ReactionController`.
  */
 
+import { ReactionGlyph } from "./ReactionGlyph";
+import { tr } from "../../i18n/nsh_i18n";
 import { computed, Scroll, signal, Text, View } from "nsh";
 import { Button, Card, Chip, TextField } from "nsh-m3";
 import { detailHexAlpha } from "../detail/detail_tokens";
@@ -26,6 +28,7 @@ export interface VenireCustomEmojiEditorProps {
 export function VenireCustomEmojiEditor(props: VenireCustomEmojiEditorProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const imageRef = signal(props.initial?.imageRef ?? "");
   const glyph = signal(props.initial?.glyph ?? "🌟");
   const label = signal(props.initial?.label ?? "");
   const groupKey = signal(props.initial?.groupKey ?? "other");
@@ -49,7 +52,7 @@ export function VenireCustomEmojiEditor(props: VenireCustomEmojiEditorProps) {
     props.onSave({
       emojiId: props.initial?.emojiId ?? null,
       glyph: g,
-      imageRef: props.initial?.imageRef ?? "",
+      imageRef: imageRef().trim(),
       label: l,
       groupKey: groupKey(),
       equivalentTag: equivalentTag().trim() || null,
@@ -84,6 +87,8 @@ export function VenireCustomEmojiEditor(props: VenireCustomEmojiEditorProps) {
         </View>
       </View>
 
+      <TextField testID="custom-emoji-image" label={tr("detail.emoji_image")}
+        value={imageRef()} onChange={e => imageRef.set(e.value)}/>
       {/* Quick emoji palette */}
       <View class="flex-row flex-wrap gap-[4px]">
         {QUICK_CUSTOM_EMOJI_GLYPHS.map((item) => (
@@ -246,7 +251,7 @@ export function VenireReactionPickerDialog(props: VenireReactionPickerDialogProp
           borderColor: active ? c().primary : detailHexAlpha(c().outlineVariant, 0.35),
         }}
       >
-        <Text style={{ fontSize: 15 }}>{item.glyph || "★"}</Text>
+        <ReactionGlyph item={item} size={15} />
         <Text
           class="text-[12px] font-semibold"
           style={{ color: active ? c().onSecondaryContainer : c().onSurface }}
