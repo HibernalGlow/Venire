@@ -208,7 +208,9 @@ describe("static coordination audit: posture.ts vs Rossi chrome & surface", () =
 
     // Top bar keeps mutually exclusive secondary panel and close action.
     expect(topSrc).toContain("props.onTogglePanel(props.activePanel === panel ? null : panel);");
-    expect(topSrc).toContain("testID=\"rossi-topbar-panel-close-btn\"");
+    const topPanelSrc = readSrc("RossiReaderTopBarPanel.tsx");
+    expect(topSrc).toContain("<RossiReaderTopBarPanel");
+    expect(topPanelSrc).toContain("testID=\"rossi-topbar-panel-close-btn\"");
 
     // Bottom bar keeps safeAreaBottom padding floor and RTL strip mirroring.
     expect(bottomSrc).toContain("Math.max(10, props.safeAreaBottom ?? 0)");

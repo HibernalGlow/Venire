@@ -14,6 +14,7 @@ import {
 
 const ROSSI_DIR = import.meta.dir;
 const topBarSrc = readFileSync(join(ROSSI_DIR, "RossiReaderTopBar.tsx"), "utf8");
+const topBarPanelSrc = readFileSync(join(ROSSI_DIR, "RossiReaderTopBarPanel.tsx"), "utf8");
 const bottomBarSrc = readFileSync(join(ROSSI_DIR, "RossiReaderBottomBar.tsx"), "utf8");
 const overlayHudSrc = readFileSync(join(ROSSI_DIR, "RossiReaderOverlayHud.tsx"), "utf8");
 const upscalePopoverSrc = readFileSync(join(ROSSI_DIR, "RossiUpscalePopover.tsx"), "utf8");
@@ -27,6 +28,7 @@ const TARGET_FILES: readonly { name: string; src: string }[] = [
 
 const COLOR_AUDIT_FILES: readonly { name: string; src: string }[] = [
   ...TARGET_FILES,
+  { name: "RossiReaderTopBarPanel.tsx", src: topBarPanelSrc },
   { name: "RossiReaderOverlayHud.tsx", src: overlayHudSrc },
   { name: "RossiUpscalePopover.tsx", src: upscalePopoverSrc },
   { name: "RossiTranslatePopover.tsx", src: translatePopoverSrc },
@@ -50,6 +52,7 @@ const ALLOWED_ICON_COLOR_ROLES = new Set([
   "onPrimaryContainer",
   "secondary",
   "onSecondaryContainer",
+  "onTertiaryContainer",
 ]);
 
 const ALLOWED_THEME_COLOR_ACCESS = new Set([
@@ -62,6 +65,8 @@ const ALLOWED_THEME_COLOR_ACCESS = new Set([
   "onPrimaryContainer",
   "secondaryContainer",
   "onSecondaryContainer",
+  "tertiaryContainer",
+  "onTertiaryContainer",
   "outline",
   "outlineVariant",
   "surface",
