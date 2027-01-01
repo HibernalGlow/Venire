@@ -7,13 +7,22 @@
  * `PtiloDetailMedia` loading overlay share identical vector rendering.
  */
 
-import { Canvas, Text, View } from "nsh";
-import { Switch } from "nsh-m3";
+import { Canvas, signal, Text, View, type CanvasRenderingContext2D } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
+import { loadStyleColumns } from "./PtiloDetailSpatialMetrics";
+import { Button, Switch } from "nsh-m3";
 import {
   type PtiloImageLoadFrameConfig,
   type PtiloImageLoadIndicatorStyle,
 } from "./detail_customizer_contract";
 import { detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
+
+// Keep the original labels on hosts whose detail dictionary predates this panel.
+export function loadLabel(name: string, fallback: string) {
+  const key = `detail.load_${name}`;
+  const label = tr(key);
+  return label === key || label.endsWith(`.${key}`) ? fallback : label;
+}
 
 export interface ImageLoadStyleOption {
   readonly id: PtiloImageLoadIndicatorStyle;
@@ -70,10 +79,10 @@ function drawWavyRing(
   ctx.stroke();
 
   // Active arc
-  const activeSteps = Math.max(2, Math.round(steps * progress));
+  const activeSteps = Math.ceil(steps * progress);
   ctx.beginPath();
   for (let i = 0; i <= activeSteps; i++) {
-    const t = i / steps;
+    const t = Math.min(progress, i / steps);
     const angle = startAngle + t * Math.PI * 2;
     const r = radius + Math.sin(t * Math.PI * 2 * lobes) * amp;
     const x = cx + Math.cos(angle) * r;
@@ -142,13 +151,14 @@ function drawWavyLinearBar(
   ctx.fill();
 
   // Sinusoidal active wave
+  if (progress <= 0) { ctx.restore(); return; }
   const waveSteps = 32;
   const amp = 2.1;
   const freq = 3.2;
   ctx.beginPath();
   for (let i = 0; i <= waveSteps; i++) {
     const t = i / waveSteps;
-    const px = x0 + t * Math.max(4, splitX - x0);
+    const px = x0 + t * (splitX - x0);
     const py = y + Math.sin(t * Math.PI * 2 * freq) * amp;
     if (i === 0) ctx.moveTo(px, py);
     else ctx.lineTo(px, py);
@@ -187,15 +197,20 @@ function drawScallopMorphBadge(
 }
 
 export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgeProps) {
+  // Read the style in a binding so the live preview changes without remounting its parent.
+  return <>{renderBadge(props, props.indicatorStyle)}</>;
+}
+
+function renderBadge(props: PtiloImageLoadProgressBadgeProps, style: PtiloImageLoadIndicatorStyle) {
   const s = () => props.scheme();
-  const pct = () => Math.max(0, Math.min(1, props.progress ?? 0.68));
+  const pct = () => Math.max(0, Math.min(1, Number.isFinite(props.progress) ? props.progress! : 0));
   const pctInt = () => Math.round(pct() * 100);
   const showPct = () => props.showPercentage !== false;
   const badgeBg = () => detailHexAlpha(s().surfaceContainerLowest, 0.92);
   const trackColor = () => detailHexAlpha(s().onSurfaceVariant, 0.32);
 
-  if (props.indicatorStyle === "circular_wavy" || props.indicatorStyle === "circular") {
-    const isWavy = props.indicatorStyle === "circular_wavy";
+  if (style === "circular_wavy" || style === "circular") {
+    const isWavy = style === "circular_wavy";
     return (
       <View
         class="items-center justify-center relative"
@@ -207,8 +222,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
         }}
       >
         <Canvas
-          width={40}
-          height={40}
+          style={{width: 40, height: 40}}
           draw={(ctx) => {
             ctx.clearRect(0, 0, 40, 40);
             if (isWavy) {
@@ -229,7 +243,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
     );
   }
 
-  if (props.indicatorStyle === "wavy") {
+  if (style === "wavy") {
     return (
       <View
         class="items-center justify-center px-[8px] py-[5px] gap-[3px]"
@@ -246,8 +260,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
           </Text>
         ) : null}
         <Canvas
-          width={56}
-          height={10}
+          style={{width: 56, height: 10}}
           draw={(ctx) => {
             ctx.clearRect(0, 0, 56, 10);
             drawWavyLinearBar(ctx, 2, 5, 52, pct(), s().primary, trackColor());
@@ -257,7 +270,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
     );
   }
 
-  if (props.indicatorStyle === "morph") {
+  if (style === "morph") {
     return (
       <View
         class="flex-row items-center justify-center gap-[6px] px-[10px]"
@@ -269,8 +282,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
         }}
       >
         <Canvas
-          width={18}
-          height={18}
+          style={{width: 18, height: 18}}
           draw={(ctx) => {
             ctx.clearRect(0, 0, 18, 18);
             drawScallopMorphBadge(ctx, 9, 9, 7.2, s().primary);
@@ -285,7 +297,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
     );
   }
 
-  if (props.indicatorStyle === "percent") {
+  if (style === "percent") {
     return (
       <View
         class="items-center justify-center px-[12px]"
@@ -316,8 +328,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
     >
       <View class="flex-row items-center gap-[4px]">
         <Canvas
-          width={13}
-          height={13}
+          style={{width: 13, height: 13}}
           draw={(ctx) => {
             ctx.clearRect(0, 0, 13, 13);
             drawSmoothRing(ctx, 6.5, 6.5, 4.8, pct(), 1.8, s().primary, trackColor());
@@ -330,8 +341,7 @@ export function PtiloImageLoadProgressBadge(props: PtiloImageLoadProgressBadgePr
         ) : null}
       </View>
       <Canvas
-        width={56}
-        height={10}
+        style={{width: 56, height: 10}}
         draw={(ctx) => {
           ctx.clearRect(0, 0, 56, 10);
           drawWavyLinearBar(ctx, 2, 5, 52, pct(), s().primary, trackColor());
@@ -351,21 +361,27 @@ export function PtiloDetailImageLoadProgressCard(props: PtiloDetailImageLoadProg
   const s = () => props.scheme();
   const cfg = () => props.config();
 
-  const row1 = PTILO_IMAGE_LOAD_STYLE_OPTIONS.slice(0, 3);
-  const row2 = PTILO_IMAGE_LOAD_STYLE_OPTIONS.slice(3, 6);
+  const columns = signal(3);
+  const rows = () => Array.from({length: Math.ceil(PTILO_IMAGE_LOAD_STYLE_OPTIONS.length / columns())},
+    (_, row) => PTILO_IMAGE_LOAD_STYLE_OPTIONS.slice(row * columns(), (row + 1) * columns()));
+  const toggle = (field: "enabled" | "showPercentage" | "showCenterIndicator", id: string, label: string) =>
+    <Switch testID={id} checked={cfg()[field]} label={label} accessibilityLabel={label}
+      accessibilityState={{checked: cfg()[field]}}
+      onChange={e => props.onChange({...cfg(), [field]: e.checked})}/>;
 
   const renderTile = (opt: ImageLoadStyleOption) => {
     const selected = () => cfg().indicatorStyle === opt.id;
     return (
       <View
         testID={`detail-load-style-${opt.id}`}
-        accessibilityLabel={`图片加载进度样式：${opt.label}`}
+        role="button" focusable
+        accessibilityLabel={loadLabel(opt.id, opt.label)}
         accessibilityState={{ selected: selected() }}
         class="flex-1 items-center justify-center py-[10px] px-[4px] gap-[6px]"
         style={{
           cursor: "pointer",
-          minHeight: 78,
-          borderRadius: 18,
+          minHeight: 82,
+          borderRadius: selected() ? 28 : 22,
           backgroundColor: selected() ? s().secondaryContainer : "transparent",
         }}
         onPress={() =>
@@ -389,7 +405,7 @@ export function PtiloDetailImageLoadProgressCard(props: PtiloDetailImageLoadProg
             color: selected() ? s().onSecondaryContainer : s().onSurfaceVariant,
           }}
         >
-          {opt.label}
+          {loadLabel(opt.id, opt.label)}
         </Text>
       </View>
     );
@@ -407,33 +423,30 @@ export function PtiloDetailImageLoadProgressCard(props: PtiloDetailImageLoadProg
       }}
     >
       <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
-        图片加载进度
+        {loadLabel("title", "图片加载进度")}
       </Text>
 
-      {/* 2x3 Visual Preview Grid (detail-customize.png) */}
-      <View class="flex-col gap-[6px]">
-        <View class="flex-row gap-[6px]">{row1.map(renderTile)}</View>
-        <View class="flex-row gap-[6px]">{row2.map(renderTile)}</View>
+      <View class="flex-col gap-[4px]" onLayout={e => columns.set(loadStyleColumns(e.bounds.size.width))}>
+        {rows().map(row => <View class="flex-row gap-[4px]">{row.map(renderTile)}</View>)}
       </View>
-
-      {/* Show Loading Border Switch */}
-      <View class="flex-row items-center justify-between pt-[4px] gap-[8px]">
-        <Text class="text-[13px] font-medium" style={{ color: s().onSurface }}>
-          显示加载边框
-        </Text>
-        <Switch
-          testID="detail-image-load-frame-switch"
-          checked={cfg().enabled}
-          accessibilityLabel="显示加载边框"
-          accessibilityState={{ checked: cfg().enabled }}
-          onChange={(event) =>
-            props.onChange({
-              ...cfg(),
-              enabled: event.checked,
-            })
-          }
-        />
-      </View>
+      {cfg().indicatorStyle !== "percent"
+        ? toggle("showPercentage", "detail-load-percent-switch", loadLabel("show_percentage", "显示百分比"))
+        : null}
+      {toggle("enabled", "detail-image-load-frame-switch", loadLabel("border", "显示加载边框"))}
+      {cfg().enabled ? (
+        <>
+          <View class="flex-row flex-wrap gap-[6px]">
+            {([["auto", "自动"], ["energy", "能量"], ["expressive", "表现"], ["static", "静止"]] as const)
+              .map(([style, label]) => (
+                <Button testID={`detail-load-frame-${style}`} label={loadLabel(style, label)} size="extraSmall"
+                  variant={cfg().style === style ? "filled" : "tonal"}
+                  accessibilityState={{selected: cfg().style === style}}
+                  onPress={() => props.onChange({...cfg(), style})}/>
+              ))}
+          </View>
+          {toggle("showCenterIndicator", "detail-load-center-switch", loadLabel("center", "显示中心进度"))}
+        </>
+      ) : null}
     </View>
   );
 }

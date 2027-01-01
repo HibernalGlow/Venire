@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../chrome/system_material";
 import { computed, Scroll, signal, Text, View, type JSX } from "nsh";
 import { Button, Icon, IconButton } from "nsh-m3";
 import { ARROW_BACK, PERSON } from "nsh-m3/icons/rounded";
@@ -7,6 +8,8 @@ import { restingAxes, type DetailAxes, type DetailGestures } from "./detail_gest
 import { computeMainMediaSafeBounds, SpatialAdaptiveEngine, SpatialBentoTopology } from "./bento_spatial_parity";
 import type { PtiloDetailModuleId } from "./detail_customizer_contract";
 import { rossiPreviewHeight } from "./rossi_detail_layout";
+import { detailColumnModules, foldedMediaHeight } from "./PtiloDetailSpatialMetrics";
+import { DetailStageContext } from "./PtiloDetailStageContext";
 import { DetailGlyph } from "./DetailGlyph";
 import { detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
 
@@ -48,6 +51,7 @@ export function PtiloDetailSpatialLayout(props: {
 }) {
   const size = signal({width: 390, height: 800});
   const motion = useVenireMotionRole("overlaySheet");
+  const material = SystemMaterial();
   const transition = (properties: string) => props.projection().settle
     ? buildVenireTransitionStyle(motion(), properties) : {};
   const axes = () => props.projection().axes;
@@ -56,22 +60,20 @@ export function PtiloDetailSpatialLayout(props: {
   );
   const base = computed(() => layout());
   const side = computed(() => base().isSideFirstLayout);
-  const wings = computed(() => base().bentoTopology === SpatialBentoTopology.flankingThreeColumn);
-  const split = computed(() => side()
-    ? base().bentoTopology === SpatialBentoTopology.leftHeroDualBento
-    : size().width >= 680);
   const geometry = computed(() => layout(axes()));
-  const foldComments = computed(() => axes().fold_comments || axes().flip > 0.35);
-  const ordered = computed(() => {
-    const ids = props.order();
-    return foldComments() && ids.includes("comments")
-      ? ["comments" as const, ...ids.filter(id => id !== "comments")] : ids;
-  });
+  const panelWidth = computed(() => geometry().sidePanelRect.width);
+  const wings = computed(() => base().bentoTopology === SpatialBentoTopology.flankingThreeColumn &&
+    geometry().leftWingPanelRect.width >= 208);
+  const split = computed(() => side()
+    ? base().bentoTopology === SpatialBentoTopology.leftHeroDualBento && panelWidth() >= 460
+    : geometry().bottomPanelRect.width >= 680);
+  const foldComments = computed(() => axes().fold_comments);
+  const tabsHeight = signal(0);
   const stripHeight = props.count > 1 ? 66 : 0;
   const frameHeight = computed(() => {
     const { width, height } = size();
     const available = height - stripHeight;
-    if (side()) return Math.max(96, available - 12);
+    if (side()) return Math.max(96, available - 16 - (props.belowImageTabs ? tabsHeight() : 0));
     const percent = props.previewPercent?.();
     if (percent !== undefined) return rossiPreviewHeight(height, stripHeight, percent);
     // The summary ratio can be missing or belong to another page. Supply
@@ -83,7 +85,7 @@ export function PtiloDetailSpatialLayout(props: {
           imageAspectRatio: base().mediaRect.width / base().mediaRect.height,
         }).maxHeightDp
       : base().mediaRect.height;
-    return Math.max(96, Math.min(available - 145, target));
+    return Math.max(96, Math.min(available - (props.immersive() ? 84 : 145), target));
   });
   // Keep the pager mounted, including when the last few pixels fold away.
   // Dragging back can then resume from the same page and decoded image.
@@ -95,24 +97,28 @@ export function PtiloDetailSpatialLayout(props: {
   const mediaAlpha = computed(() => (side() ? 1 : axes().media_alpha));
   const viewport = computed(() => {
     const ceiling = frameHeight() + stripHeight;
-    if (!expansion()) return ceiling;
-    const full = Math.min(ceiling, restingHeight() || ceiling);
-    const dock = props.collapsedDock || props.count > 1 ? 0 : Math.min(60, full);
-    return Math.max(0, full + (dock - full) * expansion());
+    if (side() || !expansion()) return ceiling;
+    return foldedMediaHeight(Math.min(ceiling, restingHeight() || ceiling), expansion(), mediaAlpha());
   });
-  const mediaHeight = computed(() => side() ? frameHeight() : Math.max(60, viewport() - stripHeight));
+  const mediaHeight = computed(() => side() || dockAlpha() > 0
+    ? frameHeight() : Math.max(60, viewport() - stripHeight));
+  const stage = {
+    side,
+    expanded: computed(() => !side() && axes().show_restore),
+    artistOpen: computed(() => !side() && axes().x >= 0.1),
+    mediaVisible: computed(() => viewport() > 0),
+  };
   const drawerWidth = computed(() => side() ? 0 : geometry().sidePanelRect.width);
   const drawerVisible = computed(() => drawerWidth() > 0);
-  const showRestore = computed(() => !side() && (axes().show_restore || geometry().showUnifiedCollapsePill) && dockAlpha() < 0.85);
+  const showRestore = computed(() => !side() && (axes().show_restore || geometry().showUnifiedCollapsePill) && (!props.collapsedDock || dockAlpha() < 0.85));
   const framelessBottom = computed(() => !side() && split());
-  const showSideExpandPill = computed(() => side() && (axes().x > 0.5 || base().sidePanelRect.width < 208));
-  const leading = (id: PtiloDetailModuleId) =>
-    id === "identity" || id === "stats" || id === "artistMore" || id === "tabs" || (side() && id === "tags");
+  const showSideExpandPill = computed(() => side() && (axes().x > 0.5 || panelWidth() < 208));
   const column = (group: "all" | "first" | "last") => {
+    const cards = computed(() => detailColumnModules(props.order(), group, side(), foldComments()));
     let offset = 0;
     const content = props.gestures.bindings("content", () => offset <= 0);
     return (
-      <Scroll testID={`detail-column-${group}`} class="flex-1" style={{minWidth: 0}}
+      <Scroll testID={`detail-column-${group}`} class="flex-1" style={{minWidth: 0, flexGrow: side() && split() ? group === "first" ? 48 : 52 : 1}}
         {...content} onScroll={e => {
           const previous = offset;
           offset = e.offset.y;
@@ -124,18 +130,19 @@ export function PtiloDetailSpatialLayout(props: {
         }}>
         <View class="gap-[10px] px-[10px] pt-[6px] pb-[70px]">
           {group !== "last" ? props.header() : null}
-          {ordered().map(id => group === "all" || leading(id) === (group === "first")
-            ? props.renderCard(id) : null)}
+          <Each of={cards()}>{id => props.renderCard(id())}</Each>
           {group !== "first" && !showRestore() && props.footer ? props.footer : null}
         </View>
       </Scroll>
     );
   };
+  const inspector = () => material.splitDetail() ? material.paint("inspector", props.scheme().surfaceContainerLow) : undefined;
   const moving = () => axes().shift !== 0 || geometry().flipTiltDegrees > 0;
   const canvas = props.gestures.bindings("canvas");
   const strip = props.gestures.bindings("strip");
   const drawer = props.gestures.bindings("drawer");
   return (
+    <DetailStageContext.Provider value={stage}>
     <View class="flex-1 relative overflow-hidden" testID="detail-spatial-layout"
       onLayout={e => {
         const {width, height} = e.bounds.size;
@@ -145,15 +152,17 @@ export function PtiloDetailSpatialLayout(props: {
         }
       }}
       style={{flexDirection: side() ? props.swap() ? "row-reverse" : "row" : "column"}}>
-      {wings() ? <View style={{width: base().leftWingPanelRect.width}}>{column("first")}</View> : null}
-      {!side() && dockAlpha() > 0.02 && props.collapsedDock ? (
+      {wings() ? <View style={{width: geometry().leftWingPanelRect.width, backgroundColor: inspector()}}>{column("first")}</View> : null}
+      {!side() && dockAlpha() > 0.02 && props.collapsedDock && !geometry().thumbnailMergedIntoSidePanel ? (
         <View
           testID="detail-collapsed-dock-bar"
-          class="shrink-0 px-[10px] pt-[8px] pb-[4px]"
+          class="shrink-0 px-[12px] pt-[6px] pb-[4px] overflow-hidden"
           {...strip}
           style={{
+            backgroundColor: inspector(),
+            height: 64 * dockAlpha(),
             opacity: dockAlpha(),
-            ...transition("opacity"),
+            ...transition("height, opacity"),
           }}
         >
           {props.collapsedDock()}
@@ -164,32 +173,41 @@ export function PtiloDetailSpatialLayout(props: {
           if (!side() && !expansion() && e.bounds.size.height > 0) restingHeight.set(e.bounds.size.height);
         }}
         style={{
-          ...(side() ? {flex: 1, minWidth: 0} : {flexShrink: 0, maxHeight: viewport()}),
+          ...(side() ? {flex: 1, minWidth: 0, padding: 8} : {
+            flexShrink: 0, minHeight: 0, maxHeight: viewport(),
+            height: expansion() > 0 ? viewport() : undefined,
+            marginLeft: size().width < 640 ? 0 : drawerWidth(),
+          }),
+          pointerEvents: stage.mediaVisible() ? "auto" : "none",
+          backgroundColor: material.splitDetail() ? material.paint("canvas", props.scheme().surface) : undefined,
           opacity: mediaAlpha(),
           transformOrigin: "50% 8%",
           transform: motion().enableSpatialTransform && moving() ? [
             { perspective: 667 }, { rotateX: -geometry().flipTiltDegrees }, { translateX: axes().shift },
           ] : [],
-          ...transition("transform, max-height, opacity"),
+          ...transition("transform, height, max-height, opacity"),
         }}>
         {props.renderMedia(mediaHeight)}
+        {side() && props.belowImageTabs ? (
+          <View testID="detail-below-image-tabs" class="shrink-0" {...strip}
+            onLayout={e => tabsHeight.set(e.bounds.size.height)}>{props.belowImageTabs()}</View>
+        ) : null}
       </View>
-      {!side() && props.belowImageTabs ? (
-        <View testID="detail-below-image-tabs" class="shrink-0 px-[10px] pt-[4px] pb-[2px]" {...strip}>
-          {props.belowImageTabs()}
-        </View>
-      ) : null}
       <View testID="detail-spatial-panel" class="overflow-hidden"
         style={{
-          ...(side() ? {width: base().sidePanelRect.width} : {flex: 1, minHeight: 0}),
-          backgroundColor: framelessBottom() ? "transparent" : props.scheme().surfaceContainerLow,
-          borderTopLeftRadius: side() || framelessBottom() ? 0 : 26,
-          borderTopRightRadius: side() || framelessBottom() ? 0 : 26,
+          ...(side() ? {width: panelWidth() >= 208 ? panelWidth() : 0, flexShrink: 0}
+            : {flex: 1, minHeight: 0, marginLeft: size().width < 640 ? 0 : drawerWidth()}),
+          ...transition("width, margin-left"),
+          backgroundColor: inspector() ?? (framelessBottom() ? "transparent" : props.scheme().surfaceContainerLow),
+          borderTopLeftRadius: side() || framelessBottom() ? 0 : dockAlpha() > 0.85 ? 24 : 26,
+          borderTopRightRadius: side() || framelessBottom() ? 0 : dockAlpha() > 0.85 ? 24 : 26,
           borderTopWidth: !side() && !framelessBottom() ? 1 : 0,
           borderColor: detailHexAlpha(props.scheme().outlineVariant, 0.22),
         }}>
-        {side() && props.belowImageTabs ? props.belowImageTabs() : null}
-        <View testID="detail-gesture-strip" {...strip}>{props.toolbar}</View>
+        {!side() && props.belowImageTabs ? (
+          <View testID="detail-below-image-tabs" class="shrink-0" style={{backgroundColor: inspector()}} {...strip}>{props.belowImageTabs()}</View>
+        ) : null}
+        <View testID="detail-gesture-strip" class="shrink-0" {...strip}>{props.toolbar}</View>
         <View class="flex-1 flex-row">
           {split() ? column("first") : null}
           {column(split() || wings() ? "last" : "all")}
@@ -198,7 +216,7 @@ export function PtiloDetailSpatialLayout(props: {
       {drawerVisible() ? (
         <View class="absolute left-0 overflow-hidden" testID="detail-artist-drawer"
           {...drawer} style={{ width: drawerWidth(), top: 0, bottom: 0,
-            backgroundColor: detailHexAlpha(props.scheme().surfaceContainerLow, 0.96),
+            backgroundColor: inspector() ?? detailHexAlpha(props.scheme().surfaceContainerLow, 0.96),
             borderTopRightRadius: drawerWidth() < size().width ? 26 : 0,
             borderBottomRightRadius: drawerWidth() < size().width ? 26 : 0,
             borderRightWidth: drawerWidth() < size().width ? 1 : 0,
@@ -233,10 +251,10 @@ export function PtiloDetailSpatialLayout(props: {
                   <Icon source={ARROW_BACK} size={16} color={props.scheme().onSecondaryContainer} />
                 </IconButton>
               </View>
-              {props.renderCard("identity")}
-              {props.renderCard("artistMore")}
-              {props.renderCard("related")}
-              {props.renderCard("stats")}
+              {geometry().thumbnailMergedIntoSidePanel && dockAlpha() > 0.05 ? props.collapsedDock?.() : null}
+              <Each of={props.order().filter(id => id === "identity" || id === "artistMore" || id === "related" || id === "stats")}>
+                {id => props.renderCard(id())}
+              </Each>
             </View>
           </Scroll>
         </View>
@@ -246,16 +264,18 @@ export function PtiloDetailSpatialLayout(props: {
           testID="ptilo_detail_expand_side_pill"
           accessibilityLabel={tr("detail.sidebar_expand_detail")}
           onPress={props.gestures.collapse}
-          class="absolute right-[12px] rounded-full flex-row items-center gap-[6px] px-[14px] py-[10px]"
+          role="button" focusable
+          class="absolute rounded-full flex-row items-center gap-[6px] px-[14px] py-[10px]"
           style={{
             cursor: "pointer",
             top: "46%",
+            ...(props.swap() ? {left: 12} : {right: 12}),
             backgroundColor: detailHexAlpha(props.scheme().primaryContainer, 0.94),
             borderWidth: 1,
             borderColor: detailHexAlpha(props.scheme().primary, 0.24),
           }}
         >
-          <DetailGlyph name="back" size={16} color={() => props.scheme().onPrimaryContainer} />
+          <DetailGlyph name={props.swap() ? "chevronRight" : "back"} size={16} color={() => props.scheme().onPrimaryContainer} />
           <Text class="text-[13px] leading-[18px] font-bold" style={{ color: props.scheme().onPrimaryContainer }}>
             {tr("detail.sidebar_expand_detail")}
           </Text>
@@ -307,5 +327,6 @@ export function PtiloDetailSpatialLayout(props: {
         </View>
       ) : null}
     </View>
+    </DetailStageContext.Provider>
   );
 }

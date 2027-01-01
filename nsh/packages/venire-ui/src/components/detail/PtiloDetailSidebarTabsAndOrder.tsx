@@ -46,6 +46,7 @@ export interface PtiloDetailSidebarTabStripProps {
   readonly onVerticalWheel?: (e: WheelEvent) => void;
   readonly onSelectTab?: (tabId: string) => void;
   readonly onCloseTab?: (tabId: string) => void;
+  readonly onCloseToRight?: (id: string) => void;
   readonly onCloseOtherTabs?: (keepTabId: string) => void;
   readonly onMoveTab?: (fromId: string, targetId: string, after: boolean) => void;
   readonly onDetachTab?: (tabId: string) => void;
@@ -256,6 +257,8 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
       onSelect={(id) => props.onSelectTab?.(id)}
       onClose={props.onCloseTab}
       onCloseOthers={props.onCloseOtherTabs}
+      onCloseToRight={props.onCloseToRight}
+      onCloseAll={props.onCloseAllTabs}
       onMove={props.onMoveTab}
       onDetach={props.onDetachTab}
       onToggle={props.onToggleExpanded}

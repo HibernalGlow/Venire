@@ -8,7 +8,7 @@
  * - `PtiloDetailCommentsPane` (load/reply/like/send/load-more/empty/error)
  */
 
-import { Image, linkedSignal, Scroll, signal, Text, View } from "nsh";
+import { computed, Image, linkedSignal, List, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Icon, IconButton } from "nsh-m3";
 import {
@@ -18,7 +18,10 @@ import {
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import type { VenireCarouselSwipeConfig } from "../carousel/venire_carousel_layout";
 import { getPreloadNeighborIndices } from "../carousel/VenireGlobalCarousel";
-import { PtiloDetailMedia } from "./PtiloDetailMedia";
+import { PtiloDetailMedia, detailPageLimit } from "./PtiloDetailMedia";
+import { DetailStageContext } from "./PtiloDetailStageContext";
+import { detailGridColumns } from "./PtiloDetailSpatialMetrics";
+import { PtiloDetailDanmaku, type DetailDanmakuLine, type DetailDanmakuPaint } from "./PtiloDetailDanmaku";
 import {
   clampPtiloDetailZoom,
   PTILO_DETAIL_ZOOM_BOUNDS,
@@ -30,6 +33,7 @@ import {
 } from "./detail_customizer_contract";
 import {
   detailHexAlpha,
+  type DetailCommentItem,
   type DetailRelatedArtworkItem,
   type PtiloArtworkDetailData,
   type VenireDetailScheme,
@@ -39,7 +43,6 @@ import {
   PtiloDetailTagGroups,
   type ClassifiedDetailTag,
   type DetailTagInput,
-  type TagDisplayMode,
 } from "./PtiloDetailTagGroups";
 import { DetailGlyph } from "./DetailGlyph";
 import {
@@ -146,9 +149,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
   const display = () => props.translation?.displayed() ?? artwork;
   switch (props.moduleId) {
     case "tabs": {
-      const rendered = props.tabsSlot?.();
-      if (!rendered) return null;
-      const count = props.tabsCount?.() ?? 0;
+      if (!props.tabsSlot) return null;
+      const count = () => props.tabsCount?.() ?? 0;
       return (
         <VenireDetailBentoSurface
           variant="stats"
@@ -158,13 +160,13 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
         >
           <View testID="detail-module-tabs" class="flex-col gap-[6px]">
             <VenireDetailBentoSectionHeader
-              title="多标签记录"
-              countText={count > 0 ? String(count) : undefined}
+              title={tr("detail.panel_tabs")}
+              countText={count() > 0 ? String(count()) : undefined}
               accentColor={props.scheme().primary}
               isDark={props.isDark}
               themeMode={props.themeMode}
             />
-            {rendered}
+            {props.tabsSlot?.()}
           </View>
         </VenireDetailBentoSurface>
       );
@@ -256,22 +258,11 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
     }
     case "comments": {
       if (artwork.breezePluginId && !artwork.breezeComments) return null;
-      const floors = props.commentsFloors?.() ?? [];
-      const previewItems = () => floors.length > 0
-        ? floors.map((f) => ({
-            id: f.id,
-            author: f.userName?.trim() || tr("detail.comment_user_fallback", { id: f.userId }),
-            timestamp: f.createdAtLabel ?? "",
-            text: f.content,
-          }))
-        : (display().comments ?? []).map((c, idx) => ({
-            id: c.id || `c_${idx}`,
-            author: c.author,
-            timestamp: c.timestamp,
-            text: c.text,
-          }));
-      const count = previewItems().length;
-      const errText = props.commentsError?.();
+      const floors = () => props.commentsFloors?.() ?? [];
+      const previewItems = computed(() => floors().length ? floors() : display().comments ?? []);
+      const count = () => previewItems().length;
+      const errText = () => props.commentsError?.();
+      const stage = DetailStageContext();
       return (
         <VenireDetailBentoSurface
           variant="comments"
@@ -281,7 +272,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
         >
           <VenireDetailBentoSectionHeader
             title={tr("detail.comments")}
-            countText={`${count}`}
+            countText={String(count())}
             accentColor={props.scheme().secondary}
             isDark={props.isDark}
             themeMode={props.themeMode}
@@ -300,22 +291,22 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
               </View>
             }
           />
-          {!count && props.isCommentsLoading?.() ? (
+          {!count() && props.isCommentsLoading?.() ? (
             <View class="mt-[8px] px-[10px] py-[10px] rounded-[14px]" style={{ backgroundColor: props.scheme().surfaceContainerHigh }}>
               <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().onSurfaceVariant }}>
                 {tr("detail.loading_comments")}
               </Text>
             </View>
-          ) : !count && errText ? (
+          ) : !count() && errText() ? (
             <View class="mt-[8px] flex-row items-center justify-between gap-[8px] px-[10px] py-[8px] rounded-[14px]" style={{ backgroundColor: props.scheme().surfaceContainerHigh }}>
               <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().error, flex: 1, minWidth: 0 }}>
-                {tr("detail.comments_load_failed", { error: errText })}
+                {tr("detail.comments_load_failed", { error: errText() })}
               </Text>
               {props.onRetryComments ? (
                 <Button variant="tonal" size="small" label={tr("common.retry")} onPress={props.onRetryComments} />
               ) : null}
             </View>
-          ) : count === 0 ? (
+          ) : count() === 0 ? (
             <View
               onPress={props.onOpenCommentsInspector}
               class="mt-[8px] px-[10px] py-[10px] rounded-[14px]"
@@ -326,11 +317,23 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
               </Text>
             </View>
           ) : (
-            <Scroll class="mt-[8px]" style={{ maxHeight: 220 }}>
-              <View class="flex-col gap-[6px]">
-                {previewItems().map((cm) => (
+            <List<PtiloCommentFloorItem | DetailCommentItem> class="mt-[8px]" each={previewItems()} estimatedItemSize={62}
+              style={{ height: Math.min(stage.side() ? 220 : 200, count() * 68) }} contentStyle={{gap: 6}}>
+              {item => {
+                const author = () => {
+                  const cm = item();
+                  return "userId" in cm ? cm.userName.trim() || tr("detail.comment_user_fallback", {id: cm.userId}) : cm.author;
+                };
+                const timestamp = () => {
+                  const cm = item();
+                  return "userId" in cm ? cm.createdAtLabel : cm.timestamp;
+                };
+                const body = () => {
+                  const cm = item();
+                  return "userId" in cm ? cm.content : cm.text;
+                };
+                return (
                   <View
-                    onPress={props.onOpenCommentsInspector}
                     class="flex-row items-start gap-[8px] px-[10px] py-[8px] rounded-[14px]"
                     style={{
                       cursor: "pointer",
@@ -338,27 +341,35 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
                     }}
                   >
                     <View
+                      role="button" focusable accessibilityLabel={author()}
+                      onPress={() => {
+                        const cm = item();
+                        if ("userId" in cm && cm.userId > 0 && props.onOpenCommentUser) {
+                          props.onOpenCommentUser(cm.userId, author());
+                        } else props.onOpenCommentsInspector();
+                      }}
                       class="w-[26px] h-[26px] rounded-full items-center justify-center"
                       style={{ flexShrink: 0, backgroundColor: props.scheme().primaryContainer }}
                     >
                       <Text class="text-[11px] font-bold" style={{ color: props.scheme().onPrimaryContainer }}>
-                        {(cm.author.trim()[0] ?? "?").toUpperCase()}
+                        {(author().trim()[0] ?? "?").toUpperCase()}
                       </Text>
                     </View>
-                    <View class="flex-1 flex-col gap-[2px]" style={{ minWidth: 0 }}>
+                    <View role="button" focusable onPress={props.onOpenCommentsInspector}
+                      class="flex-1 flex-col gap-[2px]" style={{ minWidth: 0 }}>
                       <View class="flex-row items-center justify-between gap-[6px]">
                         <Text
                           class="text-[11px] leading-[15px] font-bold truncate"
                           style={{ color: props.scheme().primary, flexShrink: 1, minWidth: 0 }}
                         >
-                          {cm.author}
+                          {author()}
                         </Text>
-                        {cm.timestamp ? (
+                        {timestamp() ? (
                           <Text
                             class="text-[10px] leading-[14px]"
                             style={{ color: detailHexAlpha(props.scheme().onSurfaceVariant, 0.72), flexShrink: 0 }}
                           >
-                            {cm.timestamp}
+                            {timestamp()}
                           </Text>
                         ) : null}
                       </View>
@@ -366,13 +377,13 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
                         class="text-[12px] leading-[17px]"
                         style={{ color: props.scheme().onSurface }}
                       >
-                        {cm.text}
+                        {body()}
                       </Text>
                     </View>
                   </View>
-                ))}
-              </View>
-            </Scroll>
+                );
+              }}
+            </List>
           )}
         </VenireDetailBentoSurface>
       );
@@ -482,6 +493,10 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
 }
 
 export interface PtiloDetailMediaStageProps {
+  readonly danmakuEnabled?: boolean | (() => boolean);
+  readonly danmakuItems?: readonly DetailDanmakuLine[] | (() => readonly DetailDanmakuLine[]);
+  readonly danmakuPaint?: DetailDanmakuPaint;
+  readonly commentsFloors?: () => readonly PtiloCommentFloorItem[];
   readonly onImageWheel?: (e: import("nsh").WheelEvent) => void;
   readonly artwork: PtiloArtworkDetailData;
   readonly activePage: () => number;
@@ -512,7 +527,30 @@ export interface PtiloDetailMediaStageProps {
 }
 
 export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
-  const { artwork } = props;
+  const stage = DetailStageContext();
+  const danmaku = () => typeof props.danmakuEnabled === "function" ? props.danmakuEnabled() : props.danmakuEnabled;
+  const lines = computed((): readonly DetailDanmakuLine[] => {
+    if (!danmaku() || !stage.mediaVisible()) return [];
+    if (props.danmakuItems) return typeof props.danmakuItems === "function" ? props.danmakuItems() : props.danmakuItems;
+    // Only paint the current viewport. An explicit Crux projection (including
+    // an empty one) supersedes these already loaded detail rows.
+    const floors = props.commentsFloors?.();
+    const comments = floors?.length ? floors : props.artwork.comments ?? [];
+    const limit = Math.max(0, Math.min(48, props.danmakuPaint?.maxOnScreen ?? 18));
+    const result: DetailDanmakuLine[] = [];
+    for (let i = 0; i < Math.min(limit, comments.length); i++) {
+      const cm = comments[i];
+      const text = ("content" in cm ? cm.content : cm.text).trim();
+      if (text) result.push({source: "comments", text});
+    }
+    for (let i = 0; i < Math.min(8, props.artwork.tags.length) && result.length < limit; i++) {
+      const label = props.artwork.tags[i].label;
+      result.push({source: "tags", text: label.startsWith("#") ? label : `#${label}`});
+    }
+    return result;
+  });
+  const gridWidth = signal(320);
+  const gridPages = computed(() => Array.from({length: Math.min(props.artwork.pageCount, detailPageLimit)}, (_, i) => i));
   const localZoom = signal(props.zoom());
   const effectiveZoom = () => (props.onZoomChange ? props.zoom() : localZoom());
   const applyZoom = (next: number) => {
@@ -524,7 +562,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
     }
   };
   const height = () => props.mediaHeight ?? (props.wideLayout ? 420 : 280);
-  const image = (i: number) => props.imageAt?.(i) ?? artwork.pageImages?.[i];
+  const image = (i: number) => props.imageAt?.(i) ?? props.artwork.pageImages?.[i];
   const grid = signal(false);
   const tools = linkedSignal(() => {
     props.safePageIndex();
@@ -532,8 +570,8 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
   });
   const select = (index: number) => {
     props.onSelectPage(index);
-    if (!artwork.breezePreviewExtern && props.onPreloadPageIndices) {
-      props.onPreloadPageIndices(getPreloadNeighborIndices(index, artwork.pageCount, 1, false));
+    if (!props.artwork.breezePreviewExtern && props.onPreloadPageIndices) {
+      props.onPreloadPageIndices(getPreloadNeighborIndices(index, props.artwork.pageCount, 1, false));
     }
     grid.set(false);
   };
@@ -542,12 +580,12 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
       <PtiloDetailMedia
         onImageWheel={props.onImageWheel}
         onImageTools={() => tools.set(true)}
-        count={artwork.pageCount}
+        count={props.artwork.pageCount}
         resolution={props.artwork.resolution}
         height={height()}
         active={props.safePageIndex}
         image={image}
-        preloadThumbnails={artwork.breezePreviewExtern ? props.onPreloadPageIndices : undefined}
+        preloadThumbnails={props.artwork.breezePreviewExtern ? props.onPreloadPageIndices : undefined}
         mediaAt={(i) => props.artwork.mediaItems?.[i]}
         resolveUgoira={props.resolveUgoira}
         failed={props.imageFailed ?? (i => i === props.safePageIndex() && Boolean(props.coverLoadError?.()))}
@@ -565,9 +603,13 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
         imageLoadFrame={props.imageLoadFrame}
         carouselSwipeConfig={props.carouselSwipeConfig}
       />
+      {lines().length && !grid() ? (
+        <PtiloDetailDanmaku scheme={props.scheme} items={lines()} paint={props.danmakuPaint}
+          bottomInset={props.artwork.pageCount > 1 ? 66 : 0}/>
+      ) : null}
       {tools() ? (
         <View testID="detail-zoom-controls" class="absolute right-[10px] flex-row items-center rounded-full"
-          style={{ bottom: artwork.pageCount > 1 ? 72 : 8,
+          style={{ bottom: props.artwork.pageCount > 1 ? 72 : 8,
             backgroundColor: detailHexAlpha(props.scheme().surfaceContainer, 0.92) }}>
           <Button
             testID="detail-zoom-out-btn"
@@ -623,22 +665,26 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
               <Icon source={CLOSE} size={16} color={props.scheme().onSurface}/>
             </IconButton>
           </View>
-          <Scroll class="flex-1">
-            <View class="flex-row flex-wrap gap-[6px]">
-              {Array.from({length: artwork.pageCount}, (_, i) => (
-                <View testID={`detail-grid-${i}`} onPress={() => select(i)}
-                  accessibilityLabel={tr("detail.switch_to_page_a11y", {page: i+1})}
-                  accessibilityState={{selected: i === props.safePageIndex()}}
-                  class="w-[74px] h-[74px] items-center justify-center rounded-[14px] overflow-hidden"
-                  style={{backgroundColor: props.scheme().surfaceContainerHigh, borderWidth: 2,
-                    borderColor: i === props.safePageIndex() ? props.scheme().primary : props.scheme().outlineVariant}}>
-                  {image(i) ? <Image class="w-full h-full object-cover" src={image(i)!} /> : null}
-                  <Text class="absolute rounded-full px-[6px]" style={{color: props.scheme().onSurface,
-                    backgroundColor: detailHexAlpha(props.scheme().surface, 0.8)}}>{i+1}</Text>
-                </View>
-              ))}
-            </View>
-          </Scroll>
+          <List<number> testID="detail-page-grid-list" class="flex-1"
+            each={gridPages()} numColumns={detailGridColumns(gridWidth())} estimatedItemSize={80}
+            initialScrollIndex={props.safePageIndex()} contentStyle={{gap: 6}}
+            onLayout={e => gridWidth.set(e.bounds.size.width)}
+            onViewableItemsChange={props.onPreloadPageIndices
+              ? ({viewableItems}) => props.onPreloadPageIndices?.(viewableItems.map(entry => entry.index))
+              : undefined}>
+            {i => (
+              <View testID={`detail-grid-${i()}`} role="button" focusable onPress={() => select(i())}
+                accessibilityLabel={tr("detail.switch_to_page_a11y", {page: i()+1})}
+                accessibilityState={{selected: i() === props.safePageIndex()}}
+                class="h-[74px] items-center justify-center rounded-[14px] overflow-hidden"
+                style={{backgroundColor: props.scheme().surfaceContainerHigh, borderWidth: 2,
+                  borderColor: i() === props.safePageIndex() ? props.scheme().primary : props.scheme().outlineVariant}}>
+                {image(i()) ? <Image class="w-full h-full object-cover" src={image(i())!} /> : null}
+                <Text class="absolute rounded-full px-[6px]" style={{color: props.scheme().onSurface,
+                  backgroundColor: detailHexAlpha(props.scheme().surface, 0.8)}}>{i()+1}</Text>
+              </View>
+            )}
+          </List>
         </View>
       ) : null}
     </View>

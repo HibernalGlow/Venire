@@ -375,7 +375,7 @@ export interface DetailTagGroupSectionCardProps {
   readonly displayMode: () => TagDisplayMode;
   readonly onToggleCollapse: (category: TagGroupCategory) => void;
   readonly onPressChip: (item: ClassifiedDetailTag) => void;
-  readonly renderChip?: (item: ClassifiedDetailTag) => unknown;
+  readonly renderChip?: (item: ClassifiedDetailTag) => import("nsh").JSX.Element;
 }
 
 export function DetailTagGroupSectionCard(

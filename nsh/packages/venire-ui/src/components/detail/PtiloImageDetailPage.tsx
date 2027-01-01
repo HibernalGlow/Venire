@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../chrome/system_material";
 /**
  * `PtiloImageDetailPage` — Dual-platform responsive Bento Image Detail Page.
  *
@@ -98,6 +99,7 @@ export {
 } from "./PtiloImageDetailPageParts";
 
 function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
+  const material = SystemMaterial();
   const { artwork } = props;
   const source = artwork.breezePluginId;
   const layout = computed(() => source && props.rossiLayouts ? props.rossiLayouts.read(source) : ROSSI_DETAIL_DEFAULTS);
@@ -613,7 +615,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   };
 
   const mainStage = (
-    <View testID="detail-page-root" class="flex-1 relative" style={{backgroundColor: scheme().surface}}
+    <View testID="detail-page-root" class="flex-1 relative" style={{backgroundColor: material.detail(scheme().surface)}}
       onContextMenu={handleBackClose}
       onMouseMove={props.wideLayout ? hoverBackReveal.onHostMouseMove : undefined}
       onMouseLeave={props.wideLayout ? hoverBackReveal.onHostMouseLeave : undefined}
@@ -807,6 +809,7 @@ export function PtiloImageDetailPage(props: PtiloImageDetailPageProps) {
 
   return (
     <VenireExpressiveThemeProvider
+      containerColor={null}
       preset={resolvedPreset()}
       customSeedColor={props.customSeedColor ?? null}
       amoledBlack={props.amoledBlack ?? false}

@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../chrome/system_material";
 // Rewritten NSH TSX media stage & thumbnail strip for `PtiloImageDetailPage`.
 // Source: ptilo_detail_illust_modes.dart:574 + venire_detail_media_view.dart + venire_detail_thumbnail_strip.dart:239
 import { Button } from "nsh-m3";
@@ -221,6 +222,7 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
 }
 
 export function PtiloDetailMedia(p: DetailMediaProps) {
+  const material = SystemMaterial();
   const width = signal(0);
   const count = Math.max(1, Math.min(detailPageLimit, p.count));
   const indices = Array.from({ length: count }, (_, i) => i);
@@ -328,7 +330,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                 ),
           backgroundColor: p.reader
             ? p.scheme().surfaceContainerLowest
-            : count > 1
+            : material.active("canvas") ? "transparent" : count > 1
               ? detailHexAlpha(p.scheme().surfaceContainer, p.scheme().isDark ? 0.84 : 0.78)
               : detailHexAlpha(
                   p.scheme().surfaceContainerHigh,
