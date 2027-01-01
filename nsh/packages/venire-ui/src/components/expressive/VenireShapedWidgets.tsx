@@ -118,6 +118,7 @@ export function VenireShapedBox(props: VenireShapedBoxProps) {
             height: size(),
             flexShrink: 0,
             borderRadius: props.fallbackRadius ?? 12,
+            borderCurve: "continuous",
             backgroundColor: fallbackBg(),
             alignItems: "center",
             justifyContent: "center",

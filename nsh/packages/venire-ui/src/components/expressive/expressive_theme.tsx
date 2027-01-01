@@ -606,7 +606,7 @@ export function VenireExpressiveThemeProvider(props: VenireExpressiveThemeProvid
           shapes={options().shapes ?? null}
           typography={options().typography ?? null}
           components={options().components ?? null}
-          containerColor={props.containerColor ?? "surface"}
+          containerColor={props.containerColor === undefined ? "surface" : props.containerColor}
         >
           {props.children}
         </ThemeProvider>

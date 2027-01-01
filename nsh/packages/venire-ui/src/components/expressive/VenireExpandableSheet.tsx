@@ -15,7 +15,11 @@
 
 import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { Button } from "nsh/base";
-import { ButtonGroup, ButtonGroupItem, Icon, IconButton } from "nsh-m3";
+import { Icon, IconButton } from "nsh-m3";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "./VenireSuperellipseButtons";
 import {
   CHEVRON_LEFT,
   CHEVRON_RIGHT,
@@ -264,9 +268,13 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
 
           <View class="flex-row items-center" style={{ columnGap: 8, flexShrink: 0 }}>
             {/* Connected Button Group: Info toggle + Fullscreen toggle */}
-            <ButtonGroup variant="connected" size="small">
+            <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
               {props.showDescriptionsToggle !== false && props.onToggleDescriptions ? (
-                <ButtonGroupItem
+                <VenireSuperellipseConnectedItem
+                  index={0}
+                  count={2}
+                  size={40}
+                  outerRadius={20}
                   testID="venire-expandable-sheet-info-toggle"
                   label=""
                   leadingIcon={
@@ -281,7 +289,11 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
                   onPress={props.onToggleDescriptions}
                 />
               ) : null}
-              <ButtonGroupItem
+              <VenireSuperellipseConnectedItem
+                index={props.showDescriptionsToggle !== false && props.onToggleDescriptions ? 1 : 0}
+                count={props.showDescriptionsToggle !== false && props.onToggleDescriptions ? 2 : 1}
+                size={40}
+                outerRadius={20}
                 testID="venire-expandable-sheet-fullscreen-toggle"
                 label=""
                 leadingIcon={
@@ -295,7 +307,7 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
                 accessibilityLabel={geom().isFullscreen ? "还原悬浮窗大小" : "全屏展开设置"}
                 onPress={handleToggleFullscreen}
               />
-            </ButtonGroup>
+            </VenireSuperellipseConnectedGroup>
 
             {/* Scalloped Flower Close Button (surface="hero", salt=4) */}
             <VenireShapedButton
