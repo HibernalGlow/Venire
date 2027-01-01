@@ -15,6 +15,7 @@ import {
   redactSyncEndpointDisplay,
   requestRossiBackupExportEvent,
   requestRossiBackupRestoreEvent,
+  syncRossiNetworkFromSettingsStore,
   triggerRossiCloudSyncEvent,
 } from "./src/rossiSyncState";
 import type { BreezeSyncConfigPayload } from "../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
@@ -193,6 +194,29 @@ test("applyRossiNetworkConfig forwards normalized proxy/DoH/TLS config to Breeze
     dohEnabled: true,
     dohProviders: [`${HTTPS}doh.example.test/dns-query`],
     tlsVerify: false,
+    allowPrivateNetwork: false,
+    requestsBlocked: false,
+  });
+
+  // Also verify store-driven production helper (`PtiloSettingsPage` wiring).
+  const storeValues: Record<string, string | boolean> = {
+    "network.directConnect": false,
+    "network.desktopProxyType": "SOCKS5",
+    "network.useSecureDns": false,
+    "network.socks5Proxy": "socks5://127.0.0.1:1080",
+    "network.tlsVerify": true,
+  };
+  const syncedFromStore = syncRossiNetworkFromSettingsStore({
+    stringValue: (k, fb) => (typeof storeValues[k] === "string" ? (storeValues[k] as string) : fb),
+    boolValue: (k, fb) => (typeof storeValues[k] === "boolean" ? (storeValues[k] as boolean) : fb),
+  });
+  expect(syncedFromStore).toBe(true);
+  expect(received).toEqual({
+    httpProxy: undefined,
+    socks5Proxy: "socks5://127.0.0.1:1080",
+    dohEnabled: false,
+    dohProviders: [],
+    tlsVerify: true,
     allowPrivateNetwork: false,
     requestsBlocked: false,
   });
