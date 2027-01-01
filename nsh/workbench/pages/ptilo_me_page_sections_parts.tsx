@@ -234,28 +234,28 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
       <View
         accessibilityLabel={tr("me.workbench_title")}
         class="flex-row items-center justify-between"
-        style={{ height: 24, marginTop: 4 }}
+        style={{ minHeight: 32, marginTop: 6 }}
       >
-        <View class="flex-row items-center gap-[6px]">
+        <View class="flex-row items-center gap-[8px]">
           <View
-            class="w-[2.5px] h-[12px] rounded-full"
+            class="w-[3.5px] h-[16px] rounded-full"
             style={{ backgroundColor: w.s().primary }}
           />
           <Text
             class="font-extrabold"
             style={{
-              fontSize: w.isPhone() ? 12.5 : 13,
-              lineHeight: 16,
+              fontSize: w.isPhone() ? 15 : 16,
+              lineHeight: 20,
               color: w.s().onSurface,
             }}
           >
             {tr("me.workbench_title")}
           </Text>
         </View>
-        <View class="flex-row items-center gap-[6px]">
+        <View class="flex-row items-center gap-[8px]">
           <Button
             testID="me_board_shuffle_toggle"
-            variant={w.showAllWidgets() ? "tonal" : "outlined"}
+            variant="tonal"
             size="extraSmall"
             radius={999}
             label={tr(w.showAllWidgets() ? "me.board_return" : "me.board_shuffle")}
@@ -265,8 +265,8 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
             leadingIcon={
               <Icon
                 source={ME_ICON_SVG.shuffle}
-                size={13}
-                color={w.showAllWidgets() ? "onSecondaryContainer" : "onSurfaceVariant"}
+                size={14}
+                color="onSecondaryContainer"
               />
             }
             onPress={w.onToggleShuffle}
@@ -283,7 +283,7 @@ export function MeWorkbenchBoardHeader(w: MeWorkbenchBoardHeaderProps) {
             leadingIcon={
               <Icon
                 source={ME_ICON_SVG.tune}
-                size={13}
+                size={14}
                 color={w.isEditing() ? "onPrimary" : "onSecondaryContainer"}
               />
             }

@@ -1,5 +1,4 @@
 import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
-import { Button } from "nsh-m3";
 /**
  * Standalone `PtiloMePage` component for NSH 0.11 (`nsh-m3@0.3.3`).
  *
@@ -19,7 +18,7 @@ import { Button } from "nsh-m3";
  * standalone UI sections moved to `ptilo_me_page_sections.tsx` (preserving all exports).
  */
 
-import { cleanup, signal, Text, View } from "nsh";
+import { cleanup, signal, View } from "nsh";
 import {
   VenireFeatureFaultRegistry,
   VenirePerformanceMonitor,
@@ -35,6 +34,7 @@ import {
   resolveMeSafeAreaTop,
   type MeThemePalette,
 } from "../../packages/venire-ui/src/components/me";
+import { Tree_showPtiloPersonalProfileDialog } from "../../packages/venire-ui/src/components/me/ptilo_me_profile_dialogs";
 import {
   MeControlGroupStrip,
   MeDesktopCompactBoard,
@@ -96,6 +96,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
   const theme = useVenireExpressiveTheme();
   const isEditing = signal(Boolean(props.initialEditing));
   const showAllWidgets = signal(Boolean(props.initialShowAllWidgets));
+  const profileDialogOpen = signal(false);
   const shapeSeed = signal(0);
   const sharedRegistryTick = signal(0);
   const perfSnap = signal<VenirePerformanceSnapshot>(
@@ -356,8 +357,11 @@ function PtiloMePageInner(props: PtiloMePageProps) {
 
   const navTo = (tab: PtiloMeNavTabId) =>
     props.onNavigateTab ? () => props.onNavigateTab?.(tab) : undefined;
-  const openSettings = props.onNavigateTab ? () => props.onNavigateTab?.("settings") : undefined;
+  const openProfile = props.onOpenProfile ?? (() => profileDialogOpen.set(true));
+  const openSettings =
+    props.onOpenSettings ?? (props.onNavigateTab ? () => props.onNavigateTab?.("settings") : undefined);
   const openLibrary = props.onNavigateTab ? () => props.onNavigateTab?.("library") : undefined;
+  const openFollowing = props.onNavigateTab ? () => props.onNavigateTab?.("following") : undefined;
   const openDownloads = props.onNavigateTab ? () => props.onNavigateTab?.("downloads") : undefined;
   const openStats = props.onNavigateTab ? () => props.onNavigateTab?.("stats") : undefined;
   const openQuickReview = props.onNavigateTab
@@ -375,6 +379,8 @@ function PtiloMePageInner(props: PtiloMePageProps) {
       isPhone={isPhone}
       isLoading={isLoading}
       s={s}
+      zoneConfig={() => props.store?.resolveTopBarConfigForPage?.("me")}
+      topBarBubble={props.topBarBubble}
       activeDownloads={activeDownloads}
       downloadCount={downloadCount}
       completedDownloads={completedDownloads}
@@ -390,9 +396,10 @@ function PtiloMePageInner(props: PtiloMePageProps) {
       <View
         class="w-full flex-col"
         style={{
+          width: "100%",
           minWidth: 0,
-          maxWidth: isPhone() ? 390 : 880,
-          paddingHorizontal: isPhone() ? 12 : 0,
+          maxWidth: isPhone() ? undefined : 1160,
+          paddingHorizontal: isPhone() ? 12 : 20,
           paddingTop: chrome ? 10 : contentPadTop(),
           paddingBottom: contentPadBottom(),
           gap: isPhone() ? 10 : 12,
@@ -405,6 +412,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           pal={pal}
           profile={profile}
           props={props}
+          openProfile={openProfile}
           openSettings={openSettings}
           openLibrary={openLibrary}
           navTo={navTo}
@@ -428,24 +436,26 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           navTo={navTo}
         />
 
-        <MeDownloadStatusAndAuthBanners
-          isPhone={isPhone}
-          isDark={isDark}
-          isLoading={isLoading}
-          pal={pal}
-          s={s}
-          profile={profile}
-          tasks={tasks}
-          hasDownloadSource={hasDownloadSource}
-          activeDownloads={activeDownloads}
-          failedDownloads={failedDownloads}
-          progressPct={progressPct}
-          downloadQueueError={props.downloadQueueError}
-          openDownloads={openDownloads}
-          onRefreshDownloads={handleRefreshDownloads}
-          onRetryAllFailedDownloads={props.onRetryAllFailedDownloads}
-          onOpenAuth={props.onOpenAuth}
-        />
+        {props.downloadQueueError ? (
+          <MeDownloadStatusAndAuthBanners
+            isPhone={isPhone}
+            isDark={isDark}
+            isLoading={isLoading}
+            pal={pal}
+            s={s}
+            profile={profile}
+            tasks={tasks}
+            hasDownloadSource={hasDownloadSource}
+            activeDownloads={activeDownloads}
+            failedDownloads={failedDownloads}
+            progressPct={progressPct}
+            downloadQueueError={props.downloadQueueError}
+            openDownloads={openDownloads}
+            onRefreshDownloads={handleRefreshDownloads}
+            onRetryAllFailedDownloads={props.onRetryAllFailedDownloads}
+            onOpenAuth={props.onOpenAuth}
+          />
+        ) : null}
 
         {props.downloadStoragePanelProps ? (
           <View testID="me_download_storage_panel_slot">
@@ -456,68 +466,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           </View>
         ) : null}
 
-        <View
-          testID="me_runtime_status_badges"
-          accessibilityLabel="共享下载与运行诊断状态"
-          class="flex-row flex-wrap items-center gap-[6px]"
-        >
-          {sharedSiteBadgeText() ? (
-            <View
-              testID="me_shared_download_status_badge"
-              role="button"
-              accessibilityLabel={`共享下载状态：${sharedSiteBadgeText()}`}
-              onPress={openDownloads}
-              class="rounded-full px-[9px] py-[3px]"
-              style={{
-                backgroundColor:
-                  sharedFailedCount() > 0
-                    ? s().surfaceContainerHighest
-                    : s().secondaryContainer,
-              }}
-            >
-              <Text
-                class="font-semibold"
-                style={{
-                  fontSize: 10.5,
-                  lineHeight: 13,
-                  color:
-                    sharedFailedCount() > 0 ? s().error : s().onSecondaryContainer,
-                }}
-              >
-                {sharedSiteBadgeText()}
-              </Text>
-            </View>
-          ) : null}
-          <View
-            testID="me_diagnostics_status_badge"
-            role="button"
-            accessibilityLabel={`运行诊断状态：${diagBadgeText()}`}
-            onPress={openSettings}
-            class="rounded-full px-[9px] py-[3px]"
-            style={{
-              backgroundColor: hasDiagIssue()
-                ? s().surfaceContainerHighest
-                : s().secondaryContainer,
-            }}
-          >
-            <Text
-              class="font-semibold"
-              style={{
-                fontSize: 10.5,
-                lineHeight: 13,
-                color: hasDiagIssue() ? s().error : s().onSecondaryContainer,
-              }}
-            >
-              {diagBadgeText()}
-            </Text>
-          </View>
-        </View>
-
-        {props.store ? (
-          <Button testID="me-customize" variant="tonal" size="small"
-            label={tr(isEditing() ? "board.done" : "board.edit")}
-            onPress={() => isEditing.update(v => !v)} />
-        ) : <MeWorkbenchBoardHeader
+        {props.store ? null : <MeWorkbenchBoardHeader
           isPhone={isPhone}
           s={s}
           showAllWidgets={showAllWidgets}
@@ -540,7 +489,9 @@ function PtiloMePageInner(props: PtiloMePageProps) {
             pDock, pCardStyle, pSystem, pQuickReview, bookmarkCount, watchLaterCount,
             historyCount, downloadCount, followingArtistCount, bookmarkPreviews,
             watchLaterPreviews, historyPreviews, featuredBookmark, tasks, completedDownloads,
-            activeDownloads, failedDownloads, progressPct, themeMode, sidebarExpanded,
+            activeDownloads, failedDownloads, progressPct, sharedSiteBadgeText,
+            sharedSiteHasFailure: () => sharedFailedCount() > 0,
+            diagBadgeText, hasDiagIssue, themeMode, sidebarExpanded,
             dockLabelMode, cardAspectMode, imageHostMode, directConnect, quickReviewLayout,
             openLibrary, openDownloads, openStats, openSettings, openQuickReview,
             handleThemeModeChange, handleDockLabelModeChange, handleCardAspectChange,
@@ -565,19 +516,49 @@ function PtiloMePageInner(props: PtiloMePageProps) {
         ) : null}
       </View>
   );
+  const profileSubtitle = () => {
+    const p = profile();
+    if (p.handle) return `@${p.handle}${p.userId ? ` · UID ${p.userId}` : ""}`;
+    if (p.userId) return `UID ${p.userId}`;
+    return p.authenticated ? "Pixiv 个人主页" : "登录后可同步收藏与历史";
+  };
+
   return (
     <View
       testID="ptilo_me_page"
       accessibilityLabel={`我的页面 ${isDark() ? "深色" : "浅色"} bottomInset:${contentPadBottom()}`}
-      class={chrome ? "flex-1 flex-col" : "flex-1 flex-col items-center"}
+      class={chrome ? "flex-1 flex-col relative" : "flex-1 flex-col items-center relative"}
       style={{ flex: 1, width: "100%", height: "100%", backgroundColor: s().surface }}
     >
       {chrome ? (
         <>
-          <SiteTitle><View style={{ paddingHorizontal: 12, paddingTop: 10 }}>{title()}</View></SiteTitle>
-          <SiteScroll class="flex-1 w-full" contentStyle={{ alignItems: "center" }}>{body()}</SiteScroll>
+          <SiteTitle><View class="w-full" style={{ width: "100%", paddingHorizontal: isPhone() ? 12 : 20, paddingTop: 10 }}>{title()}</View></SiteTitle>
+          <SiteScroll class="flex-1 w-full" contentStyle={{ alignItems: isPhone() ? "stretch" : "center" }}>{body()}</SiteScroll>
         </>
       ) : body()}
+      {profileDialogOpen() ? (
+        <View
+          testID="me_personal_profile_overlay"
+          class="absolute inset-0 items-center justify-center"
+          style={{ padding: 16, backgroundColor: "rgba(0,0,0,0.48)" }}
+        >
+          <View
+            class="absolute inset-0"
+            onPress={() => profileDialogOpen.set(false)}
+          />
+          <Tree_showPtiloPersonalProfileDialog
+            open={profileDialogOpen}
+            displayName={() => profile().displayName}
+            subtitle={profileSubtitle}
+            bookmarksCount={bookmarkCount}
+            historyCount={historyCount}
+            followingCount={followingArtistCount}
+            onOpenLibrary={openLibrary}
+            onOpenFollowing={openFollowing}
+            onClose={() => profileDialogOpen.set(false)}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

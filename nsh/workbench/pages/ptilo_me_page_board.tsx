@@ -75,6 +75,10 @@ export interface MeDesktopBoardProps {
   activeDownloads: () => number;
   failedDownloads: () => number;
   progressPct: () => number | undefined;
+  sharedSiteBadgeText?: () => string;
+  sharedSiteHasFailure?: () => boolean;
+  diagBadgeText?: () => string;
+  hasDiagIssue?: () => boolean;
   themeMode: () => MeThemeMode;
   sidebarExpanded: () => boolean;
   dockLabelMode: () => MeDockLabelMode;
@@ -110,14 +114,14 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
               accessibilityLabel={tr("me.desktop_board_a11y", { mode: tr(isDark() ? "ptilo.dark" : "ptilo.light") })}
               class="flex-row items-start gap-[10px]"
             >
-              {/* Left 2-col packed lane: me_library (204dp) + me_downloads (117dp) */}
+              {/* Left 2-col packed lane: me_library (210dp) + me_downloads (130dp) = 350dp */}
               <View
                 accessibilityLabel={tr("me.lane_lib_downloads_a11y")}
                 class="flex-col gap-[10px]"
                 style={{ flex: 2, minWidth: 0 }}
               >
                 <MeLibraryWidget
-                  placement={{ ...pLibrary(), customHeightDp: 204 }}
+                  placement={{ ...pLibrary(), customHeightDp: 210 }}
                   isDark={isDark}
                 palette={pal}
                   bookmarkCount={bookmarkCount()}
@@ -131,7 +135,7 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
                   onOpenDetail={props.onOpenDetail}
                 />
                 <MeDownloadsWidget
-                  placement={{ ...pDownloads(), customHeightDp: 124 }}
+                  placement={{ ...pDownloads(), customHeightDp: 130 }}
                   isDark={isDark}
                 palette={pal}
                   tasks={tasks()}
@@ -139,6 +143,10 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
                   activeCount={activeDownloads()}
                   failedCount={failedDownloads()}
                   progressPct={progressPct()}
+                  sharedSiteBadgeText={b.sharedSiteBadgeText?.() || undefined}
+                  sharedSiteHasFailure={b.sharedSiteHasFailure?.()}
+                  diagBadgeText={b.diagBadgeText?.() || undefined}
+                  hasDiagIssue={b.hasDiagIssue?.()}
                   onOpenDownloads={openDownloads}
                   onOpenDirectory={props.onOpenDownloadDirectory}
                   onRefresh={props.onRefreshDownloads}
@@ -146,7 +154,7 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
                 />
               </View>
 
-              {/* Right 2-col packed lane: stats+artists (118dp) + appearance (96dp) + frequent+dock (112dp) = 338dp (matches left 204+10+124) */}
+              {/* Right 2-col packed lane: stats+artists (118dp) + appearance (108dp) + frequent+dock (112dp) = 350dp */}
               <View class="flex-col gap-[6px]" style={{ flex: 2, minWidth: 0 }}>
                 <View accessibilityLabel={tr("me.lane_stats_artists_a11y")} class="flex-row gap-[10px]">
                   <MeStatisticsWidget
@@ -168,7 +176,7 @@ export function MeDesktopCompactBoard(b: MeDesktopBoardProps) {
                   />
                 </View>
                 <MeAppearanceWidget
-                  placement={{ ...pAppearance(), customHeightDp: 96 }}
+                  placement={{ ...pAppearance(), customHeightDp: 108 }}
                   isDark={isDark}
                 palette={pal}
                   themeMode={themeMode()}
@@ -341,6 +349,10 @@ export function MeExpandedWidgetsBoard(b: MeDesktopBoardProps) {
                     activeCount={activeDownloads()}
                     failedCount={failedDownloads()}
                     progressPct={progressPct()}
+                    sharedSiteBadgeText={b.sharedSiteBadgeText?.() || undefined}
+                    sharedSiteHasFailure={b.sharedSiteHasFailure?.()}
+                    diagBadgeText={b.diagBadgeText?.() || undefined}
+                    hasDiagIssue={b.hasDiagIssue?.()}
                     onOpenDownloads={openDownloads}
                     onOpenDirectory={props.onOpenDownloadDirectory}
                     onRefresh={props.onRefreshDownloads}
@@ -523,7 +535,7 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
                 />
               </View>
               <MeAppearanceWidget
-                placement={{ ...pAppearance(), customHeightDp: 96 }}
+                placement={{ ...pAppearance(), customHeightDp: 108 }}
                 isDark={isDark}
                 palette={pal}
                 themeMode={themeMode()}
@@ -539,6 +551,10 @@ export function MePhoneBoard(b: MeDesktopBoardProps) {
                 activeCount={activeDownloads()}
                 failedCount={failedDownloads()}
                 progressPct={progressPct()}
+                sharedSiteBadgeText={b.sharedSiteBadgeText?.() || undefined}
+                sharedSiteHasFailure={b.sharedSiteHasFailure?.()}
+                diagBadgeText={b.diagBadgeText?.() || undefined}
+                hasDiagIssue={b.hasDiagIssue?.()}
                 onOpenDownloads={openDownloads}
                 onOpenDirectory={props.onOpenDownloadDirectory}
                 onRefresh={props.onRefreshDownloads}
@@ -580,8 +596,9 @@ export function MeLiveBoard(b: MeDesktopBoardProps & { editing: () => boolean; t
     handleDockLabelModeChange, props, navTo, cardAspectMode, handleCardAspectChange,
     imageHostMode, directConnect, handleImageHostChange, quickReviewLayout, openQuickReview,
   } = b;
-  return <FreyaWidgetBoard boardKey="me" defaults={DEFAULT_ME_WIDGET_PLACEMENTS}
-    editing={b.editing} toggleEditing={b.toggle} cellHeight={128}
+  return <FreyaWidgetBoard boardKey="me" title={tr("me.workbench_title")} defaults={DEFAULT_ME_WIDGET_PLACEMENTS}
+    editing={b.editing} toggleEditing={b.toggle} alwaysShowHeader={true} cellHeight={128}
+    selfShelled={id => id.startsWith("me_")}
     render={scope => {
       const placement: MeWidgetPlacement = {
         id: scope.id, ...scope.effectiveSpan, visible: true, customHeightDp: scope.heightDp,
@@ -612,6 +629,10 @@ export function MeLiveBoard(b: MeDesktopBoardProps & { editing: () => boolean; t
             activeCount={activeDownloads()}
             failedCount={failedDownloads()}
             progressPct={progressPct()}
+            sharedSiteBadgeText={b.sharedSiteBadgeText?.() || undefined}
+            sharedSiteHasFailure={b.sharedSiteHasFailure?.()}
+            diagBadgeText={b.diagBadgeText?.() || undefined}
+            hasDiagIssue={b.hasDiagIssue?.()}
             onOpenDownloads={openDownloads}
             onOpenDirectory={props.onOpenDownloadDirectory}
             onRefresh={props.onRefreshDownloads}

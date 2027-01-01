@@ -42,6 +42,9 @@ export interface PtiloMeSharedStoreLike {
   stringValue(key: string, fallback: string): string;
   boolValue(key: string, fallback: boolean): boolean;
   setSettingValue(key: string, value: unknown): Promise<void>;
+  resolveTopBarConfigForPage?: (
+    page: string,
+  ) => import("../../packages/site-shell/src/shell/ptilo_top_bar_config").PtiloTopBarZoneConfig | null | undefined;
   resolveThemeSeedConfig?: () => {
     readonly preset: string;
     readonly customSeedColor: string | null;
@@ -62,6 +65,7 @@ export interface PtiloMeAccountSummaryLike {
 export interface PtiloMeArtworkLike {
   readonly id: string;
   readonly title: string;
+  readonly cover?: string | unknown;
   readonly previewUrl?: string;
   readonly seedColor?: string;
 }
@@ -144,5 +148,7 @@ export interface PtiloMePageProps {
   readonly onRefreshDownloads?: () => void;
   readonly onRetryAllFailedDownloads?: () => void;
   readonly onToggleSidebarExpanded?: () => void;
+  readonly onOpenSettings?: () => void;
+  readonly topBarBubble?: () => import("nsh").JSX.Element | null;
   readonly onOpenTopBarCustomizer?: () => void;
 }

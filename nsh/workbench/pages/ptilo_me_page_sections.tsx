@@ -7,10 +7,9 @@
  * ([V29-R178-HEL-SPLIT-PG-ME-SEC]).
  */
 
-import { Text, View } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
-  Badge,
   Icon,
   IconButton,
   Shape,
@@ -27,12 +26,23 @@ import {
   MeQuickActionTile,
 } from "./ptilo_me_page_parts";
 import type { PtiloMeNavTabId, PtiloMePageProps } from "./ptilo_me_page_types";
-import { SiteTopBarSyncButton } from "../src/MobileSiteChrome";
+import type { PtiloTopBarZoneConfig } from "../../packages/site-shell/src/shell/ptilo_top_bar_config";
+import {
+  TopBarConfiguredActions,
+  type TopBarConfiguredActionSpec,
+} from "../src/topBarZoneAdapter";
+import {
+  SiteChrome,
+  SiteTitleWorkspaceAnchor,
+  createSiteTopBarSyncActionSpec,
+} from "../src/MobileSiteChrome";
 
 export interface MePageTitleRowProps {
   readonly isPhone: () => boolean;
   readonly isLoading: () => boolean;
   readonly s: () => MeColorScheme;
+  readonly zoneConfig?: () => PtiloTopBarZoneConfig | null | undefined;
+  readonly topBarBubble?: () => JSX.Element | null;
   readonly activeDownloads: () => number;
   readonly downloadCount: () => number;
   readonly completedDownloads?: () => number;
@@ -45,23 +55,93 @@ export interface MePageTitleRowProps {
 }
 
 export function MePageTitleRow(p: MePageTitleRowProps) {
-  const completedCount = () => (p.completedDownloads ? p.completedDownloads() : 0);
-  const failedCount = () => (p.failedDownloads ? p.failedDownloads() : 0);
-  const summaryText = () => {
-    const parts: string[] = [];
-    if (p.activeDownloads() > 0) parts.push(tr("me.summary_active", { count: p.activeDownloads() }));
-    if (failedCount() > 0) parts.push(tr("me.summary_failed", { count: failedCount() }));
-    if (completedCount() > 0) parts.push(tr("me.summary_completed", { count: completedCount() }));
-    return parts.join(" · ");
+  const chrome = SiteChrome();
+
+  const renderCompactBrandTopBarActions = () => {
+    const actions: TopBarConfiguredActionSpec[] = [];
+    if (p.topBarBubble) {
+      actions.push({
+        id: "bubble",
+        label: "工作区气泡",
+        defaultPlacement: "visible",
+        renderIcon: () => null,
+        renderSlot: () => p.topBarBubble?.() ?? null,
+      });
+    }
+    if (p.activeDownloads() > 0) {
+      actions.push({
+        id: "downloads",
+        testID: "me_mobile_downloads_icon",
+        label: tr("me.downloads_active_a11y", { count: p.activeDownloads() }),
+        badgeCount: p.activeDownloads(),
+        defaultPlacement: "visible",
+        onPress: p.openDownloads,
+        renderIcon: () => (
+          <Icon source={ME_ICON_SVG.keep} size={16} color="onSurface" />
+        ),
+      });
+    }
+    const syncAct = chrome?.syncAction();
+    if (syncAct) {
+      actions.push(createSiteTopBarSyncActionSpec(syncAct, { iconSize: 16 }));
+    }
+    actions.push({
+      id: "settings",
+      testID: "me_mobile_settings_icon",
+      label: tr(p.openSettings ? "me.open_settings_a11y" : "me.settings_unavailable_a11y"),
+      defaultPlacement: "visible",
+      onPress: p.openSettings,
+      renderIcon: () => (
+        <Icon source={ME_ICON_SVG.settings} size={16} color="onSurface" />
+      ),
+    });
+    return (
+      <TopBarConfiguredActions
+        testID="me-compact-action-group"
+        zoneConfig={p.zoneConfig}
+        ruleSource="topBarActions"
+        size={() => 32}
+        spacing={2}
+        showCustomizeInOverflow={false}
+        actions={actions}
+      />
+    );
   };
+
+  const titleLead = () => (
+    <View class="flex-row items-center gap-[8px]" style={{ minWidth: 0, flexShrink: 1 }}>
+      <Shape
+        shape="cookie9Sided"
+        size={p.isPhone() ? 26 : 28}
+        containerColor="tertiary"
+        contentColor="onTertiary"
+      >
+        <Icon
+          source={ME_ICON_SVG.person}
+          size={p.isPhone() ? 15 : 16}
+          color="onTertiary"
+        />
+      </Shape>
+      <Text
+        class="font-bold"
+        style={{
+          fontSize: p.isPhone() ? 18 : 20,
+          lineHeight: p.isPhone() ? 22 : 24,
+          color: p.s().onSurface,
+        }}
+      >
+        {tr("ptilo.tab_me")}
+      </Text>
+    </View>
+  );
 
   return (
     <View
       accessibilityLabel={tr("me.title_bar_a11y")}
-      class="flex-row items-center justify-between"
-      style={{ height: p.isPhone() ? 32 : 30 }}
+      class="w-full flex-row items-center justify-between"
+      style={{ width: "100%", height: p.isPhone() ? 38 : 34, minWidth: 0 }}
     >
-      <View class="flex-row items-center gap-[8px]" style={{ minWidth: 0 }}>
+      <View class="flex-row items-center gap-[8px]" style={{ minWidth: 0, flexShrink: 1 }}>
         {p.showBackButton && p.onBack ? (
           <IconButton
             testID="ptilo_me_back_button"
@@ -77,55 +157,13 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
             />
           </IconButton>
         ) : null}
-        <Shape
-          shape="cookie9Sided"
-          size={p.isPhone() ? 24 : 26}
-          containerColor="tertiary"
-          contentColor="onTertiary"
-        >
-          <Icon
-            source={ME_ICON_SVG.person}
-            size={p.isPhone() ? 14 : 15}
-            color="onTertiary"
-          />
-        </Shape>
-        <Text
-          class="font-bold"
-          style={{
-            fontSize: p.isPhone() ? 18 : 20,
-            lineHeight: p.isPhone() ? 22 : 24,
-            color: p.s().onSurface,
-          }}
-        >
-          {tr("ptilo.tab_me")}
-        </Text>
-        {summaryText() ? (
-          <View
-            testID="me_download_summary_pill"
-            role="button"
-            accessibilityLabel={tr("me.summary_pill_a11y", { summary: summaryText() })}
-            onPress={p.openDownloads}
-            class="rounded-full px-[8px] py-[2px]"
-            style={{
-              backgroundColor:
-                failedCount() > 0
-                  ? p.s().surfaceContainerHighest
-                  : p.s().secondaryContainer,
-              flexShrink: 0,
-            }}
-          >
-            <Text
-              class="font-semibold"
-              style={{
-                fontSize: 10.5,
-                lineHeight: 13,
-                color: failedCount() > 0 ? p.s().error : p.s().onSecondaryContainer,
-              }}
-            >
-              {summaryText()}
-            </Text>
-          </View>
-        ) : null}
+        {p.isPhone() ? (
+          <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ minWidth: 0, flexShrink: 1 }}>
+            {titleLead()}
+          </SiteTitleWorkspaceAnchor>
+        ) : (
+          titleLead()
+        )}
         {p.isLoading() ? (
           <Text
             testID="me_loading_indicator_label"
@@ -139,69 +177,8 @@ export function MePageTitleRow(p: MePageTitleRowProps) {
       </View>
 
       {p.isPhone() ? (
-        <View class="flex-row items-center gap-[6px]">
-          <SiteTopBarSyncButton size="extraSmall" />
-          <Badge
-            count={
-              p.activeDownloads() > 0
-                ? p.activeDownloads()
-                : p.downloadCount() > 0
-                  ? p.downloadCount()
-                  : null
-            }
-            containerColor="primary"
-            contentColor="onPrimary"
-          >
-            <IconButton
-              testID="me_mobile_downloads_icon"
-              accessibilityLabel={
-                p.activeDownloads() > 0
-                  ? tr("me.downloads_active_a11y", { count: p.activeDownloads() })
-                  : p.downloadCount() > 0
-                    ? tr("me.downloads_total_a11y", { count: p.downloadCount() })
-                    : tr("me.downloads_manage")
-              }
-              variant="tonal"
-              size="extraSmall"
-              disabled={!p.openDownloads}
-              onPress={p.openDownloads}
-            >
-              <Icon
-                source={ME_ICON_SVG.keep}
-                size={15}
-                color="onSurface"
-              />
-            </IconButton>
-          </Badge>
-          {p.openTopBarCustomizer ? (
-            <IconButton
-              testID="me_mobile_topbar_customize_icon"
-              accessibilityLabel="自定义顶部功能区"
-              variant="tonal"
-              size="extraSmall"
-              onPress={p.openTopBarCustomizer}
-            >
-              <Icon
-                source={ME_ICON_SVG.settings}
-                size={15}
-                color="primary"
-              />
-            </IconButton>
-          ) : null}
-          <IconButton
-            testID="me_mobile_settings_icon"
-            accessibilityLabel={tr(p.openSettings ? "me.open_settings_a11y" : "me.settings_unavailable_a11y")}
-            variant="tonal"
-            size="extraSmall"
-            disabled={!p.openSettings}
-            onPress={p.openSettings}
-          >
-            <Icon
-              source={ME_ICON_SVG.settings}
-              size={15}
-              color="onSurface"
-            />
-          </IconButton>
+        <View class="flex-row items-center" style={{ flexShrink: 0 }}>
+          {renderCompactBrandTopBarActions()}
         </View>
       ) : null}
     </View>
@@ -214,13 +191,14 @@ export interface MeHeroSectionProps {
   readonly pal: () => MeThemePalette;
   readonly profile: () => PtiloMeAccountProfile;
   readonly props: PtiloMePageProps;
+  readonly openProfile?: () => void;
   readonly openSettings?: () => void;
   readonly openLibrary?: () => void;
   readonly navTo: (tab: PtiloMeNavTabId) => (() => void) | undefined;
 }
 
 export function MeHeroSection(h: MeHeroSectionProps) {
-  const { isPhone, isDark, pal, profile, props, openSettings, openLibrary, navTo } = h;
+  const { isPhone, isDark, pal, profile, props, openProfile, openSettings, openLibrary, navTo } = h;
   if (isPhone()) {
     return (
       <View
@@ -235,10 +213,10 @@ export function MeHeroSection(h: MeHeroSectionProps) {
           freyaStorageMode={props.freyaStorageMode}
           onOpenAuth={props.onOpenAuth}
           onImportCredentials={props.onImportCredentials}
-          onOpenProfile={props.onOpenProfile}
+          onOpenProfile={openProfile ?? props.onOpenProfile}
           onOpenSettings={openSettings}
         />
-        <View class="flex-row gap-[8px]" style={{ height: 44 }}>
+        <View class="flex-row gap-[10px]" style={{ minHeight: 54 }}>
           <MeQuickActionTile
             testID="me_recommend_history_bento_tile"
             label={tr("me.recommend_history")}
@@ -261,7 +239,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
             onPress={openSettings}
           />
         </View>
-        <View class="flex-row" style={{ height: 44 }}>
+        <View class="flex-row" style={{ minHeight: 54 }}>
           <MeQuickActionTile
             testID="me_bookmark_similarity"
             label={tr("me.bookmark_similarity")}
@@ -280,9 +258,9 @@ export function MeHeroSection(h: MeHeroSectionProps) {
     <View
       accessibilityLabel={tr("me.account_actions_a11y")}
       class="flex-row items-stretch gap-[12px]"
-      style={{ height: 116 }}
+      style={{ minHeight: 116 }}
     >
-      <View class="flex-col justify-center" style={{ flex: 3 }}>
+      <View class="flex-col justify-center" style={{ flex: 3, minWidth: 0 }}>
         <PtiloMeAccountHeader
           profile={profile()}
           isPhone={() => false}
@@ -291,7 +269,7 @@ export function MeHeroSection(h: MeHeroSectionProps) {
           freyaStorageMode={props.freyaStorageMode}
           onOpenAuth={props.onOpenAuth}
           onImportCredentials={props.onImportCredentials}
-          onOpenProfile={props.onOpenProfile}
+          onOpenProfile={openProfile ?? props.onOpenProfile}
           onOpenSettings={openSettings}
         />
       </View>
@@ -366,7 +344,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
         accessibilityLabel={tr("me.direct_entries_a11y")}
         class="flex-col gap-[8px]"
       >
-        <View class="flex-row gap-[8px]" style={{ height: 44 }}>
+        <View class="flex-row gap-[8px]" style={{ minHeight: 58 }}>
           <MeDirectEntryTile
             testID="me_direct_entry_bookmarks"
             label={tr("ptilo.tab_library")}
@@ -388,7 +366,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
             onPress={navTo("keep")}
           />
         </View>
-        <View class="flex-row gap-[8px]" style={{ height: 44 }}>
+        <View class="flex-row gap-[8px]" style={{ minHeight: 58 }}>
           <MeDirectEntryTile
             testID="me_direct_entry_watch_later"
             label={tr("me.inbox")}
@@ -417,7 +395,7 @@ export function MeDirectEntriesSection(d: MeDirectEntriesSectionProps) {
     <View
       accessibilityLabel={tr("me.direct_entries_a11y")}
       class="flex-row gap-[10px]"
-      style={{ height: 52 }}
+      style={{ minHeight: 58 }}
     >
       <MeDirectEntryTile
         testID="me_direct_entry_bookmarks"

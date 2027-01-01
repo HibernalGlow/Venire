@@ -12,6 +12,7 @@ import {
   CHEVRON_RIGHT,
   EXPLORE as LANGUAGE,
   LAYERS as FOLDER,
+  MORE_HORIZ,
   PERSON,
   REFRESH as SHUFFLE,
   REFRESH as SWAP_HORIZ,
@@ -79,6 +80,7 @@ export const ME_ICON_SVG = {
   chevronLeft: CHEVRON_LEFT,
   chevronRight: CHEVRON_RIGHT,
   language: LANGUAGE,
+  moreHoriz: MORE_HORIZ,
   shuffle: SHUFFLE,
   tune: TUNE,
 } as const;
@@ -206,12 +208,16 @@ export function toPreviewItems(
   const gradients = resolveMeFallbackGradients(scheme);
   return artworks.slice(0, 6).map((art, idx) => {
     const [top, bottom] = gradients[idx % gradients.length];
+    const resolvedCover =
+      typeof art.cover === "string" && art.cover.trim().length > 0
+        ? art.cover.trim()
+        : art.previewUrl?.trim() || undefined;
     return {
       id: art.id,
       title: art.title,
       top,
       bottom,
-      coverUrl: art.previewUrl || undefined,
+      coverUrl: resolvedCover,
     };
   });
 }
@@ -261,7 +267,7 @@ interface QuickActionTileProps {
 export function MeQuickActionTile(props: QuickActionTileProps) {
   const theme = useVenireExpressiveTheme();
   const s = () => theme().colors;
-  const badgeSize = () => (props.isPhone() ? 24 : 26);
+  const badgeSize = () => (props.isPhone() ? 32 : 34);
   const iconSource = () =>
     props.kind === "history"
       ? ME_ICON_SVG.history
@@ -276,10 +282,9 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
 
   return (
     <VenireSuperellipseSurface
-      radius={props.isPhone() ? 18 : 19}
+      radius={24}
       fillColor={s().surfaceContainerLow}
-      borderColor={s().outlineVariant}
-      borderWidth={1}
+      borderWidth={0}
       style={{ flex: 1, opacity: props.disconnected ? 0.72 : 1 }}
     >
       <View
@@ -289,9 +294,9 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
         onPress={props.onPress}
         class="flex-1 flex-row items-center"
         style={{
-          gap: props.isPhone() ? 7 : 8,
-          paddingHorizontal: props.isPhone() ? 10 : 12,
-          paddingVertical: props.isPhone() ? 6 : 7,
+          gap: 10,
+          paddingHorizontal: props.isPhone() ? 12 : 16,
+          paddingVertical: props.isPhone() ? 11 : 14,
         }}
       >
         <Shape
@@ -308,7 +313,7 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
         >
           <Icon
             source={iconSource()}
-            size={13}
+            size={16}
             color={
               props.usePrimaryContainer
                 ? "onPrimaryContainer"
@@ -320,8 +325,8 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
           <Text
             class="font-bold truncate"
             style={{
-              fontSize: props.isPhone() ? 10.5 : 11,
-              lineHeight: props.isPhone() ? 14 : 15,
+              fontSize: props.isPhone() ? 13.5 : 14,
+              lineHeight: 18,
               color: s().onSurface,
             }}
           >
@@ -330,7 +335,7 @@ export function MeQuickActionTile(props: QuickActionTileProps) {
         </View>
         <Icon
           source={ME_ICON_SVG.chevronRight}
-          size={14}
+          size={17}
           color="onSurfaceVariant"
         />
       </View>
@@ -388,7 +393,7 @@ export function MeDirectEntryTile(props: DirectEntryProps) {
         return ME_ICON_SVG.history;
     }
   };
-  const size = () => (props.isPhone() ? 22 : 26);
+  const size = () => (props.isPhone() ? 32 : 34);
   const entryA11yLabel = () => {
     if (props.displayCount === "…") return tr("me.entry_loading_a11y", { label: props.label });
     if (props.displayCount === "—") return tr("me.entry_empty_a11y", { label: props.label });
@@ -397,8 +402,9 @@ export function MeDirectEntryTile(props: DirectEntryProps) {
 
   return (
     <VenireSuperellipseSurface
-      radius={props.isPhone() ? 13 : 14}
+      radius={18}
       fillColor={s().surfaceContainerHigh}
+      borderWidth={0}
       style={{ flex: 1 }}
     >
       <View
@@ -408,9 +414,9 @@ export function MeDirectEntryTile(props: DirectEntryProps) {
         onPress={props.onPress}
         class="flex-1 flex-row items-center"
         style={{
-          gap: props.isPhone() ? 6 : 8,
-          paddingHorizontal: props.isPhone() ? 8 : 10,
-          paddingVertical: props.isPhone() ? 5 : 6,
+          gap: 10,
+          paddingHorizontal: props.isPhone() ? 12 : 14,
+          paddingVertical: props.isPhone() ? 10 : 12,
         }}
       >
         <Shape
@@ -419,14 +425,14 @@ export function MeDirectEntryTile(props: DirectEntryProps) {
           containerColor={containerRole()}
           contentColor={contentRole()}
         >
-          <Icon source={iconSource()} size={12} color={contentRole()} />
+          <Icon source={iconSource()} size={props.isPhone() ? 16 : 17} color={contentRole()} />
         </Shape>
-        <View class="flex-1 flex-col" style={{ minWidth: 0 }}>
+        <View class="flex-1 flex-col gap-[2px]" style={{ minWidth: 0 }}>
           <Text
             class="font-bold truncate"
             style={{
-              fontSize: props.isPhone() ? 10.5 : 11,
-              lineHeight: props.isPhone() ? 13 : 14,
+              fontSize: props.isPhone() ? 13.5 : 14,
+              lineHeight: 18,
               color: s().onSurface,
             }}
           >
@@ -435,8 +441,8 @@ export function MeDirectEntryTile(props: DirectEntryProps) {
           <Text
             class="font-semibold"
             style={{
-              fontSize: 9.5,
-              lineHeight: 11,
+              fontSize: 12,
+              lineHeight: 15,
               color: s().onSurfaceVariant,
             }}
           >
