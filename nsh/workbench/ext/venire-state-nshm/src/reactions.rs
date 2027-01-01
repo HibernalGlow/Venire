@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use venire_state_core::{
     ReactionSubject, ReactionWheelConfig, ReactionsEvent, VenireEvent, VenireStateRuntime,
-    WheelLayout, WheelLayoutInput, WheelPoint, compute_wheel_layout, hit_test_wheel,
+    WheelLayout, WheelLayoutInput, WheelPoint, compute_wheel_layout,
 };
 
 use crate::dispatch_and_resolve;
@@ -13,6 +13,9 @@ use crate::dispatch_and_resolve;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum ReactionsRequest {
+    Glyph {
+        glyph: String,
+    },
     Shortcuts {
         subject: ReactionSubject,
     },
@@ -32,6 +35,8 @@ enum ReactionsRequest {
     },
     HitTest {
         pointer: WheelPoint,
+        #[serde(default, rename = "pressOrigin")]
+        press_origin: Option<WheelPoint>,
         layout: WheelLayout,
         #[serde(default, rename = "canClearRating")]
         can_clear_rating: bool,
@@ -50,16 +55,58 @@ enum ReactionsRequest {
 pub fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
     let req: ReactionsRequest = serde_json::from_str(raw).map_err(|e| e.to_string())?;
     match req {
+        ReactionsRequest::Glyph { glyph } => {
+            let keys = venire_state_core::domain::reactions_types::twemoji_keys(&glyph);
+            let root = ["FREYA_ROOT", "FREYA_HOME"]
+                .iter()
+                .filter_map(std::env::var_os)
+                .find(|p| !p.is_empty())
+                .map(std::path::PathBuf::from)
+                .or_else(|| {
+                    if cfg!(target_os = "android") {
+                        Some("/storage/emulated/0/.freya".into())
+                    } else {
+                        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+                            .map(|home| std::path::PathBuf::from(home).join(".freya"))
+                    }
+                });
+            let mut sources = Vec::new();
+            // Pass image candidates only. Native image loading remains asynchronous.
+            if let Some(root) = root.filter(|p| p.is_absolute()) {
+                for key in &keys {
+                    let path = root
+                        .join("shared/resources/fonts/twemoji")
+                        .join(format!("{key}.png"));
+                    let path = path
+                        .to_string_lossy()
+                        .replace('\\', "/")
+                        .replace('%', "%25")
+                        .replace('#', "%23")
+                        .replace('?', "%3F")
+                        .replace(' ', "%20");
+                    sources.push(format!("file:///{}", path.trim_start_matches('/')));
+                }
+            }
+            for base in [
+                "https://cdn.jsdelivr.net/gh/jdecked/twemoji@17.0.1/assets/72x72",
+                "https://cdnjs.cloudflare.com/ajax/libs/twemoji/15.1.0/72x72",
+            ] {
+                for key in &keys {
+                    sources.push(format!("{base}/{key}.png"));
+                }
+            }
+            Ok(json!({"ok":true,"sources":sources}))
+        }
         ReactionsRequest::Shortcuts { subject } => Ok(json!({
             "ok": true,
-            "ids": runtime.view().data.reactions.shortcuts(subject)
+            "ids": runtime.view_domain("reactions").data.reactions.expect("reactions projection").shortcuts(subject)
         })),
         ReactionsRequest::ArtworkKey { id } => Ok(json!({
             "ok": true,
             "artworkKey": venire_state_core::domain::reactions::reaction_artwork_key(&id)
         })),
         ReactionsRequest::View => {
-            let snap = runtime.view();
+            let snap = runtime.view_domain("reactions");
             Ok(json!({
                 "ok": true,
                 "revision": snap.revision,
@@ -70,18 +117,18 @@ pub fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String>
             subject,
             subject_key,
         } => {
-            let snap = runtime.view();
+            let revision = runtime.revision();
             let state = runtime.reaction_subject_state(subject, &subject_key);
             Ok(json!({
                 "ok": true,
-                "revision": snap.revision,
+                "revision": revision,
                 "state": state,
             }))
         }
         ReactionsRequest::Layout { input, config } => {
             let cfg = config
                 .map(ReactionWheelConfig::normalized)
-                .unwrap_or_else(|| runtime.view().data.reactions.wheel_config);
+                .unwrap_or_else(|| runtime.view_domain("reactions").data.reactions.expect("reactions projection").wheel_config);
             let layout = compute_wheel_layout(&cfg, &input);
             Ok(json!({
                 "ok": true,
@@ -90,14 +137,21 @@ pub fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String>
         }
         ReactionsRequest::HitTest {
             pointer,
+            press_origin,
             layout,
             can_clear_rating,
             config,
         } => {
             let cfg = config
                 .map(ReactionWheelConfig::normalized)
-                .unwrap_or_else(|| runtime.view().data.reactions.wheel_config);
-            let hit = hit_test_wheel(pointer, &layout, &cfg, can_clear_rating);
+                .unwrap_or_else(|| runtime.view_domain("reactions").data.reactions.expect("reactions projection").wheel_config);
+            let hit = venire_state_core::domain::reactions_wheel::hit_test_reaction_pointer(
+                pointer,
+                &layout,
+                &cfg,
+                can_clear_rating,
+                press_origin,
+            );
             Ok(json!({
                 "ok": true,
                 "hit": hit,
@@ -128,7 +182,7 @@ pub fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String>
             let (changed, revision, effects) =
                 dispatch_and_resolve(runtime, VenireEvent::Reactions(event))
                     .map_err(|e| e.to_string())?;
-            let snap = runtime.view();
+            let snap = runtime.view_domain("reactions");
             let state = match (inferred_subject, inferred_key.as_deref()) {
                 (Some(sub), Some(key)) if !key.trim().is_empty() => {
                     Some(runtime.reaction_subject_state(sub, key))
@@ -149,7 +203,26 @@ pub fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String>
 
 #[cfg(test)]
 mod tests {
+    use super::{VenireStateRuntime, request};
     use crate::StateFacade;
+
+    #[test]
+    fn glyph_candidates_read_only_and_ordered() {
+        let runtime = VenireStateRuntime::buffered();
+        let before = runtime.view().revision;
+        let result = request(&runtime, r#"{"op":"glyph","glyph":"❤️"}"#).unwrap();
+        let sources = result["sources"].as_array().unwrap();
+        assert!(sources[0].as_str().unwrap().ends_with("/2764.png"));
+        assert!(
+            sources
+                .last()
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .ends_with("/2764-fe0f.png")
+        );
+        assert_eq!(runtime.view().revision, before);
+    }
 
     #[test]
     fn reactions_facade_round_trip() {
@@ -199,6 +272,9 @@ mod tests {
             "layout": layout["layout"],
             "canClearRating": true,
         });
+        let mut hold = hit_req.clone();
+        hold["pressOrigin"] = slot0.clone();
+        assert_eq!(call(&hold.to_string())["hit"]["kind"], "none");
         let hit = call(&hit_req.to_string());
         assert_eq!(hit["hit"]["kind"], "slot");
         assert_eq!(hit["hit"]["ring"], 0);

@@ -1,7 +1,13 @@
 // Run with bun test scripts/detailReactions.test.mjs. No NSH host or database.
 import {mock, expect, test} from "bun:test";
+const observers=[];
+mock.module("../src/freyaSharedStoreHelpers.ts",()=>({
+  readNested:(snapshot,key)=>snapshot[key],
+  writeNested:(snapshot,key,value)=>({...snapshot,[key]:value}),
+}));
 mock.module("nsh", () => ({
-  signal(value) { return Object.assign(() => value,{set(next){value=next;}}); },
+  computed:fn=>fn, batch:fn=>fn(), effect(fn){observers.push(fn);fn();},
+  signal(value) { return Object.assign(() => value,{set(next){value=next;},update(fn){value=fn(value);}}); },
   untracked(fn) {return fn();},
 }));
 const {createReactionsCruxBridge} = await import("../src/reactionsCruxBridge.ts");
@@ -117,4 +123,51 @@ test("confirmed Keep remains visible when readback fails and the error stays on 
   expect(bridge.subjectError("artwork","pixiv:43")).toBeNull();
   bridge.bindAccount(17);
   expect(bridge.subjectError("artwork","pixiv:42")).toBeNull();
+});
+
+test("artist and artwork with matching numeric IDs have separate queues, Keep and bookmark effects", async () => {
+  const {bridge,calls,keep,bookmarks,reads}=harness((_method,params)=>({
+    ...state,subjectKey:params.subjectType==="artist" ? "identity:pixiv:42" : "pixiv:42",
+    isKept:params.subjectType==="artwork",active:true,undoToken:"undo:42"
+  }));
+  bridge.toggleReaction("artist","pixiv:42","heart");
+  bridge.toggleReaction("artwork","pixiv:42","heart");
+  await delay();
+  expect(calls.filter(([m])=>m==="reactions.toggle").map(([,p])=>p.subjectType)).toEqual(["artist","artwork"]);
+  expect(reads.map(r=>[r.subject,r.subjectKey])).toEqual([["artist","pixiv:42"],["artwork","pixiv:42"]]);
+  expect(keep).toEqual([["pixiv:42",true]]);
+  expect(bookmarks).toEqual(["pixiv:42"]);
+});
+
+test("a sidebar mounted before Freya hydration adopts restored settings and later imports",()=>{
+  const {bridge,effects}=harness(()=>{throw Error("unexpected RPC");});
+  let loaded=false;
+  bridge.bindFreyaStore({stringValue:()=>loaded ? '{"secondRingEnabled":true}' : "",boolValue:()=>loaded});
+  loaded=true;
+  observers.pop()();
+  expect(effects.at(-1)).toEqual({type:"hydrate_config",raw_wheel_json:'{"secondRingEnabled":true}',auto_bookmark_on_react:true});
+});
+
+test("a failed wheel write restores both Freya mirrors to the most recent successful edit",async()=>{
+  const {reactionPreferenceWriter,wheelKey,autoBookmarkKey}=await import("../src/reactionPreferences.ts");
+  const {signal}=await import("nsh");
+  const snapshot=signal({[wheelKey]:"A"}), kvCache=signal({[wheelKey]:"encoded A"});
+  const pending=[],errors=[];
+  const save=reactionPreferenceWriter({snapshot,kvCache,setSettingValue(key,value){
+    snapshot.update(s=>({...s,[key]:value}));
+    kvCache.update(s=>({...s,[key]:"encoded "+value}));
+    return new Promise((ok,fail)=>pending.push({ok,fail}));
+  }},e=>errors.push(e));
+  const first=save(wheelKey,"B"), second=save(wheelKey,"C"),third=save(wheelKey,"C");
+  pending[0].ok(); await first;
+  pending[1].fail("old"); await second;
+  expect(snapshot()[wheelKey]).toBe("C");
+  pending[2].fail("latest"); await third;
+  expect(snapshot()[wheelKey]).toBe("B");
+  expect(kvCache()[wheelKey]).toBe("encoded B");
+  const fourth=save(autoBookmarkKey,true);
+  pending[3].fail("auto"); await fourth;
+  expect(kvCache()[autoBookmarkKey]).toBeUndefined();
+  expect(snapshot()[autoBookmarkKey]).toBeUndefined();
+  expect(errors).toEqual(["latest","auto"]);
 });

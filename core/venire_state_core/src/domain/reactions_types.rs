@@ -22,6 +22,7 @@ pub const CANONICAL_GROUPS: &[&str] = &[
     "other",
 ];
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReactionSubject {
@@ -38,6 +39,7 @@ impl ReactionSubject {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReactionEmoji {
@@ -100,6 +102,7 @@ pub fn normalize_group_key(raw: &str) -> String {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReactionWheelConfig {
@@ -255,6 +258,7 @@ fn normalize_slots(input: &[String], fallback: &[&str]) -> Vec<String> {
     cleaned
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubjectReactionState {
@@ -293,6 +297,7 @@ impl SubjectReactionState {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReactionUndoEntry {
@@ -304,6 +309,7 @@ pub struct ReactionUndoEntry {
     pub auto_exited_keep: bool,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -417,6 +423,7 @@ pub enum ReactionMutationEffect {
     UndoReaction { token: String },
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ReactionsView {
@@ -492,4 +499,47 @@ fn shortcuts_interleave_recent_and_custom_without_duplicating_configured_rings()
         ["custom:3","color","custom:2","story","custom:1","world"]);
     view.wheel_config.second_ring_enabled = true;
     assert_eq!(view.shortcuts(ReactionSubject::Artwork),["custom:3","custom:2","custom:1","custom:0"]);
+}
+
+/// Mirrors VenireEmojiFont.toTwemojiCodePointKey. A custom label must never
+/// become a network request. Only emoji sequences qualify for image fallback.
+pub fn twemoji_keys(glyph: &str) -> Vec<String> {
+    let glyph = glyph.trim();
+    if glyph.is_empty()
+        || glyph.len() > 96
+        || !glyph.chars().any(|ch| {
+            matches!(ch as u32,
+        0x20e3 | 0x2190..=0x2bff | 0x1f000..=0x1faff)
+        })
+        || !glyph.chars().all(|ch| {
+            matches!(ch as u32,
+        0x23 | 0x2a | 0x30..=0x39 | 0x200d | 0x20e3 | 0x2190..=0x2bff | 0xfe0f |
+        0x1f000..=0x1faff | 0xe0020..=0xe007f)
+        })
+    {
+        return vec![];
+    }
+    let key = |keep: bool| {
+        glyph
+            .chars()
+            .filter(|ch| keep || *ch != '\u{fe0f}')
+            .map(|ch| format!("{:x}", ch as u32))
+            .collect::<Vec<_>>()
+            .join("-")
+    };
+    let mut keys = vec![key(glyph.contains('\u{200d}'))];
+    let alternate = key(true);
+    if alternate != keys[0] {
+        keys.push(alternate);
+    }
+    keys
+}
+
+#[test]
+fn twemoji_variants_and_non_emoji_text() {
+    assert_eq!(twemoji_keys("❤️"), ["2764", "2764-fe0f"]);
+    assert_eq!(twemoji_keys("❤️‍🔥"), ["2764-fe0f-200d-1f525"]);
+    assert_eq!(twemoji_keys("🔥"), ["1f525"]);
+    assert!(twemoji_keys("custom🔥").is_empty());
+    assert!(twemoji_keys("").is_empty());
 }

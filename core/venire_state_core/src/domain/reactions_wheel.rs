@@ -121,10 +121,7 @@ pub enum WheelHitResult {
     RatingClear,
 }
 
-pub fn compute_wheel_layout(
-    config: &ReactionWheelConfig,
-    input: &WheelLayoutInput,
-) -> WheelLayout {
+pub fn compute_wheel_layout(config: &ReactionWheelConfig, input: &WheelLayoutInput) -> WheelLayout {
     let pad = input.edge_padding.max(0.0);
     let safe_w = (input.viewport_width - pad * 2.0).max(160.0);
     let safe_h = (input.viewport_height - pad * 2.0).max(160.0);
@@ -307,8 +304,16 @@ pub fn compute_wheel_layout(
         }
     };
     let origin = WheelPoint {
-        x: fit(input.anchor_x, safe.left - bounds.min_x, safe.right() - bounds.max_x),
-        y: fit(input.anchor_y, safe.top - bounds.min_y, safe.bottom() - bounds.max_y),
+        x: fit(
+            input.anchor_x,
+            safe.left - bounds.min_x,
+            safe.right() - bounds.max_x,
+        ),
+        y: fit(
+            input.anchor_y,
+            safe.top - bounds.min_y,
+            safe.bottom() - bounds.max_y,
+        ),
     };
 
     let translate = |slots: Vec<WheelSlotLayout>| -> Vec<WheelSlotLayout> {
@@ -335,6 +340,45 @@ pub fn compute_wheel_layout(
         rating_clear_rect: rel_rating_clear.map(|r| r.shift(origin)),
         rating_on_left,
     }
+}
+
+/// Flutter's hold gesture uses kTouchSlop relative to the original press.
+/// Safe-area clamping may have moved the painted hub away from that point.
+/// Direct taps have no press origin. A standalone column owns its captured
+/// pointer until release and clamps even when it leaves the track.
+pub fn hit_test_reaction_pointer(
+    pointer: WheelPoint,
+    layout: &WheelLayout,
+    config: &ReactionWheelConfig,
+    can_clear_rating: bool,
+    press_origin: Option<WheelPoint>,
+) -> WheelHitResult {
+    if let Some(press) = press_origin
+        && (pointer.x - press.x).hypot(pointer.y - press.y) < 18.0
+    {
+        return WheelHitResult::None;
+    }
+    if layout.hub_radius == 0.0
+        && layout.inner_slots.is_empty()
+        && let Some(bar) = layout.rating_bar_rect
+    {
+        if !bar.contains(pointer)
+            && can_clear_rating
+            && layout
+                .rating_clear_rect
+                .is_some_and(|clear| clear.inflate(10.0).contains(pointer))
+        {
+            return WheelHitResult::RatingClear;
+        }
+        if bar.height <= 0.0 {
+            return WheelHitResult::None;
+        }
+        let ratio = 1.0 - ((pointer.y - bar.top) / bar.height).clamp(0.0, 1.0);
+        return WheelHitResult::RatingBar {
+            rating: (ratio * 100.0).round() / 10.0,
+        };
+    }
+    hit_test_wheel(pointer, layout, config, can_clear_rating)
 }
 
 pub fn hit_test_wheel(
@@ -402,18 +446,17 @@ fn hit_test_slots(
         .map(|s| s.start_radius)
         .unwrap_or_else(|| config.outer_threshold_radius());
 
-    let candidates = if !layout.shortcut_slots.is_empty()
-        && distance >= layout.shortcut_slots[0].start_radius
-    {
-        &layout.shortcut_slots
-    } else if config.second_ring_enabled
-        && !layout.outer_slots.is_empty()
-        && distance >= outer_threshold
-    {
-        &layout.outer_slots
-    } else {
-        &layout.inner_slots
-    };
+    let candidates =
+        if !layout.shortcut_slots.is_empty() && distance >= layout.shortcut_slots[0].start_radius {
+            &layout.shortcut_slots
+        } else if config.second_ring_enabled
+            && !layout.outer_slots.is_empty()
+            && distance >= outer_threshold
+        {
+            &layout.outer_slots
+        } else {
+            &layout.inner_slots
+        };
 
     let angle = dy.atan2(dx);
     for slot in candidates {
@@ -438,10 +481,68 @@ fn sign_nonzero(v: f64) -> f64 {
 }
 
 #[cfg(test)]
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hold_slop_uses_original_press_and_a_captured_column_clamps_outside() {
+        let cfg = ReactionWheelConfig::default();
+        let mut layout = compute_wheel_layout(
+            &cfg,
+            &WheelLayoutInput {
+                anchor_x: 5.0,
+                anchor_y: 6.0,
+                viewport_width: 360.0,
+                viewport_height: 640.0,
+                inner_count: 6,
+                outer_count: 0,
+                shortcut_count: 0,
+                has_rating_bar: true,
+                edge_padding: 10.0,
+            },
+        );
+        let slot = layout.inner_slots[0].center;
+        let press = |dx| {
+            Some(WheelPoint {
+                x: slot.x + dx,
+                y: slot.y,
+            })
+        };
+        assert_eq!(
+            hit_test_reaction_pointer(slot, &layout, &cfg, false, press(17.9)),
+            WheelHitResult::None
+        );
+        assert!(matches!(
+            hit_test_reaction_pointer(slot, &layout, &cfg, false, press(18.1)),
+            WheelHitResult::Slot { .. }
+        ));
+        layout.hub_radius = 0.0;
+        layout.inner_slots.clear();
+        let bar = layout.rating_bar_rect.unwrap();
+        let hit = |y| {
+            hit_test_reaction_pointer(
+                WheelPoint {
+                    x: bar.center().x,
+                    y,
+                },
+                &layout,
+                &cfg,
+                true,
+                None,
+            )
+        };
+        assert_eq!(
+            hit(bar.top - 30.0),
+            WheelHitResult::RatingBar { rating: 10.0 }
+        );
+        assert_eq!(hit(bar.bottom()), WheelHitResult::RatingBar { rating: 0.0 });
+        assert_eq!(hit(bar.bottom() + 20.0), WheelHitResult::RatingClear);
+        assert_eq!(
+            hit(bar.bottom() + 100.0),
+            WheelHitResult::RatingBar { rating: 0.0 }
+        );
+    }
 
     #[test]
     fn radial_wheel_layout_and_hit_test_cover_rings_fan_and_rating_bar() {

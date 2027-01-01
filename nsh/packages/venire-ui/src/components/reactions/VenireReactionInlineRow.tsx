@@ -8,12 +8,13 @@
 
 import { computed, effect, Overlay, signal, Text, View, windowSize, type Point } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
-import { Button, Card } from "nsh-m3";
+import { ADD, MOOD } from "nsh-m3/icons/rounded";
+import { Button, Card, Icon, Shape } from "nsh-m3";
 import { detailHexAlpha } from "../detail/detail_tokens";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireReactionPickerDialog } from "./VenireReactionPickerAndEditor";
 import { ReactionGlyph } from "./ReactionGlyph";
-import { ReactionScoreColumn } from "./ReactionScoreColumn";
+import { ReactionScoreColumn, ratingLabel } from "./ReactionScoreColumn";
 import { VenireReactionWheel } from "./VenireReactionWheel";
 import type { ReactionController, ReactionEmoji, ReactionSubject } from "./types";
 
@@ -36,7 +37,7 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
   const activeOverlay = signal<"none" | "wheel" | "picker" | "rating" | "presets">("none");
 
   const anchor = signal<Point>({ x: 0, y: 0 });
-  let triggerWidth = 32, scoreWidth = 32;
+  let triggerWidth = 32, triggerHeight = 26, scoreWidth = 32;
   let drag = false;
   let wheelPointer: ((point: Point, commit: boolean) => boolean) | undefined;
   const close = () => {
@@ -93,16 +94,20 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
   };
 
   return (
-    <View class="flex-col gap-[8px]" style={{ maxWidth: "100%" }}>
-      {/* Inline row: Score Cookie Badge (`☆` / `★ 8.5`) + Active Emoji Pills + `+ 添加评价` */}
+    <View class="flex-col gap-[6px]" style={{ maxWidth: "100%" }}>
+      {subject === "artist" ? <View class="flex-row items-center gap-[6px]" testID="artist-reactions">
+        <Icon source={MOOD} size={16} color="onSurfaceVariant"/>
+        <Text class="text-[14px] font-bold" style={{color:c().onSurfaceVariant}}>{tr("detail.artist_reactions")}</Text>
+      </View> : null}
+      {/* Inline row: Score Cookie Badge (`☆` / `8.5`) + Active Emoji Pills + `+ 添加评价` */}
       <View class="flex-row flex-wrap items-center gap-[6px]">
         {/* Score Cookie Badge */}
         <View
           testID="detail-action-star-btn"
           accessibilityLabel={
             currentRating() !== null
-              ? `当前评分 ${currentRating()!.toFixed(1)}，点击修改`
-              : "添加作品评分"
+              ? tr("detail.rating_edit",{score:ratingLabel(currentRating()!)})
+              : tr(subject === "artist" ? "detail.artist_rating_add" : "detail.rating_add")
           }
           accessibilityState={{ selected: currentRating() !== null }}
           role="button"
@@ -112,64 +117,36 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
             anchor.set({x: e.pagePosition.x - e.position.x + scoreWidth / 2, y: e.pagePosition.y - e.position.y + 16});
             activeOverlay.set(activeOverlay() === "rating" ? "none" : "rating");
           }}
-          class="h-[32px] px-[8px] flex-row items-center justify-center gap-[4px]"
-          style={{
-            cursor: "pointer",
-            flexShrink: 0,
-            minWidth: 32,
-            borderRadius: currentRating() !== null ? 999 : 12,
-            backgroundColor:
-              currentRating() !== null
-                ? c().tertiaryContainer
-                : c().surfaceContainerHigh,
-            borderWidth: 1,
-            borderColor: detailHexAlpha(
-              currentRating() !== null ? c().tertiary : c().outlineVariant,
-              props.isDark() ? 0.45 : 0.3,
-            ),
-          }}
+          class="items-center justify-center"
+          style={{width:32,height:32,cursor:"pointer",flexShrink:0}}
         >
-          <Text
-            style={{
-              fontSize: 15,
-              color:
-                currentRating() !== null
-                  ? c().onTertiaryContainer
-                  : c().onSurfaceVariant,
-            }}
-          >
-            {currentRating() !== null ? "★" : "☆"}
-          </Text>
-          {currentRating() !== null ? (
-            <Text
-              testID="detail-action-rating-value"
-              class="text-[12px] font-extrabold"
-              style={{ color: c().onTertiaryContainer }}
-            >
-              {currentRating()!.toFixed(1)}
-            </Text>
-          ) : null}
+          <Shape shape="cookie12Sided" size={32}
+            containerColor={currentRating() !== null ? "primaryContainer" : "surfaceContainerHigh"}>
+            {currentRating() !== null
+              ? <Text testID="detail-action-rating-value" style={{fontSize:11.52,fontWeight:"800",color:c().onPrimaryContainer}}>
+                  {ratingLabel(currentRating()!)}
+                </Text>
+              : <Text style={{fontSize:17,color:c().onSurfaceVariant}}>☆</Text>}
+          </Shape>
         </View>
 
         {/* Active Reaction Emoji Pills */}
         {activeEmojis().map((emoji) => (
           <View
             testID={`detail-active-reaction-${emoji.emojiId}`}
-            accessibilityLabel={`已添加评价 ${emoji.label}，点击移除`}
+            accessibilityLabel={tr("detail.reaction_remove",{label:emoji.label})}
             accessibilityState={{ selected: true }}
             onPress={() => handleToggleEmoji(emoji.emojiId)}
-            class="h-[34px] px-[10px] rounded-full flex-row items-center gap-[4px]"
+            class="py-[5px] px-[10px] rounded-full flex-row items-center gap-[5px]"
             style={{
               cursor: "pointer",
               flexShrink: 0,
               backgroundColor: c().secondaryContainer,
-              borderWidth: 1,
-              borderColor: detailHexAlpha(c().secondary, 0.45),
             }}
           >
-            <ReactionGlyph item={emoji} size={15} />
+            <ReactionGlyph controller={props.controller} item={emoji} size={15} />
             <Text
-              class="text-[12px] font-bold"
+              class="text-[12px] font-semibold"
               style={{ color: c().onSecondaryContainer }}
             >
               {emoji.label}
@@ -182,12 +159,12 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
           testID="detail-action-add-review-btn"
           accessibilityLabel={
             activeEmojis().length > 0
-              ? `已添加 ${activeEmojis().length} 项评价，点击打开表情轮盘`
-              : "打开表情轮盘添加评价"
+              ? tr("detail.reaction_count",{count:activeEmojis().length})
+              : tr("detail.reaction_open")
           }
           accessibilityState={{ expanded: activeOverlay() === "wheel" }}
           role="button"
-          onLayout={e => { triggerWidth = e.bounds.size.width; }}
+          onLayout={e => { triggerWidth = e.bounds.size.width; triggerHeight = e.bounds.size.height ?? triggerHeight; }}
           onPress={e => {
             if (e.clickCount === 0) {
               anchor.set(e.pagePosition);
@@ -195,7 +172,7 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
               return;
             }
             openWheel({x: e.pagePosition.x - e.position.x + triggerWidth / 2,
-                       y: e.pagePosition.y - e.position.y + 17});
+                       y: e.pagePosition.y - e.position.y + triggerHeight / 2});
           }}
           delayLongPress={props.controller.view().wheelConfig.longPressDelayMs}
           onLongPress={e => openWheel(e.pagePosition, true)}
@@ -207,32 +184,12 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
             if (wheelPointer?.({x: e.pageX, y: e.pageY}, true)) close();
           }}
           onTouchCancel={() => { if (drag) close(); }}
-          class="h-[34px] px-[12px] rounded-full flex-row items-center justify-center gap-[4px]"
-          style={{
-            cursor: "pointer",
-            flexShrink: 0,
-            backgroundColor:
-              activeOverlay() === "wheel"
-                ? c().primaryContainer
-                : c().surfaceContainerHigh,
-            borderWidth: 1,
-            borderColor: detailHexAlpha(
-              activeOverlay() === "wheel" ? c().primary : c().outlineVariant,
-              props.isDark() ? 0.4 : 0.24,
-            ),
-          }}
+          class="py-[5px] px-[10px] rounded-full flex-row items-center justify-center gap-[4px]"
+          style={{cursor:"pointer",flexShrink:0,backgroundColor:c().surfaceContainerHigh}}
         >
-          <Text
-            class="text-[12px] font-semibold"
-            style={{
-              color:
-                activeOverlay() === "wheel"
-                  ? c().onPrimaryContainer
-                  : c().onSurfaceVariant,
-            }}
-          >
-            {activeEmojis().length > 0 ? "+" : "+ " + tr("detail.add_reaction")}
-          </Text>
+          <Icon source={ADD} size={15} color="onSurfaceVariant"/>
+          {activeEmojis().length === 0 ? <Text class="text-[12px] font-medium"
+            style={{color:c().onSurfaceVariant}}>{tr("detail.add_reaction")}</Text> : null}
         </View>
       </View>
 
@@ -289,8 +246,8 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
           }}
         >
           <View class="flex-row items-center justify-between">
-            <Text class="text-[12px] font-bold" style={{ color: c().onSurface }}>
-              作品评分（0.0 – 10.0）
+            <Text class="text-[12px] font-semibold" style={{ color: c().onSurface }}>
+              {tr("detail.rating")} (0.0 – 10.0)
             </Text>
             <View class="flex-row items-center gap-[4px]">
               <Button
@@ -304,7 +261,7 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
                 class="text-[13px] font-extrabold px-[6px]"
                 style={{ color: c().primary }}
               >
-                {currentRating() !== null ? currentRating()!.toFixed(1) : "未评分"}
+                {currentRating() !== null ? ratingLabel(currentRating()!) : tr("detail.rating_empty")}
               </Text>
               <Button
                 testID="rating-step-up"

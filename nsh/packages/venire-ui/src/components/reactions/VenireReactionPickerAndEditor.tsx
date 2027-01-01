@@ -251,7 +251,7 @@ export function VenireReactionPickerDialog(props: VenireReactionPickerDialogProp
           borderColor: active ? c().primary : detailHexAlpha(c().outlineVariant, 0.35),
         }}
       >
-        <ReactionGlyph item={item} size={15} />
+        <ReactionGlyph controller={props.controller} item={item} size={15} />
         <Text
           class="text-[12px] font-semibold"
           style={{ color: active ? c().onSecondaryContainer : c().onSurface }}

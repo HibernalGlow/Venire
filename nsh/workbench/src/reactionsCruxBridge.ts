@@ -11,7 +11,8 @@
  *   (settings) and `ptiloBackend` (`reactions.*` RPCs) asynchronously.
  */
 
-import { signal, untracked } from "nsh";
+import { computed, effect, signal, untracked } from "nsh";
+import { autoBookmarkKey, reactionPreferenceWriter, wheelKey } from "./reactionPreferences";
 import {
   EMPTY_REACTIONS_VIEW,
   type ReactionController,
@@ -66,6 +67,7 @@ function resolveReactionsFacade(explicit?: ReactionsFacadePort): ReactionsFacade
 interface ReactionsFacadeResponse {
   readonly ok: boolean;
   readonly artworkKey?: string;
+  readonly sources?: readonly string[];
   readonly ids?: readonly string[];
   readonly changed?: boolean;
   readonly revision?: number;
@@ -111,6 +113,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
   };
   const lastEffects = signal<readonly Record<string, unknown>[]>([]);
   let boundStore: FreyaSharedStore | null = null;
+  let savePreference: ReturnType<typeof reactionPreferenceWriter> | undefined;
   let onErrorSink: ((msg: string) => void) | null = null;
 
   const callFacade = (payload: Record<string, unknown>): ReactionsFacadeResponse | null => {
@@ -203,7 +206,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
         if (current()) await readSubject(subject, key, accountId, current).catch(report);
         throw e;
       }
-      if (toggle && eff.auto_bookmark && result.active) onBookmark?.(key);
+      if (subject === "artwork" && toggle && eff.auto_bookmark && result.active) onBookmark?.(key);
       if (current()) {
         try { await readSubject(subject, key, accountId, current); }
         catch (error) {
@@ -220,17 +223,10 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     for (const eff of effects) {
       options.onHostEffect?.(eff);
       const op = String(eff.op ?? "");
-      if (op === "persist_reaction_wheel_config" && boundStore) {
-        const encoded = String(eff.encoded_json ?? "");
-        void boundStore.setSettingValue("reactions.wheelConfig", encoded).catch((e) => {
-          onErrorSink?.(String(e));
-        });
-      } else if (op === "persist_reaction_auto_bookmark" && boundStore) {
-        void boundStore
-          .setSettingValue("reactions.autoBookmarkOnReact", Boolean(eff.enabled))
-          .catch((e) => {
-            onErrorSink?.(String(e));
-          });
+      if (op === "persist_reaction_wheel_config") {
+        void savePreference?.(wheelKey,String(eff.encoded_json ?? ""));
+      } else if (op === "persist_reaction_auto_bookmark") {
+        void savePreference?.(autoBookmarkKey,Boolean(eff.enabled));
       }
       if (!enableBackendRpc) continue;
       if (op === "persist_reaction_toggle" || op === "persist_reaction_rating" || op === "undo_reaction") {
@@ -277,16 +273,26 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     return viewSignal();
   };
 
+  // Each mounted host owns its subscription. A sidebar may mount before
+  // settings.export has arrived, or outlive the settings editor that wrote it.
   const bindFreyaStore = (store: FreyaSharedStore, onError?: (msg: string) => void) => {
     if (onError) onErrorSink = onError;
-    if (boundStore === store) return;
-    boundStore = store;
-    const rawWheel = store.stringValue("reactions.wheelConfig", "");
-    const autoBookmark = store.boolValue("reactions.autoBookmarkOnReact", false);
-    dispatchEvent({
-      type: "hydrate_config",
-      raw_wheel_json: rawWheel,
-      auto_bookmark_on_react: autoBookmark,
+    if (boundStore !== store) {
+      boundStore = store;
+      savePreference = reactionPreferenceWriter(store, error => {
+        if (boundStore === store) report(error,"preferences");
+      });
+    }
+    const raw = computed(() => store.stringValue(wheelKey,""));
+    const auto = computed(() => store.boolValue(autoBookmarkKey,false));
+    effect(() => {
+      if (boundStore !== store) return;
+      const rawWheel = raw(), autoBookmark = auto();
+      const shown = untracked(viewSignal);
+      if (shown.wheelConfigJson === rawWheel && shown.autoBookmarkOnReact === autoBookmark) return;
+      untracked(() => dispatchEvent({
+        type:"hydrate_config", raw_wheel_json:rawWheel, auto_bookmark_on_react:autoBookmark,
+      }));
     });
   };
 
@@ -386,18 +392,30 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     layout: WheelLayout,
     canClearRating: boolean,
     config?: ReactionWheelConfig,
+    pressOrigin?: WheelPoint,
   ): WheelHitResult => {
     const res = callFacade({
       op: "hit_test",
       pointer,
       layout,
       canClearRating,
+      pressOrigin,
       ...(config ? { config } : {}),
     });
     return res?.hit ?? { kind: "none" };
   };
 
+  const assets = new Map<string,readonly string[]>();
   const controller: ReactionController = {
+    glyphSources: glyph => {
+      const cached=assets.get(glyph);
+      if(cached) return cached;
+      const sources=callFacade({op:"glyph",glyph})?.sources;
+      if(!sources) return [];
+      if(assets.size>=128) assets.delete(assets.keys().next().value!);
+      assets.set(glyph,sources);
+      return sources;
+    },
     shortcuts: subject => {
       revisionSignal();
       return callFacade({op:"shortcuts",subject})?.ids ?? [];

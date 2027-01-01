@@ -139,6 +139,7 @@ export type WheelOptionKey =
   | "hapticsEnabled";
 
 export interface ReactionController {
+  readonly glyphSources?: (glyph:string) => readonly string[];
   readonly shortcuts?: (subject:ReactionSubject) => readonly string[];
   readonly account?: () => number;
   readonly subjectError?: (subject:ReactionSubject,key:string) => string | null;
@@ -153,6 +154,7 @@ export interface ReactionController {
     layout: WheelLayout,
     canClearRating: boolean,
     config?: ReactionWheelConfig,
+    pressOrigin?: WheelPoint,
   ) => WheelHitResult;
   readonly toggleReaction: (subject: ReactionSubject, subjectKey: string, emojiId: string) => void;
   readonly setRating: (subject: ReactionSubject, subjectKey: string, rating: number | null) => void;
