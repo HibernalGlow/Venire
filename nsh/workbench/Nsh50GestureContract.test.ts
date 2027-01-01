@@ -68,6 +68,8 @@ const PLUGIN_HOST_FAILURE_CATEGORIES = [
   "dependency_cycle",
   "unknown_plugin",
   "unknown_capability",
+  "permission_denied",
+  "plugin_disabled",
   "dependency_unavailable",
   "driver_unavailable",
   "start_failed",
@@ -278,7 +280,7 @@ test("NSH-50: venire_plugin_host contract constants and name validator mirror Ru
     "filesystem_read",
     "filesystem_write",
   ]);
-  expect(new Set(PLUGIN_HOST_FAILURE_CATEGORIES).size).toBe(18);
+  expect(new Set(PLUGIN_HOST_FAILURE_CATEGORIES).size).toBe(20);
 
   // valid_name(): 1..=128 ASCII letters/digits/._-, leading char alphanumeric.
   expect(PLUGIN_HOST_VALID_NAME_RE.test("ptilo.gesture_v1-beta")).toBe(true);

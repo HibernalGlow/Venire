@@ -165,6 +165,27 @@ impl PluginManifest {
         }
         Ok(())
     }
+
+    /// Default-deny runtime check for a single required permission.
+    pub fn check_permission(&self, required: PluginPermission) -> Result<(), PluginError> {
+        if self.permissions.contains(&required) {
+            Ok(())
+        } else {
+            Err(PluginError::for_plugin(
+                self.plugin_id.clone(),
+                FailureCategory::PermissionDenied,
+                format!("plugin does not declare required permission {required:?}"),
+            ))
+        }
+    }
+
+    /// Default-deny runtime check verifying all required permissions are declared.
+    pub fn check_permissions(&self, required: &[PluginPermission]) -> Result<(), PluginError> {
+        for permission in required {
+            self.check_permission(*permission)?;
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -310,6 +331,8 @@ pub enum FailureCategory {
     DependencyCycle,
     UnknownPlugin,
     UnknownCapability,
+    PermissionDenied,
+    PluginDisabled,
     DependencyUnavailable,
     DriverUnavailable,
     StartFailed,

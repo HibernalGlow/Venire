@@ -1,7 +1,7 @@
 use crate::{
     contract::{
-        Capability, FailureCategory, PluginError, PluginId, PluginManifest, RequestFrame,
-        ResponseFrame, RuntimeKind,
+        Capability, FailureCategory, PluginError, PluginId, PluginManifest, PluginPermission,
+        RequestFrame, ResponseFrame, RuntimeKind,
     },
     driver::{shutdown_go_hub, GoHubDriver, PluginRuntimeDriver, RustNativeDriver},
 };
@@ -28,11 +28,13 @@ const GO_HUB_SERVICE: &str = "venire.go_hub";
 pub enum RegistrationStatus {
     Waiting,
     Active,
+    Disabled,
     Failed(PluginError),
 }
 
 struct PluginRegistration {
     manifest: PluginManifest,
+    enabled: bool,
     view: FiberView,
     state: Arc<RwLock<RegistrationStatus>>,
     service: Arc<RwLock<Option<Arc<PluginService>>>>,
@@ -119,11 +121,77 @@ impl PluginHost {
             manifest.plugin_id.clone(),
             PluginRegistration {
                 manifest,
+                enabled: true,
                 view,
                 state,
                 service,
             },
         );
+        Ok(())
+    }
+
+    pub fn is_plugin_enabled(&self, plugin_id: &PluginId) -> Option<bool> {
+        self.plugins.get(plugin_id).map(|registration| registration.enabled)
+    }
+
+    /// Enables or disables a registered plugin without dropping its manifest or capability reservation.
+    pub async fn set_plugin_enabled(
+        &mut self,
+        plugin_id: &PluginId,
+        enabled: bool,
+    ) -> Result<(), PluginError> {
+        if self.closing.get().is_some() || self.ctx.is_shutting_down() {
+            return Err(PluginError::for_plugin(
+                plugin_id.clone(),
+                FailureCategory::ShutdownFailed,
+                "plugin host is shutting down",
+            ));
+        }
+        let (already_in_state, view_to_dispose) = {
+            let registration = self.plugins.get_mut(plugin_id).ok_or_else(|| {
+                PluginError::for_plugin(
+                    plugin_id.clone(),
+                    FailureCategory::UnknownPlugin,
+                    "plugin is not registered",
+                )
+            })?;
+            if registration.enabled == enabled {
+                (true, None)
+            } else if !enabled {
+                registration.enabled = false;
+                *registration
+                    .state
+                    .write()
+                    .unwrap_or_else(|poison| poison.into_inner()) = RegistrationStatus::Disabled;
+                (false, Some(registration.view.clone()))
+            } else {
+                registration.enabled = true;
+                *registration
+                    .state
+                    .write()
+                    .unwrap_or_else(|poison| poison.into_inner()) = RegistrationStatus::Waiting;
+                let adapter = RuntimePluginAdapter {
+                    manifest: registration.manifest.clone(),
+                    native_driver: self.native_driver.clone(),
+                    state: registration.state.clone(),
+                    service: registration.service.clone(),
+                };
+                registration.view = self.ctx.plugin(adapter);
+                (false, None)
+            }
+        };
+        if already_in_state {
+            return Ok(());
+        }
+        if let Some(view) = view_to_dispose {
+            view.dispose().await.map_err(|error| {
+                PluginError::for_plugin(
+                    plugin_id.clone(),
+                    FailureCategory::ShutdownFailed,
+                    format!("plugin disable cleanup failed: {error}"),
+                )
+            })?;
+        }
         Ok(())
     }
 
@@ -162,6 +230,13 @@ impl PluginHost {
                 })?;
             match self.registration_status(&id) {
                 Some(RegistrationStatus::Active) => {}
+                Some(RegistrationStatus::Disabled) => {
+                    return Err(PluginError::for_plugin(
+                        id,
+                        FailureCategory::PluginDisabled,
+                        "plugin is currently disabled",
+                    ));
+                }
                 Some(RegistrationStatus::Failed(error)) => return Err(error),
                 Some(RegistrationStatus::Waiting) | None => {
                     return Err(PluginError::for_plugin(
@@ -190,6 +265,17 @@ impl PluginHost {
         request: RequestFrame,
         cancellation: CancellationToken,
     ) -> ResponseFrame {
+        self.invoke_with_permissions(request, &[], cancellation)
+            .await
+    }
+
+    /// Invokes a plugin capability after enforcing default-deny runtime permission checks.
+    pub async fn invoke_with_permissions(
+        &self,
+        request: RequestFrame,
+        required_permissions: &[PluginPermission],
+        cancellation: CancellationToken,
+    ) -> ResponseFrame {
         if self.closing.get().is_some() {
             return ResponseFrame::failure(
                 &request,
@@ -214,6 +300,17 @@ impl PluginHost {
                 ),
             );
         };
+        if !registration.enabled {
+            return ResponseFrame::failure(
+                &request,
+                PluginError::for_request(
+                    request.plugin_id.clone(),
+                    request.request_id.clone(),
+                    FailureCategory::PluginDisabled,
+                    "plugin is currently disabled",
+                ),
+            );
+        }
         if !registration
             .manifest
             .capabilities
@@ -228,6 +325,9 @@ impl PluginHost {
                     "plugin did not declare this capability",
                 ),
             );
+        }
+        if let Err(error) = registration.manifest.check_permissions(required_permissions) {
+            return ResponseFrame::failure(&request, error);
         }
         if let Some(RegistrationStatus::Failed(error)) =
             self.registration_status(&request.plugin_id)
@@ -574,7 +674,10 @@ impl DynPlugin for RuntimePluginAdapter {
                     let mut state = cleanup_state
                         .write()
                         .unwrap_or_else(|poison| poison.into_inner());
-                    if !matches!(&*state, RegistrationStatus::Failed(_)) {
+                    if !matches!(
+                        &*state,
+                        RegistrationStatus::Failed(_) | RegistrationStatus::Disabled
+                    ) {
                         *state = RegistrationStatus::Waiting;
                     }
                 }

@@ -638,3 +638,114 @@ async fn bad_manifest_and_failed_start_leave_unrelated_plugins_available() {
     assert!(ok.error.is_none());
     host.shutdown().await.unwrap();
 }
+
+#[tokio::test]
+async fn permission_check_enforces_default_deny_and_allows_declared_permissions() {
+    use crate::PluginPermission;
+
+    let plugin_id = PluginId::parse("demo.perm").unwrap();
+    let implementation = Arc::new(Fixture::default());
+    let driver = RustNativeDriver::default();
+    driver
+        .register(plugin_id.clone(), implementation.clone())
+        .unwrap();
+    let mut host = PluginHost::new(Handle::current(), driver);
+
+    let mut perm_manifest = manifest("demo.perm", "demo.fetch", RuntimeKind::Rust);
+    perm_manifest.permissions.insert(PluginPermission::Network);
+    host.register_plugin(perm_manifest).unwrap();
+    host.wait_for_plugin(&plugin_id).await.unwrap();
+
+    // Missing FilesystemWrite must be denied before reaching the driver.
+    let denied = host
+        .invoke_with_permissions(
+            request("demo.perm", "demo.fetch", "req-denied"),
+            &[PluginPermission::Network, PluginPermission::FilesystemWrite],
+            CancellationToken::new(),
+        )
+        .await;
+    assert_eq!(
+        denied.error.unwrap().category,
+        FailureCategory::PermissionDenied
+    );
+    assert!(!implementation
+        .events()
+        .iter()
+        .any(|event| event == "invoke:demo.perm"));
+
+    // Declared Network permission passes and dispatches to the driver.
+    let allowed = host
+        .invoke_with_permissions(
+            request("demo.perm", "demo.fetch", "req-allowed"),
+            &[PluginPermission::Network],
+            CancellationToken::new(),
+        )
+        .await;
+    assert!(allowed.error.is_none());
+    assert_eq!(allowed.result, Some(json!({"value": 7})));
+    assert!(implementation
+        .events()
+        .iter()
+        .any(|event| event == "invoke:demo.perm"));
+
+    host.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn set_plugin_enabled_disables_preserves_capability_and_reenables() {
+    let plugin_id = PluginId::parse("demo.toggle").unwrap();
+    let implementation = Arc::new(Fixture::default());
+    let driver = RustNativeDriver::default();
+    driver
+        .register(plugin_id.clone(), implementation.clone())
+        .unwrap();
+    let mut host = PluginHost::new(Handle::current(), driver);
+
+    host.register_plugin(manifest("demo.toggle", "demo.toggle_cap", RuntimeKind::Rust))
+        .unwrap();
+    host.wait_for_plugin(&plugin_id).await.unwrap();
+    assert_eq!(host.is_plugin_enabled(&plugin_id), Some(true));
+
+    // Disable: disposes fiber, sets Disabled status, preserves capability reservation.
+    host.set_plugin_enabled(&plugin_id, false).await.unwrap();
+    assert_eq!(host.is_plugin_enabled(&plugin_id), Some(false));
+    assert_eq!(
+        host.registration_status(&plugin_id),
+        Some(RegistrationStatus::Disabled)
+    );
+    assert_eq!(
+        host.wait_for_plugin(&plugin_id).await.unwrap_err().category,
+        FailureCategory::PluginDisabled
+    );
+    let disabled_resp = host
+        .invoke(
+            request("demo.toggle", "demo.toggle_cap", "req-while-disabled"),
+            CancellationToken::new(),
+        )
+        .await;
+    assert_eq!(
+        disabled_resp.error.unwrap().category,
+        FailureCategory::PluginDisabled
+    );
+    assert_eq!(
+        host.register_plugin(manifest("demo.steal", "demo.toggle_cap", RuntimeKind::Rust))
+            .unwrap_err()
+            .category,
+        FailureCategory::DuplicateCapability
+    );
+
+    // Re-enable: starts fresh fiber and invokes cleanly.
+    host.set_plugin_enabled(&plugin_id, true).await.unwrap();
+    assert_eq!(host.is_plugin_enabled(&plugin_id), Some(true));
+    host.wait_for_plugin(&plugin_id).await.unwrap();
+    let ok = host
+        .invoke(
+            request("demo.toggle", "demo.toggle_cap", "req-reenabled"),
+            CancellationToken::new(),
+        )
+        .await;
+    assert!(ok.error.is_none());
+    assert_eq!(ok.result, Some(json!({"value": 7})));
+
+    host.shutdown().await.unwrap();
+}
