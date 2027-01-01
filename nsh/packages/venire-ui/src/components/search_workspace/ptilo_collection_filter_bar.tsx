@@ -6,7 +6,15 @@
  */
 
 import { Text, View, signal, type JSX } from "nsh";
-import { Button, Divider } from "nsh-m3";
+import { Button, Divider, Icon } from "nsh-m3";
+import {
+  CHECK,
+  CLOSE,
+  KEYBOARD_ARROW_DOWN,
+  RESTART_ALT,
+  SORT,
+  TUNE,
+} from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloSortRuleSpec {
@@ -139,10 +147,16 @@ export function Tree_PtiloCollectionFilterButton__buildQuickSortButton(
         variant={hasSort() ? "tonal" : "outlined"}
         size={props.compact ? "extraSmall" : "small"}
         shape="round"
+        leadingIcon={<Icon source={SORT} size={16} />}
+        trailingIcon={
+          props.compact && !hasSort() ? undefined : (
+            <Icon source={KEYBOARD_ARROW_DOWN} size={16} />
+          )
+        }
         accessibilityLabel={hasSort() ? `排序：${sortLabel()}` : "排序方式"}
         onPress={() => setMenuOpen(!menuOpen())}
       >
-        {props.compact && !hasSort() ? "排序" : `${sortLabel()} ▾`}
+        {sortLabel()}
       </Button>
 
       {menuOpen() ? (
@@ -165,13 +179,14 @@ export function Tree_PtiloCollectionFilterButton__buildQuickSortButton(
                 variant={checked() ? "tonal" : "text"}
                 size="extraSmall"
                 shape="round"
+                leadingIcon={checked() ? <Icon source={CHECK} size={16} /> : undefined}
                 accessibilityLabel={preset.label}
                 onPress={() => {
                   props.onApplySort(preset.rules);
                   setMenuOpen(false);
                 }}
               >
-                {checked() ? `✓ ${preset.label}` : preset.label}
+                {preset.label}
               </Button>
             );
           })}
@@ -182,6 +197,7 @@ export function Tree_PtiloCollectionFilterButton__buildQuickSortButton(
               <Button
                 variant="text"
                 size="extraSmall"
+                leadingIcon={<Icon source={TUNE} size={16} />}
                 accessibilityLabel="多条件优先级排序"
                 onPress={() => {
                   setMenuOpen(false);
@@ -213,6 +229,7 @@ export function Tree_PtiloCollectionFilterButton_build(
       variant={activeCount() > 0 ? "filled" : "tonal"}
       size={props.compact ? "extraSmall" : "small"}
       shape="round"
+      leadingIcon={<Icon source={TUNE} size={16} />}
       accessibilityLabel={buttonText()}
       onPress={props.onOpenFilterSheet}
     >
@@ -306,20 +323,17 @@ export function Tree_PtiloCollectionActiveFilterChips_build(
               lineHeight: 16,
               fontWeight: "600",
               color: theme().colors.onPrimaryContainer,
+              numberOfLines: 1,
+              textOverflow: "ellipsis",
             }}
           >
             {chip.label}
           </Text>
-          <Text
-            style={{
-              fontSize: 12,
-              lineHeight: 16,
-              fontWeight: "700",
-              color: theme().colors.onPrimaryContainer,
-            }}
-          >
-            ×
-          </Text>
+          <Icon
+            source={CLOSE}
+            size={14}
+            color={theme().colors.onPrimaryContainer}
+          />
         </View>
       ))}
 
@@ -328,6 +342,7 @@ export function Tree_PtiloCollectionActiveFilterChips_build(
           variant="outlined"
           size="extraSmall"
           shape="round"
+          leadingIcon={<Icon source={RESTART_ALT} size={16} />}
           accessibilityLabel={props.resetLabel ?? "重置筛选"}
           onPress={() => props.onReset?.()}
         >
