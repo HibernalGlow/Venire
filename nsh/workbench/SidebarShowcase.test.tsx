@@ -31,7 +31,7 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
   expect(expandedDarkTexts).toContain("发现");
   expect(expandedDarkTexts).toContain("推荐");
   expect(expandedDarkTexts).toContain("搜索");
-  expect(expandedDarkTexts).toContain("Dock 与导航定制");
+  expect(expandedDarkTexts).toContain("定制");
   expect(expandedDarkTexts).toContain("收起");
   expect(expandedDarkTexts).not.toContain("展开");
 
@@ -101,7 +101,7 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
   // Assert collapsed state hides expanded labels while preserving compact workspace badge
   const collapsedDarkTexts = collapsedApp.texts();
   expect(collapsedDarkTexts).toContain("PT");
-  expect(collapsedDarkTexts).not.toContain("Dock 与导航定制");
+  expect(collapsedDarkTexts).not.toContain("定制");
   expect(collapsedDarkTexts).not.toContain("收起");
 
   const collapsedPaths = [
@@ -117,7 +117,7 @@ test("VenireSidebar full state matrix + motion keyframes + Expressive (220x800 &
     if (i === 0) {
       // Assert collapsed Energy light keeps expanded labels hidden
       const collapsedLightTexts = collapsedApp.texts();
-      expect(collapsedLightTexts).not.toContain("Dock 与导航定制");
+      expect(collapsedLightTexts).not.toContain("定制");
       expect(collapsedLightTexts).not.toContain("收起");
     }
   }
@@ -147,7 +147,7 @@ test("VenireSidebar accessibility & collapsed/expanded boundary guard (R28)", as
   });
   const texts = app.texts();
   expect(texts).toContain("Ptilo ★");
-  expect(texts).toContain("Dock 与导航定制");
+  expect(texts).toContain("定制");
   expect(texts).toContain("收起");
 });
 

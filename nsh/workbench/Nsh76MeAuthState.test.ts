@@ -29,6 +29,7 @@ import {
   resolveMeAccountHeaderScheme,
   resolveMeAuthState,
   shouldShowMeAuthStatusChip,
+  shouldShowMeFreyaImportGuide,
   type PtiloMeAccountProfile,
 } from "../packages/venire-ui/src/components/me/PtiloMeAccountHeader";
 import { getMeScheme } from "../packages/venire-ui/src/components/me/me_tokens";
@@ -245,4 +246,57 @@ test("NSH-76 #8: appBackendController and AppWorkspacePages wire activeAccount a
   expect(workspaceSource).toContain("authAuthenticated");
   expect(workspaceSource).toContain("authSessionExpired");
   expect(workspaceSource).toContain("backendReady");
+});
+
+test("NSH-76 #9: shouldShowMeFreyaImportGuide stays hidden on macOS/desktop and Android authenticated/shared states", () => {
+  expect(
+    shouldShowMeFreyaImportGuide({
+      isAndroid: false,
+      authState: "authenticated",
+      freyaStorageMode: "uninitialized",
+    }),
+  ).toBe(false);
+  expect(
+    shouldShowMeFreyaImportGuide({
+      isAndroid: false,
+      authState: "unauthenticated",
+      freyaStorageMode: "private_sandbox",
+    }),
+  ).toBe(false);
+  expect(
+    shouldShowMeFreyaImportGuide({
+      isAndroid: false,
+      authState: "backendUninitialized",
+      freyaStorageMode: "uninitialized",
+    }),
+  ).toBe(false);
+
+  expect(
+    shouldShowMeFreyaImportGuide({
+      isAndroid: true,
+      authState: "unauthenticated",
+      freyaStorageMode: "private_sandbox",
+    }),
+  ).toBe(true);
+  expect(
+    shouldShowMeFreyaImportGuide({
+      isAndroid: true,
+      authState: "backendUninitialized",
+      freyaStorageMode: "uninitialized",
+    }),
+  ).toBe(true);
+  expect(
+    shouldShowMeFreyaImportGuide({
+      isAndroid: true,
+      authState: "authenticated",
+      freyaStorageMode: "private_sandbox",
+    }),
+  ).toBe(false);
+  expect(
+    shouldShowMeFreyaImportGuide({
+      isAndroid: true,
+      authState: "unauthenticated",
+      freyaStorageMode: "shared_authorized",
+    }),
+  ).toBe(false);
 });

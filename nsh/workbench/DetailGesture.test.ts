@@ -66,8 +66,11 @@ test("cancel restores axes, side layout releases content, horizontal drags use o
     expect(canvas.onMoveShouldSetResponderCapture()).toBe(false);
     canvas.onTouchEndCapture(pointer(100, 122, 320));
     canvas.onTouchStart(pointer(280, 120, 400, "mouse"));
+    canvas.onTouchMoveCapture(pointer(120, 121, 450, "mouse"));
+    expect(canvas.onMoveShouldSetResponderCapture()).toBe(false);
+    expect(axes().shift).toBe(0);
     canvas.onTouchEndCapture(pointer(120, 121, 500, "mouse"));
-    expect(state.page).toBe(1);
+    expect(state.page).toBe(0);
     expect(state.work).toBe(2);
     strip.onTouchStart(pointer(80, 420, 600));
     strip.onTouchEndCapture(pointer(240, 421, 750));

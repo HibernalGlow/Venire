@@ -34,7 +34,8 @@ for (const width of [390, 900, 1280]) {
     }
     expect(app.accessibility("id:settings-nav-cards")?.selected).toBe(width >= 640);
     if (width < 640) {
-      for (const [button, target] of [["settings-home-back", "back"], ["settings-home-profile", "me"],
+      expect(app.count("id:settings-home-profile")).toBe(0);
+      for (const [button, target] of [["settings-home-back", "back"],
         ["ptilo-topbar-action-customize", "customize"], ["settings-home-workspaces", "workspaces"]]) {
         await app.press("id:" + button);
         await wait("fixture-" + target);
