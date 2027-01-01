@@ -1,0 +1,11 @@
+export * from "../group_search_shell_real/nsh-m3-icons.shim";
+export const CHECK_CIRCLE = "check";
+export const CLOUD_DONE = "check";
+export const CLOUD_OFF = "warning";
+export const SYNC = "refresh";
+export const SYNC_PROBLEM = "warning";
+export const ERROR_OUTLINE = "warning";
+export const TUNE_ALT = "tune";
+export const VIEW_MODULE = "apps";
+export const GRID_VIEW = "apps";
+export const TRANSLATE = "translate";
