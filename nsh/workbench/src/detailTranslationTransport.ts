@@ -8,7 +8,7 @@ type Input = PtiloArtworkDetailData;
 type RecordValue = Record<string, unknown>;
 type Plan = RecordValue & { dictionary?: RecordValue; apple?: RecordValue };
 type Job = { ticket: number; plans: (Plan | null)[] };
-export type Intent = "sync" | "toggle" | "retry" | "original" | "manual";
+export type Intent = "sync" | "toggle" | "retry" | "original" | "manual" | "tags";
 
 export interface Projection {
   session: unknown;
@@ -17,6 +17,7 @@ export interface Projection {
   origins: (DetailTranslationOrigin | null)[];
   complete: number;
   active: boolean;
+  tagsTranslated?: boolean;
   failed: boolean;
 }
 

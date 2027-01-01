@@ -727,6 +727,8 @@ export async function fetchArtworkComments(art: LivePtiloArtwork) {
   if (!Array.isArray(rows)) throw new Error("评论格式错误");
   return rows.map((c, idx) => ({
     id: String(c.id ?? "c-" + idx),
+    authorId: c.userId,
+    parentCommentId: c.parentCommentId ? String(c.parentCommentId) : undefined,
     author: c.userName || c.user?.name || c.author || "Pixiv 用户",
     timestamp: (c.date || c.timestamp || "").slice(0, 16),
     text: (c.comment || c.text || "").trim(),

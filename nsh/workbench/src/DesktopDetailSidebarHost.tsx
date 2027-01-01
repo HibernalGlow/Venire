@@ -343,6 +343,10 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             isCommentsLoading={props.inspector?.isCommentsLoading}
             commentsError={props.inspector?.commentsError}
             onRetryComments={props.inspector?.retryComments}
+            isSendingComment={props.inspector?.isSendingComment}
+            onSendComment={art.sourceLabel === "Pixiv" && !data.breezePluginId && props.backendReady?.()
+              ? props.inspector?.postComment : undefined}
+            onOpenCommentUser={art.sourceLabel === "Pixiv" && !data.breezePluginId ? props.onOpenBubbleArtist : undefined}
             hasMoreComments={props.inspector?.moreComments}
             onLoadMoreComments={data.breezeComments ? props.inspector?.loadComments : undefined}
             artistWorksError={() => props.inspector?.shelfError("artistWorks") ?? null}

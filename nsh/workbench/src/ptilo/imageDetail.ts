@@ -71,6 +71,14 @@ export function createImageDetail(
   const reader = signal(false);
   const detail = signal<Load>("idle");
   const comments = signal<Load>("idle");
+  const isSendingComment = signal(false);
+  let commentRead = 0;
+  async function postComment(text:string) {
+    const work = art(), session = generation;
+    if (!work || !connected || work.sourceLabel !== "Pixiv" || isSendingComment()) return false;
+    const posted = await detailActions.postComment(work,text);
+    return posted && session === generation;
+  }
   const pages = signal<readonly Page[]>([]);
   const actionError = signal("");
   const download = signal<Load>("idle");
@@ -306,14 +314,14 @@ export function createImageDetail(
     }
     const work = art();
     if (!work || work.illustId <= 0 || comments() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
-    const session = generation;
+    const session = generation, read = ++commentRead;
     comments.set("pending");
     void client.comments(work).then((rows) => {
-      if (session !== generation) return;
+      if (session !== generation || read !== commentRead) return;
       data.set({...data()!, comments: rows});
       comments.set("ready");
     }).catch(() => {
-      if (session === generation) comments.set("failed");
+      if (session === generation && read === commentRead) comments.set("failed");
     });
   }
 
@@ -373,6 +381,7 @@ export function createImageDetail(
       pages.set([]);
       detail.set("idle");
       commentPage = 0;
+      isSendingComment.set(false);
       moreComments.set(false);
       comments.set("idle");
       actionError.set("");
@@ -412,9 +421,18 @@ export function createImageDetail(
           start(action) {
             actionError.set("");
             if (action === "download") download.set("pending");
+            if (action === "comment") isSendingComment.set(true);
           },
           end(action, ok) {
             if (action === "download") download.set(ok ? "ready" : "failed");
+            if (action === "comment") {
+              isSendingComment.set(false);
+              if (ok) {
+                // Supersede a read started before the server accepted the post.
+                comments.set("idle");
+                loadComments();
+              }
+            }
             if (!ok) actionError.set(tr(action === "download" ? "downloads.submitError" : "detail.action_failed"));
           },
           reset: close,
@@ -473,7 +491,7 @@ export function createImageDetail(
     image: (index: number) => pages()[index]?.url,
     failed: (index: number) => detail() !== "pending" && pages()[index]?.state === "failed",
     sessionError: () => actionError() || (detail() === "failed" ? tr("detail.fetch_failed") : null),
-    moreComments,
+    moreComments, isSendingComment, postComment,
     isCommentsLoading: () => comments() === "pending",
     commentsError: () => (comments() === "failed" ? tr("detail.fetch_comments_failed") : null),
     coverLoadError: () => detail() !== "pending" && pages()[page()]?.state === "failed",

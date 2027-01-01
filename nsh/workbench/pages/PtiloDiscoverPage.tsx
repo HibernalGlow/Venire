@@ -277,7 +277,12 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
         {chrome ? <SiteTitle>
           <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>{title()}</View>
         </SiteTitle> : null}
-        <SiteScroll class="flex-1" accessibilityLabel={tr("discover.main_list_label")}>
+        <SiteScroll
+          class="flex-1"
+          accessibilityLabel={tr("discover.main_list_label")}
+          refreshing={resolvedLoading()}
+          onRefresh={() => void handleRefresh()}
+        >
           <PageTopBoard page="discover" hideTriggerWhenEmpty={true} />
           <View
             class="flex-col"

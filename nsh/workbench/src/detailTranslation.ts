@@ -1,3 +1,4 @@
+import type {DictionaryReply} from "../../packages/venire-ui/src/components/detail/detail_dictionary";
 import {batch, cleanup, computed, effect, signal, untracked, type Signal} from "nsh";
 import type {PtiloArtworkDetailData} from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import type {DetailEngineChoice, DetailTranslation, DetailTranslationCapabilities, DetailTranslationPreferences} from "../../packages/venire-ui/src/components/detail/detail_translation";
@@ -9,6 +10,8 @@ import {detailTextInput, projectText, readCapabilities, saveTranslationCredentia
 
 const preference = "ptiloExtensions.detailTranslation";
 let nextSession = 0;
+// Invalidate every mounted projection, including detached detail bubbles.
+export const dictionaryRevision = signal(0);
 interface PreferenceWriter {
   pending: Promise<void>;
   // Keep all mounted detail panels on the last confirmed preference while
@@ -140,7 +143,7 @@ export function createDetailTranslation(store:FreyaSharedStore, data:()=>PtiloAr
   effect(() => {
     const text = source(), pending = loading();
     const initialized = ready();
-    encoded(); target(); bilingual();
+    encoded(); target(); bilingual(); dictionaryRevision();
     untracked(() => {
       if (!text) {
         cancel();
@@ -180,7 +183,18 @@ export function createDetailTranslation(store:FreyaSharedStore, data:()=>PtiloAr
     engine:() => projected()?.choice?.engine ?? preferences().engine ?? "google",
     choice:() => projected()?.choice,
     choose:choice => { if (!busy()) void run("manual", choice); },
+    dictionary:async input => {
+      const plan = panel<{method:string;params:Record<string,unknown>;refresh:boolean}>({
+        op:"dictionary", input:{...input,locale:target()},
+      });
+      if (!plan || disposed) throw Error("invalid_dictionary_request");
+      const reply = await dispatchRpc<DictionaryReply<typeof input.kind>>(plan.method,plan.params);
+      if (plan.refresh) dictionaryRevision.update(value=>value+1);
+      return reply;
+    },
     dictionaryStatus:() => dispatchRpc("dictionary.status",{}),
+    tagsTranslated:()=>projected()?.tagsTranslated === true,
+    toggleTags:()=>{ if (!busy() && mode() !== "originalOnly") void run("tags"); },
     tagOrigin:index => projected()?.origins[index+3] ?? undefined,
     retry:() => { if (!busy()) void run("retry"); },
     original:() => void run("original"),

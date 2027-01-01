@@ -9,7 +9,7 @@ import type { PtiloDetailSidebarMode } from "../../packages/venire-ui/src/compon
 type Output = { ticket: number; selected: boolean; context: PtiloDetailContextId;
   config: PtiloDetailCustomizerConfig; plans: (Record<string, unknown>|null)[]; texts:string[]; missing:number; complete:number };
 
-export function panel(event: Record<string, unknown>): Output | null {
+export function panel<T = Output>(event: Record<string, unknown>): T | null {
   const reply = JSON.parse(StateFacade.detailPanel(JSON.stringify(event)));
   if (reply.error) throw Error(reply.error);
   return reply.output;

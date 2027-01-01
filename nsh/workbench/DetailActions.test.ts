@@ -155,3 +155,17 @@ test("same artist display name never merges follow keys or rollback targets", as
   expect(selected("pixiv:8")).toBe(false);
   f.session.dispose();
 });
+
+test("comment submission is deduplicated and requires a matching positive receipt", async () => {
+  for (const [posted,id,expected] of [[true,31,true],[false,31,false],[true,99,false]] as const) {
+    const f=fixture();
+    f.watch(art.id);
+    await tick();
+    const post=f.actions.postComment(art," hello ");
+    expect(await f.actions.postComment(art," hello ")).toBe(false);
+    expect(f.calls.filter(m=>m==="illustration.comment.add").length).toBe(1);
+    f.reply.resolve({posted,illustId:id});
+    expect(await post).toBe(expected);
+    f.session.dispose();
+  }
+});

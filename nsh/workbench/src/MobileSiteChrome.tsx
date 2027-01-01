@@ -364,7 +364,7 @@ function MobileSiteFrame(props: MobileSiteProps) {
 
 /** Nested pages can replace a scroll owner without changing the shell route. */
 export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID" | "accessibilityLabel" | "children" | "contentStyle" | "contentOffset" |
-  "onScrollDragStart" | "onWheel" | "onScrollEnd" | "onMomentumEnd" | "onLayout"> & {
+  "refreshing" | "onRefresh" | "onScrollDragStart" | "onWheel" | "onScrollEnd" | "onMomentumEnd" | "onLayout"> & {
   scrollRef?: ScrollProps["ref"];
   /** Returning false excludes a synthetic or hidden scroll from the active chrome. */
   onScroll?: (event: ScrollEvent) => unknown;
@@ -391,6 +391,7 @@ export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID"
     <Scroll class={props.class} style={props.style} testID={props.testID}
       accessibilityLabel={props.accessibilityLabel} contentStyle={contentStyle()}
       contentOffset={props.contentOffset}
+      refreshing={props.refreshing} onRefresh={props.onRefresh}
       ref={props.scrollRef} onLayout={props.onLayout} onScrollDragStart={props.onScrollDragStart}
       onWheel={props.onWheel} onScrollEnd={props.onScrollEnd} onMomentumEnd={props.onMomentumEnd}
       onScroll={props.onScroll ? event => { if (props.onScroll?.(event) !== false) chrome?.onScroll(event); } : chrome?.onScroll}>

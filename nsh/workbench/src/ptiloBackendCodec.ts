@@ -279,6 +279,8 @@ export interface RawTrendingTag {
 }
 
 export interface RawComment {
+  userId?: number;
+  parentCommentId?: number | null;
   id?: number | string;
   comment?: string;
   text?: string;

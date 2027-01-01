@@ -4,14 +4,14 @@ import type { LivePtiloArtwork } from "../ptiloBackend";
 type WorkInfo = Pick<LivePtiloArtwork,"id"> & Partial<Pick<LivePtiloArtwork,
   "title" | "authorId" | "artistName" | "previewUrl" | "pageCount" | "width" | "height">>;
 type WorkAction = "bookmark" | "keep" | "follow" | "later";
-type Action = WorkAction | "download";
+type Action = WorkAction | "download" | "comment";
 type Rpc = { method: string; params: Record<string, unknown> };
 type Read = Rpc & { scope: number; since: number; key?: string };
 export type ActionPatch = { action: Action; key: string; selected: boolean; subjectKey?: string };
 type Output = Partial<ActionPatch> & {
   scope?: number; bookmarkTarget?: string; unsupported?: boolean; ticket?: number; rpc?: Rpc; ok?: boolean;
   rollback?: ActionPatch[]; patches?: ActionPatch[]; reads?: Read[];
-  watchLaterIds?: string[]; followedArtists?: string[]; pendingDownload?: boolean;
+  watchLaterIds?: string[]; followedArtists?: string[]; pendingDownload?: boolean; pendingComment?:boolean;
 };
 type Summary = Pick<LivePtiloArtwork, "id" | "authorId" | "artistName"> &
   Partial<Pick<LivePtiloArtwork, "isBookmarked" | "authorFollowed">>;
@@ -140,6 +140,7 @@ export function createDetailActions(send: (raw: string) => string) {
         hints([listener.work]);
         const out = dispatch({op:"read", work:work(listener.work,sink)});
         if (out?.pendingDownload) listener.start("download");
+        if (out?.pendingComment) listener.start("comment");
         read(out?.reads, sink);
       } catch { listener.end("keep",false); }
     }
@@ -147,7 +148,7 @@ export function createDetailActions(send: (raw: string) => string) {
   }
 
   async function run<T extends WorkInfo>(action: Action, art: T, selected: boolean,
-    download?: (art: T) => Promise<void>, automatic = false) {
+    download?: (art: T) => Promise<void>, automatic = false, comment?:string) {
     const sink = binding;
     const targets = [...observers].filter(o => o.work.id === art.id);
     const notify = (ok: boolean) => {
@@ -158,7 +159,7 @@ export function createDetailActions(send: (raw: string) => string) {
         delivered = true;
       }
       // A new mount may have subscribed to a pending download after it began.
-      if (action === "download") {
+      if (action === "download" || action === "comment") {
         for (const o of observers) {
           if (o.work.id === art.id && !targets.includes(o)) o.end(action,ok);
         }
@@ -172,7 +173,7 @@ export function createDetailActions(send: (raw: string) => string) {
       } else {
         if (!sink) return notify(false);
         const prefs = action === "bookmark" ? sink.bookmarkPrefs() : {};
-        intent = dispatch({op:"work", action, selected, work:{...work(art,sink),...prefs,automatic}});
+        intent = dispatch({op:"work", action, selected, work:{...work(art,sink),...prefs,automatic,comment}});
       }
     } catch { return notify(false); }
     if (!intent) return; // duplicate or retired scope
@@ -203,10 +204,13 @@ export function createDetailActions(send: (raw: string) => string) {
         }
       }
       notify(result.ok === true);
+      return result.ok === true;
     } catch { notify(false); }
   }
 
-  return {bind, hints, observe, run, currentScope: () => binding?.scope};
+  const postComment = async (art:LivePtiloArtwork,text:string) =>
+    (await run("comment",art,false,undefined,false,text)) === true;
+  return {bind, hints, observe, run, postComment, currentScope: () => binding?.scope};
 }
 
 // Both AppBubblePages and the main inspector share the app's native Runtime.
