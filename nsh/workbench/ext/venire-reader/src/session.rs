@@ -246,6 +246,7 @@ impl Session {
 
 struct Book {
     order: Option<PageOrder>,
+    matched_indices: Option<Vec<usize>>,
     count: usize,
     page: usize,
     local: Option<Arc<BookHandle>>,
@@ -253,6 +254,43 @@ struct Book {
     pages: Arc<Vec<Page>>,
     files: Arc<online::Files>,
     previous: Option<usize>,
+}
+
+pub(crate) fn filter_matched_indices<'a>(
+    names: impl IntoIterator<Item = &'a str>,
+    matched: Option<&[String]>,
+) -> Option<Vec<usize>> {
+    let matched = matched?;
+    let allowed: std::collections::HashSet<&str> = matched
+        .iter()
+        .map(String::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    if allowed.is_empty() {
+        return None;
+    }
+    let collected: Vec<&str> = names.into_iter().collect();
+    let exact: Vec<usize> = collected
+        .iter()
+        .enumerate()
+        .filter(|(_, name)| allowed.contains(**name))
+        .map(|(i, _)| i)
+        .collect();
+    if !exact.is_empty() {
+        return Some(exact);
+    }
+    fn base(s: &str) -> &str {
+        s.rsplit(['/', '\\']).next().unwrap_or(s)
+    }
+    let allowed_bases: std::collections::HashSet<&str> = allowed.into_iter().map(base).collect();
+    let by_base: Vec<usize> = collected
+        .iter()
+        .enumerate()
+        .filter(|(_, name)| allowed_bases.contains(base(name)))
+        .map(|(i, _)| i)
+        .collect();
+    (!by_base.is_empty()).then_some(by_base)
 }
 
 pub(super) fn path(src: &str) -> Result<PathBuf> {
@@ -312,18 +350,31 @@ impl Book {
                 (None, pages)
             }
         };
-        let count = local.as_ref().map_or(pages.len(), BookHandle::page_count);
-        ensure!(count > 0, "no readable pages");
+        let raw_count = local.as_ref().map_or(pages.len(), BookHandle::page_count);
+        ensure!(raw_count > 0, "no readable pages");
+        let matched_indices = local.as_ref().and_then(|book| {
+            filter_matched_indices(
+                (0..raw_count).filter_map(|p| book.page_name(p)),
+                input.matched_pages.as_deref(),
+            )
+        });
+        let count = matched_indices.as_ref().map_or(raw_count, Vec::len);
         let named = local
             .as_ref()
             .zip(input.initial_page_name)
             .and_then(|(book, name)| {
-                (0..count).find(|&p| book.page_name(p) == Some(name.as_str()))
+                if let Some(sub) = matched_indices.as_deref() {
+                    sub.iter()
+                        .position(|&p| book.page_name(p) == Some(name.as_str()))
+                } else {
+                    (0..raw_count).find(|&p| book.page_name(p) == Some(name.as_str()))
+                }
             });
         let page = named.or(input.page).unwrap_or_default().min(count - 1);
         let pages = Arc::new(pages);
         Ok(Self {
             order: None,
+            matched_indices,
             count,
             page,
             local: local.map(Arc::new),
@@ -373,7 +424,15 @@ impl Book {
         current: impl Fn() -> bool,
     ) -> Result<()> {
         if let Some(book) = &self.local {
-            let frame = if let Some(order) = &self.order {
+            let mut frame = if let Some(sub) = &self.matched_indices {
+                let source_page = *sub
+                    .get(view.page)
+                    .ok_or_else(|| anyhow::anyhow!("invalid matched page"))?;
+                book.render(ViewState {
+                    page: source_page,
+                    ..view
+                })?
+            } else if let Some(order) = &self.order {
                 let page = order
                     .position_of(view.page)
                     .ok_or_else(|| anyhow::anyhow!("invalid source page"))?;
@@ -381,6 +440,7 @@ impl Book {
             } else {
                 book.render(view)?
             };
+            frame.page = view.page;
             emit(frame, false);
             return Ok(());
         }

@@ -253,6 +253,8 @@ pub struct ReaderCore {
     image_names: Vec<String>,
     #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
     standalone_pages: Vec<bool>,
+    #[cfg(any(feature = "image-viewport", feature = "appkit-media"))]
+    matched_indices: Option<Vec<usize>>,
 }
 
 impl ReaderCore {
@@ -333,6 +335,7 @@ impl ReaderCore {
         {
             self.image_names.clear();
             self.standalone_pages.clear();
+            self.matched_indices = None;
         }
         let mut next = ReaderViewModel {
             session: session_id,
@@ -355,6 +358,7 @@ impl ReaderCore {
         {
             self.image_names.clear();
             self.standalone_pages.clear();
+            self.matched_indices = None;
         }
         if self.model.session == 0 && self.model.load_state == ReaderLoadState::Idle {
             return false;

@@ -104,9 +104,10 @@ impl Plan {
     }
 }
 
+#[derive(Clone)]
 pub(crate) enum Output {
     Texture(Arc<PagePixels>),
-    File(tempfile::NamedTempFile, (u32, u32)),
+    File(Arc<tempfile::TempPath>, (u32, u32)),
 }
 
 pub(crate) enum Status {
@@ -128,6 +129,9 @@ struct Job {
 }
 
 pub(crate) struct Pipeline {
+    // File leases must end synchronously on close, even while the worker is
+    // waiting on the model lane or finishing an unrelated prefetch.
+    file_cache: Option<Arc<Mutex<Cache>>>,
     jobs: mpsc::Sender<Job>,
     replies: mpsc::Receiver<(Arc<AtomicBool>, Update)>,
     active: Option<Job>,
@@ -137,6 +141,10 @@ pub(crate) struct Pipeline {
 impl Drop for Pipeline {
     fn drop(&mut self) {
         self.cancel();
+        if let Some(cache) = self.file_cache.take() {
+            let retired = std::mem::take(&mut *cache.lock().unwrap());
+            drop(retired);
+        }
     }
 }
 impl Pipeline {
@@ -145,9 +153,12 @@ impl Pipeline {
         let (tx, replies) = mpsc::sync_channel(1);
         #[cfg(test)]
         let (prefetch, prefetched) = mpsc::channel();
+        let cache = Arc::new(Mutex::new(Cache::default()));
+        let file_cache = files.then(|| cache.clone());
         std::thread::spawn(move || {
             let root = crate::sr_prefs::root().map(|p| p.join("models/super_resolution"));
-            let mut cache = Cache::default();
+            // Never hold this guard during inference, encoding, or publishing.
+            let entries = || cache.lock().unwrap();
             #[cfg(target_os = "macos")]
             let mut used_native = false;
             while let Ok(job) = rx.recv() {
@@ -162,7 +173,7 @@ impl Pipeline {
                 let current = || !stop.load(Ordering::Acquire);
                 // Keep the new window in priority order. Stale pages must not
                 // fill the cache and prevent any further look-ahead.
-                cache.0.retain(|(page, options, _)| {
+                entries().0.retain(|(page, options, _)| {
                     (options.model == plan.options.model || options.model.is_none())
                         && options.denoise == plan.options.denoise
                         && plan.views.iter().any(|v| v.page == *page)
@@ -201,11 +212,11 @@ impl Pipeline {
                     };
                     let mut size = (0, 0);
                     let run = || -> Result<()> {
-                        let known = cache
+                        let known = entries()
                             .0
                             .iter()
                             .find(|(p, _, _)| *p == view.page)
-                            .map(|(_, _, p)| (p.pixels.source_width, p.pixels.source_height));
+                            .map(|(_, _, p)| p.source);
                         let mut input = None;
                         size = if let Some(size) = known {
                             size
@@ -225,7 +236,8 @@ impl Pipeline {
                                 return Ok(());
                             }
                         };
-                        let mut entry = if let Some(hit) = cache.take(view.page, &options) {
+                        let hit = entries().take(view.page, &options);
+                        let entry = if let Some(hit) = hit {
                             hit
                         } else {
                             if !visible {
@@ -233,7 +245,7 @@ impl Pipeline {
                                     options.model.as_deref().map_or(1, model_scale) as usize;
                                 let output_bytes =
                                     size.0 as usize * size.1 as usize * scale * scale * 4;
-                                if !cache.has_room(output_bytes) {
+                                if !entries().has_room(output_bytes) {
                                     return Ok(());
                                 }
                             }
@@ -274,23 +286,20 @@ impl Pipeline {
                             if !current() {
                                 return Ok(());
                             }
-                            Cached {
-                                pixels: p,
-                                prepared: None,
-                            }
+                            drop(original);
+                            Cached::new(p, files, &current)?
                         };
-                        if files && entry.prepared.is_none() && current() {
-                            entry.prepare_file()?;
+                        let ready = visible.then(|| entry.output.clone());
+                        {
+                            let mut cache = entries();
+                            if !current() {
+                                return Ok(());
+                            }
+                            cache.put(view.page, options, entry);
                         }
-                        if visible && current() {
-                            let pixels = &entry.pixels;
-                            let out = match entry.prepared.take() {
-                                Some(file) => Output::File(file, (pixels.width, pixels.height)),
-                                None => Output::Texture(pixels.clone()),
-                            };
-                            publish(size, Status::Ready(out));
+                        if let Some(output) = ready {
+                            publish(size, Status::Ready(output));
                         }
-                        cache.put(view.page, options, entry);
                         #[cfg(test)]
                         if !visible {
                             let _ = prefetch.send(view.page);
@@ -310,6 +319,7 @@ impl Pipeline {
             }
         });
         Self {
+            file_cache,
             jobs,
             replies,
             active: None,
@@ -393,30 +403,56 @@ pub(crate) fn recipe(
     Ok(selected)
 }
 
+// A projected page owns only the encoded file. Reusing its path also lets
+// NSH reuse a decoded bucket when revisiting a page. The active layer keeps
+// its own lease if the worker evicts this entry during a page turn.
 struct Cached {
-    pixels: Arc<PagePixels>,
-    prepared: Option<tempfile::NamedTempFile>,
+    source: (u32, u32),
+    output: Output,
 }
 impl Cached {
-    fn prepare_file(&mut self) -> Result<()> {
-        use image::{
-            ImageEncoder,
-            codecs::png::{CompressionType, FilterType, PngEncoder},
+    fn new(pixels: Arc<PagePixels>, files: bool, current: &impl Fn() -> bool) -> Result<Self> {
+        let source = (pixels.source_width, pixels.source_height);
+        let output = if files {
+            let file = Self::prepare_file(&pixels, current)?;
+            Output::File(Arc::new(file), (pixels.width, pixels.height))
+        } else {
+            Output::Texture(pixels)
         };
+        Ok(Self { source, output })
+    }
+
+    // Keep the same admission cost for disk-backed results. Charging only
+    // the handle would allow speculative inference on several huge pages.
+    fn cost(&self) -> usize {
+        match &self.output {
+            Output::File(_, (w, h)) => *w as usize * *h as usize * 4,
+            Output::Texture(pixels) => pixels.byte_len(),
+        }
+    }
+
+    fn prepare_file(
+        pixels: &PagePixels,
+        current: &impl Fn() -> bool,
+    ) -> Result<tempfile::TempPath> {
+        use std::io::Write;
         let mut file = tempfile::Builder::new().suffix(".png").tempfile()?;
-        let mut writer = std::io::BufWriter::new(file.as_file_mut());
-        let pixels = &self.pixels;
-        PngEncoder::new_with_quality(&mut writer, CompressionType::Fast, FilterType::Sub)
-            .write_image(
-                &pixels.rgba,
-                pixels.width,
-                pixels.height,
-                image::ExtendedColorType::Rgba8,
-            )?;
-        std::io::Write::flush(&mut writer)?;
-        drop(writer);
-        self.prepared = Some(file);
-        Ok(())
+        // write_image_data buffers the entire compressed page before IDAT.
+        // Stream bounded chunks directly and stop when the reader moves on.
+        let mut encoder = png::Encoder::new(file.as_file_mut(), pixels.width, pixels.height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Fast);
+        encoder.set_filter(png::Filter::Sub);
+        let mut writer = encoder.write_header()?;
+        let mut stream = writer.stream_writer_with_size(128 << 10)?;
+        for chunk in pixels.rgba.chunks(256 << 10) {
+            ensure!(current(), "superseded");
+            stream.write_all(chunk)?;
+        }
+        stream.finish()?;
+        writer.finish()?;
+        Ok(file.into_temp_path())
     }
 }
 #[derive(Default)]
@@ -431,13 +467,7 @@ impl Cache {
     }
     fn has_room(&self, bytes: usize) -> bool {
         self.0.len() < 6
-            && bytes
-                + self
-                    .0
-                    .iter()
-                    .map(|(_, _, p)| p.pixels.byte_len())
-                    .sum::<usize>()
-                <= Self::budget()
+            && bytes + self.0.iter().map(|(_, _, p)| p.cost()).sum::<usize>() <= Self::budget()
     }
 
     fn take(&mut self, page: usize, options: &Options) -> Option<Cached> {
@@ -448,19 +478,71 @@ impl Cache {
     }
     fn put(&mut self, page: usize, options: Options, entry: Cached) {
         let budget = Self::budget();
-        if entry.pixels.byte_len() > budget {
+        if entry.cost() > budget {
             return;
         }
         self.0.push_back((page, options, entry));
-        while self.0.len() > 6
-            || self
-                .0
-                .iter()
-                .map(|(_, _, p)| p.pixels.byte_len())
-                .sum::<usize>()
-                > budget
-        {
+        while self.0.len() > 6 || self.0.iter().map(|(_, _, p)| p.cost()).sum::<usize>() > budget {
             self.0.pop_front();
         }
+    }
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+
+    #[test]
+    fn streamed_projection_preserves_odd_rows_and_stops_on_page_turn() {
+        let pixels = PagePixels {
+            width: 513,
+            height: 337,
+            source_width: 513,
+            source_height: 337,
+            rgba: (0..513 * 337 * 4).map(|n| (n ^ (n >> 11)) as u8).collect(),
+        };
+        let checks = std::cell::Cell::new(0);
+        let cancelled = Cached::prepare_file(&pixels, &|| {
+            checks.set(checks.get() + 1);
+            checks.get() == 1
+        });
+        assert_eq!(cancelled.unwrap_err().to_string(), "superseded");
+        assert_eq!(checks.get(), 2);
+        let path = Cached::prepare_file(&pixels, &|| true).unwrap();
+        let decoded = image::open(&path).unwrap().into_rgba8();
+        assert_eq!(decoded.dimensions(), (513, 337));
+        assert!(decoded.as_raw() == &pixels.rgba);
+    }
+
+    #[test]
+    fn projected_cache_releases_rgba_and_shares_file_until_last_lease() {
+        let pixels = Arc::new(PagePixels {
+            width: 1024,
+            height: 1536,
+            source_width: 512,
+            source_height: 768,
+            rgba: vec![170; 1024 * 1536 * 4],
+        });
+        let weak = Arc::downgrade(&pixels);
+        let entry = Cached::new(pixels, true, &|| true).unwrap();
+        assert!(weak.upgrade().is_none());
+        assert_eq!(entry.cost(), 6 << 20);
+        let Output::File(visible, size) = entry.output.clone() else {
+            panic!()
+        };
+        let path = visible.to_path_buf();
+        assert_eq!(image::image_dimensions(&path).unwrap(), size);
+        let mut cache = Cache::default();
+        cache.put(3, Options::default(), entry);
+        let hit = cache.take(3, &Options::default()).unwrap();
+        assert_eq!(hit.source, (512, 768));
+        let Output::File(cached, _) = hit.output else {
+            panic!()
+        };
+        assert!(Arc::ptr_eq(&visible, &cached));
+        drop(cached);
+        assert!(path.exists());
+        drop(visible);
+        assert!(!path.exists());
     }
 }

@@ -3,7 +3,6 @@
 //! promotion. Only tiles intersecting the current clip enter the atlas.
 use image::RgbaImage;
 use rossi_reader_engine::PagePixels;
-use std::sync::Arc;
 
 pub struct Tile {
     pub bgra: RgbaImage,
@@ -33,13 +32,13 @@ impl Tile {
     }
 }
 
-pub(super) fn split(pixels: Arc<PagePixels>) -> Option<Vec<Tile>> {
+pub(super) fn split(pixels: PagePixels) -> Option<Vec<Tile>> {
     let (w, h) = (pixels.width, pixels.height);
     if w == 0 || h == 0 || pixels.rgba.len() as u64 != u64::from(w) * u64::from(h) * 4 {
         return None;
     }
     if pixels.rgba.len() <= super::AHEAD_BYTES && w.max(h) <= 8192 {
-        let mut data = Arc::unwrap_or_clone(pixels).rgba;
+        let mut data = pixels.rgba;
         for p in data.chunks_exact_mut(4) {
             p.swap(0, 2);
         }
@@ -49,6 +48,27 @@ pub(super) fn split(pixels: Arc<PagePixels>) -> Option<Vec<Tile>> {
         }]);
     }
     Some(partition(w, h, &pixels.rgba, 1024))
+}
+
+pub(super) fn from_bgra(w: u32, h: u32, edge: u32, tiles: Vec<Vec<u8>>) -> Option<Vec<Tile>> {
+    let cols = w.div_ceil(edge);
+    if tiles.len() != (cols * h.div_ceil(edge)) as usize {
+        return None;
+    }
+    tiles
+        .into_iter()
+        .enumerate()
+        .map(|(i, bytes)| {
+            let (x, y) = (i as u32 % cols * edge, i as u32 / cols * edge);
+            let (tw, th) = ((w - x).min(edge), (h - y).min(edge));
+            let fx = |n: u32| n as f32 / w as f32;
+            let fy = |n: u32| n as f32 / h as f32;
+            Some(Tile {
+                bgra: RgbaImage::from_raw(tw, th, bytes)?,
+                rect: [fx(x), fy(y), fx(x + tw), fy(y + th)],
+            })
+        })
+        .collect()
 }
 
 fn partition(w: u32, h: u32, rgba: &[u8], edge: u32) -> Vec<Tile> {
@@ -86,7 +106,11 @@ fn archive_tiles_reassemble_odd_edges_after_each_turn() {
     for angle in [0, 90, 180, 270] {
         let (w, h) = if angle % 180 == 0 { (7, 5) } else { (5, 7) };
         let mut dst = RgbaImage::new(w, h);
-        for tile in partition(7, 5, src.as_raw(), 3) {
+        let packed = partition(7, 5, src.as_raw(), 3)
+            .into_iter()
+            .map(|tile| tile.bgra.into_raw())
+            .collect();
+        for tile in from_bgra(7, 5, 3, packed).unwrap() {
             let tile = tile.rotate(angle);
             let [l, t, r, b] = tile.rect;
             let x = |a: f32| (a * w as f32).round() as u32;

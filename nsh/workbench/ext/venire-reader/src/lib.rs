@@ -46,6 +46,8 @@ struct Open {
     source_id: Option<String>,
     #[serde(rename = "initialPageName")]
     initial_page_name: Option<String>,
+    #[serde(default, rename = "matchedPages")]
+    matched_pages: Option<Vec<String>>,
 }
 
 impl Open {
@@ -286,9 +288,7 @@ impl Reader {
     }
     pub async fn local_page_uri(session: u32, index: u32) -> String {
         #[cfg(feature = "image-viewport")]
-        return blocking(move || local_viewport::uri(session, index as usize))
-            .await
-            .unwrap_or_default();
+        return local_viewport::page_uri(session, index as usize).await;
         #[cfg(not(feature = "image-viewport"))]
         {
             let _ = (session, index);

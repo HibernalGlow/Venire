@@ -11,10 +11,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tempfile::TempDir;
-use wulfperl::{LocalSource, Locator};
+use wulfperl::reader_source::ReaderSource;
 
 pub(super) struct Book {
-    pub(super) source: LocalSource,
+    pub(super) source: Arc<ReaderSource>,
     frames: Option<frames::Frames>,
     cache: Mutex<Option<(TempDir, VecDeque<PathBuf>)>>,
 }
@@ -48,19 +48,25 @@ pub(super) fn begin(id: u32, input: Open) {
     *ACTIVE.lock().unwrap_or_else(|e| e.into_inner()) = Some(State::Opening(id, input));
 }
 
-fn open(input: Open) -> Result<(LocalSource, usize)> {
+fn open(input: Open) -> Result<(Arc<ReaderSource>, usize, Option<Vec<usize>>)> {
     let Source::Local { path } = input.source else {
         anyhow::bail!("invalid local source")
     };
-    let book = LocalSource::open(session::path(&path)?)?;
+    let book = ReaderSource::open(session::path(&path)?)?;
     ensure!(!book.is_empty(), "no readable pages");
+    let matched = session::filter_matched_indices(book.names(), input.matched_pages.as_deref());
     let requested = input
         .initial_page_name
         .as_deref()
-        .and_then(|name| book.pages().iter().position(|p| p.name == name))
+        .and_then(|name| {
+            book.names()
+                .position(|p| p == name)
+                .filter(|idx| matched.as_deref().is_none_or(|sub| sub.contains(idx)))
+        })
+        .or_else(|| matched.as_deref().and_then(|sub| sub.first().copied()))
         .or(input.page)
         .unwrap_or_default();
-    Ok((book, requested))
+    Ok((Arc::new(book), requested, matched))
 }
 
 pub fn prepare(id: u32) -> bool {
@@ -74,7 +80,7 @@ pub fn prepare(id: u32) -> bool {
         };
         input
     };
-    let (source, page) = match open(input) {
+    let (source, page, matched) = match open(input) {
         Ok(book) => book,
         Err(err) => {
             core_lock()
@@ -85,16 +91,29 @@ pub fn prepare(id: u32) -> bool {
         }
     };
     let frames = frames::Frames::open(id, &source);
-    let names = source.pages().iter().map(|p| p.name.clone()).collect();
-    let mut slot = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
-    if !matches!(slot.as_ref(), Some(State::Indexing(n)) if *n == id)
-        || !core_lock()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .local_pages(id, names, page)
-    {
-        return false;
-    }
+    let names: Vec<_> = source.names().map(str::to_owned).collect();
+    let mut slot = loop {
+        let sort = core_lock().lock().unwrap().projection().sort;
+        let order =
+            crate::reader_core::ReaderCore::image_order_for(&names, matched.as_deref(), sort);
+        let slot = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
+        if !matches!(slot.as_ref(), Some(State::Indexing(n)) if *n == id) {
+            return false;
+        }
+        let mut core = core_lock().lock().unwrap();
+        if core.projection().sort != sort {
+            continue;
+        }
+        if !core.local_pages(id, names, page, order, matched) {
+            return false;
+        }
+        if let Some(worker) = &frames
+            && core.can_prefetch()
+        {
+            worker.prime(core.projection(), &source);
+        }
+        break slot;
+    };
     *slot = Some(State::Ready(
         id,
         Arc::new(Book {
@@ -108,23 +127,19 @@ pub fn prepare(id: u32) -> bool {
 
 impl Book {
     fn file(&self, index: usize) -> Result<PathBuf> {
-        let page = self
-            .source
-            .pages()
-            .get(index)
-            .ok_or_else(|| anyhow::anyhow!("invalid page"))?;
-        match &page.locator {
-            Locator::MediaFile => return Ok(self.source.root().to_owned()),
-            Locator::FolderPath(path) => return Ok(self.source.root().join(path)),
-            _ => {}
+        if let Some(path) = self.source.direct_path(index) {
+            return Ok(path);
         }
+        let name = self
+            .source
+            .name(index)
+            .ok_or_else(|| anyhow::anyhow!("invalid page"))?;
         let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         if cache.is_none() {
             *cache = Some((tempfile::tempdir()?, VecDeque::new()));
         }
         let (dir, recent) = cache.as_mut().unwrap();
-        let ext = page
-            .name
+        let ext = name
             .rsplit_once('.')
             .map(|(_, s)| s)
             .filter(|s| s.len() <= 8 && s.bytes().all(|b| b.is_ascii_alphanumeric()))
@@ -145,15 +160,30 @@ impl Book {
     }
 }
 
+// Native stills require no blocking work. Never queue their handles behind
+// thumbnails, archive extraction or a previous session's background work.
+pub async fn page_uri(id: u32, index: usize) -> String {
+    let Some(book) = source(id) else {
+        return String::new();
+    };
+    if book.frames.is_some() && book.source.name(index).is_some_and(frames::native_still) {
+        return format!("venire-page://{id}/{index}");
+    }
+    drop(book);
+    super::blocking(move || uri(id, index))
+        .await
+        .unwrap_or_default()
+}
+
 pub fn uri(id: u32, index: usize) -> String {
     let Some(book) = source(id) else {
         return String::new();
     };
     if book.frames.is_some()
-        && let Some(page)=book.source.pages().get(index)
-        && frames::is_still(&page.name)
+        && let Some(name) = book.source.name(index)
+        && frames::is_still(name)
         // GPUI's animated WebP decoder owns timing and compositing.
-        && (!page.name.to_ascii_lowercase().ends_with(".webp")
+        && (!name.to_ascii_lowercase().ends_with(".webp")
             || book.file(index).and_then(crate::online::Asset::new).is_ok_and(|p|p.still))
     {
         return format!("venire-page://{id}/{index}");
@@ -203,4 +233,10 @@ pub(super) fn trim() {
 #[cfg(test)]
 pub(crate) fn is_warm(id: u32, page: usize) -> bool {
     online(id).is_some_and(|f| f.is_warm(page))
+        || source(id).is_some_and(|s| s.frames.as_ref().is_some_and(|f| f.is_warm(page)))
+}
+
+#[cfg(test)]
+pub(crate) fn frame_stats(id: u32) -> Option<rossi_reader_engine::CacheStats> {
+    source(id)?.frames.as_ref()?.stats()
 }

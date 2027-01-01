@@ -261,3 +261,263 @@ fn fit_same_page_reprojects_local_and_online_without_navigation() {
         Reader::close();
     }
 }
+
+// Run the test binary under /usr/bin/time -l. Includes original tiles, page
+// turns, Core ML and PNG projection, without creating a window or GPU device.
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires isolated Rossi waifu2x weights and large memory benchmark fixtures"]
+fn coreml_large_page_turn_memory() {
+    let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    local_viewport::enable_frames();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("0.png");
+    image::RgbaImage::from_fn(2560, 3581, |x, y| {
+        image::Rgba([(x / 9) as u8, (y / 7) as u8, (x ^ y) as u8, 255])
+    })
+    .save(&file)
+    .unwrap();
+    for page in 1..3 {
+        std::fs::copy(&file, dir.path().join(format!("{page}.png"))).unwrap();
+    }
+    let id = Reader::open(json!({"kind":"local","path":dir.path()}));
+    assert!(local_viewport::prepare(id));
+    Reader::set_mode("paged".into());
+    Reader::set_fit("original".into());
+    Reader::set_upscale_model("coreml_waifu2x".into());
+    Reader::set_denoise(false);
+    Reader::set_force_upscale(true);
+    let mut paths = vec![];
+    let mut shown = None;
+    for page in 0..3 {
+        if page != 0 {
+            Reader::next();
+        }
+        let frame = request(id, page);
+        assert_eq!(frame.size, (2560, 3581));
+        drop(shown.replace(frame));
+        let start = Instant::now();
+        let uri = loop {
+            let view: serde_json::Value =
+                serde_json::from_str(&Reader::image_enhancement(id, 1280, 800)).unwrap();
+            if let Some(uri) = view["tracks"][0]["src"].as_str() {
+                assert_eq!(view["tracks"][0]["index"], page);
+                break uri.to_owned();
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(90) && view["pending"] == true,
+                "{view}"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        let path = url::Url::parse(&uri).unwrap().to_file_path().unwrap();
+        assert_eq!(image::image_dimensions(&path).unwrap(), (5120, 7162));
+        Reader::image_presented(id, page as u32, uri, true);
+        eprintln!("page {page} projected in {:?}", start.elapsed());
+        paths.push(path);
+        if page == 1 {
+            Reader::memory_pressure();
+            assert!(paths.iter().all(|p| !p.exists()));
+        }
+    }
+    Reader::close();
+    assert!(paths.iter().all(|p| !p.exists()));
+}
+
+// CPU only. Keep the displayed spread alive while preparing the next, as
+// the host does. Run one fit per process to measure peak memory separately.
+#[test]
+#[ignore = "requires READER_DATASET_A with at least three static pages"]
+fn plain_reader_page_turn_memory() {
+    let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    local_viewport::enable_frames();
+    let path = std::env::var("READER_DATASET_A").unwrap();
+    let fit = std::env::var("READER_FIT").unwrap_or_else(|_| "contain".into());
+    let id = Reader::open(json!({"kind":"local","path":path}));
+    Reader::set_mode("paged".into());
+    Reader::set_fit(fit.clone());
+    assert!(local_viewport::prepare(id));
+    Reader::set_upscale(false);
+    Reader::set_force_upscale(false);
+    Reader::set_denoise(false);
+    let mut shown = None;
+    let pages = std::env::var("READER_BENCH_PAGES")
+        .ok()
+        .map(|s| s.parse().unwrap())
+        .unwrap_or(3);
+    let dwell = std::env::var("READER_DWELL_MS")
+        .ok()
+        .map(|s| s.parse().unwrap())
+        .unwrap_or(1500);
+    // Hashing a 60 MP frame may give the decoder an artificial head start.
+    let checksum = std::env::var_os("READER_SKIP_HASH").is_none();
+    for page in 0..pages {
+        if page > 0 {
+            std::thread::sleep(Duration::from_millis(dwell));
+            let stats = local_viewport::frame_stats(id).unwrap();
+            eprintln!(
+                "before turn: staged={:?} bytes={} planes={}",
+                stats.prefetched_page, stats.encoded_bytes, stats.plane_bytes
+            );
+            Reader::next();
+        }
+        let start = Instant::now();
+        let (tx, rx) = std::sync::mpsc::channel();
+        assert!(local_viewport::request_frame(
+            id,
+            page,
+            2560,
+            1600,
+            1.,
+            move |f| {
+                tx.send(f).unwrap();
+            }
+        ));
+        let frame = rx.recv_timeout(Duration::from_secs(90)).unwrap().unwrap();
+        let elapsed = start.elapsed();
+        let stats = local_viewport::frame_stats(id).unwrap();
+        assert_eq!((stats.full_bytes, stats.scaled_bytes), (0, 0));
+        eprintln!(
+            "engine hits={} staged={}",
+            stats.prefetch_hits, stats.encoded_bytes
+        );
+        if fit == "original" {
+            assert_eq!(frame.size, frame.source_size);
+        }
+        let bytes: usize = frame.tiles.iter().map(|t| t.bgra.len()).sum();
+        assert_eq!(bytes, frame.size.0 as usize * frame.size.1 as usize * 4);
+        let digest = if checksum {
+            let mut hash = xxhash_rust::xxh3::Xxh3::new();
+            for tile in &frame.tiles {
+                hash.update(tile.bgra.as_raw());
+            }
+            format!("{:x}", hash.digest())
+        } else {
+            "skipped".to_string()
+        };
+        eprintln!(
+            "page={page} fit={fit} size={:?} ahead={} time={elapsed:?} hash={digest}",
+            frame.size, frame.prefetched,
+        );
+        drop(shown.replace(frame));
+    }
+    Reader::close();
+}
+
+#[test]
+fn local_plain_reader_reuses_forward_and_backward_neighbors() {
+    let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    local_viewport::enable_frames();
+    let dir = tempfile::tempdir().unwrap();
+    for i in 0..3 {
+        image::RgbaImage::from_pixel(32, 24, image::Rgba([i, 77, 199, 255]))
+            .save(dir.path().join(format!("{i}.png")))
+            .unwrap();
+    }
+    let id = Reader::open(json!({"kind":"local","path":dir.path()}));
+    assert!(local_viewport::prepare(id));
+    Reader::set_mode("paged".into());
+    Reader::set_fit("original".into());
+    Reader::set_upscale(false);
+    Reader::set_force_upscale(false);
+    Reader::set_denoise(false);
+    assert!(!request(id, 0).prefetched);
+    let wait = |page| {
+        let start = Instant::now();
+        while !local_viewport::is_warm(id, page) {
+            assert!(start.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    for page in [1, 2] {
+        wait(page);
+        Reader::next();
+        let frame = request(id, page);
+        assert!(frame.prefetched);
+        assert_eq!(frame.tiles[0].bgra[(0, 0)].0, [199, 77, page as u8, 255]);
+    }
+    Reader::prev();
+    assert!(!request(id, 1).prefetched);
+    wait(0);
+    Reader::prev();
+    let back = request(id, 0);
+    assert!(back.prefetched);
+    assert_eq!(back.tiles[0].bgra[(0, 0)].0, [199, 77, 0, 255]);
+    let stats = local_viewport::frame_stats(id).unwrap();
+    assert_eq!((stats.full_bytes, stats.scaled_bytes), (0, 0));
+    Reader::close();
+    assert!(local_viewport::frame_stats(id).is_none());
+}
+
+#[test]
+fn local_large_window_prefetch_keeps_only_encoded_bytes_until_requested() {
+    let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    local_viewport::enable_frames();
+    let dir = tempfile::tempdir().unwrap();
+    for i in 0..2 {
+        image::RgbaImage::from_pixel(32, 24, image::Rgba([i, 77, 199, 255]))
+            .save(dir.path().join(format!("{i}.png")))
+            .unwrap();
+    }
+    let id = Reader::open(json!({"kind":"local","path":dir.path()}));
+    assert!(local_viewport::prepare(id));
+    Reader::set_mode("paged".into());
+    Reader::set_fit("contain".into());
+    let (tx, rx) = std::sync::mpsc::channel();
+    assert!(local_viewport::request_frame(
+        id,
+        0,
+        6000,
+        4000,
+        1.,
+        move |f| tx.send(f).unwrap()
+    ));
+    rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+    let start = Instant::now();
+    loop {
+        let stats = local_viewport::frame_stats(id).unwrap();
+        if stats.prefetched_page == Some(1) {
+            assert!((1..=12 << 20).contains(&stats.encoded_bytes));
+            assert_eq!((stats.full_bytes, stats.scaled_bytes), (0, 0));
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(5));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    Reader::next();
+    let frame = request(id, 1);
+    assert!(!frame.prefetched);
+    assert_eq!(frame.tiles[0].bgra[(0, 0)].0, [199, 77, 1, 255]);
+    let stats = local_viewport::frame_stats(id).unwrap();
+    assert_eq!((stats.prefetch_hits, stats.encoded_bytes), (1, 0));
+    Reader::close();
+}
+
+#[test]
+fn fitted_preview_only_populates_an_active_strip_and_releases_on_trim() {
+    let _lock = FACADE.lock().unwrap_or_else(|e| e.into_inner());
+    let _restore = preview::test_frames();
+    let id = Reader::open(json!({"kind":"local","path":BOOK}));
+    assert!(local_viewport::prepare(id));
+    let pixels = PagePixels {
+        width: 640,
+        height: 320,
+        source_width: 1280,
+        source_height: 640,
+        rgba: [10, 20, 30, 255].repeat(640 * 320),
+    };
+    let key = format!("venire-thumb://{id}/1");
+    preview::remember_fitted(id, 1, &pixels);
+    assert!(preview::frame(&key).is_none());
+    preview::thumbnail(id, 0).unwrap();
+    preview::remember_fitted(id, 1, &pixels);
+    let thumb = preview::frame(&key).unwrap();
+    assert_eq!(thumb.dimensions(), (320, 160));
+    assert_eq!(thumb[(0, 0)].0, [30, 20, 10, 255]);
+    preview::trim();
+    assert!(preview::frame(&key).is_none());
+    Reader::close();
+}
+
+#[path = "open_tests.rs"]
+mod opening;

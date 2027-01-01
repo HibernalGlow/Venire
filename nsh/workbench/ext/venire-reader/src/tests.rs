@@ -705,21 +705,26 @@ fn reader_facade_dispatch_subscribe_execute_and_get_view_model() {
     assert_eq!(sub_same["changed"], false);
     assert!(sub_same.get("view_model").is_none());
 
-    let c = Canvas::sized(64, 96);
-    let mut renderer = viewport::Viewport::default();
-    renderer.set_prop("session", Some(&json!(session_id)));
-    let start = Instant::now();
-    loop {
-        let events = c.frame(|f| renderer.render(f));
-        assert!(!events.iter().any(|e| e.name.as_ref() == "error"));
-        if events
-            .iter()
-            .any(|e| e.name.as_ref() == "loadState" && e.data["state"] == "ready")
-        {
-            break;
+    #[cfg(feature = "image-viewport")]
+    assert!(local_viewport::prepare(session_id));
+    #[cfg(not(feature = "image-viewport"))]
+    {
+        let c = Canvas::sized(64, 96);
+        let mut renderer = viewport::Viewport::default();
+        renderer.set_prop("session", Some(&json!(session_id)));
+        let start = Instant::now();
+        loop {
+            let events = c.frame(|f| renderer.render(f));
+            assert!(!events.iter().any(|e| e.name.as_ref() == "error"));
+            if events
+                .iter()
+                .any(|e| e.name.as_ref() == "loadState" && e.data["state"] == "ready")
+            {
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(4));
         }
-        assert!(start.elapsed() < Duration::from_secs(10));
-        std::thread::sleep(Duration::from_millis(4));
     }
     let vm_ready = parse(Reader::get_view_model());
     assert_eq!(vm_ready["data"]["loadState"], "ready");

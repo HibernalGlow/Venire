@@ -46,6 +46,9 @@ struct Cache {
     id: u32,
     key: String,
     index: OnceLock<Option<rosier::Index>>,
+    #[cfg(feature = "image-viewport")]
+    previews: OnceLock<Option<rossi_reader_engine::BookHandle>>,
+    active_strip: AtomicBool,
     scaled: Mutex<VecDeque<(usize, std::sync::Weak<rossi_reader_engine::PagePixels>)>>,
     stopped: AtomicBool,
     files: Mutex<VecDeque<(usize, PreviewFile)>>,
@@ -78,6 +81,9 @@ pub(super) fn reset(id: u32, key: &str) {
             id,
             key: key.to_owned(),
             index: OnceLock::new(),
+            #[cfg(feature = "image-viewport")]
+            previews: OnceLock::new(),
+            active_strip: AtomicBool::new(false),
             scaled: Mutex::default(),
             stopped: AtomicBool::new(false),
             files: Mutex::default(),
@@ -120,6 +126,29 @@ pub(crate) fn remember(id: u32, page: usize, pixels: &Arc<rossi_reader_engine::P
             slots.pop_front();
         }
         slots.push_back((page, Arc::downgrade(pixels)));
+    }
+}
+
+// An owned display frame becomes BGRA immediately. When the local AVIF
+// strip is already in use, retain just its thumbnail in the existing LRU.
+#[cfg(feature = "image-viewport")]
+pub(super) fn remember_fitted(id: u32, page: usize, pixels: &rossi_reader_engine::PagePixels) {
+    if !MEMORY_FRAMES.load(Ordering::Acquire) || pixels.width.max(pixels.height) < SIDE {
+        return;
+    }
+    let Some(book) = cache(id) else { return };
+    if !book.active_strip.load(Ordering::Acquire)
+        || book
+            .files
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(key, _)| *key == page)
+    {
+        return;
+    }
+    if let Ok(file) = rosier::scaled_thumb(pixels).and_then(generate) {
+        let _ = store(&book, page, file);
     }
 }
 
@@ -182,16 +211,17 @@ fn generate(image: DynamicImage) -> Result<PreviewFile> {
 }
 
 fn read(input: &Inputs, page: usize, book: &Cache) -> Result<PreviewFile> {
+    book.active_strip.store(true, Ordering::Release);
     let stop = &book.stopped;
-    let local = |name: &str, display| {
+    let local = |name: &str| {
         book.index
             .get_or_init(|| rosier::Index::open(std::path::Path::new(&book.key)))
             .as_ref()?
-            .page(page, name, display, book)
+            .page(page, name, book)
     };
     match input {
         Inputs::Local(handle) => {
-            if let Some(image) = handle.page_name(page).and_then(|name| local(name, true)) {
+            if let Some(image) = handle.page_name(page).and_then(local) {
                 return generate(image);
             }
             generate(decode(handle.enhancement_input(page, stop)?)?)
@@ -199,12 +229,15 @@ fn read(input: &Inputs, page: usize, book: &Cache) -> Result<PreviewFile> {
         #[cfg(feature = "image-viewport")]
         Inputs::Archive(id) => {
             let archive = crate::local_viewport::source(*id).context("stale archive")?;
-            let member = archive.source.pages().get(page).context("unknown member")?;
-            if let Some(image) = local(&member.name, false) {
-                return generate(image);
+            let name = archive.source.name(page).context("unknown member")?;
+            if name.to_ascii_lowercase().ends_with(".avif") {
+                return generate(rosier::archive_thumb(&archive.source, page, book)?);
             }
-            // Nonmatching indexes must use the exact locator held by the viewport.
-            generate(decode(crate::local_viewport::input(*id, page)?)?)
+            // Avoid a burst of full PNG/JPEG decodes while a visible page
+            // or its immediate successor still owns the interactive lane.
+            let _lane = rosier::thumbnail_lane();
+            ensure!(!stop.load(Ordering::Acquire), "closed");
+            generate(decode(Input::Encoded(archive.source.page_bytes(page)?))?)
         }
         Inputs::Remote(pages, files, latest) => {
             let entry = pages.get(page).context("unknown page")?;
@@ -253,6 +286,11 @@ pub fn thumbnail(id: u32, page: usize) -> Result<String> {
         }
     }
     let file = read(&inputs(id).context("unavailable")?, page, &book)?;
+    store(&book, page, file)
+}
+
+fn store(book: &Cache, page: usize, file: PreviewFile) -> Result<String> {
+    let id = book.id;
     let mut files = book.files.lock().unwrap();
     ensure!(!book.stopped.load(Ordering::Acquire), "closed");
     if let Some((_, hit)) = files.iter().find(|(key, _)| *key == page) {
@@ -286,9 +324,7 @@ pub(super) fn search(id: u32, ticket: u32, query: String) -> Option<u32> {
         #[cfg(feature = "image-viewport")]
         Inputs::Archive(id) => {
             let handle = crate::local_viewport::source(id)?;
-            reader_preview::search(count, &order, &query, |p| {
-                handle.source.pages().get(p).map(|e| e.name.as_str())
-            })
+            reader_preview::search(count, &order, &query, |p| handle.source.name(p))
         }
     };
     let mut matches = book.matches.lock().unwrap();
@@ -321,8 +357,9 @@ impl ReaderPreview {
             Some(Inputs::Local(handle)) => handle.page_name(i).map(name),
             Some(Inputs::Remote(pages, ..)) => pages.get(i).map(|p| p.display_name().to_owned()),
             #[cfg(feature = "image-viewport")]
-            Some(Inputs::Archive(key)) => crate::local_viewport::source(key)
-                .and_then(|book| book.source.pages().get(i).map(|p| name(&p.name))),
+            Some(Inputs::Archive(key)) => {
+                crate::local_viewport::source(key).and_then(|book| book.source.name(i).map(name))
+            }
             None => None,
         }
         .unwrap_or_default()

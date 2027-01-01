@@ -7,7 +7,10 @@ use crate::{
 };
 
 use serde_json::json;
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 static ACTIVE: Mutex<Option<Projection>> = Mutex::new(None);
 struct Projection {
@@ -20,7 +23,7 @@ struct Projection {
 }
 #[derive(Default)]
 struct Page {
-    file: Option<tempfile::NamedTempFile>,
+    file: Option<Arc<tempfile::TempPath>>,
     uri: String,
     size: (u32, u32),
     output: (u32, u32),
@@ -134,7 +137,7 @@ pub fn project(id: u32, width: u32, height: u32) -> String {
         page.phase = match update.status {
             Status::Processing => UpscalePhase::Processing,
             Status::Ready(Output::File(file, size)) => {
-                if let Ok(uri) = url::Url::from_file_path(file.path()) {
+                if let Ok(uri) = url::Url::from_file_path(file.as_ref()) {
                     page.uri = uri.to_string();
                     page.file = Some(file);
                     page.output = size;

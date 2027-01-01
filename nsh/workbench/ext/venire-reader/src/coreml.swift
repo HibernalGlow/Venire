@@ -1,5 +1,4 @@
 import Foundation
-import CoreGraphics
 
 // All borrowed pointers stay alive on the calling reader worker until signal.
 // No Swift UI runtime, temporary image files or main queue callbacks.
@@ -31,21 +30,13 @@ private final class ReaderMLJob: @unchecked Sendable {
         ) as? MultiArrayModel else {
             throw CoreMLUpscaleError.modelLoadFailed(path)
         }
-        let space = CGColorSpaceCreateDeviceRGB()
-        let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue
-        guard let provider = CGDataProvider(dataInfo: nil, data: input, size: width * height * 4,
-                                            releaseData: { _, _, _ in }),
-              let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
-                                  bytesPerRow: width * 4, space: space, bitmapInfo: CGBitmapInfo(rawValue: format),
-                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
-        else { throw CoreMLUpscaleError.invalidInput("RGBA") }
-        let result = try await model.process(image, cancelled: { self.check(self.stop) })
-        guard result.width == width * scale, result.height == height * scale,
-              let context = CGContext(data: output, width: result.width, height: result.height,
-                                      bitsPerComponent: 8, bytesPerRow: result.width * 4,
-                                      space: space, bitmapInfo: format)
-        else { throw CoreMLUpscaleError.processingFailed("invalid RGBA output") }
-        context.draw(result, in: CGRect(x: 0, y: 0, width: result.width, height: result.height))
+        // Rust owns both buffers until the worker signals completion. Avoid
+        // full-page CGImage copies and Core Graphics raster scratch buffers.
+        let bytes = Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: input),
+                         count: width * height * 4, deallocator: .none)
+        let target = UnsafeMutableRawBufferPointer(start: output, count: width * height * scale * scale * 4)
+        try await model.processRGBA(bytes, width: width, height: height, output: target,
+                                    cancelled: { self.check(self.stop) })
     }
 }
 

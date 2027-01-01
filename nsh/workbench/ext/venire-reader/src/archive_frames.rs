@@ -1,16 +1,15 @@
-//! GPUI local and online page adapter. The Rossi engine owns the pixel LRU and AVIF plane
-//! scaling. Serialize codec work and keep at most one converted spread ahead.
+//! GPUI local and online pages. Keep one converted spread ahead and use the
+//! Rossi staging slot for encoded data and optional native AVIF planes.
 use super::{core_lock, source};
 use crate::online::Files;
 use crate::reader_core::{ReaderMode, ReaderViewModel};
 #[path = "archive_tiles.rs"]
 mod tiles;
 use rossi_reader_engine::{
-    BookHandle, ViewState,
+    BasePixels, BookHandle, ViewState,
     layout::{Fit, Layout},
 };
 use std::{
-    collections::HashSet,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -18,20 +17,35 @@ use std::{
     },
     time::Duration,
 };
-use wulfperl::LocalSource;
+use wulfperl::reader_source::ReaderSource;
 
 static REGISTERED: AtomicBool = AtomicBool::new(false);
 const AHEAD_BYTES: usize = 32 << 20;
 
-// For 1:1, transfer Rosier's full-page slot to the converted tiles
-// instead of retaining a second full RGBA copy. Limit the next original
-// to half the native full-resolution budget, including both spread leaves.
+// The current and pending spreads already own their tiles. Allow one
+// ordinary 2560 × 3581 page ahead on desktop, never a second huge spread.
 fn ahead_limit(view: ViewState) -> usize {
     if view.is_original() {
-        (rossi_reader_engine::Budget::default().full_bytes / 2).min(256 << 20)
+        (rossi_reader_engine::Budget::default().full_bytes / 4).min(48 << 20)
     } else {
         AHEAD_BYTES
     }
+}
+
+// For a large 4:4:4 original, finishing conversion while idle costs only
+// one extra byte per pixel once the decoder planes have been dropped.
+// Never use this headroom for another neighbour or a second spread.
+fn tile_allowance(planes: usize, pixels: usize, free: u64) -> Option<usize> {
+    let bytes = pixels.checked_mul(4)?;
+    (planes > 0
+        && pixels <= 64_000_000
+        && free >= 3 << 30
+        && bytes.saturating_sub(planes) <= 64 << 20)
+        .then_some(bytes)
+}
+
+fn reusable(key: ViewState, next: ViewState) -> bool {
+    key == next || (key.page == next.page && key.is_original() && next.is_original())
 }
 
 pub fn enable_frames() {
@@ -39,6 +53,8 @@ pub fn enable_frames() {
 }
 
 pub struct Frame {
+    /// Keep this with the presentation textures until their last owner drops.
+    pub display_lease: Option<Arc<()>>,
     pub source_size: (u32, u32),
     pub size: (u32, u32),
     pub tiles: Vec<tiles::Tile>,
@@ -54,14 +70,16 @@ struct Job {
 }
 #[derive(Default)]
 struct Queue {
+    opening: Option<ViewState>,
     requests: Vec<Job>,
     trim: bool,
     previous: Option<usize>,
     backward: bool,
+    moved: bool,
     loaded: Vec<(usize, ViewState)>,
     generation: u64,
     #[cfg(test)]
-    warmed: Option<usize>,
+    warmed: Vec<usize>,
 }
 pub(crate) struct Frames {
     queue: Arc<Mutex<Queue>>,
@@ -89,6 +107,25 @@ fn avif_hint(data: &[u8]) -> Option<(u32, u32)> {
     Some((dim(&extent[12..16]), dim(&extent[16..20])))
 }
 
+fn fits_ahead(view: ViewState, source: (u32, u32), remaining: usize) -> bool {
+    let (w, h) = source;
+    if w == 0 || h == 0 {
+        return false;
+    }
+    // Fit-width and fit-height can expose an arbitrarily long strip. Use
+    // the same physical layout as render_base, including the active zoom.
+    let drawn = view.placement(source, (0., 0.));
+    let bound = |n: f32, original: u32| {
+        let extent = (n.ceil() as u32).max(1);
+        if view.crisp {
+            extent
+        } else {
+            extent.min(original)
+        }
+    };
+    u64::from(bound(drawn.width, w)) * u64::from(bound(drawn.height, h)) <= (remaining / 4) as u64
+}
+
 impl Backend {
     fn render(&self, id: u32, view: ViewState) -> Option<Frame> {
         match self {
@@ -105,9 +142,16 @@ impl Backend {
     }
     // Width, height and 1:1 may extend far outside the window. For those
     // modes admit speculative decodes only with a known, bounded source.
-    fn can_warm(&self, id: u32, view: ViewState) -> bool {
+    fn can_warm(&self, id: u32, view: ViewState, remaining: usize, single: bool) -> bool {
+        if view.width == 0 {
+            if let Self::Local(book) = self {
+                let _ = book.preload_encoded(view.page, |_| ((), false));
+            }
+            return false;
+        }
         if view.fit == Fit::Contain {
-            return true;
+            let extent = |n: u32| (n as f64 * f64::from(view.zoom)).ceil() + 1.;
+            return extent(view.width) * extent(view.height) * 4. <= remaining as f64;
         }
         let dimensions = || -> Option<(u32, u32)> {
             match self {
@@ -130,20 +174,53 @@ impl Backend {
                         .into_dimensions()
                         .ok()
                 }
-                Self::Local(_) => {
+                Self::Local(book) => {
                     let local = source(id)?;
-                    let name = &local.source.pages().get(view.page)?.name;
-                    if name.to_ascii_lowercase().ends_with(".avif") {
-                        avif_hint(&local.source.page_bytes(view.page).ok()?)
-                    } else {
-                        local.source.page_size(view.page).ok()
+                    let name = local.source.name(view.page)?;
+                    let avif = name.to_ascii_lowercase().ends_with(".avif");
+                    let probe = |bytes: &[u8]| {
+                        if avif {
+                            avif_hint(bytes)
+                        } else {
+                            wulfperl::decode::probe_size(bytes).ok()
+                        }
+                    };
+                    // Keep the encoded page even if it cannot fit as pixels.
+                    match book
+                        .preload_encoded(view.page, |bytes| {
+                            let size = probe(bytes);
+                            let prepare = single
+                                && avif
+                                && view.is_original()
+                                && size.is_some_and(|(w, h)| {
+                                    let area = u64::from(w) * u64::from(h);
+                                    area > (remaining / 4) as u64 && area <= 64_000_000
+                                })
+                                && !wulfperl::compute_budget::should_pause_background_prefetch();
+                            (size, prepare)
+                        })
+                        .ok()?
+                    {
+                        Some(size) => size,
+                        None => None,
                     }
                 }
             }
         };
-        dimensions().is_some_and(|(w, h)| {
-            w > 0 && h > 0 && u64::from(w) * u64::from(h) <= (ahead_limit(view) / 4) as u64
-        })
+        dimensions().is_some_and(|size| fits_ahead(view, size, remaining))
+    }
+
+    fn staged_allowance(&self, page: usize) -> Option<usize> {
+        let Self::Local(book) = self else { return None };
+        let stats = book.cache_stats();
+        if stats.prefetched_page != Some(page) || stats.plane_bytes == 0 {
+            return None;
+        }
+        let snap = wulfperl::compute_budget::memory_pressure_snapshot()?;
+        if snap.level != wulfperl::compute_budget::MemoryPressureLevel::Normal {
+            return None;
+        }
+        tile_allowance(stats.plane_bytes, stats.plane_pixels, snap.available_bytes)
     }
 
     fn trim(&self) {
@@ -154,24 +231,39 @@ impl Backend {
     }
 }
 impl Frames {
-    pub(super) fn open(id: u32, source: &LocalSource) -> Option<Self> {
-        if !REGISTERED.load(Ordering::Acquire) || !source.pages().iter().any(|p| is_still(&p.name))
-        {
+    pub(super) fn open(id: u32, source: &Arc<ReaderSource>) -> Option<Self> {
+        if !REGISTERED.load(Ordering::Acquire) || !source.names().any(is_still) {
             return None;
         }
-        // LocalSource is authoritative for bookmarks, previews, sorting and SR.
-        // Never guess if Rosier indexed a different order or ambiguous basenames.
-        let engine = BookHandle::open(source.root()).ok()?;
-        let mut names = HashSet::new();
-        if source.len() != engine.page_count()
-            || !source.pages().iter().enumerate().all(|(i, p)| {
-                let name = p.name.rsplit('/').next().unwrap();
-                names.insert(name) && engine.page_name(i) == Some(name)
-            })
-        {
-            return None;
-        }
+        // Bookmarks, previews, SR and display all use the same source slots.
+        // GPUI owns the only presentation copy. Reserve the engine budget
+        // for compressed source data, not a second copy of the fitted frame.
+        let engine = BookHandle::from_index(
+            source.clone(),
+            rossi_reader_engine::Budget {
+                cache_bytes: 12 << 20,
+                // One single-page AVIF may instead keep native YUV planes.
+                // The renderer never retains full RGBA in the engine.
+                full_bytes: (rossi_reader_engine::Budget::default().full_bytes / 2).min(192 << 20),
+                ..Default::default()
+            },
+        )
+        .ok()?;
         Self::start(id, Backend::Local(Arc::new(engine)))
+    }
+
+    // 1:1 originals can start before the native element receives its bounds.
+    // Other fits must wait for the physical slot to avoid a second decode.
+    pub(super) fn prime(&self, model: &ReaderViewModel, source: &ReaderSource) {
+        let [page] = model.image_pages.as_slice() else {
+            return;
+        };
+        let view = model.image_view(*page, 1, 1);
+        if !view.is_original() || !source.name(*page).is_some_and(native_still) {
+            return;
+        }
+        self.queue.lock().unwrap().opening = Some(view);
+        let _ = self.wake.try_send(());
     }
 
     pub(super) fn online(id: u32, files: Arc<Files>) -> Option<Self> {
@@ -201,12 +293,20 @@ impl Frames {
 
     #[cfg(test)]
     pub(super) fn is_warm(&self, page: usize) -> bool {
-        self.queue.lock().unwrap().warmed == Some(page)
+        self.queue.lock().unwrap().warmed.contains(&page)
+    }
+    #[cfg(test)]
+    pub(super) fn stats(&self) -> Option<rossi_reader_engine::CacheStats> {
+        match &self.engine {
+            Backend::Local(book) => Some(book.cache_stats()),
+            _ => None,
+        }
     }
     pub(super) fn trim(&self) {
         let mut q = self.queue.lock().unwrap();
         q.generation += 1;
         q.trim = true;
+        q.opening = None;
         q.loaded.clear();
         let _ = self.wake.try_send(());
     }
@@ -215,6 +315,10 @@ impl Drop for Frames {
     fn drop(&mut self) {
         self.engine.trim();
     }
+}
+
+pub(super) fn native_still(name: &str) -> bool {
+    is_still(name) && !name.to_ascii_lowercase().ends_with(".webp")
 }
 
 pub(super) fn is_still(name: &str) -> bool {
@@ -246,15 +350,22 @@ fn predict(
         let index = model.order.get(i).copied().unwrap_or(i);
         files.is_some_and(|f| f.pages.get(index).is_none_or(|p| p.standalone))
     };
-    let Some(start) = layout.step_in(
-        model.page,
-        if backward { -1 } else { 1 },
-        model.page_count,
-        &alone,
-    ) else {
-        return Vec::new();
+    let step = if backward { -1 } else { 1 };
+    let positions = if layout.spread {
+        let Some(start) = layout.step_in(model.page, step, model.page_count, &alone) else {
+            return Vec::new();
+        };
+        layout.view_in(start, model.page_count, &alone)
+    } else {
+        let Some(next) = model
+            .page
+            .checked_add_signed(step)
+            .filter(|&i| i < model.page_count)
+        else {
+            return Vec::new();
+        };
+        vec![next]
     };
-    let positions = layout.view_in(start, model.page_count, &alone);
     if positions.is_empty() {
         return Vec::new();
     }
@@ -272,15 +383,13 @@ fn predict(
     };
     let pixels = |n: u32| (n as f64 * f64::from(view.zoom)).ceil() + 1.;
     let fits = slot <= 8000
-        && pixels(width) * pixels(height) * 4. * positions.len() as f64 <= AHEAD_BYTES as f64;
-    if !fits && files.is_none() {
-        return Vec::new();
-    }
+        && (view.is_original()
+            || pixels(width) * pixels(height) * 4. * positions.len() as f64 <= AHEAD_BYTES as f64);
     positions
         .into_iter()
         .map(|i| ViewState {
             page: model.order.get(i).copied().unwrap_or(i),
-            // A zero width marks download only. Never allocate an oversized speculative texture.
+            // A zero width marks encoded prefetch only. Never allocate an oversized speculative texture.
             width: if fits { width } else { 0 },
             height,
             ..view
@@ -313,8 +422,8 @@ pub fn request_frame(
         Some(files) => files.pages.get(index).is_some_and(|p| !p.standalone),
         None => local
             .as_ref()
-            .and_then(|book| book.source.pages().get(index))
-            .is_some_and(|p| is_still(&p.name)),
+            .and_then(|book| book.source.name(index))
+            .is_some_and(is_still),
     };
     if !supported(page) {
         return false;
@@ -331,12 +440,19 @@ pub fn request_frame(
         view.zoom = view.zoom.min(1.);
     }
     let mut q = frames.queue.lock().unwrap();
+    q.opening = None;
     if let Some(prev) = q.previous.replace(model.page)
         && prev != model.page
     {
         q.backward = model.page < prev;
+        q.moved = true;
     }
     let mut ahead = predict(model, view, q.backward, files, core.can_prefetch());
+    // Before the first turn there's no reading direction yet. Prefer the
+    // successor; after a resume, also try the previous page in spare space.
+    if !q.moved && files.is_none() && model.mode == ReaderMode::Paged {
+        ahead.extend(predict(model, view, true, files, core.can_prefetch()));
+    }
     ahead.retain(|v| supported(v.page));
     q.generation += 1;
     q.loaded.clear();
@@ -356,23 +472,60 @@ pub fn request_frame(
 }
 
 fn decode(book: &BookHandle, view: ViewState, local: Option<u32>) -> Option<Frame> {
-    let frame = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| book.render(view)))
-        .ok()?
-        .ok()?;
-    let pixels = frame.base;
-    if let Some(id) = local {
-        crate::preview::remember(id, view.page, &pixels);
-    }
-    if view.is_original() && pixels.rgba.len() > AHEAD_BYTES {
-        book.trim_memory();
-    }
+    let (pixels, timings) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        book.render_base(view, 1024)
+    }))
+    .ok()?
+    .ok()?;
+    let (source_size, size, tiles) = match pixels {
+        BasePixels::Rgba(pixels) => {
+            let source = (pixels.source_width, pixels.source_height);
+            let size = (pixels.width, pixels.height);
+            if let Some(id) = local
+                && pixels.rgba.len() <= AHEAD_BYTES
+                && book
+                    .page_name(view.page)
+                    .is_some_and(|name| name.to_ascii_lowercase().ends_with(".avif"))
+            {
+                crate::preview::remember_fitted(id, view.page, &pixels);
+            }
+            (source, size, tiles::split(pixels)?)
+        }
+        BasePixels::BgraTiles {
+            width,
+            height,
+            edge,
+            tiles,
+        } => {
+            let size = (width, height);
+            (size, size, tiles::from_bgra(width, height, edge, tiles)?)
+        }
+    };
     Some(Frame {
-        source_size: frame.source_size,
-        size: (pixels.width, pixels.height),
-        tiles: tiles::split(pixels)?,
+        display_lease: None,
+        source_size,
+        size,
+        tiles,
         prefetched: false,
-        decode_us: frame.timings.decode_us,
+        decode_us: timings.decode_us,
     })
+}
+
+fn can_expand(displays: &Arc<()>, rx: &mpsc::Receiver<()>) -> bool {
+    // Wait at most 384 ms on the background worker. A new request, trim or
+    // disconnect always wins, even if the last outgoing frame just dropped.
+    for _ in 0..24 {
+        if Arc::strong_count(displays) <= 2 {
+            return true;
+        }
+        if !matches!(
+            rx.recv_timeout(Duration::from_millis(16)),
+            Err(mpsc::RecvTimeoutError::Timeout)
+        ) {
+            return false;
+        }
+    }
+    Arc::strong_count(displays) <= 2
 }
 
 fn run(
@@ -391,9 +544,10 @@ fn run(
     // Keep background AVIF thumbnails behind the visible frame and its immediate
     // successor, including the short coalescing interval between both jobs.
     let mut priority = None;
+    let displays = Arc::new(());
     let mut warm: Vec<(usize, ViewState)> = Vec::with_capacity(2);
     loop {
-        let job = {
+        let (job, opening) = {
             let mut q = queue.lock().unwrap();
             if std::mem::take(&mut q.trim) {
                 ready.clear();
@@ -401,25 +555,47 @@ fn run(
                 book.trim();
             }
             warm.append(&mut q.loaded);
-            q.requests.pop()
+            (q.requests.pop(), q.opening.take())
         };
+        if let Some(view) = opening {
+            let _priority = wulfperl::compute_budget::begin_interactive_decode();
+            if current(view.page)
+                && let Some(frame) = book.render(id, view)
+                && current(view.page)
+            {
+                ready.push((view, frame));
+                #[cfg(test)]
+                queue.lock().unwrap().warmed.push(view.page);
+            }
+            continue;
+        }
         if let Some(job) = job {
             let page = job.view.page;
             if !current(page) {
                 continue;
             }
             priority.get_or_insert_with(wulfperl::compute_budget::begin_interactive_decode);
-            let result = if let Some(i) = ready.iter().position(|(key, _)| *key == job.view) {
-                let (_, mut hit) = ready.swap_remove(i);
-                hit.prefetched = true;
-                hit.decode_us = 0;
-                Some(hit)
-            } else {
-                book.render(id, job.view)
-            };
+            // Discard stale tiles before allocating the next visible frame.
+            ready.retain(|(key, _)| {
+                if key.page == page {
+                    reusable(*key, job.view)
+                } else {
+                    current(key.page)
+                }
+            });
+            let mut result =
+                if let Some(i) = ready.iter().position(|(key, _)| reusable(*key, job.view)) {
+                    let (_, mut hit) = ready.swap_remove(i);
+                    // The launch frame is a visible decode, not a predicted turn.
+                    if hit.prefetched {
+                        hit.decode_us = 0;
+                    }
+                    Some(hit)
+                } else {
+                    book.render(id, job.view)
+                };
             if current(page) {
                 warm.clear();
-                ready.retain(|(key, _)| current(key.page));
                 if result.is_some() {
                     match &book {
                         Backend::Local(_) => {
@@ -455,34 +631,66 @@ fn run(
                         _ => {}
                     }
                 }
+                if let Some(frame) = &mut result {
+                    frame.display_lease = Some(displays.clone());
+                }
                 (job.complete)(result);
             }
         } else if let Some(&(from, view)) = warm.last() {
+            let paged = core_lock().lock().unwrap().projection().mode == ReaderMode::Paged;
+            let single = ready.is_empty() && paged;
             // Give the other half of a spread and quick jumps priority.
-            match rx.recv_timeout(Duration::from_millis(20)) {
+            match rx.recv_timeout(Duration::from_millis(if single { 3 } else { 20 })) {
                 Ok(()) => continue,
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
             }
             warm.pop();
-            if current(from) && book.can_warm(id, view) && current(from) {
-                if let Some(f) = book.render(id, view) {
-                    // Do not retain a previous spread past the byte budget.
-                    let bytes = |f: &Frame| f.size.0 as usize * f.size.1 as usize * 4;
-                    let limit = ahead_limit(view);
-                    if bytes(&f) <= limit {
-                        while ready.len() >= 2
-                            || ready.iter().map(|(_, p)| bytes(p)).sum::<usize>() + bytes(&f)
-                                > limit
-                        {
-                            ready.remove(0);
-                        }
-                        ready.push((view, f));
-                        #[cfg(test)]
-                        {
-                            queue.lock().unwrap().warmed = Some(view.page);
-                        }
-                    }
+            // Reserve both leaves against one budget before decoding either
+            // oversized neighbour. Recheck the actual frame for bad size hints.
+            let bytes = |f: &Frame| f.size.0 as usize * f.size.1 as usize * 4;
+            let used = ready.iter().map(|(_, p)| bytes(p)).sum::<usize>();
+            let mut remaining = ahead_limit(view).saturating_sub(used);
+            if remaining == 0
+                || ready.len() >= 2
+                || ready.iter().any(|(key, _)| key.page == view.page)
+                || !current(from)
+            {
+                continue;
+            }
+            if !book.can_warm(id, view, remaining, single) {
+                // A failed pixel admission may already own the single encoded
+                // or planar slot. Never replace it with the secondary guess.
+                if single
+                    && let Backend::Local(handle) = &book
+                    && handle.cache_stats().prefetched_page == Some(view.page)
+                {
+                    warm.clear();
+                }
+                if !single || !view.is_original() || !current(from) {
+                    continue;
+                }
+                let Some(limit) = book.staged_allowance(view.page) else {
+                    continue;
+                };
+                // Worker + one displayed frame. While an outgoing spread still
+                // owns its textures, never expand a third original. A new turn
+                // interrupts this wait and consumes the staged planes directly.
+                if !can_expand(&displays, &rx) || wake.strong_count() == 0 {
+                    continue;
+                }
+                remaining = limit;
+            }
+            if current(from)
+                && let Some(mut f) = book.render(id, view)
+                && bytes(&f) <= remaining
+                && (current(from) || current(view.page))
+            {
+                f.prefetched = true;
+                ready.push((view, f));
+                #[cfg(test)]
+                {
+                    queue.lock().unwrap().warmed = ready.iter().map(|(v, _)| v.page).collect();
                 }
             }
         } else {
@@ -499,15 +707,70 @@ mod tests {
     use super::*;
     use crate::reader_core::ReaderDirection;
     #[test]
+    fn outgoing_texture_blocks_expansion_and_foreground_work_interrupts_wait() {
+        let (tx, rx) = mpsc::sync_channel(1);
+        let displays = Arc::new(());
+        let _front = displays.clone();
+        let old = displays.clone();
+        tx.send(()).unwrap();
+        assert!(!can_expand(&displays, &rx));
+        drop(old);
+        assert!(can_expand(&displays, &rx));
+        let _another = displays.clone();
+        drop(tx);
+        assert!(!can_expand(&displays, &rx));
+    }
+    #[test]
+    fn idle_conversion_requires_measured_headroom_and_only_reuses_originals() {
+        let planes = 182_476_800;
+        let pixels = 9504 * 6336;
+        assert_eq!(tile_allowance(planes, pixels, 2 << 30), None);
+        assert_eq!(tile_allowance(0, pixels, 5 << 30), None);
+        assert_eq!(tile_allowance(planes / 2, pixels, 4 << 30), None);
+        assert_eq!(tile_allowance(planes, pixels, 4 << 30), Some(pixels * 4));
+        let a = ViewState::new(0, 2560, 1600);
+        let mut b = ViewState::new(0, 2559, 1600);
+        assert!(reusable(a, b));
+        b.page = 1;
+        assert!(!reusable(a, b));
+        b.page = 0;
+        b.zoom = 0.5;
+        assert!(!reusable(a, b));
+    }
+    #[test]
     fn archive_avif_hint_rejects_ambiguous_extents_and_limits_originals() {
         let header = b"\0\0\0\x14ispe\0\0\0\0\0\0\x25\x20\0\0\x18\xc0";
         assert_eq!(avif_hint(header), Some((9504, 6336)));
         assert_eq!(avif_hint(&header.repeat(2)), None);
         assert_eq!(avif_hint(&header[..18]), None);
         let mut view = ViewState::new(0, 2560, 1600);
-        assert!(ahead_limit(view) <= 256 << 20);
+        assert!(ahead_limit(view) <= 48 << 20);
+        assert!(!fits_ahead(view, (9504, 6336), ahead_limit(view)));
+        view.fit = Fit::Width;
+        assert!(fits_ahead(view, (9504, 6336), ahead_limit(view)));
+        assert!(!fits_ahead(view, (6336, 9504), ahead_limit(view)));
+        view.fit = Fit::Height;
+        assert!(fits_ahead(view, (6336, 9504), ahead_limit(view)));
+        view.zoom = 3.;
+        assert!(!fits_ahead(view, (6336, 9504), ahead_limit(view)));
         view.fit = Fit::Contain;
         assert_eq!(ahead_limit(view), 32 << 20);
+    }
+
+    #[test]
+    fn spread_preflight_charges_the_first_leaf_before_decoding_the_second() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("leaf.png");
+        image::RgbaImage::new(320, 480).save(&path).unwrap();
+        let page = serde_json::from_value(serde_json::json!({"src": path})).unwrap();
+        let book = Backend::Remote(Files::new(Arc::new(vec![page]), String::new()));
+        let mut view = ViewState::new(0, 160, 240);
+        let bytes = 320 * 480 * 4;
+        assert!(book.can_warm(0, view, bytes, false));
+        assert!(!book.can_warm(0, view, bytes - 1, false));
+        view.fit = Fit::Contain;
+        assert!(book.can_warm(0, view, bytes / 2, false));
+        assert!(!book.can_warm(0, view, 0, false));
     }
 
     fn next_spread(model: &ReaderViewModel, view: ViewState, backward: bool) -> Vec<ViewState> {
@@ -560,7 +823,11 @@ mod tests {
         };
         let v = ViewState::new(0, 2560, 1600);
         assert_eq!(next_spread(&m, v, false)[0].page, 1);
-        assert!(next_spread(&m, ViewState::new(0, 6000, 4000), false).is_empty());
+        let mut large = ViewState::new(0, 6000, 4000);
+        // A small 1:1 source can still fit, even on a large desktop.
+        assert_eq!(next_spread(&m, large, false)[0].width, 6000);
+        large.fit = Fit::Contain;
+        assert_eq!(next_spread(&m, large, false)[0].width, 0);
         m.page = 2;
         m.image_pages = vec![2];
         assert!(next_spread(&m, v, false).is_empty());
@@ -579,6 +846,21 @@ mod tests {
         core.on_session_opened(2);
         assert_eq!(core.projection().memory_pressure_count, 1);
         assert!(core.can_prefetch());
+    }
+
+    #[test]
+    fn original_handoff_leaves_no_second_rgba_page_in_rosier() {
+        let book = BookHandle::open(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../spikes/reader-gpu/fixtures/demo.cbz"
+        ))
+        .unwrap();
+        for local in [Some(0), None] {
+            let frame = decode(&book, ViewState::new(0, 128, 192), local).unwrap();
+            assert!(!frame.tiles.is_empty());
+            assert_eq!(book.cache_stats().full_bytes, 0);
+            assert_eq!(book.cache_stats().scaled_bytes, 0);
+        }
     }
 
     #[test]

@@ -12,14 +12,59 @@ use std::{
 
 // The generic thumbnail hook expands AVIF to full RGBA. Use the Reader's
 // planar downsample path instead. Never supersede the visible book's epoch.
-static AVIF_THUMB: Mutex<()> = Mutex::new(());
+static THUMB: Mutex<()> = Mutex::new(());
+
+pub(super) fn thumbnail_lane() -> std::sync::MutexGuard<'static, ()> {
+    let lane = THUMB.lock().unwrap_or_else(|e| e.into_inner());
+    wulfperl::compute_budget::yield_if_interactive_busy(Duration::from_secs(2));
+    lane
+}
+
+pub(super) fn scaled_thumb(pixels: &rossi_reader_engine::PagePixels) -> Result<DynamicImage> {
+    let max = pixels.width.max(pixels.height);
+    let scale = |n: u32| (n * SIDE / max).max(1);
+    let thumb = rossi_reader_engine::cut(
+        pixels,
+        [0., 0., 1., 1.],
+        (scale(pixels.width), scale(pixels.height)),
+        false,
+    )?;
+    Ok(DynamicImage::ImageRgba8(
+        RgbaImage::from_raw(thumb.width, thumb.height, thumb.rgba)
+            .context("invalid scaled thumb")?,
+    ))
+}
+
+#[cfg(feature = "image-viewport")]
+pub(super) fn archive_thumb(
+    source: &std::sync::Arc<wulfperl::reader_source::ReaderSource>,
+    index: usize,
+    cache: &super::Cache,
+) -> Result<DynamicImage> {
+    let handle = cache.previews.get_or_init(|| {
+        BookHandle::from_index(
+            source.clone(),
+            Budget {
+                cache_bytes: 0,
+                full_bytes: 0,
+                ..Budget::default()
+            },
+        )
+        .ok()
+    });
+    avif_thumb(
+        handle.as_ref().context("preview unavailable")?,
+        index,
+        Some(cache),
+    )
+}
+
 fn avif_thumb(
     book: &BookHandle,
     index: usize,
     cache: Option<&super::Cache>,
 ) -> Result<DynamicImage> {
-    let _lane = AVIF_THUMB.lock().unwrap_or_else(|e| e.into_inner());
-    wulfperl::compute_budget::yield_if_interactive_busy(Duration::from_secs(2));
+    let _lane = thumbnail_lane();
     if let Some(cache) = cache {
         ensure!(
             !cache.stopped.load(std::sync::atomic::Ordering::Acquire),
@@ -32,21 +77,10 @@ fn avif_thumb(
             .iter()
             .find(|v| v.0 == index)
             .and_then(|v| v.1.upgrade());
-        if let Some(pixels) = active {
-            let max = pixels.width.max(pixels.height);
-            if max >= SIDE {
-                let scale = |n: u32| (n * SIDE / max).max(1);
-                let thumb = rossi_reader_engine::cut(
-                    &pixels,
-                    [0., 0., 1., 1.],
-                    (scale(pixels.width), scale(pixels.height)),
-                    false,
-                )?;
-                return Ok(DynamicImage::ImageRgba8(
-                    RgbaImage::from_raw(thumb.width, thumb.height, thumb.rgba)
-                        .context("invalid scaled thumb")?,
-                ));
-            }
+        if let Some(pixels) = active
+            && pixels.width.max(pixels.height) >= SIDE
+        {
+            return scaled_thumb(&pixels);
         }
     }
     let mut view = ViewState::new(index, SIDE, SIDE);
@@ -83,16 +117,10 @@ impl Index {
         &self,
         index: usize,
         name: &str,
-        display: bool,
         cache: &super::Cache,
     ) -> Option<DynamicImage> {
         let page = self.pages.get(index)?;
-        let expected = if display {
-            &page.display_name
-        } else {
-            &page.member_name
-        };
-        if expected != name {
+        if page.display_name != name {
             return None;
         }
         if matches!(page.decode_route, PageDecodeRoute::WulfperlAvif) {
