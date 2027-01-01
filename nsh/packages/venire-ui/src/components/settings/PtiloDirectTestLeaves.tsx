@@ -4,7 +4,7 @@
  * (`_TunerTierChip`, `_DirectTestCheckboxRow`, `_DirectTargetResultCard`).
  */
 import { signal, Text, View } from "nsh";
-import { Button, Checkbox } from "nsh/base";
+import { Button, Card, Checkbox, Chip } from "nsh-m3";
 import { SettingsGlyph } from "./SettingsGlyph";
 import { SETTINGS_FONT_SANS, type SettingsScheme } from "./settings_tokens";
 
@@ -15,28 +15,16 @@ export function PtiloTunerTierChip(props: {
   readonly scheme: () => SettingsScheme;
 }) {
   return (
-    <View
+    <Chip
       testID={props.testID}
+      variant="suggestion"
+      label={props.label()}
       style={{
         alignSelf: "flex-start",
         borderRadius: 999,
         backgroundColor: props.scheme().secondaryContainer,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
       }}
-    >
-      <Text
-        style={{
-          fontFamily: SETTINGS_FONT_SANS,
-          fontSize: 12,
-          lineHeight: 16,
-          fontWeight: "600",
-          color: props.scheme().onSecondaryContainer,
-        }}
-      >
-        {props.label()}
-      </Text>
-    </View>
+    />
   );
 }
 
@@ -85,29 +73,13 @@ export function PtiloDirectTestCheckboxRow(props: PtiloDirectTestCheckboxRowProp
         disabled={isDisabled()}
         accessibilityLabel={props.title()}
         onChange={(event) => trigger(event.checked)}
-        indicatorStyle={{
-          width: 20,
-          height: 20,
-          borderRadius: 6,
-          borderWidth: 2,
-          borderColor: props.checked() ? props.scheme().primary : props.scheme().outline,
-          backgroundColor: props.checked() ? props.scheme().primary : "transparent",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        indicator={
-          props.checked() ? (
-            <SettingsGlyph
-              name={() => "check"}
-              size={13}
-              color={() => props.scheme().onPrimary}
-            />
-          ) : null
-        }
       />
       <View style={{ width: 8 }} />
       <Button
         testID={props.testID ? `${props.testID}_label` : undefined}
+        variant="text"
+        size="small"
+        shape="square"
         disabled={isDisabled()}
         accessibilityLabel={props.title()}
         onPress={() => trigger(!props.checked())}
@@ -167,8 +139,11 @@ export function PtiloDirectTargetResultCard(props: {
   const expanded = signal(props.initiallyExpanded ?? true);
 
   return (
-    <View
+    <Card
       testID={props.testID}
+      variant="filled"
+      containerColor="surfaceContainerHigh"
+      radius={28}
       style={{
         backgroundColor: props.scheme().surfaceContainerHigh,
         borderRadius: 28,
@@ -179,14 +154,18 @@ export function PtiloDirectTargetResultCard(props: {
     >
       <Button
         testID={props.testID ? `${props.testID}_toggle` : undefined}
-        expanded={expanded()}
+        variant="text"
+        shape="square"
+        radius={14}
         accessibilityLabel={props.report().title}
+        accessibilityState={{ expanded: expanded() }}
         onPress={() => expanded.update((v) => !v)}
         style={{
           borderRadius: 14,
           paddingVertical: 4,
           flexDirection: "row",
           alignItems: "center",
+          width: "100%",
         }}
       >
         <View style={{ flex: 1, flexDirection: "column", alignItems: "flex-start" }}>
@@ -270,6 +249,6 @@ export function PtiloDirectTargetResultCard(props: {
           ))}
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 }

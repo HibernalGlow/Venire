@@ -1,5 +1,6 @@
 // Standalone adapter for XPostCard._ActionButton (`x_post_card.dart:604-648`).
 import { Canvas, Text, View } from "nsh";
+import { Button, Tooltip } from "nsh-m3";
 import { formatXCount } from "./x_formatters";
 import type { XUiScheme } from "./x_tokens";
 
@@ -88,9 +89,11 @@ export function XActionButton(props: XActionButtonProps) {
   };
 
   const button = (
-    <View
+    <Button
       testID={props.testID}
-      role="button"
+      variant="text"
+      size="extraSmall"
+      shape="round"
       accessibilityLabel={a11yLabel()}
       accessibilityState={{ selected: !!props.active, disabled: !canPress() }}
       disabled={!canPress()}
@@ -98,42 +101,54 @@ export function XActionButton(props: XActionButtonProps) {
         if (canPress()) props.onPress?.();
       }}
       style={{
-        flexDirection: "row",
-        alignItems: "center",
         paddingHorizontal: 8,
         paddingVertical: 6,
-        borderRadius: 8,
-        columnGap: 4,
+        minHeight: 30,
         opacity: props.disabled ? 0.45 : 1,
       }}
     >
-      <Canvas
-        accessibilityLabel={`${props.icon} 图标`}
-        style={{ width: 18, height: 18 }}
-        draw={(cx, sz) =>
-          drawActionIcon(
-            cx,
-            Math.min(sz.width, sz.height),
-            props.icon,
-            effectiveColor(),
-            !!props.active,
-          )
-        }
-      />
-      {label().length > 0 ? (
-        <Text
-          style={{
-            fontSize: 11,
-            fontWeight: "600",
-            lineHeight: 16,
-            color: effectiveColor(),
-          }}
-        >
-          {label()}
-        </Text>
-      ) : null}
-    </View>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          columnGap: 4,
+        }}
+      >
+        <Canvas
+          accessibilityLabel={`${props.icon} 图标`}
+          style={{ width: 18, height: 18 }}
+          draw={(cx, sz) =>
+            drawActionIcon(
+              cx,
+              Math.min(sz.width, sz.height),
+              props.icon,
+              effectiveColor(),
+              !!props.active,
+            )
+          }
+        />
+        {label().length > 0 ? (
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: "600",
+              lineHeight: 16,
+              color: effectiveColor(),
+            }}
+          >
+            {label()}
+          </Text>
+        ) : null}
+      </View>
+    </Button>
   );
 
+  if (props.tooltip) {
+    return (
+      <Tooltip text={props.tooltip} disabled={!!props.disabled}>
+        {button}
+      </Tooltip>
+    );
+  }
   return button;
 }

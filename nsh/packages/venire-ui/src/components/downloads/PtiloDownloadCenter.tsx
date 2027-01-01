@@ -416,7 +416,7 @@ export function PtiloDownloadCenter(p: CenterProps) {
     if (!cur) return "";
     const parts: string[] = [];
     if (cur.bytes > 0) parts.push(ptiloFormatBytes(cur.bytes));
-    if (cur.speed > 0) parts.push(`${ptiloFormatBytes(Math.round(cur.speed))}/s`);
+    if (cur.speed !== undefined && cur.speed > 0) parts.push(`${ptiloFormatBytes(Math.round(cur.speed))}/s`);
     return parts.join(" · ");
   };
   const taskCard = (task: CenterTask, menu = false) => {

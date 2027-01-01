@@ -11,6 +11,7 @@
  */
 
 import { signal, Text, View } from "nsh";
+import { Button } from "nsh-m3";
 import {
   detailHexAlpha,
   detailParseHex,
@@ -131,11 +132,14 @@ export function PtiloDialogCancelButton(props: PtiloDialogCancelButtonProps) {
   };
 
   return (
-    <View
-      role="button"
+    <Button
+      variant="text"
+      size="small"
+      shape="round"
       testID={props.testID ?? "ptilo_dialog_cancel_btn"}
       accessibilityLabel={a11yLabel()}
       accessibilityState={{ disabled: isDisabled(), busy: isBusy() }}
+      disabled={isDisabled()}
       onPress={handlePress}
       style={{
         minHeight: 40,
@@ -145,28 +149,7 @@ export function PtiloDialogCancelButton(props: PtiloDialogCancelButtonProps) {
         alignItems: "center",
         justifyContent: "center",
         flexShrink: 0,
-        cursor: isDisabled() ? "default" : "pointer",
       }}
-      hoverStyle={
-        isDisabled()
-          ? {}
-          : {
-              backgroundColor: detailHexAlpha(
-                props.scheme().primary,
-                props.scheme().isDark ? 0.12 : 0.08,
-              ),
-            }
-      }
-      activeStyle={
-        isDisabled()
-          ? {}
-          : {
-              backgroundColor: detailHexAlpha(
-                props.scheme().primary,
-                props.scheme().isDark ? 0.18 : 0.14,
-              ),
-            }
-      }
     >
       <Text
         style={{
@@ -180,7 +163,7 @@ export function PtiloDialogCancelButton(props: PtiloDialogCancelButtonProps) {
       >
         {props.label()}
       </Text>
-    </View>
+    </Button>
   );
 }
 
@@ -271,11 +254,14 @@ export function PtiloDialogConfirmButton(props: PtiloDialogConfirmButtonProps) {
   };
 
   return (
-    <View
-      role="button"
+    <Button
+      variant={props.danger ? "tonal" : "filled"}
+      size="small"
+      shape="round"
       testID={props.testID ?? "ptilo_dialog_confirm_btn"}
       accessibilityLabel={a11yLabel()}
       accessibilityState={{ disabled: isDisabled(), busy: isBusy() }}
+      disabled={isDisabled()}
       onPress={handlePress}
       style={{
         minHeight: 40,
@@ -288,18 +274,7 @@ export function PtiloDialogConfirmButton(props: PtiloDialogConfirmButtonProps) {
         alignItems: "center",
         justifyContent: "center",
         flexShrink: 0,
-        cursor: isDisabled() ? "default" : "pointer",
       }}
-      hoverStyle={
-        isDisabled()
-          ? {}
-          : { opacity: props.scheme().isDark ? 0.9 : 0.92 }
-      }
-      activeStyle={
-        isDisabled()
-          ? {}
-          : { opacity: props.scheme().isDark ? 0.8 : 0.84 }
-      }
     >
       <Text
         style={{
@@ -313,7 +288,7 @@ export function PtiloDialogConfirmButton(props: PtiloDialogConfirmButtonProps) {
       >
         {props.label()}
       </Text>
-    </View>
+    </Button>
   );
 }
 
