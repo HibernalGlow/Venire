@@ -9,6 +9,7 @@ import {
   persistRossiFavoriteTags,
   persistRossiHistoryMap,
   persistRossiPinnedMap,
+  recordRossiScopedHistoryTerm,
   removeRossiHistoryTerm,
   resolveRossiSearchScopeKey,
   ROSSI_AGGREGATE_SCOPE_KEY,
@@ -102,4 +103,23 @@ test("pinned keywords and favorite tags toggle cleanly", () => {
   expect(favs).toEqual(["幻想", "纯爱"]);
   favs = toggleRossiFavoriteTag(favs, "纯爱");
   expect(favs).toEqual(["幻想"]);
+});
+
+test("single-source tag search mirrors into Rossi aggregate history while staying isolated from Ptilo", () => {
+  const store = createMemoryStore({
+    searchHistory: JSON.stringify(["pixiv-only"]),
+  });
+  let map = recordRossiScopedHistoryTerm(loadRossiHistoryMap(store), "plugin-wnacg", "纯爱", 10);
+  persistRossiHistoryMap(store, map);
+  // Aggregate tab performs a search without clobbering plugin-wnacg.
+  map = recordRossiScopedHistoryTerm(loadRossiHistoryMap(store), ROSSI_AGGREGATE_SCOPE_KEY, "短篇", 20);
+  persistRossiHistoryMap(store, map);
+
+  const reloaded = loadRossiHistoryMap(store);
+  expect(reloaded["plugin-wnacg"]).toEqual([{ term: "纯爱", ts: 10 }]);
+  expect(reloaded[ROSSI_AGGREGATE_SCOPE_KEY]).toEqual([
+    { term: "短篇", ts: 20 },
+    { term: "纯爱", ts: 10 },
+  ]);
+  expect(JSON.parse(store.data.get("searchHistory")!)).toEqual(["pixiv-only"]);
 });

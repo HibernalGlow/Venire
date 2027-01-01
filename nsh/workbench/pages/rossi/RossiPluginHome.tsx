@@ -41,6 +41,7 @@ export function RossiPluginHome(props: {
   onShortcut: (plugin: BreezePluginInfoRecord, item: BreezeShortcut) => void;
 }) {
   const theme = useVenireExpressiveTheme();
+  const scroll = props.pages?.homeScroll?.().bind();
   return <View class="flex-1 flex-col" testID="rossi-plugin-home">
     <SiteTitle>
       <View class="flex-row items-center justify-between px-[16px] py-[8px]">
@@ -59,15 +60,18 @@ export function RossiPluginHome(props: {
       </View>
     </SiteTitle>
     {props.belowHeader?.()}
-    <SiteScroll style={{flex:1}} contentStyle={{alignItems:"center", padding:16}}>
-      <List viewport="parent" style={{width:"100%",maxWidth:800}} contentStyle={{gap:8}}
+    <SiteScroll style={{flex:1}} contentStyle={{alignItems:"center", padding:16}}
+      contentOffset={scroll?.contentOffset} scrollRef={scroll?.scrollRef}
+      onScroll={scroll?.onScroll} onLayout={scroll?.onLayout} onWheel={scroll?.onWheel}
+      onScrollDragStart={scroll?.onScrollDragStart} onScrollEnd={scroll?.onScrollEnd} onMomentumEnd={scroll?.onMomentumEnd}>
+      <List viewport="parent" onLayout={scroll?.onContentLayout} style={{width:"100%",maxWidth:800}} contentStyle={{gap:8}}
         each={props.plugins} keyExtractor={plugin => plugin.uuid} estimatedItemSize={132}>
         {plugin => (
           <Card variant="filled" shape="large" containerColor="surfaceContainerLow">
             <View class="flex-col p-[16px]" style={{gap:8}}>
               <View class="flex-row items-center" style={{gap:8}}>
                 {plugin().iconUrl ? <Image src={plugin().iconUrl} style={{width:32,height:32,borderRadius:8}} /> : null}
-                <Text class="flex-1" style={{fontSize:16,fontWeight:"700",color:theme().colors.onSurface,numberOfLines:1}}>
+                <Text class="flex-1 line-clamp-1" style={{fontSize:16,fontWeight:"700",color:theme().colors.onSurface}}>
                   {plugin().name}
                 </Text>
                 <Button testID={"rossi-home-search-" + plugin().uuid} label={tr("rossi.search_source")} variant="text"

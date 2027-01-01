@@ -118,6 +118,22 @@ export function addRossiHistoryTerm(
   return { ...map, [scopeKey]: next };
 }
 
+/**
+ * Records a search term in its source scope and mirrors single-source searches
+ * into Rossi's isolated aggregate scope (`rossi:aggregate`) so tag clicks from
+ * comic detail pages also show up in the Rossi aggregate search history.
+ */
+export function recordRossiScopedHistoryTerm(
+  map: RossiScopedHistoryMap,
+  scopeKey: string,
+  rawTerm: string,
+  nowMs = Date.now(),
+): RossiScopedHistoryMap {
+  const next = addRossiHistoryTerm(map, scopeKey, rawTerm, nowMs);
+  if (scopeKey === ROSSI_AGGREGATE_SCOPE_KEY) return next;
+  return addRossiHistoryTerm(next, ROSSI_AGGREGATE_SCOPE_KEY, rawTerm, nowMs);
+}
+
 export function removeRossiHistoryTerm(
   map: RossiScopedHistoryMap,
   scopeKey: string,

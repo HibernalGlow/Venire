@@ -77,8 +77,8 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
         content.comic ? <RossiComicPage pages={pages} id={id} route={content.comic}
           host={props.detailHost} compact={props.compact} /> :
         content.search ?
-        <RossiSearchPage source={source} compact={props.compact} sharedStore={props.sharedStore} search={()=>content.search!} maskedKeywords={props.maskedKeywords}
-          onCover={cover} onSearch={props.onOpenSearch} onOpenComic={props.onOpenComic}
+        <RossiSearchPage scroll={content.scroll} source={source} compact={props.compact} sharedStore={props.sharedStore} search={()=>content.search!} maskedKeywords={props.maskedKeywords}
+          onCover={cover} onSearch={props.onOpenSearch} onOpenComic={props.onOpenComic} onOpenReader={pages.openComicReader}
           onQuery={title=>pages.send({op:"rename",id,title})} /> :
         source && content.viewport ? <RossiDiscoverPage {...props} viewport={content.viewport}
           sources={[source]} onCover={cover} /> : null}
@@ -130,9 +130,11 @@ export function RossiDiscoverWorkspace(props: Props) {
   };
   const hidden = () => pages.fullscreenDetail() ||
     (side()==="top" ? !!chrome?.topHidden() : side()==="bottom" && !!chrome?.dockHidden());
-  const width = () => expanded() ? Math.min(260,Math.max(144,pages.width() ?? prefs.tabRailWidth ?? 168)) : 60;
+  const showSelectedClose = computed(() => Boolean(config()?.rossiTabCloseButton));
+  const width = () => expanded() ? Math.min(260,Math.max(144,pages.width() ?? prefs.tabRailWidth ?? 168)) : (showSelectedClose() ? 86 : 60);
   const rail = () => <RossiPageRail pages={pages} plugins={plugins()} horizontal={horizontal()} mode={config()?.tabDisplayMode}
-    edge={side()} shelfCover={shelfCover()} expanded={expanded()} onToggle={toggle} hidden={hidden()} icons={prefs.tabIconEnabled!==false} width={width()} />;
+    edge={side()} shelfCover={shelfCover()} expanded={expanded()} onToggle={toggle} hidden={hidden()} icons={prefs.tabIconEnabled!==false}
+    width={width()} showSelectedClose={showSelectedClose()} />;
   const belowHeader = () => side()==="top" ? rail() : null;
   const bubbleSlot = () => <TopBarConfiguredActions zoneConfig={config} ruleSource="topBarActions"
     size={()=>props.compact?34:36} testID="rossi-top-tools" showCustomizeInOverflow={false}
@@ -145,8 +147,9 @@ export function RossiDiscoverWorkspace(props: Props) {
       {id:"settings",label:tr("rossi.settings"),defaultPlacement:"hidden",onPress:props.onOpenSettings,
         renderIcon:()=> <Icon source={SETTINGS} size={18} color="onSurface" />},
     ]} />;
-  const sidebar = () => <ResizablePanel fixed visible={!pages.fullscreenDetail()} size={width()} minSize={expanded()?144:60}
-    maxSize={expanded()?260:60} onResize={e=>{if(expanded())pages.width.set(e.size);}}>
+  const sidebar = () => <ResizablePanel fixed visible={!pages.fullscreenDetail()} size={width()}
+    minSize={expanded()?144:(showSelectedClose()?86:60)}
+    maxSize={expanded()?260:(showSelectedClose()?86:60)} onResize={e=>{if(expanded())pages.width.set(e.size);}}>
     {rail()}
   </ResizablePanel>;
   const openSearch:RossiDiscoverPageProps["onOpenSearch"] = (pluginId,keyword="",externArgs) => {
@@ -163,7 +166,7 @@ export function RossiDiscoverWorkspace(props: Props) {
       const foreground=()=>!props.detachedOnly && pages.view().active===id() && !emptyReader();
       return <RetainedPage {...props} belowHeader={()=>foreground()?belowHeader():null}
         bubbleSlot={()=>foreground()?bubbleSlot():null} id={id()} pages={pages} source={source} reload={reload}
-        onOpenSearch={openSearch} onOpenComic={openComic} onOpenPlugins={openPlugins} />;
+        onOpenSearch={openSearch} onOpenComic={openComic} onOpenReader={pages.openComicReader} onOpenPlugins={openPlugins} />;
     }}</Each>;
   if (props.detachedOnly) return <View testID="rossi-bubble-pages" class="flex-1 relative overflow-hidden" style={{minHeight:0,minWidth:0}}>
     {panels()}
@@ -173,7 +176,7 @@ export function RossiDiscoverWorkspace(props: Props) {
       style={{display:home()?undefined:"none",pointerEvents:home() && !pages.view().floating?"auto":"none"}}>
       <RossiDiscoverPage {...props} belowHeader={()=>home()?belowHeader():null}
         bubbleSlot={()=>home()?bubbleSlot():null} sources={sources()} pages={pages} onOpenSearch={openSearch}
-        onOpenComic={openComic} onOpenPlugins={openPlugins} />
+        onOpenComic={openComic} onOpenReader={pages.openComicReader} onOpenPlugins={openPlugins} />
     </View>
     {panels()}
     {emptyReader() ? <View class="absolute inset-0 flex-col" style={{flexDirection:"column",alignItems:"stretch",zIndex:4,backgroundColor:theme().colors.surface}}>

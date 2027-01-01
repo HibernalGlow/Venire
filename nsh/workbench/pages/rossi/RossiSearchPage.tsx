@@ -14,6 +14,7 @@ import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import { createRecommendLayout } from "../PtiloRecommendPage";
 import { BoardSettings } from "../../src/SettingWidgets";
+import { createFeedScroll, type FeedScroll } from "./feedScroll";
 import { RossiFeed } from "./RossiFeed";
 import type { RossiSearchRequest } from "../../src/rossiDetail";
 import type { FreyaSharedStore } from "../../src/freyaSharedStore";
@@ -40,7 +41,6 @@ import {
   type BreezePluginInfoRecord,
 } from "../../src/rossiBackend";
 import {
-  addRossiHistoryTerm,
   clearRossiHistoryScope,
   loadRossiFavoriteTags,
   loadRossiHistoryMap,
@@ -48,6 +48,7 @@ import {
   persistRossiFavoriteTags,
   persistRossiHistoryMap,
   persistRossiPinnedMap,
+  recordRossiScopedHistoryTerm,
   removeRossiHistoryTerm,
   resolveRossiSearchScopeKey,
   toggleRossiFavoriteTag,
@@ -56,6 +57,7 @@ import {
 
 export interface RossiSearchPageProps {
   readonly compact: boolean;
+  readonly scroll?: FeedScroll;
   readonly source?: BreezePluginInfoRecord;
   readonly sharedStore?: FreyaSharedStore;
   readonly onCover?: (url: string) => void;
@@ -64,6 +66,7 @@ export interface RossiSearchPageProps {
   readonly onSearch: (pluginId: string, keyword: string, extern?: Record<string, unknown>) => void;
   readonly maskedKeywords?: readonly string[];
   readonly onOpenComic: (comic: BreezeComicSummary) => void;
+  readonly onOpenReader?: (comic: BreezeComicSummary) => void | Promise<void>;
 }
 
 export function RossiSearchPage(props: RossiSearchPageProps) {
@@ -94,10 +97,14 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   const notice = signal<string | null>(null);
 
   // Isolated Rossi-only search history, pinned terms, and favorite tags.
+  // Read reactively from `sharedStore` so retained tabs stay in sync.
   const scopeKey = () => resolveRossiSearchScopeKey(props.source?.uuid);
-  const historyMap = signal(loadRossiHistoryMap(props.sharedStore));
-  const pinnedMap = signal(loadRossiPinnedMap(props.sharedStore));
-  const favoriteTags = signal<readonly string[]>(loadRossiFavoriteTags(props.sharedStore));
+  const localHistoryMap = signal(loadRossiHistoryMap(props.sharedStore));
+  const localPinnedMap = signal(loadRossiPinnedMap(props.sharedStore));
+  const localFavoriteTags = signal<readonly string[]>(loadRossiFavoriteTags(props.sharedStore));
+  const historyMap = () => (props.sharedStore ? loadRossiHistoryMap(props.sharedStore) : localHistoryMap());
+  const pinnedMap = () => (props.sharedStore ? loadRossiPinnedMap(props.sharedStore) : localPinnedMap());
+  const favoriteTags = () => (props.sharedStore ? loadRossiFavoriteTags(props.sharedStore) : localFavoriteTags());
 
   const currentHistoryEntries = () => historyMap()[scopeKey()] ?? [];
   const currentHistoryTerms = () => currentHistoryEntries().map((e) => e.term);
@@ -109,43 +116,47 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   const currentPinnedTerms = () => pinnedMap()[scopeKey()] ?? [];
 
   const recordHistoryTerm = (term: string) => {
-    const next = addRossiHistoryTerm(historyMap(), scopeKey(), term);
-    historyMap.set(next);
-    persistRossiHistoryMap(props.sharedStore, next);
+    const next = recordRossiScopedHistoryTerm(historyMap(), scopeKey(), term);
+    if (props.sharedStore) persistRossiHistoryMap(props.sharedStore, next);
+    else localHistoryMap.set(next);
   };
   const removeHistoryTerm = (term: string) => {
     const next = removeRossiHistoryTerm(historyMap(), scopeKey(), term);
-    historyMap.set(next);
-    persistRossiHistoryMap(props.sharedStore, next);
+    if (props.sharedStore) persistRossiHistoryMap(props.sharedStore, next);
+    else localHistoryMap.set(next);
   };
   const clearHistory = () => {
     const next = clearRossiHistoryScope(historyMap(), scopeKey());
-    historyMap.set(next);
-    persistRossiHistoryMap(props.sharedStore, next);
+    if (props.sharedStore) persistRossiHistoryMap(props.sharedStore, next);
+    else localHistoryMap.set(next);
   };
   const togglePin = (term: string) => {
     const next = toggleRossiPinnedTerm(pinnedMap(), scopeKey(), term);
-    pinnedMap.set(next);
-    persistRossiPinnedMap(props.sharedStore, next);
+    if (props.sharedStore) persistRossiPinnedMap(props.sharedStore, next);
+    else localPinnedMap.set(next);
   };
   const toggleFavorite = (tag: string) => {
     const trimmed = tag.trim();
     if (!trimmed) return;
-    const existed = favoriteTags().includes(trimmed);
-    const next = toggleRossiFavoriteTag(favoriteTags(), trimmed);
-    favoriteTags.set(next);
-    persistRossiFavoriteTags(props.sharedStore, next);
+    const current = favoriteTags();
+    const existed = current.includes(trimmed);
+    const next = toggleRossiFavoriteTag(current, trimmed);
+    if (props.sharedStore) persistRossiFavoriteTags(props.sharedStore, next);
+    else localFavoriteTags.set(next);
     notice.set(existed ? `已取消收藏标签「${trimmed}」` : `已收藏标签「${trimmed}」`);
   };
 
+  const position = props.scroll ?? createFeedScroll();
   const page = signal(1);
+  const scroll = position.bind(() => !loading() && outcomes().length > 0);
   const bookmarkRevision = signal(0);
   const bookmarks = () => {
     bookmarkRevision();
     const rows = queryBookshelf("bookmarks.list") as Record<string, unknown>[];
     return props.source ? rows.filter((row) => row.source === props.source!.uuid) : rows;
   };
-  const invalidate = () => {
+  const invalidate = (restore = false) => {
+    if (!restore) position.replace();
     generation++;
     loading.set(false);
     outcomes.set([]);
@@ -190,13 +201,16 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
 
   let generation = 0;
   cleanup(() => { generation++; });
-  const runSearch = async (targetIds?: readonly string[], requested = targetIds ? page() : 1) => {
+  const runSearch = async (targetIds?: readonly string[], requested = targetIds ? page() : 1, restore = false) => {
     const kw = query().trim();
     const ids = targetIds ?? selectedPluginIds();
     if (!kw) return;
     if (ids.length === 0) {
       errorMsg.set(tr("rossi.need_source"));
       return;
+    }
+    if (!targetIds && !restore && requested === 1) {
+      recordHistoryTerm(kw);
     }
     const ticket = ++generation;
     loading.set(true);
@@ -216,9 +230,9 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
       return;
     }
     page.set(requested);
-    if (requested === 1) {
-      recordHistoryTerm(kw);
-      props.onQuery?.(kw);
+    if (!targetIds && !restore) {
+      if (requested === 1 || kw !== route.keyword) props.onQuery?.(kw);
+      position.replace(requested);
     }
     if (requested === 1 && ids.length === 1 && res.outcomes[0]?.ok && route.subscription && route.keyword === kw && route.pluginId === ids[0]) {
       mutateBookshelf("subscriptions.read", { uniqueKey: ids[0] + ":" + kw });
@@ -257,11 +271,12 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   effect(() => {
     const next = props.search?.() ?? {};
     untracked(() => {
-      invalidate();
+      const restore = position.hasCheckpoint() && !!next.keyword;
+      invalidate(restore);
       route = next;
       selectedPluginIds.set(plugins().map((p) => p.uuid).filter((id) => !next.pluginId || next.pluginId === id));
       query.set(next.keyword ?? "");
-      if (next.keyword) void runSearch();
+      if (next.keyword) void runSearch(undefined, restore ? position.read().last : 1, restore);
     });
   });
 
@@ -384,8 +399,10 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
         </View>
       </SiteTitle>
 
-      <SiteScroll style={{ flex: 1 }}>
-        <View class="flex-col p-[16px]" style={{ rowGap: 16 }}>
+      <SiteScroll style={{ flex: 1 }} contentOffset={scroll.contentOffset} scrollRef={scroll.scrollRef}
+        onScroll={scroll.onScroll} onLayout={scroll.onLayout} onWheel={scroll.onWheel}
+        onScrollDragStart={scroll.onScrollDragStart} onScrollEnd={scroll.onScrollEnd} onMomentumEnd={scroll.onMomentumEnd}>
+        <View class="flex-col p-[16px]" ref={scroll.contentRef} onLayout={scroll.onContentLayout} style={{ rowGap: 16 }}>
           {outcomes().length === 0 ? (
             <View class="flex-col" style={{ rowGap: 12 }}>
               <PtiloSearchHistoryCardAdapter
@@ -463,12 +480,12 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
                     {o.error ?? tr("rossi.request_failed")}
                   </Text>
                 ) : !o.items.length ? <Text>{tr("rossi.empty")}</Text> : (
-                  <RossiFeed layout={layout} onCover={props.onCover} showHeader={o === firstGroup()} items={o.items} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
+                  <RossiFeed anchorTracker={outcomes().length === 1 ? scroll.tracker : undefined} layout={layout} onCover={props.onCover} showHeader={o === firstGroup()} items={o.items} onSearch={props.onSearch} onOpenComic={props.onOpenComic} onOpenReader={props.onOpenReader} />
                 )}
               </View>
             ))
           ) : !mergedItems().length ? (outcomes().length ? <Text>{tr("rossi.empty")}</Text> : null) : (
-            <RossiFeed layout={layout} onCover={props.onCover} items={mergedItems()} onSearch={props.onSearch} onOpenComic={props.onOpenComic} />
+            <RossiFeed anchorTracker={scroll.tracker} layout={layout} onCover={props.onCover} items={mergedItems()} onSearch={props.onSearch} onOpenComic={props.onOpenComic} onOpenReader={props.onOpenReader} />
           )}
 
           {outcomes().length ? (

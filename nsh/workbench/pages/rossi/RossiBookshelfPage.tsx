@@ -11,8 +11,8 @@ import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import { RossiDiscoverPage } from "./RossiDiscoverPage";
 import { RossiFeed } from "./RossiFeed";
 import { createRecommendLayout } from "../PtiloRecommendPage";
-import { ASPECT_MODE_LABELS, INFO_STYLE_LABELS } from "../ptilo_recommend_page_shared";
-import { nextPtiloFeedLayoutMode } from "../../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import { PtiloFeedDensityPopover } from "../../../packages/venire-ui/src/components/discover/PtiloFeedDensityPanel";
+import { bindFeedDensityPanelProps } from "../../src/feedDensityCruxBridge";
 import { BoardSettings } from "../../src/SettingWidgets";
 import { TopBarConfiguredActions } from "../../src/topBarZoneAdapter";
 import {
@@ -22,7 +22,7 @@ import {
 } from "../../../packages/venire-ui/src/components/expressive/expressive_motion";
 import { AppGlyphs, VenireGlyph } from "../../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { cleanup, computed, effect, Scroll, signal, Text, View } from "nsh";
-import { Button, ButtonGroup, ButtonGroupItem, Card, Chip, TextField } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Chip, Switch, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   normalizeComicSummary, subscribeBreezeShelf,
@@ -54,7 +54,7 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
   const c = () => theme().colors;
   const motion = useVenireMotionRole("navTab");
   const store = props.sharedStore ?? BoardSettings() ?? undefined;
-  const layout = createRecommendLayout(store);
+  const layout = createRecommendLayout(store, "rossi:bookshelf");
   const prefs = loadRossiPreferences();
   const controlSize = () => (props.compact ? 34 : 36);
   const zoneConfig = () => store?.resolveTopBarConfigForPage("rossi:bookshelf");
@@ -168,7 +168,7 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
     feedMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry");
 
   return (
-    <View testID="rossi-bookshelf-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
+    <View testID="rossi-bookshelf-page" class="flex-1 flex-col relative" style={{ backgroundColor: c().surface }}>
       <SiteTitle>
         <View
           testID="rossi-shelf-topbar"
@@ -339,96 +339,6 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
       ) : (
         <SiteScroll style={{ flex: 1 }}>
           <View class="flex-col p-[16px]" style={{ rowGap: 12 }}>
-            {showDensityPopover() ? (
-              <Card
-                testID="rossi-shelf-density-popover"
-                variant="outlined"
-                shape="extraLarge"
-                containerColor="surfaceContainer"
-              >
-                <View style={{ padding: 10, gap: 8 }}>
-                  <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-                    <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
-                      <Text style={{ fontSize: 12, fontWeight: "700", color: c().onSurfaceVariant }}>
-                        {tr("recommend.info_density_label")}
-                      </Text>
-                      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                        {(["overlay", "below", "minimal"] as const).map((style) => (
-                          <ButtonGroupItem
-                            accessibilityLabel={tr("recommend.info_density_a11y", { style: INFO_STYLE_LABELS[style] })}
-                            accessibilityState={{ selected: layout.infoStyle() === style }}
-                            label={INFO_STYLE_LABELS[style]}
-                            selected={layout.infoStyle() === style}
-                            onPress={() => layout.infoStyle.set(style)}
-                          />
-                        ))}
-                      </ButtonGroup>
-                    </View>
-
-                    <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
-                      <Text style={{ fontSize: 12, fontWeight: "700", color: c().onSurfaceVariant }}>
-                        {tr("recommend.layout_label")}
-                      </Text>
-                      <Chip
-                        variant="assist"
-                        accessibilityLabel={tr("recommend.switch_layout_a11y", { layout: layoutLabel() })}
-                        accessibilityState={{ selected: layout.layoutMode() === "stream" }}
-                        label={layoutLabel()}
-                        onPress={() => layout.layoutMode.set(nextPtiloFeedLayoutMode(layout.layoutMode()))}
-                      />
-                      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                        {([-1, 0, 1] as const).map((off) => (
-                          <ButtonGroupItem
-                            accessibilityLabel={tr("recommend.col_density_a11y", {
-                              value: off === 0
-                                ? tr("recommend.density_standard")
-                                : off > 0
-                                  ? tr("recommend.col_density_add", { count: off })
-                                  : tr("recommend.col_density_sub", { count: Math.abs(off) }),
-                            })}
-                            accessibilityState={{ selected: layout.densityOffset() === off }}
-                            label={off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_delta_pos", { count: off }) : tr("recommend.col_delta_neg", { count: off })}
-                            selected={layout.densityOffset() === off}
-                            onPress={() => layout.densityOffset.set(off)}
-                          />
-                        ))}
-                      </ButtonGroup>
-                    </View>
-                  </View>
-
-                  <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-                    <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
-                      <Text style={{ fontSize: 12, fontWeight: "700", color: c().onSurfaceVariant }}>
-                        {tr("recommend.aspect_label")}
-                      </Text>
-                      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                        {(["masonry", "square", "portrait", "landscape"] as const).map((mode) => (
-                          <ButtonGroupItem
-                            accessibilityLabel={tr("recommend.aspect_a11y", { mode: ASPECT_MODE_LABELS[mode] })}
-                            accessibilityState={{ selected: layout.aspectMode() === mode }}
-                            label={ASPECT_MODE_LABELS[mode]}
-                            selected={layout.aspectMode() === mode}
-                            onPress={() => layout.aspectMode.set(mode)}
-                          />
-                        ))}
-                      </ButtonGroup>
-                    </View>
-                    {layout.layoutMode() !== "stream" ? (
-                      <Chip
-                        testID="rossi-shelf-weighted-wall-toggle"
-                        variant="filter"
-                        accessibilityLabel={`展墙权重占位，${layout.weightedWall() ? "已开启" : "已关闭"}`}
-                        accessibilityState={{ selected: layout.weightedWall() }}
-                        selected={layout.weightedWall()}
-                        label="展墙权重"
-                        onPress={() => layout.weightedWall.set(!layout.weightedWall())}
-                      />
-                    ) : null}
-                  </View>
-                </View>
-              </Card>
-            ) : null}
-
             {page().count === 0 ? (
               <View class="p-[24px] items-center">
                 <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
@@ -455,6 +365,38 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
           </View>
         </SiteScroll>
       )}
+      {activeTab() !== "cloud" ? (
+        <PtiloFeedDensityPopover
+          testID="rossi-shelf-density-popover"
+          open={showDensityPopover}
+          onOpenChange={(open) => showDensityPopover.set(open)}
+          anchorTop={60}
+          anchorRight={16}
+          {...bindFeedDensityPanelProps(layout.crux)}
+          showTimeline={false}
+          showDesktopOnly={!props.compact}
+          extraMasonrySlot={
+            <View
+              testID="rossi-shelf-weighted-wall-toggle"
+              class="flex-row items-center justify-between"
+              style={{ gap: 10, paddingVertical: 2 }}
+            >
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text class="truncate" style={{ fontSize: 13, fontWeight: "500", color: c().onSurface }}>
+                  展墙权重占比
+                </Text>
+                <Text class="truncate" style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+                  高赞与收藏作品自动扩大展示画幅
+                </Text>
+              </View>
+              <Switch
+                checked={layout.weightedWall()}
+                onChange={(e) => layout.weightedWall.set(e.checked)}
+              />
+            </View>
+          }
+        />
+      ) : null}
     </View>
   );
 }

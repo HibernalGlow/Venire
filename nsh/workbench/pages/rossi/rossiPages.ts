@@ -1,7 +1,9 @@
 import type { ReaderLaunch } from "../../src/ptilo/readerLaunch";
 import { batch, cleanup, computed, signal, untracked } from "nsh";
 import { StateFacade } from "venire-state-nshm";
-import type { BreezeComicSummary, BreezeHomeTab, BreezePluginInfoRecord, BreezeShortcut } from "../../src/rossiBackend";
+import { fetchBreezeChapterPages, fetchBreezeComicDetail, queryBookshelf, readBreezeRecord, type BreezeComicSummary, type BreezeHomeTab, type BreezePluginInfoRecord, type BreezeShortcut } from "../../src/rossiBackend";
+import { breezeComicReaderLaunch } from "../../src/ptilo/readerLaunch";
+import { createFeedScroll, type FeedPosition, type FeedScroll } from "./feedScroll";
 import { createDiscoverViewport } from "./discoverViewport";
 
 type ComicTransfer = {
@@ -31,12 +33,14 @@ export interface RossiPage {
   readonly badge:import("../../../packages/venire-ui/src/components/bubbles/RossiPageAvatar").RossiPageBadge;
   readonly cover:string | null;
   readonly detached:boolean;
+  readonly position?:FeedPosition;
 }
 interface Strip {
   readerActive:boolean;
   readerTitle:string | null;
   readerTicket:number;
   readerPage:number | null;
+  homePosition?: FeedPosition;
   tabs: readonly RossiPage[];
   bubbles: readonly RossiPage[];
   active: string | null;
@@ -49,6 +53,7 @@ interface Strip {
 interface Snapshot {revision:number; data:Strip}
 type Event =
   | {op:"bubble";event:object}
+  | {op:"cycleTabs";step:number}
   | {op:"suspendReader";page?:number}
   | {op:"startReader"; ticket:number; title:string}
   | {op:"beginReading" | "resumeReader" | "view" | "back" | "home" | "collapse" | "toggleSize"}
@@ -59,7 +64,7 @@ type Event =
   | {op:"rename"; id:string; title:string}
   | {op:"move"; id:string; target:string; after:boolean};
 
-function read<T>(request: Event | {op:"route"; id:string}): T {
+function read<T>(request: Event | {op:"checkpoint";id:string;position:FeedPosition} | {op:"route"; id:string}): T {
   const reply = JSON.parse(StateFacade.rossiPages(JSON.stringify(request)));
   if (reply.error) throw Error(reply.error);
   return reply;
@@ -95,8 +100,11 @@ export function createRossiPages(onShowTab?:()=>void,
   // Only pin a bundle until its new viewport consumes it. The home list owns
   // the visible cards and drops their data when the list recycles them.
   const pendingTabs = new Map<string, BreezeHomeTab>();
+  const scrolls = new Map<string,FeedScroll>();
   const cache = new Map<string, ReturnType<typeof createDiscoverViewport>>();
   cleanup(() => {
+    for (const scroll of scrolls.values()) { scroll.flush(); scroll.dispose(); }
+    scrolls.clear();
     for (const viewport of books.values()) viewport.dispose();
     for (const viewport of cache.values()) viewport.dispose();
     books.clear();
@@ -105,6 +113,11 @@ export function createRossiPages(onShowTab?:()=>void,
   });
   const send = (event: Event, card?: BreezeComicSummary, initialTab?: BreezeHomeTab) => untracked(() => {
     try {
+      const current = snapshot()?.data;
+      const owner = current?.floating ?? current?.active ?? "home";
+      if (event.op !== "cover" && event.op !== "rename" && event.op !== "move") {
+        scrolls.get(owner)?.flush();
+      }
       const next = read<Snapshot>(event);
       error.set("");
       if (snapshot()?.revision === next.revision) return;
@@ -112,6 +125,11 @@ export function createRossiPages(onShowTab?:()=>void,
       for (const id of transfers.keys()) if (!next.data.mounted.includes(id)) transfers.delete(id);
       for (const id of comics.keys()) if (!next.data.mounted.includes(id)) comics.delete(id);
       for (const id of routeKinds.keys()) if (!next.data.mounted.includes(id)) routeKinds.delete(id);
+      for (const [id, scroll] of scrolls) {
+        if (id === "home" || next.data.mounted.includes(id)) continue;
+        scroll.dispose();
+        scrolls.delete(id);
+      }
       for (const [id, viewport] of books) {
         if (next.data.mounted.includes(id)) continue;
         viewport.dispose();
@@ -155,6 +173,22 @@ export function createRossiPages(onShowTab?:()=>void,
     const source = page(data.active)?.pluginId;
     return !!source && !!layouts?.read(source).fullscreen;
   });
+  function scrollFor(id: string) {
+    let scroll = scrolls.get(id);
+    if (!scroll) {
+      scroll = createFeedScroll(id === "home" ? snapshot()?.data.homePosition : page(id)?.position, () => {
+        const strip = snapshot()?.data;
+        return !strip?.readerActive && (strip?.floating ?? strip?.active ?? "home") === id;
+      }, position => {
+        try {
+          read({op:"checkpoint",id,position});
+          return true;
+        } catch (e) { error.set(String(e)); return false; }
+      });
+      scrolls.set(id,scroll);
+    }
+    return scroll;
+  }
   function mount(id:string, pluginId:string) {
     const route = read<Destination>({op:"route",id});
     routeKinds.set(id, route.kind);
@@ -162,10 +196,11 @@ export function createRossiPages(onShowTab?:()=>void,
     if (route.kind === "web") return {url:route.url};
     if (route.kind === "settings") return {settings:true};
     if (route.kind === "comic") return {comic:route};
-    if (route.kind === "search") return {search: {pluginId:pluginId || undefined,keyword:route.keyword,extern:route.externArgs ?? undefined}};
+    const scroll = scrollFor(id);
+    if (route.kind === "search") return {scroll, search: {pluginId:pluginId || undefined,keyword:route.keyword,extern:route.externArgs ?? undefined}};
     let viewport = cache.get(id);
     if (!viewport) {
-      viewport = createDiscoverViewport();
+      viewport = createDiscoverViewport(false, scroll);
       cache.set(id, viewport);
       if (route.kind === "shortcut") {
         viewport.openShortcut(pluginId, {id, title:page(id)!.title, action:route.action});
@@ -189,6 +224,113 @@ export function createRossiPages(onShowTab?:()=>void,
     const {pluginId, comicId, raw} = comic;
     send({op:"open",pluginId,title:comic.title || comicId,
       route:{kind:"comic",comicId, externArgs:raw.extern, cover:raw.cover ?? raw.thumb ?? raw.coverUrl}},comic);
+  }
+  const quickReadInFlight = new Set<string>();
+  function openComicReader(comic:BreezeComicSummary): Promise<void> {
+    const pluginId = comic.pluginId.trim();
+    const comicId = comic.comicId.trim();
+    const flightKey = `${pluginId}|${comicId}`;
+    if (!pluginId || !comicId || quickReadInFlight.has(flightKey)) {
+      return Promise.resolve();
+    }
+    const ticket = reader.begin();
+    if (ticket === undefined) return Promise.resolve();
+    quickReadInFlight.add(flightKey);
+    return (async () => {
+      try {
+        // Branch 2 (mirrors Flutter startComicQuickRead): zero-network offline download record first.
+        const offline = queryBookshelf("downloads.chapters", {source: pluginId, comicId}) as Record<string, unknown>[];
+        if (offline.length > 0) {
+          const history = readBreezeRecord("histories.get", `${pluginId}:${comicId}`);
+          const lastChapterId = history ? String(history.chapterId ?? "") : "";
+          const target = (lastChapterId
+            ? offline.find(item => String(item.chapterId ?? "") === lastChapterId)
+            : undefined) ?? offline[0];
+          const targetId = String(target?.chapterId ?? "");
+          const files = Array.isArray(target?.files) ? target.files.map(String).filter(Boolean) : [];
+          if (targetId && files.length > 0) {
+            const startPage = lastChapterId && lastChapterId === targetId
+              ? Math.max(0, Number(history?.pageIndex ?? 0))
+              : 0;
+            const localNext = breezeComicReaderLaunch({
+              title: comic.title || comicId,
+              artist: comic.author || "",
+              tags: comic.tags,
+              pluginId,
+              comicId,
+              chapters: offline.map(item => {
+                const chId = String(item.chapterId ?? "");
+                return {
+                  chapterId: chId,
+                  title: String(item.chapterTitle ?? chId),
+                  order: Number(item.order ?? 0) || 0,
+                  storageChapterId: String(item.storageChapterId ?? chId),
+                };
+              }).filter(ch => ch.chapterId),
+              chapterId: targetId,
+              chapterTitle: String(target.chapterTitle ?? targetId),
+              chapterOrder: Number(target.order ?? 0) || 0,
+              pages: files,
+              requested: startPage,
+            });
+            if (localNext && reader.current(ticket)) {
+              reader.start(ticket, localNext);
+              return;
+            }
+          }
+        }
+        // Branch 3: remote comic — fetch detail & chapter pages, resuming last read position.
+        const {comic: loaded, detail} = await fetchBreezeComicDetail(comic);
+        if (!reader.current(ticket)) return;
+        const chapters = detail.chapters ?? [];
+        const target = (detail.lastReadChapterId
+          ? chapters.find(ch => ch.chapterId === detail.lastReadChapterId)
+          : undefined) ?? chapters[0];
+        if (!target || !detail.breezePluginId || !detail.comicId) {
+          openComic(loaded);
+          return;
+        }
+        const result = await fetchBreezeChapterPages({
+          pluginId: detail.breezePluginId,
+          comicId: detail.comicId,
+          chapterId: target.chapterId,
+          requestId: target.requestId,
+          storageChapterId: target.storageChapterId,
+          extern: target.extern,
+        }).catch(() => null);
+        if (!reader.current(ticket)) return;
+        const startPage = detail.lastReadChapterId === target.chapterId
+          ? Math.max(0, detail.lastReadPageIndex ?? 0)
+          : 0;
+        const next = result?.ok && breezeComicReaderLaunch({
+          title: detail.title || loaded.title || detail.comicId,
+          artist: detail.artistName || loaded.author || "",
+          tags: (detail.tags ?? []).map(t => t.label),
+          pluginId: detail.breezePluginId,
+          comicId: detail.comicId,
+          chapters: chapters.map(ch => ({
+            chapterId: ch.chapterId,
+            title: ch.title,
+            order: ch.order,
+            requestId: ch.requestId,
+            storageChapterId: ch.storageChapterId,
+            extern: ch.extern,
+          })),
+          chapterId: target.chapterId,
+          chapterTitle: target.title,
+          chapterOrder: target.order ?? 0,
+          pages: result.pages,
+          mediaHints: result.mediaHints,
+          requested: startPage,
+        });
+        if (next) reader.start(ticket, next);
+        else openComic(loaded);
+      } catch {
+        if (reader.current(ticket)) openComic(comic);
+      } finally {
+        quickReadInFlight.delete(flightKey);
+      }
+    })();
   }
   function popComic(transfer:ComicTransfer) {
     const {data,art}=transfer;
@@ -250,7 +392,8 @@ export function createRossiPages(onShowTab?:()=>void,
     }
     return [];
   };
-  return {sources,plugins,reader,popComic,view,page,mount,send,open,openTab,loadedTabs,openComic,back,expanded,width,error,
+  return {homeScroll:()=>scrollFor("home"), flushScroll:(id:string)=>scrolls.get(id)?.flush(),
+    sources,plugins,reader,popComic,view,page,mount,send,open,openTab,loadedTabs,openComic,openComicReader,back,expanded,width,error,
     transfer:(id:string)=>transfers.get(id),
     bookViewport,
     comic: (id:string) => comics.get(id),

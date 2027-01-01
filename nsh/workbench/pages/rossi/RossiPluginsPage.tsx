@@ -208,12 +208,12 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
                   <Text style={{ fontSize: 14, fontWeight: "700", color: c().onSurface }}>
                     {p.name} {p.version ? `v${p.version}` : ""}
                   </Text>
-                  <Text style={{ fontSize: 12, color: c().onSurfaceVariant, numberOfLines: 1 }}>
+                  <Text class="line-clamp-1" style={{ fontSize: 12, color: c().onSurfaceVariant }}>
                     {p.description || p.uuid}
                   </Text>
                   {p.debug && p.debugUrl ? <Text style={{fontSize:12,color:c().onSurfaceVariant}}>{p.debugUrl.split("?")[0]}</Text> : null}
                   {p.lastLoadError ? (
-                    <Text style={{ fontSize: 11, color: c().error, numberOfLines: 1 }}>
+                    <Text class="line-clamp-1" style={{ fontSize: 11, color: c().error }}>
                       上次加载错误：{p.lastLoadError}
                     </Text>
                   ) : null}

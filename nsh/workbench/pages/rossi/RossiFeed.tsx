@@ -12,8 +12,10 @@ import {
 import { projectRossiCardBadges, type RossiCardBadgeProjection } from "../../src/rossiCruxBridge";
 
 export interface Comics {
+  readonly anchorTracker?: import("../ptilo_recommend_page_shared").PtiloRecommendPageProps["anchorTracker"];
   readonly onCover?: (url:string) => void;
   readonly onOpenComic: (comic: BreezeComicSummary) => void;
+  readonly onOpenReader?: (comic: BreezeComicSummary) => void | Promise<void>;
   readonly onSearch: (pluginId: string, keyword: string, extern?: Record<string, unknown>) => void;
 }
 
@@ -143,6 +145,7 @@ export function RossiFeed(props: Comics & {items: readonly BreezeComicSummary[];
         const [badge] = projectRossiCardBadges([next]) ?? [];
         const [highlight] = await rossiHighlights([next]);
         if (!live) return;
+        if (badge) badges.set(original, badge);
         const artwork = asArtwork(next, "", highlight ?? badge?.highlights, badge);
         prepared.set(original, {book:next, artwork});
         if (prepared.size > 96) prepared.delete(prepared.keys().next().value!);
@@ -198,9 +201,14 @@ export function RossiFeed(props: Comics & {items: readonly BreezeComicSummary[];
       metadata:current.raw.metadata, titleMeta:current.raw.titleMeta,
     }}, !favorite(current));
   };
-  return <PtiloRecommendPage embeddedFeed store={store} feedLayout={layout} showHeader={props.showHeader} testID="rossi-feed"
+  return <PtiloRecommendPage embeddedFeed anchorTracker={props.anchorTracker} store={store} feedLayout={layout} showHeader={props.showHeader} testID="rossi-feed"
     liveWorks={works} liveBookmarkedIds={bookmarks} prepareArtwork={prepare} getItemWeight={getItemWeight}
     artworkTestID={art => `rossi-comic-${art.id.slice("breeze:".length).replace(":", "-")}`}
     onArtworkSearch={search} onToggleBookmark={toggle}
-    onOpenDetail={art => { const item = originals().get(art.id); if (item) props.onOpenComic(item); }} />;
+    onOpenDetail={art => { const item = originals().get(art.id); if (item) props.onOpenComic(item); }}
+    onOpenReader={props.onOpenReader ? art => { const item = originals().get(art.id); return item ? props.onOpenReader?.(item) : undefined; } : undefined}
+    showHoverReaderButton={props.onOpenReader ? art => {
+      const item = originals().get(art.id);
+      return item ? badges.get(item)?.showRead !== false : false;
+    } : undefined} />;
 }

@@ -10,8 +10,16 @@ import { normalizeRossiNavId } from "../../src/rossiContract";
 import { cleanup, signal, Text, View } from "nsh";
 import {
   fetchBreezeComicDetail,
+  recordBreezeReadingProgress,
   type BreezeComicSummary,
 } from "../../src/rossiBackend";
+import { PtiloReaderHost } from "../../src/PtiloReaderHost";
+import {
+  WULFPERL_HISTORY_PLUGIN_ID,
+  extractWulfperlTitle,
+  formatWulfperlChapterTitle,
+  isWulfperlHistoryComic,
+} from "../../src/wulfperlHistorySync";
 import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail/detail_tokens";
 import type { FreyaSharedStore } from "../../src/freyaSharedStore";
 import { RossiBookshelfPage } from "./RossiBookshelfPage";
@@ -39,9 +47,15 @@ export interface RossiWorkspaceHostProps {
 export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
 
   const message = signal("");
+  const localReader = signal<BreezeComicSummary | null>(null);
   let generation = 0;
   cleanup(() => { generation++; });
   const openComic = async (comic: BreezeComicSummary) => {
+    if (isWulfperlHistoryComic(comic)) {
+      message.set("");
+      localReader.set(comic);
+      return;
+    }
     const ticket = ++generation;
     const from = normalizeRossiNavId(props.selectedNav());
     const owner = props.discover?.owner();
@@ -63,6 +77,33 @@ export function RossiWorkspaceHost(props: RossiWorkspaceHostProps) {
 
   return (
     <View testID="rossi-workspace-host" class="flex-1 flex-col">
+      {localReader() ? (
+        <PtiloReaderHost
+          launch={{
+            title: localReader()!.title || extractWulfperlTitle(localReader()!.comicId),
+            source: { kind: "local", path: localReader()!.comicId },
+          }}
+          onPageChange={(page, pageCount) => {
+            const active = localReader();
+            if (!active) return;
+            try {
+              recordBreezeReadingProgress({
+                pluginId: WULFPERL_HISTORY_PLUGIN_ID,
+                comicId: active.comicId,
+                title: active.title || extractWulfperlTitle(active.comicId),
+                chapterId: "local",
+                chapterTitle: formatWulfperlChapterTitle(page, pageCount),
+                chapterOrder: 0,
+                pageIndex: page,
+                pageCount,
+              });
+            } catch {
+              // Ignore if Breeze storage is unavailable.
+            }
+          }}
+          onClose={() => localReader.set(null)}
+        />
+      ) : null}
       {message() ? <Text testID="rossi-detail-status" class="p-[12px]">{message()}</Text> : null}
       {props.selectedNav() === "rossi:search" ? (
         <RossiSearchPage

@@ -23,7 +23,7 @@ export function RossiScheme(props: Comics & {
     resolveCover={item => resolveSchemeCover(props.pluginId, item)}
     renderComics={(rows, first) => <RossiFeed layout={layout} showHeader={props.showFeedHeader === false ? false : first}
       items={rows.map(row => normalizeComicSummary(props.pluginId, row)).filter(item => item.comicId)}
-      onCover={props.onCover} onOpenComic={props.onOpenComic} onSearch={props.onSearch} />} />;
+      onCover={props.onCover} onOpenComic={props.onOpenComic} onOpenReader={props.onOpenReader} onSearch={props.onSearch} />} />;
 }
 
 export function RossiScene(props: Comics & {
@@ -39,16 +39,17 @@ export function RossiScene(props: Comics & {
   const isList = computed(() => result()?.isList === true);
   return (
     <View testID="rossi-scene" class="flex-col" style={{rowGap: 14}}>
-      {isList() ? <RossiFeed layout={layout} showHeader={props.showFeedHeader} items={result()!.items} onSearch={props.onSearch} onCover={props.onCover} onOpenComic={props.onOpenComic} /> :
+      {isList() ? <RossiFeed anchorTracker={props.anchorTracker} layout={layout} showHeader={props.showFeedHeader} items={result()!.items} onSearch={props.onSearch} onCover={props.onCover} onOpenComic={props.onOpenComic} onOpenReader={props.onOpenReader} /> :
         result() ? <RossiScheme pluginId={props.pluginId} scheme={result()!.scheme} data={result()!.data}
           layout={layout} showFeedHeader={props.showFeedHeader}
-          onAction={props.onAction} onCover={props.onCover} onOpenComic={props.onOpenComic} onSearch={props.onSearch} /> : null}
-      {pending() ? <Text style={{color: theme().colors.onSurfaceVariant}}>{tr("rossi.loading")}</Text> :
+          onAction={props.onAction} onCover={props.onCover} onOpenComic={props.onOpenComic} onOpenReader={props.onOpenReader} onSearch={props.onSearch} /> : null}
+      {pending() && !result() ? <Text style={{color: theme().colors.onSurfaceVariant}}>{tr("rossi.loading")}</Text> :
         error() ? <View class="flex-col" style={{rowGap: 8}}>
           <Text style={{color: theme().colors.error}}>{error()}</Text>
           <Button label={tr("rossi.retry")} variant="tonal" onPress={() => void retry()} />
         </View> : result()?.more ?
-          <Button testID="rossi-scene-next" label={tr("rossi.load_more")} variant="tonal" onPress={() => void load()} /> :
+          <Button testID="rossi-scene-next" label={tr(pending() ? "rossi.loading" : "rossi.load_more")}
+            disabled={pending()} variant="tonal" onPress={() => void load()} /> :
           result()?.isList && !result()?.items.length ? <Text style={{color: theme().colors.onSurfaceVariant}}>{tr("rossi.empty")}</Text> : null}
     </View>
   );

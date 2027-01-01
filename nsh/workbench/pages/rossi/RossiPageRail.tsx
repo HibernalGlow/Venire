@@ -1,9 +1,11 @@
 import { computed, effect, Image, List, Scroll, signal, Text, View, type ListRef } from "nsh";
+import { ContextMenu, MenuItem, MenuSeparator } from "nsh/base";
 import { Icon, IconButton } from "nsh-m3";
 import { RossiPageAvatar } from "../../../packages/venire-ui/src/components/bubbles/RossiPageAvatar";
 import { CLOSE, HOME, MENU_BOOK, PICTURE_IN_PICTURE, KEYBOARD_ARROW_DOWN, KEYBOARD_ARROW_UP,
   KEYBOARD_ARROW_LEFT, KEYBOARD_ARROW_RIGHT } from "nsh-m3/icons/rounded";
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
+import { BubbleDragScope, BubbleDragTarget } from "../../../packages/venire-ui/src/components/bubbles/BubbleDrag";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { BreezePluginInfoRecord } from "../../src/rossiBackend";
 import type { RossiPage, RossiPages } from "./rossiPages";
@@ -25,6 +27,7 @@ interface RailProps {
   expanded:boolean;
   onToggle:()=>void;
   hidden?:boolean;
+  showSelectedClose?:boolean;
   mode?:"expanded" | "compact" | "selectedOnly";
 }
 
@@ -54,9 +57,33 @@ function Cover(props:RailProps & {item:RossiPage}) {
     style={{color:selected()?c().onSecondaryContainer:c().onSurface}}>{props.item.title}</Text>;
   const failedImage = signal("");
   const image = () => props.item.cover || (props.icons ? source()?.iconUrl : "");
+  const drag = BubbleDragScope();
   const short = () => pluginShortName(source()?.name ?? "");
-  const activate = () => pages.send({op:"select",id:id()});
-  const close = () => pages.send({op:"close",id:id()});
+  let lastPressAt = 0;
+  const close = () => { if (drag?.canPress(id()) !== false) pages.send({op:"close",id:id()}); };
+  const closeOthers = () => {
+    const current = id();
+    for (const t of pages.view().tabs) {
+      if (t.id !== current) pages.send({op:"close",id:t.id});
+    }
+  };
+  const activate = () => {
+    if (drag?.canPress(id()) === false) return;
+    const now = Date.now();
+    if (now - lastPressAt <= 320) {
+      lastPressAt = 0;
+      close();
+      return;
+    }
+    lastPressAt = now;
+    pages.send({op:"select",id:id()});
+  };
+  const dragItem = () => ({workspaceId:id(),kind:"custom" as const,rossiBadge:props.item.badge,avatarUrl:image() || undefined,displayTitle:label()});
+  const dragEdge = () => props.edge === "top" ? "down" : props.edge === "bottom" ? "up" : props.edge === "left" ? "right" : "left";
+  const dragActions = {
+    dismiss: (id:string) => pages.send({op:"close",id}),
+    cycle: (step:number) => pages.send({op:"cycleTabs",step}),
+  };
   const drop = signal<"before" | "after" | null>(null);
   const after = (e:{x:number;y:number;width:number;height:number}) =>
     props.horizontal ? e.x > e.width / 2 : e.y > e.height / 2;
@@ -66,11 +93,13 @@ function Cover(props:RailProps & {item:RossiPage}) {
     const other = tabs[index + delta];
     if (other) pages.send(move ? {op:"move",id:id(),target:other.id,after:delta>0} : {op:"select",id:other.id});
   };
-  return <View class="relative" testID={"rossi-cover-" + id()}
+  const connected = () => Boolean(props.showSelectedClose) && selected();
+  const card = () => <View class="relative" testID={"rossi-cover-" + id()}
     style={circle() ? {width:44,height:44,flexShrink:0,borderRadius:22,alignSelf:"center"} :
-      {borderRadius:14,overflow:"hidden",height:props.horizontal?coverHeight()+52:undefined,width:props.horizontal ? (compact()?144:194) : undefined,
+      {borderRadius:connected()?12:14,overflow:"hidden",flex:connected()?1:undefined,
+      height:props.horizontal?coverHeight()+52:undefined,width:props.horizontal && !connected() ? (compact()?144:194) : undefined,
       backgroundColor:selected()?c().secondaryContainer:c().surfaceContainerHigh,
-      borderWidth:2,borderColor:selected() ? c().primary : c().outlineVariant}}
+      borderWidth:connected()?0:2,borderColor:selected() ? c().primary : c().outlineVariant}}
     hoverStyle={circle()?{backgroundColor:c().secondaryContainer}:{borderColor:selected()?c().primary:c().outline}}
     dragValue={id()} canDrop={v => typeof v === "string" && v !== id() && pages.view().tabs.some(t => t.id === v)}
     dragPreview={<View class="px-[12px] py-[8px] rounded-[12px]" style={{backgroundColor:c().primaryContainer}}>
@@ -101,19 +130,93 @@ function Cover(props:RailProps & {item:RossiPage}) {
               style={props.item.cover ? {width:"100%",height:"100%",objectFit:"contain"} : {width:40,height:40,borderRadius:10}} /> :
             <Text class="font-bold text-[16px]" style={{color:c().onSurfaceVariant}}>{short() || "R"}</Text>}
         </View>}
-      {circle() ? null : <View class="justify-center" style={{minHeight:48,paddingLeft:8,paddingRight:42,paddingVertical:4}}>
+      {circle() ? null : <View class="justify-center" style={{minHeight:48,paddingLeft:8,paddingRight:connected()?8:42,paddingVertical:4}}>
         {props.horizontal ?
           <Scroll testID={"rossi-caption-" + id()} style={{maxHeight:40}}>{caption()}</Scroll> :
           caption()}
       </View>}
     </View>
-    {circle() ? null : <View class="absolute right-0 bottom-0">
+    {circle() || connected() ? null : <View class="absolute right-0 bottom-0">
       <PageAction testID={"rossi-close-" + id()} label={tr("bubble.close",{name:label()})} icon={CLOSE} onPress={close} />
     </View>}
     {drop() ? <View class="absolute" style={{pointerEvents:"none",backgroundColor:c().primary,
       ...(props.horizontal ? {width:4,top:0,bottom:0,left:drop()==="before"?0:undefined,right:drop()==="after"?0:undefined}
         : {height:4,left:0,right:0,top:drop()==="before"?0:undefined,bottom:drop()==="after"?0:undefined})}} /> : null}
   </View>;
+  const hasOthers = () => pages.view().tabs.length > 1;
+  const toggleIcon = () => {
+    switch (props.edge) {
+      case "bottom": return circle() ? KEYBOARD_ARROW_UP : KEYBOARD_ARROW_DOWN;
+      case "left": return circle() ? KEYBOARD_ARROW_RIGHT : KEYBOARD_ARROW_LEFT;
+      case "right": return circle() ? KEYBOARD_ARROW_LEFT : KEYBOARD_ARROW_RIGHT;
+      default: return circle() ? KEYBOARD_ARROW_DOWN : KEYBOARD_ARROW_UP;
+    }
+  };
+  const menuItems = () => [
+    {id:"detach",label:tr("rossi.detach")},
+    {id:"toggle",label:tr(circle() ? "rossi.expand_tabs" : "rossi.collapse_tabs")},
+    ...(hasOthers() ? [{id:"closeOthers",label:tr("rossi.close_others")}] : []),
+    {id:"close",label:tr("rossi.close"),destructive:true},
+  ];
+  const handleMenuSelect = (action:string) => {
+    if (action === "detach") pages.send({op:"detach",id:id()});
+    else if (action === "toggle") props.onToggle();
+    else if (action === "closeOthers") closeOthers();
+    else if (action === "close") close();
+  };
+  const menuRow = (key:string, labelText:string, icon:string, onSelect:()=>void, destructive = false) => (
+    <MenuItem testID={"rossi-menu-" + key + "-" + id()} destructive={destructive} onSelect={onSelect}
+      class="flex-row items-center rounded-[10px]"
+      style={{paddingHorizontal:12,paddingVertical:8,gap:10}}
+      hoverStyle={{backgroundColor:c().surfaceContainerHighest}}>
+      <Icon source={icon} size={18} color={destructive?"error":"onSurfaceVariant"} />
+      <Text class="text-[13px] font-medium" style={{color:destructive?c().error:c().onSurface}}>{labelText}</Text>
+    </MenuItem>
+  );
+  const content = (
+    <BubbleDragTarget item={dragItem()} edge={dragEdge()} actions={dragActions}>
+      {connected() ? (
+        <View testID={"rossi-connected-" + id()} class="flex-row items-stretch self-center"
+          style={{
+            gap: 2,
+            padding: 2,
+            width: props.horizontal ? (compact() ? 144 : 194) : undefined,
+            borderRadius: circle() ? 24 : 16,
+            borderCurve: "continuous",
+            backgroundColor: c().secondaryContainer,
+            borderWidth: 1,
+            borderColor: c().primary,
+          }}>
+          {card()}
+          <View role="button" focusable testID={"rossi-close-" + id()}
+            accessibilityLabel={tr("bubble.close", {name: label()})}
+            tooltip={tr("bubble.close", {name: label()})}
+            onPress={close} pressedStyle={{opacity: 0.72}}
+            class="items-center justify-center shrink-0"
+            style={{
+              width: circle() ? 28 : 32,
+              borderTopLeftRadius: 6,
+              borderBottomLeftRadius: 6,
+              borderTopRightRadius: circle() ? 20 : 12,
+              borderBottomRightRadius: circle() ? 20 : 12,
+              borderCurve: "continuous",
+              backgroundColor: c().surfaceContainerHigh,
+            }}>
+            <Icon source={CLOSE} size={14} color="onSecondaryContainer" />
+          </View>
+        </View>
+      ) : card()}
+    </BubbleDragTarget>
+  );
+  return <ContextMenu trigger={content} items={menuItems()} onSelect={e => handleMenuSelect(e.id)}
+    popupStyle={{minWidth:176,padding:6,borderRadius:14,borderCurve:"continuous",
+      backgroundColor:c().surfaceContainerHigh,borderWidth:1,borderColor:c().outlineVariant}}>
+    {menuRow("detach", tr("rossi.detach"), PICTURE_IN_PICTURE, () => pages.send({op:"detach",id:id()}))}
+    {menuRow("toggle", tr(circle() ? "rossi.expand_tabs" : "rossi.collapse_tabs"), toggleIcon(), props.onToggle)}
+    <MenuSeparator style={{height:1,marginVertical:4,marginHorizontal:8,backgroundColor:c().outlineVariant}} />
+    {hasOthers() ? menuRow("closeOthers", tr("rossi.close_others"), CLOSE, closeOthers) : null}
+    {menuRow("close", tr("rossi.close"), CLOSE, close, true)}
+  </ContextMenu>;
 }
 
 export function RossiPageRail(props:RailProps) {
@@ -177,7 +280,7 @@ export function RossiPageRail(props:RailProps) {
     style={{flexDirection:vertical()?"column":"row",flexShrink:0}}>
     <PageAction icon={PICTURE_IN_PICTURE} label={tr("rossi.detach")} testID="rossi-detach"
       onPress={() => pages.send({op:"detach",id:active()!})} />
-    {circle() ? <PageAction icon={CLOSE} testID="rossi-close-active"
+    {circle() && !props.showSelectedClose ? <PageAction icon={CLOSE} testID="rossi-close-active"
       label={tr("bubble.close",{name:currentTitle()})} onPress={() => pages.send({op:"close",id:active()!})} /> : null}
   </View> : null;
   return <View testID="rossi-page-rail" accessibilityElementsHidden={!!props.hidden}
