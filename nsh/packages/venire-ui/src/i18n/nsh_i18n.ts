@@ -24,6 +24,7 @@ import { DICT_DETAIL_TRANSLATION_EN, DICT_DETAIL_TRANSLATION_ZH_CN } from "./dic
 import { DICT_DETAIL_EN, DICT_DETAIL_ZH_CN } from "./dict_detail";
 import { DICT_DISCOVER_EN, DICT_DISCOVER_ZH_CN } from "./dict_discover";
 import { DICT_INGEST_EN, DICT_INGEST_ZH_CN } from "./dict_ingest";
+import { DICT_MEDIA_EN, DICT_MEDIA_ZH_CN } from "./dict_media";
 import { DICT_RECOMMEND_EN, DICT_RECOMMEND_ZH_CN } from "./dict_recommend";
 import { DICT_SETTINGS_EN, DICT_SETTINGS_ZH_CN } from "./dict_settings";
 
@@ -75,6 +76,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
     ...DICT_RECOMMEND_EN,
     ...DICT_SETTINGS_EN,
     ...DICT_INGEST_EN,
+    ...DICT_MEDIA_EN,
   },
   "zh-CN": {
     ...DICT_CORE_ZH_CN,
@@ -86,6 +88,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
     ...DICT_RECOMMEND_ZH_CN,
     ...DICT_SETTINGS_ZH_CN,
     ...DICT_INGEST_ZH_CN,
+    ...DICT_MEDIA_ZH_CN,
   },
 };
 
@@ -166,7 +169,13 @@ export function readFreyaLanguagePreference(store: FreyaLanguageStoreLike): stri
   if (fromFlutter) return fromFlutter;
   const fromSettings = store.stringValue("appearance.language", "").trim();
   if (fromSettings) return fromSettings;
-  return store.stringValue("appearance.locale", "").trim();
+  const fromLocale = store.stringValue("appearance.locale", "").trim();
+  if (fromLocale) return fromLocale;
+  const fromLegacyApp = store.stringValue("settings.appLanguage", "").trim();
+  if (fromLegacyApp) return fromLegacyApp;
+  const fromLegacyShaft = store.stringValue("settings.appearance.legacyShaftAppLanguage", "").trim();
+  if (fromLegacyShaft) return fromLegacyShaft;
+  return store.stringValue("settings.ptiloExtensions.languageCode", "").trim();
 }
 
 /**
