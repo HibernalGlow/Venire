@@ -242,10 +242,20 @@ test("compact Flutter teaser keeps a 48dp lane and the next action uses actual a
       onOpenCommentUser:(id,name)=>calls.push([id,name]),onOpenCommentsInspector:()=>calls.push("all")});
     const teaser=find(tree,"ptilo_detail_comment_teaser");
     assert.equal(teaser.style.height,48);
-    teaser.children[0].onPress();
+    const pager=find(tree,"ptilo_detail_comment_pager");
+    assert.ok(pager.horizontal && pager.pagingEnabled);
+    let index=0;
+    pager.ref({scrollToIndex:next=>{index=next.index;}});
+    const cell=pager.children[0](()=>pager.each[index]);
+    cell.children[0].onPress();
     find(tree,"ptilo-comment-next").onPress();
-    teaser.children[0].onPress();
-    teaser.children[1].onPress();
+    cell.children[0].onPress();
+    cell.children[1].onPress();
+    pager.onViewableItemsChange({viewableItems:[{index:1}]});
+    find(tree,"ptilo-comment-next").onPress();
+    assert.equal(index,0);
+    const empty=PtiloDetailModuleCard({moduleId:"comments",scheme,artwork:{comments:[]}});
+    assert.ok(find(empty,"ptilo_open_full_comments"));
     assert.deepEqual(calls,[[43,"A"],[57,"B"],"all"]);
   }finally{stage.compactComments=()=>false;}
 });

@@ -1,4 +1,4 @@
-import {cleanup, Overlay, Scroll, signal, Text, View, windowSize} from "nsh";
+import {cleanup, List, Overlay, Scroll, signal, Text, View, windowSize} from "nsh";
 import {Button, Divider, Select, TextField} from "nsh-m3";
 import {tr} from "../../i18n/nsh_i18n";
 import {useVenireExpressiveTheme} from "../expressive/expressive_theme";
@@ -13,6 +13,7 @@ export function DetailDictionaryManager(props:{dispatch:DictionaryDispatch; clos
   const theme=useVenireExpressiveTheme();
   const busy=signal(false), message=signal(""), progress=signal<number|null>(null);
   const sites=signal<readonly DictionarySite[]>([]), presets=signal<readonly DictionaryPreset[]>([]);
+  const editable=signal(false);
   const entries=signal<readonly DictionaryEntry[]>([]);
   const site=signal("pixiv"), service=signal(""), tag=signal(""), value=signal("");
   const path=signal(""), format=signal(formats[0]);
@@ -60,12 +61,13 @@ export function DetailDictionaryManager(props:{dispatch:DictionaryDispatch; clos
       entries.set([]);
       const reply=await props.dispatch({kind,...scope(),tag:tag()});
       if(disposed)return;
+      editable.set(kind==="aliases" || kind==="overrides");
       entries.set(reply.items);
       if(!reply.items.length)message.set(label("dictEmpty"));
     });
   }
   const button=(key:string,press:()=>void,disabled=false)=><Button size="small" variant="tonal"
-    testID={"dictionary-"+key} label={label(key)} disabled={disabled||busy()} onPress={press}/>;
+    testID={"dictionary-"+key} label={label(key)} disabled={disabled||busy()||(!site().trim() && ["dictLookup","dictOverrides","dictAliases","dictObserved","dict_override","dict_alias","dict_link","dict_import"].includes(key))} onPress={press}/>;
   const field=(key:string,read:typeof site)=><TextField label={label(key)} value={read()}
     disabled={busy()} autoCorrect={false} autoCapitalize="none" onChange={e=>{
       read.set(e.value);confirmation.set(null);entries.set([]);
@@ -123,16 +125,22 @@ export function DetailDictionaryManager(props:{dispatch:DictionaryDispatch; clos
             {button("dictLookup",()=>query("lookup"),!tag().trim())}
             {button("dictOverrides",()=>query("overrides"))}
             {button("dictAliases",()=>query("aliases"))}
-            {button("dictObserved",()=>query("observed"))}
+            {button("dictObserved",()=>query("observed"),!service().trim())}
             {button("dict_override",()=>edit("override"),!tag().trim()||!value().trim())}
             {button("dict_alias",()=>edit("alias"),!tag().trim()||!value().trim())}
             {button("dict_link",()=>edit("link"),!value().trim())}
           </View>
-          {entries().slice(0,30).map(row=><View class="flex-row flex-wrap items-center gap-[6px]">
-            {text((row.rawTag??row.alias??row.tag??"")+" · "+(row.displayName??row.targetCanonical??row.postCount??"—"))}
-            {row.alias||row.rawTag&&row.displayName ? button("remove",()=>confirmation.set({
-              kind:row.alias?"removeAlias":"removeOverride",...scope(),tag:row.alias??row.rawTag})) : null}
-          </View>)}
+          {entries().length ? <List<DictionaryEntry> testID="detail-dictionary-entries"
+            each={entries()} estimatedItemSize={44} style={{height:Math.min(264,entries().length*48)}}>
+            {row=><View class="flex-row flex-wrap items-center gap-[6px]" style={{minHeight:44}}>
+              {text([row().subScope??row().service, row().rawTag??row().alias??row().tag,
+                row().displayName??row().targetCanonical??row().postCount??"—"].filter(v=>v!=null && v!=="").join(" · "))}
+              {editable() && (row().alias || row().rawTag) ? button("remove",()=>confirmation.set({
+                kind:row().alias?"removeAlias":"removeOverride",...scope(),site:row().siteNamespace??site().trim(),
+                service:row().subScope??row().service??service().trim(),
+                tag:row().alias??row().rawTag})) : null}
+            </View>}
+          </List> : null}
           <Divider/>
           {field("dictPath",path)}
           <Select label={label("dictFormat")} value={format()} options={formats.map(value=>({value,label:value}))}

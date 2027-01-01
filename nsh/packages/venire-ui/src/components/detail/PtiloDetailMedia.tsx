@@ -254,6 +254,13 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
     if (next !== p.active()) p.select(next);
   };
 
+  const singleZoomRef = { current: undefined as ScrollRef | undefined };
+  effect(() => {
+    if (count !== 1) return;
+    const targetScale = Math.max(1, Math.min(4, p.zoom?.() ?? 1));
+    singleZoomRef.current?.zoomTo({ scale: targetScale, animated: true });
+  });
+
   const tile = (i: number) => {
     const isActive = () => i === p.active();
     const isFailed = () => Boolean(p.failed?.(i));
@@ -289,6 +296,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
         </View>
       );
     }
+    const useNativeScrollZoom = count === 1 && !p.reader;
     return (
       <View
         testID={`ptilo_detail_image_${i}`}
@@ -306,7 +314,13 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
         onPress={(event) => {
           if (!isActive()) select(i);
           else if (isFailed() && p.retry) p.retry(i);
-          else if (event.clickCount === 2 && p.onDoubleTap) p.onDoubleTap();
+          else if (event.clickCount === 2 && p.onDoubleTap) {
+            p.onDoubleTap();
+            if (useNativeScrollZoom) {
+              const nextScale = Math.max(1, Math.min(4, p.zoom?.() ?? 1));
+              singleZoomRef.current?.zoomTo({ scale: nextScale, animated: true });
+            }
+          }
           else p.open();
         }}
         class="flex-1 w-full overflow-hidden items-center justify-center"
@@ -340,7 +354,8 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
       >
         {(() => {
           const url = p.image(i);
-          return url ? (
+          if (!url) return null;
+          const img = (
             <Image
               src={url}
               onLoad={({ size }) => {
@@ -357,11 +372,26 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
                 objectFit: fit(i),
                 transform: [
                   { rotate: isActive() ? p.rotation?.() ?? 0 : 0 },
-                  { scale: isActive() ? p.zoom?.() ?? 1 : 1 },
+                  ...(useNativeScrollZoom ? [] : [{ scale: isActive() ? p.zoom?.() ?? 1 : 1 }]),
                 ],
               }}
             />
-          ) : null;
+          );
+          return useNativeScrollZoom ? (
+            <Scroll
+              testID="ptilo_detail_native_zoom_scroll"
+              class="w-full h-full"
+              contentStyle={{ width: "100%", height: "100%", alignItems: "center", justifyContent: "center" }}
+              minimumZoomScale={1}
+              maximumZoomScale={4}
+              scrollbar={false}
+              ref={(ref) => {
+                singleZoomRef.current = ref;
+              }}
+            >
+              {img}
+            </Scroll>
+          ) : img;
         })()}
         {isFailed() && p.retry ? (
           <View

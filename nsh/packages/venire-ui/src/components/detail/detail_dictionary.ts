@@ -12,7 +12,7 @@ export interface DictionaryPreset {
   title:string; id:string; site:string; approxSizeMb:number; inputFormat:string;
 }
 export interface DictionaryEntry {
-  rawTag?:string; alias?:string; displayName?:string; targetCanonical?:string;
+  siteNamespace?:string; subScope?:string; rawTag?:string; alias?:string; displayName?:string; targetCanonical?:string;
   tag?:string; postCount?:number; creatorId?:string; service?:string;
 }
 export interface DictionaryQueries {

@@ -102,6 +102,7 @@ export function PtiloDetailCommentsList(props: PtiloDetailCommentsListProps) {
   if (hasInteractive && !props.artwork.breezePluginId) {
     return (
       <PtiloDetailCommentsPane
+        live={props.artwork.sourceLabel==="Pixiv"}
         comments={props.commentsFloors ? props.commentsFloors() : toCommentFloors(props.artwork)}
         localComments={props.localComments?.()}
         isLoading={props.isCommentsLoading?.()}

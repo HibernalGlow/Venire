@@ -8,7 +8,7 @@
  * - `PtiloDetailCommentsPane` (load/reply/like/send/load-more/empty/error)
  */
 
-import { computed, Image, linkedSignal, List, signal, Text, View } from "nsh";
+import { computed, Image, linkedSignal, List, type ListRef, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Icon, IconButton } from "nsh-m3";
 import {
@@ -267,40 +267,54 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
     case "comments": {
       if (artwork.breezePluginId && !artwork.breezeComments) return null;
       const floors = () => props.commentsFloors?.() ?? [];
-      const previewItems = computed(() => floors().length ? floors() : display().comments ?? []);
+      const previewItems = computed(() => {
+        if (floors().length) return floors();
+        const data = display(), rows = data.comments ?? [], order = data.commentPreviewOrder;
+        return order && order.length === rows.length ? order.map(i=>rows[i]) : rows;
+      });
       const count = () => previewItems().length;
       const errText = () => props.commentsError?.();
       const stage = DetailStageContext();
-      const cursor = signal(0);
-      const teaser = () => {
-        const list = previewItems();
-        return list[cursor() % list.length];
-      };
+      let pager:ListRef|undefined, cursor=0;
+      const cellWidth=signal(240);
       const openAuthor = (cm: PtiloCommentFloorItem | DetailCommentItem, author:string) => {
         const id = "userId" in cm ? cm.userId : cm.authorId;
         if (id && id > 0 && props.onOpenCommentUser) props.onOpenCommentUser(id,author);
         else props.onOpenCommentsInspector();
       };
-      const teaserAuthor = () => {
-        const cm = teaser();
-        return "userName" in cm ? cm.userName : cm.author;
-      };
-      const teaserText = () => {
-        const cm = teaser();
-        return ("content" in cm ? cm.content : cm.text).replaceAll("\n"," ").trim() || tr("detail.comment_no_text");
-      };
-      return <>{stage.compactComments() && count() ? (
+      return <>{stage.compactComments() && !errText() && (count() || !props.isCommentsLoading?.()) ? (
         <View testID="ptilo_detail_comment_teaser" class="flex-row items-center gap-[8px] rounded-[16px] px-[10px]"
           style={{height:48,backgroundColor:props.scheme().surfaceContainerLow}}>
-          <View role="button" accessibilityLabel={teaserAuthor()} onPress={()=>openAuthor(teaser(),teaserAuthor())}
-            class="items-center justify-center rounded-full" style={{width:28,height:28,backgroundColor:props.scheme().primaryContainer}}>
-            <Text style={{color:props.scheme().onPrimaryContainer}}>{teaserAuthor().slice(0,1)}</Text>
-          </View>
-          <View role="button" style={{flex:1,minWidth:0}} onPress={props.onOpenCommentsInspector}>
-            <Text class="truncate" style={{color:props.scheme().onSurface}}>{teaserText()}</Text>
-          </View>
+          {!count() ? <Button testID="ptilo_open_full_comments" variant="text"
+            label={tr("detail.no_comments")} onPress={props.onOpenCommentsInspector}/> :
+          <List<PtiloCommentFloorItem | DetailCommentItem> testID="ptilo_detail_comment_pager"
+            horizontal pagingEnabled each={previewItems()} ref={node=>{pager=node;}}
+            style={{flex:1,minWidth:0,height:48}} estimatedItemSize={cellWidth()}
+            onLayout={e=>{if(e.bounds.size.width>0)cellWidth.set(e.bounds.size.width);}}
+            viewabilityConfig={{itemVisibleThreshold:0.51}}
+            onViewableItemsChange={e=>{if(e.viewableItems.length)cursor=e.viewableItems[0].index;}}>
+            {item=>{
+              const author=()=>{
+                const cm=item();
+                return "userName" in cm ? cm.userName.trim() || tr("detail.comment_user_fallback",{id:cm.userId}) : cm.author;
+              };
+              const text=()=>{
+                const cm=item();
+                return ("content" in cm ? cm.content : cm.text).replaceAll("\n"," / ").trim() || tr("detail.comment_no_text");
+              };
+              return <View class="flex-row items-center gap-[8px]" style={{width:cellWidth(),height:48}}>
+                <View role="button" accessibilityLabel={author()} onPress={()=>openAuthor(item(),author())}
+                  class="items-center justify-center rounded-full" style={{width:28,height:28,backgroundColor:props.scheme().primaryContainer}}>
+                  <Text style={{color:props.scheme().onPrimaryContainer}}>{author().slice(0,1)}</Text>
+                </View>
+                <View role="button" style={{flex:1,minWidth:0}} onPress={props.onOpenCommentsInspector}>
+                  <Text class="truncate" style={{color:props.scheme().onSurface}}>{text()}</Text>
+                </View>
+              </View>;
+            }}
+          </List>}
           {count()>1 ? <IconButton size="small" testID="ptilo-comment-next" accessibilityLabel={tr("detail.comment_next")}
-            onPress={()=>cursor.update(n=>(n+1)%count())}>
+            onPress={()=>{if(count())pager?.scrollToIndex({index:(cursor+1)%count(),animated:true});}}>
             <DetailGlyph name="chevronRight" size={16} color={()=>props.scheme().primary}/>
           </IconButton> : null}
         </View>

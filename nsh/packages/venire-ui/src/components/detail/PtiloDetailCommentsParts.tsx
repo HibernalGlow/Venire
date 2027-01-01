@@ -258,6 +258,7 @@ export interface PtiloCommentFloorCardProps {
   readonly isLiked: (id: string, fallback: boolean) => boolean;
   readonly effectiveLikeCount: (id: string, baseCount: number, baseLiked: boolean) => number;
   readonly isExpanded: (commentId: string) => boolean;
+  readonly showLikes?:boolean;
   readonly onToggleLike: (id: string, baseLiked: boolean) => void;
   readonly onToggleExpand: (commentId: string) => void;
   readonly onOpenUser?: (userId: number, userName: string) => void;
@@ -317,7 +318,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
             ) : null}
           </View>
 
-          <View class="flex-row items-center gap-[2px]">
+          {props.showLikes!==false ? <View class="flex-row items-center gap-[2px]">
             <IconButton
               testID={`ptilo-comment-like-${cm().id}`}
               size="small"
@@ -350,7 +351,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
             >
               {`${likes()}`}
             </Text>
-          </View>
+          </View> : null}
         </View>
 
         <Text
@@ -404,7 +405,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
                         >
                           {`${r.userName}${r.createdAtLabel ? ` · ${r.createdAtLabel}` : ""}`}
                         </Text>
-                        <Button
+                        {props.showLikes!==false ? <Button
                           variant="text"
                           size="small"
                           label={`${replyLikes()}`}
@@ -426,7 +427,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
                             />
                           }
                           onPress={() => props.onToggleLike(r.id, r.liked)}
-                        />
+                        /> : null}
                       </View>
                       <Text
                         class="text-[12px]"

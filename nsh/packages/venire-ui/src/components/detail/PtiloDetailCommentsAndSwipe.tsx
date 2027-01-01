@@ -50,6 +50,8 @@ export {
 // ---------------------------------------------------------------------------
 
 export interface PtiloDetailCommentsPaneProps {
+  /** Only standalone previews can synthesize local feedback. */
+  live?:boolean;
   /** Remote comment floor list. */
   comments?: readonly PtiloCommentFloorItem[];
   /** Locally posted optimistic comments shown at the top. */
@@ -119,7 +121,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
 
   const handleSend = async () => {
     const text = draft().trim();
-    if (!text || props.isSending) return;
+    if (!text || props.isSending || (props.live && !props.onSendComment)) return;
     if (props.onSendComment) {
       const original = draft();
       const result = await props.onSendComment(text);
@@ -214,6 +216,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                   isLiked={isLiked}
                   effectiveLikeCount={effectiveLikeCount}
                   isExpanded={isExpanded}
+                  showLikes={!props.live || !!props.onToggleLike}
                   onToggleLike={handleToggleLike}
                   onToggleExpand={handleToggleExpand}
                   onOpenUser={props.onOpenUser}
@@ -258,6 +261,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               onPress={props.onBack}
             />
           ) : null}
+          {!props.live || props.onSendComment ? <>
           <View style={{ flex: 1, minWidth: 0 }}>
             <TextField
               value={draft()}
@@ -279,6 +283,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
             leadingIcon={<Icon source={SEND} size={15} color={theme().colors.onPrimary} />}
             onPress={handleSend}
           />
+          </> : null}
         </View>
       </View>
     </Card>

@@ -542,6 +542,7 @@ export interface PtiloArtworkDetailData {
   readonly description?: string;
   readonly tags: readonly DetailTagItem[];
   readonly comments?: readonly DetailCommentItem[];
+  readonly commentPreviewOrder?: readonly number[];
   readonly artistWorks?: readonly DetailRelatedArtworkItem[];
   readonly relatedWorks?: readonly DetailRelatedArtworkItem[];
   readonly pageColors?: readonly string[];
