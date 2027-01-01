@@ -4,9 +4,10 @@
  * Supports both EnergyUI (`energy`) and Material 3 Expressive (`calm_m3e`).
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Text, View } from "nsh";
+import type { ColorRole } from "nsh-m3";
+import { VenireNavigationHighlightLayer } from "../expressive/VenireNavigationHighlightLayer";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
-import { traceMaterialShapeUnitPath } from "../chrome/navigation_dock_parity_part2";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import {
@@ -137,72 +138,7 @@ export function VenireSidebarNavItem(props: {
               backgroundImage: isCalm() ? undefined : selectionWash(),
             }}
           >
-            {/* The silhouettes are anchored to the right and span at most 2.1 × 40 points.
-                Keep the canvas size stable while the rest of the rail expands. */}
-            {props.layers?.() ? (
-              <Canvas
-                style={{ position: "absolute", right: 0, top: 0, width: "100%", maxWidth: 84, height: 40 }}
-                draw={(ctx, { width: w, height: h }) => {
-                  const lyr = props.layers?.();
-                  if (!lyr) return;
-                  const p = palette();
-                  const calm = isCalm();
-                  const span = Math.min(w, h * 2.1);
-                  const overlap = lyr.overlap ? 1.0 : 0.0;
-                  const tint = calm ? p.primary : fam.midColor;
-                  const rearTint = lerpColorCss(tint, p.onPrimary, 0.26);
-                  const faceTint = tint;
 
-                  const drawSil = (
-                    kind: typeof lyr.back,
-                    color: string,
-                    opacity: number,
-                    xFrac: number,
-                    yFrac: number,
-                    sw: number,
-                    sh: number,
-                    rot: number,
-                  ) => {
-                    ctx.save();
-                    ctx.translate(w - span * xFrac, h * yFrac);
-                    ctx.rotate(rot);
-                    ctx.scale(sw, sh);
-                    ctx.translate(-0.5, -0.5);
-                    traceMaterialShapeUnitPath(ctx, kind);
-                    ctx.fillStyle = rgbaColor(color, opacity);
-                    ctx.fill();
-                    ctx.restore();
-                  };
-
-                  const backAlpha = (calm ? 0.21 : 0.25) - overlap * 0.09;
-                  const frontAlpha = (calm ? 0.18 : 0.21) * overlap;
-
-                  drawSil(
-                    lyr.back,
-                    overlap > 0 ? rearTint : faceTint,
-                    backAlpha,
-                    0.24 + overlap * 0.14,
-                    0.73,
-                    span * 0.62,
-                    h * 1.06,
-                    -0.17,
-                  );
-
-                  if (overlap > 0) {
-                    drawSil(
-                      lyr.front,
-                      faceTint,
-                      frontAlpha,
-                      0.13,
-                      0.69,
-                      span * 0.54,
-                      h * 1.08,
-                      0.2,
-                    );
-                  }
-                }}
-              />
-            ) : null}
             <View
               style={{
                 position: "absolute", left: 0, top: 12, height: 16,
@@ -217,6 +153,24 @@ export function VenireSidebarNavItem(props: {
             />
           </View>
         ) : null}
+
+        {/* 1:1 Flutter VenireNavigationHighlight + VenireNavigationSelection pulse layer
+            kept outside props.selected() so exit fade-out + rotation pulse run smoothly. */}
+        <VenireNavigationHighlightLayer
+          layers={() => props.layers?.()}
+          selected={props.selected}
+          isEnergy={() => !isCalm()}
+          role={
+            isCalm() || props.family === "blue" || props.family === "cyan"
+              ? "primary"
+              : props.family === "red" || props.family === "violet"
+                ? "tertiary"
+                : "secondary"
+          }
+          height={40}
+          maxWidth={84}
+          borderRadius={isCalm() ? 10 : 14}
+        />
 
         <View
           class={`flex-1 min-w-0 flex-row items-center ${

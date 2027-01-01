@@ -11,9 +11,11 @@
  * destination capsule, and optional `hub` slot.
  */
 
-import { Text, View, type JSX } from "nsh";
+import { effect, signal, Text, untracked, View, type JSX } from "nsh";
 import { Button } from "nsh/base";
-import { Icon, Toolbar } from "nsh-m3";
+import { Icon, Toolbar, type ColorRole } from "nsh-m3";
+import { VenireNavigationHighlightLayer } from "./VenireNavigationHighlightLayer";
+import { VenireNavigationLayers } from "../chrome/navigation_dock_parity_part2";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import { normalizeSafeAreaBottom } from "../mobile/VenireEnergyFloatingDock";
 import { ENERGY_FAMILIES, type EnergyFamilyName } from "../sidebar/VenireSidebarNavItem";
@@ -56,6 +58,9 @@ export interface VenireFloatingDockProps {
   readonly accessibilityLabel?: string;
   readonly testID?: string;
   readonly layeredIcons?: () => boolean;
+  readonly backgroundShapes?: () => boolean;
+  readonly overlapShapes?: () => boolean;
+  readonly randomShapes?: () => boolean;
   /** Optional native bottom safe-area inset (px or reactive getter). */
   readonly safeAreaBottom?: number | (() => number);
 }
@@ -66,6 +71,35 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
   const navMotion = useVenireMotionRole("navTab");
 
   const safeBottom = () => normalizeSafeAreaBottom(props.safeAreaBottom);
+
+  // 1:1 VenireNavigationLayerBuilder semantics: one random draw per actual tab change.
+  const drawnLayers = signal<Record<string, VenireNavigationLayersSpec>>({});
+  let prevDrawnId = "";
+  effect(() => {
+    const activeId = props.selectedId ?? "";
+    const list = props.destinations;
+    if (activeId && activeId !== prevDrawnId) {
+      prevDrawnId = activeId;
+      const item = list.find((d) => d.id === activeId);
+      const lyr = item?.layers;
+      if (lyr && (props.randomShapes?.() || lyr.randomOnSelect)) {
+        const base = { ...untracked(drawnLayers) };
+        const prev = base[activeId] ?? lyr;
+        const overlap = props.overlapShapes?.() ?? lyr.overlap ?? false;
+        const next = new VenireNavigationLayers(prev.back, prev.front, {
+          overlap,
+          randomOnSelect: true,
+        }).shuffled(activeId);
+        base[activeId] = {
+          back: next.back,
+          front: next.front,
+          overlap: next.overlap,
+          randomOnSelect: next.randomOnSelect,
+        };
+        drawnLayers.set(base);
+      }
+    }
+  });
 
   return (
     <View
@@ -130,6 +164,8 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
                   props.onSelect(dest.id);
                 }}
                 style={{
+                  position: "relative",
+                  overflow: "hidden",
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
@@ -146,9 +182,30 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
                   opacity: disabled ? 0.38 : 1,
                 }}
               >
+                {(props.backgroundShapes?.() ?? true) && dest.layers ? (
+                  <VenireNavigationHighlightLayer
+                    layers={() => {
+                      const base = drawnLayers()[dest.id] ?? dest.layers!;
+                      return { ...base, overlap: props.overlapShapes?.() ?? base.overlap ?? false };
+                    }}
+                    selected={isSelected}
+                    isEnergy={() => theme().isEnergy}
+                    role={
+                      dest.family === "blue" || dest.family === "cyan"
+                        ? "primary"
+                        : dest.family === "red" || dest.family === "violet"
+                          ? "tertiary"
+                          : "secondary"
+                    }
+                    onSolid={!theme().isEnergy}
+                    backRoleOnSolid={"onPrimary" as ColorRole}
+                    height={48}
+                    borderRadius={999}
+                  />
+                ) : null}
                 {dest.glyph && props.layeredIcons?.() && dest.layers ? (
                   <VenireNavigationMark
-                    layers={dest.layers}
+                    layers={drawnLayers()[dest.id] ?? dest.layers}
                     family={ENERGY_FAMILIES[dest.family ?? "blue"]}
                     glyph={dest.glyph}
                     selected={isSelected}

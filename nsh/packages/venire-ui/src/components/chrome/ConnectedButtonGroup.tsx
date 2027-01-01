@@ -37,6 +37,10 @@ import {
   VENIRE_SHAPE_TOKENS,
   VenireSuperellipseSurface,
 } from "../expressive/VenireSuperellipse";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../expressive/VenireSuperellipseButtons";
 
 export type ConnectedButtonPosition = "single" | "leading" | "middle" | "trailing";
 export type ConnectedButtonDirection = "horizontal" | "vertical";
@@ -410,21 +414,25 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
     );
   }
 
-  // Horizontal connected group delegated natively to `nsh-m3` `<ButtonGroup variant="connected">`.
+  // Horizontal connected group rendered per-item with explicit `index / count`
+  // superellipse corners (eliminates `nsh-m3` ButtonGroupItem empty-label gap & index drift).
+  const totalCount = () => visibleItems().length + (hasOverflow() ? 1 : 0);
+  const itemHeight = () => props.height ?? spec().height;
+  const resolvedOuter = () =>
+    outerCorner() >= 999 ? itemHeight() * 0.5 : outerCorner();
+  const resolvedSelected = () =>
+    selectedCorner() >= 999 ? itemHeight() * 0.5 : selectedCorner();
+
   return (
     <View style={{ rowGap: 6, minWidth: 0 }}>
-      <VenireSuperellipseSurface
-        radius={outerCorner() >= 999 ? VENIRE_SHAPE_TOKENS.extraLarge : outerCorner()}
+      <VenireSuperellipseConnectedGroup
+        testID={props.testID ?? "connected-button-group"}
+        perItemContours
+        spacing={spacing()}
         style={{ minWidth: 0 }}
       >
-        <ButtonGroup
-          testID={props.testID ?? "connected-button-group"}
-          variant="connected"
-          size={props.height ?? M3_SIZE_MAP[sizeKey()]}
-          spacing={spacing()}
-        >
         <>
-          {visibleItems().map((item) => {
+          {visibleItems().map((item, idx) => {
             const enabled = item.enabled !== false;
             const leadingGlyph =
               props.showSelectedCheckmark && item.selected && !item.icon ? "✓" : item.icon;
@@ -437,7 +445,13 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
             const a11yBase = item.tooltip ?? item.label ?? item.id;
             const a11yLabel = `${a11yBase}${item.selected ? "，已选中" : ""}${!enabled ? "，已禁用" : ""}`;
             return (
-              <ButtonGroupItem
+              <VenireSuperellipseConnectedItem
+                index={idx}
+                count={totalCount()}
+                size={itemHeight()}
+                outerRadius={resolvedOuter()}
+                innerRadius={innerCorner()}
+                selectedRadius={resolvedSelected()}
                 testID={`connected-segment-${item.id}`}
                 label={effectiveLabel}
                 accessibilityLabel={a11yLabel}
@@ -455,17 +469,23 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
             );
           })}
           {hasOverflow() ? (
-            <ButtonGroupItem
+            <VenireSuperellipseConnectedItem
+              index={visibleItems().length}
+              count={totalCount()}
+              size={itemHeight()}
+              outerRadius={resolvedOuter()}
+              innerRadius={innerCorner()}
+              selectedRadius={resolvedSelected()}
               testID="connected-segment-__overflow__"
               label=""
               leadingIcon={renderIconNode("⋯", spec().iconSize)}
               accessibilityLabel={`${props.overflowTooltip ?? "更多"}，${overflowOpen() ? "已展开" : "已收起"}`}
+              style={{ width: itemHeight(), paddingHorizontal: 0 }}
               onPress={() => overflowOpen.set(!overflowOpen())}
             />
           ) : null}
         </>
-        </ButtonGroup>
-      </VenireSuperellipseSurface>
+      </VenireSuperellipseConnectedGroup>
       {renderOverflowMenu()}
     </View>
   );

@@ -21,6 +21,7 @@ export interface VenireNavigationLayersSpec {
   readonly back: MaterialShape;
   readonly front: MaterialShape;
   readonly overlap?: boolean;
+  readonly randomOnSelect?: boolean;
 }
 
 export interface EnergyFamilyColors {

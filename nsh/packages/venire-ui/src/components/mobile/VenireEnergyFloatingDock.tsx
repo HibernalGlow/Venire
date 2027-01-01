@@ -12,7 +12,10 @@
  * - Default bottom footprint: `64 + 14 = 78px <= 104px` clearance budget
  */
 
-import { Canvas, Text, View } from "nsh";
+import { Canvas, effect, signal, Text, untracked, View } from "nsh";
+import type { ColorRole } from "nsh-m3";
+import { VenireNavigationHighlightLayer } from "../expressive/VenireNavigationHighlightLayer";
+import { VenireNavigationLayers } from "../chrome/navigation_dock_parity_part2";
 import { VENIRE_ENERGY_SURFACES } from "../../tokens/venire_theme";
 import {
   hexToRgba,
@@ -103,6 +106,9 @@ export interface VenireEnergyFloatingDockProps {
   readonly onSelect: (id: string) => void;
   readonly isDark: () => boolean;
   readonly layeredIcons?: () => boolean;
+  readonly backgroundShapes?: () => boolean;
+  readonly overlapShapes?: () => boolean;
+  readonly randomShapes?: () => boolean;
   /** Optional workspace switcher orb shown beside the floating pill dock. */
   readonly bubbleSlot?: () => import("nsh").JSX.Element;
   readonly workspaceShort?: () => string;
@@ -181,6 +187,35 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
       props.bottomInset ?? MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
     );
 
+  // 1:1 VenireNavigationLayerBuilder semantics for Energy mobile dock.
+  const drawnLayers = signal<Record<string, VenireNavigationLayersSpec>>({});
+  let prevDrawnId = "";
+  effect(() => {
+    const activeId = props.activeId();
+    const list = props.destinations;
+    if (activeId && activeId !== prevDrawnId) {
+      prevDrawnId = activeId;
+      const item = list.find((d) => d.id === activeId);
+      const lyr = item?.layers;
+      if (lyr && (props.randomShapes?.() || lyr.randomOnSelect)) {
+        const base = { ...untracked(drawnLayers) };
+        const prev = base[activeId] ?? lyr;
+        const overlap = props.overlapShapes?.() ?? lyr.overlap ?? false;
+        const next = new VenireNavigationLayers(prev.back, prev.front, {
+          overlap,
+          randomOnSelect: true,
+        }).shuffled(activeId);
+        base[activeId] = {
+          back: next.back,
+          front: next.front,
+          overlap: next.overlap,
+          randomOnSelect: next.randomOnSelect,
+        };
+        drawnLayers.set(base);
+      }
+    }
+  });
+
   return (
     <View
       class="absolute left-0 right-0 flex-row items-center justify-center px-[14px] gap-[8px]"
@@ -226,7 +261,7 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
                 }
                 props.onSelect(dest.id);
               }}
-              class="h-[52px] rounded-full flex-row items-center justify-center gap-[5px]"
+              class="h-[52px] rounded-full flex-row items-center justify-center gap-[5px] relative overflow-hidden"
               style={{
                 flex: active() ? 1.55 : 1,
                 paddingLeft: active() ? 12 : 6,
@@ -237,9 +272,28 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
                 ...resolveMobileDockIndicatorStyle(tabMotionSpec()),
               }}
             >
+              {(props.backgroundShapes?.() ?? true) && dest.layers ? (
+                <VenireNavigationHighlightLayer
+                  layers={() => {
+                    const base = drawnLayers()[dest.id] ?? dest.layers!;
+                    return { ...base, overlap: props.overlapShapes?.() ?? base.overlap ?? false };
+                  }}
+                  selected={active}
+                  isEnergy={() => true}
+                  role={
+                    (dest.family === "blue"
+                      ? "primary"
+                      : dest.family === "red" || dest.family === "violet"
+                        ? "tertiary"
+                        : "secondary") as ColorRole
+                  }
+                  height={52}
+                  borderRadius={999}
+                />
+              ) : null}
               {props.layeredIcons?.() && dest.layers ? (
                 <VenireNavigationMark
-                  layers={dest.layers}
+                  layers={drawnLayers()[dest.id] ?? dest.layers}
                   family={ENERGY_FAMILIES[dest.family]}
                   glyph={dest.glyph}
                   selected={active}

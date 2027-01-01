@@ -6,7 +6,7 @@
  * (critically-damped zero-overshoot springs) with strict `reducedMotion` degradation.
  */
 
-import { computed, Scroll, Text, View } from "nsh";
+import { computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
 import { VenireWindowChromeScope } from "../chrome/venire_window_chrome_parity";
 import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
@@ -25,7 +25,8 @@ import {
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { IconButton } from "nsh-m3";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
-import { resolveSidebarPalette } from "./sidebar_theme";
+import { resolveSidebarPalette, rgbaColor } from "./sidebar_theme";
+import { VenireNavigationLayers } from "../chrome/navigation_dock_parity_part2";
 import type { VenireNavigationLayersSpec } from "./VenireNavigationMark";
 import { VenireSidebarFooterRow } from "./VenireSidebarFooterRow";
 import { VenireSidebarGroupHeader } from "./VenireSidebarGroupHeader";
@@ -136,9 +137,12 @@ export function VenireSidebar(props: {
   themeMode?: () => VenireThemeMode;
   backgroundShapes?: () => boolean;
   overlapShapes?: () => boolean;
+  randomShapes?: () => boolean;
   layeredIcon?: () => boolean;
   motionTier?: () => VenireMotionTier;
   reducedMotion?: () => boolean;
+  materialTranslucent?: () => boolean;
+  materialOpacity?: () => number;
 }) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
@@ -152,6 +156,17 @@ export function VenireSidebar(props: {
     props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
   const isCalm = () => mode() === "calm_m3e";
   const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
+  const materialActive = () => Boolean(props.materialTranslucent?.());
+  const materialAlpha = () => {
+    const raw = props.materialOpacity
+      ? props.materialOpacity()
+      : FREYA_PTILO_DEFAULTS.appearance.sidebarMaterialOpacity;
+    return Math.max(0, Math.min(1, raw / 100));
+  };
+  const sidebarBg = () =>
+    materialActive()
+      ? rgbaColor(palette().paneBg, materialAlpha())
+      : palette().paneBg;
   const rawProgress = () =>
     props.progress ? props.progress() : props.expanded() ? 1 : 0;
   const effectiveProgress = () =>
@@ -186,6 +201,42 @@ export function VenireSidebar(props: {
       0,
       props.workspaces.findIndex((w) => w.id === props.activeWorkspaceId()),
     );
+
+  // 1:1 VenireNavigationLayerBuilder semantics: one random draw per actual
+  // destination change; retain last draw on inactive items for smooth exits.
+  const drawnLayers = signal<Record<string, VenireNavigationLayersSpec>>({});
+  let prevDrawnWorkspace = "";
+  let prevDrawnNavId = "";
+  effect(() => {
+    const wsId = props.activeWorkspaceId();
+    const activeId = props.selectedId();
+    const list = props.destinations;
+    const base = wsId !== prevDrawnWorkspace ? {} : { ...untracked(drawnLayers) };
+    if (wsId !== prevDrawnWorkspace) {
+      prevDrawnWorkspace = wsId;
+      prevDrawnNavId = "";
+    }
+    if (activeId !== prevDrawnNavId) {
+      prevDrawnNavId = activeId;
+      const item = list.find((d) => d.id === activeId);
+      const lyr = item?.layers;
+      if (lyr && (props.randomShapes?.() || lyr.randomOnSelect)) {
+        const prev = base[activeId] ?? lyr;
+        const overlap = props.overlapShapes?.() ?? lyr.overlap ?? false;
+        const next = new VenireNavigationLayers(prev.back, prev.front, {
+          overlap,
+          randomOnSelect: true,
+        }).shuffled(activeId);
+        base[activeId] = {
+          back: next.back,
+          front: next.front,
+          overlap: next.overlap,
+          randomOnSelect: next.randomOnSelect,
+        };
+      }
+    }
+    drawnLayers.set(base);
+  });
 
   // The rail survives workspace changes. Track its destinations while mounted.
   const groups = computed(() => {
@@ -225,16 +276,31 @@ export function VenireSidebar(props: {
       }
       accessibilityState={{ expanded: effectiveProgress() >= 0.5 }}
       class="h-full border-r overflow-hidden"
+      macos={
+        materialActive()
+          ? {
+              backdrop: {
+                material: "sidebar",
+                blending: "behindWindow",
+                state: "followsWindowActiveState",
+              },
+            }
+          : undefined
+      }
+      windows={materialActive() ? { backdrop: { material: "blur" } } : undefined}
       style={{
         width: paneWidth(),
         flexShrink: 0,
-        backgroundColor: palette().paneBg,
+        backgroundColor: sidebarBg(),
         borderColor: palette().paneBorder,
         ...resolveSidebarTransitionStyle(railSpec()),
       }}
     >
       {/* Only a fused desktop title bar shares space with the sidebar header. */}
-      <View style={{ height: 4 + (props.togglePlacement === "top" ? 0 : VenireWindowChromeScope.sidebarTrafficLightsAreaOf().height), flexShrink: 0 }} />
+      <View
+        desktop={VenireWindowChromeScope.fusesIntoSidebarOf() ? { windowDrag: true } : undefined}
+        style={{ height: 4 + (props.togglePlacement === "top" ? 0 : VenireWindowChromeScope.sidebarTrafficLightsAreaOf().height), flexShrink: 0 }}
+      />
 
       {/* Workspace Header Card (guarded against empty workspaces) */}
       {props.workspaces.length > 0 ? (
@@ -300,10 +366,12 @@ export function VenireSidebar(props: {
                     iconInset={iconInset}
                     layers={() => {
                       if (!props.backgroundShapes?.() || !item.layers) return undefined;
+                      const drawn = drawnLayers()[item.id] ?? item.layers;
                       return {
-                        back: item.layers.back,
-                        front: item.layers.front,
-                        overlap: props.overlapShapes?.() ?? item.layers.overlap ?? false,
+                        back: drawn.back,
+                        front: drawn.front,
+                        overlap: props.overlapShapes?.() ?? drawn.overlap ?? false,
+                        randomOnSelect: props.randomShapes?.() ?? drawn.randomOnSelect ?? false,
                       };
                     }}
                     layeredIcon={() => props.layeredIcon?.() ?? false}
