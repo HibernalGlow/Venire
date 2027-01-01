@@ -1,84 +1,52 @@
-import {signal} from "nsh";
+import {cleanup,computed,effect,signal} from "nsh";
+import {StateFacade} from "venire-state-nshm";
+import {tr} from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import type {DetailTagProjection} from "../../packages/venire-ui/src/components/detail/PtiloDetailTagGroups";
 import {dispatchRpc} from "./ptiloBackend";
-import type {PtiloDetailViewHostProps} from "./DesktopDetailSidebarHost";
+import type {PtiloDetailViewHostProps} from "./detailViewHostProps";
 
+type Card = {categories?:string[]; description?:string; preferredDisplay?:{displayName?:string}; canonicalTag?:string};
+type Lookup = {tag:string;card?:Card};
 export function detailTagActions(props:PtiloDetailViewHostProps) {
-  const localFavoriteTags = signal<readonly string[]>([]);
-  const localMutedTags = signal<readonly string[]>([]);
   const tagMeaningBanner = signal<string | null>(null);
-  const cleanTag = (raw: string) => raw.trim().replace(/^#+/, "").trim();
-  const effectiveFavoriteTags = () => props.favoriteTags ? props.favoriteTags() : localFavoriteTags();
-  const effectiveMutedTags = () => props.mutedTags ? props.mutedTags() : localMutedTags();
-  const handleFavoriteTag = (tag: string) => {
-    if (props.onToggleFavoriteTag) return props.onToggleFavoriteTag(tag);
-    const name = cleanTag(tag);
-    if (!name) return;
-    const prev = localFavoriteTags();
-    localFavoriteTags.set(prev.includes(name) ? prev.filter(t => t !== name) : [...prev, name]);
-    void dispatchRpc<{ tags?: unknown }>("tags.favorites.toggle", { tag: name })
-      .then(res => {
-        if (Array.isArray(res?.tags)) {
-          localFavoriteTags.set(res.tags.filter((t): t is string => typeof t === "string" && t.trim().length > 0));
-        }
-      })
-      .catch(() => localFavoriteTags.set(prev));
-  };
-  const handleMuteTag = (tag: string) => {
-    if (props.onToggleMuteTag) return props.onToggleMuteTag(tag);
-    const name = cleanTag(tag);
-    if (!name) return;
-    const prev = localMutedTags();
-    const wasMuted = prev.includes(name);
-    localMutedTags.set(wasMuted ? prev.filter(t => t !== name) : [...prev, name]);
-    void dispatchRpc(wasMuted ? "mute.tag.remove" : "mute.tag.add", { tag: name })
-      .catch(() => localMutedTags.set(prev));
-  };
-  const handleInspectTag = (tag: string) => {
+  const effectiveFavoriteTags = () => props.favoriteTags?.() ?? [];
+  const effectiveMutedTags = () => props.mutedTags?.() ?? [];
+  const identity = computed(() => props.artwork()?.id);
+  const site = computed(() => identity()?.startsWith("booru:") ? identity()!.split(":")[1] : (props.artwork()?.sourceLabel || "pixiv").toLowerCase());
+  const plugin = computed(() => props.detailData()?.breezePluginId);
+  const names = computed(() => JSON.stringify(props.detailData()?.tags.map(t=>t.label) ?? []));
+  const cards = signal<Lookup[]>([]);
+  let generation = 0, notice = 0;
+  cleanup(() => {generation++; notice++;});
+  effect(() => {
+    const token = ++generation;
+    notice++;
+    tagMeaningBanner.set(null);
+    cards.set([]);
+    const tags = JSON.parse(names()) as string[];
+    if (!identity() || !tags.length || props.backendReady?.() === false || plugin()) return;
+    void dispatchRpc<{items?:Lookup[]}>("tags.translate_batch", {
+      site:site(),tags,locale:"zh_CN",allowOnlineLookup:false,allowLlmFallback:false,
+    }).then(reply => {
+      if (generation === token && Array.isArray(reply?.items)) cards.set(reply.items);
+    }).catch(() => { /* dictionary is optional, original labels stay available */ });
+  });
+  const tagProjection = computed(():DetailTagProjection|undefined => {
+    if (plugin()) return;
+    const input = {names:JSON.parse(names()),favorites:effectiveFavoriteTags(),muted:effectiveMutedTags(),
+      cards:cards().map(({tag,card})=>({tag,categories:card?.categories ?? []}))};
+    return JSON.parse(StateFacade.detailPanel(JSON.stringify({op:"tags",input}))).output ?? undefined;
+  });
+  const handleInspectTag = (tag:string) => {
     if (props.onInspectTagMeaning) return props.onInspectTagMeaning(tag);
-    const name = cleanTag(tag);
-    if (!name) return;
-    const site = (props.artwork()?.sourceLabel || "pixiv").toLowerCase();
-    void dispatchRpc<Record<string, unknown>>("tags.lookup", { site, tag: name, locale: "zh-CN" })
-      .then(res => {
-        const meaning =
-          (typeof res?.description === "string" && res.description.trim()) ||
-          (typeof res?.meaning === "string" && res.meaning.trim()) ||
-          (typeof res?.translation === "string" && res.translation.trim()) ||
-          (typeof res?.translated === "string" && res.translated.trim()) ||
-          (typeof res?.label === "string" && res.label.trim()) ||
-          "暂无更多释义";
-        tagMeaningBanner.set(`${name}：${meaning}`);
-      })
-      .catch(() => tagMeaningBanner.set(`${name}：查询释义失败`));
+    const seq = ++notice;
+    void dispatchRpc<Lookup>("tags.lookup",{site:site(),tag,locale:"zh_CN"}).then(({card}) => {
+      if (seq !== notice) return;
+      const value = card?.description?.trim() || card?.preferredDisplay?.displayName || card?.canonicalTag;
+      tagMeaningBanner.set(tag + " · " + (value || tr("detail.no_tag_meaning")));
+    }).catch(() => {if (seq === notice) tagMeaningBanner.set(tr("detail.tag_lookup_failed"));});
   };
-  const handleBatchFavorite = (tags: string[]) => {
-    if (props.onBatchFavoriteTags) return props.onBatchFavoriteTags(tags);
-    const cleaned = Array.from(new Set(tags.map(cleanTag).filter(Boolean)));
-    if (!cleaned.length) return;
-    void dispatchRpc("tags.plan_batch_actions", {
-      selectedTags: cleaned,
-      favoriteTags: [...effectiveFavoriteTags()],
-      mutedTags: [...effectiveMutedTags()],
-    }).finally(() => {
-      for (const name of cleaned) {
-        if (!effectiveFavoriteTags().includes(name)) handleFavoriteTag(name);
-      }
-    });
-  };
-  const handleBatchMute = (tags: string[]) => {
-    if (props.onBatchMuteTags) return props.onBatchMuteTags(tags);
-    const cleaned = Array.from(new Set(tags.map(cleanTag).filter(Boolean)));
-    if (!cleaned.length) return;
-    void dispatchRpc("tags.plan_batch_actions", {
-      selectedTags: cleaned,
-      favoriteTags: [...effectiveFavoriteTags()],
-      mutedTags: [...effectiveMutedTags()],
-    }).finally(() => {
-      for (const name of cleaned) {
-        if (!effectiveMutedTags().includes(name)) handleMuteTag(name);
-      }
-    });
-  };
-  return {effectiveFavoriteTags,effectiveMutedTags,tagMeaningBanner,handleFavoriteTag,
-    handleMuteTag,handleInspectTag,handleBatchFavorite,handleBatchMute};
+  return {effectiveFavoriteTags,effectiveMutedTags,tagMeaningBanner,tagProjection,handleInspectTag,
+    handleFavoriteTag:props.onToggleFavoriteTag,handleMuteTag:props.onToggleMuteTag,
+    handleBatchFavorite:props.onBatchFavoriteTags,handleBatchMute:props.onBatchMuteTags};
 }

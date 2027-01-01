@@ -124,8 +124,8 @@ import {
   resolvePtiloDetailZone,
 } from "../packages/venire-ui/src/components/detail/detail_customizer_contract";
 
-test("per-context defaults enable tabs module only for artist and search and use auto adaptive tab style", () => {
-  expect(PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone.tabsStyle).toBe("auto");
+test("per-context defaults enable tabs module only for artist and search and use Flutter standard tab style", () => {
+  expect(PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone.tabsStyle).toBe("standard");
   expect(PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone.tabsShowCloseButton).toBe(false);
   expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "following").tabsMode).toBe("inline");
   expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "following").moduleOrder).not.toContain("tabs");

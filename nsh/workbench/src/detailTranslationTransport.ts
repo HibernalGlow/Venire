@@ -1,7 +1,7 @@
 // Effect adapter for DetailPanel. Do not interpret provider order or select
-// translations here. The same ticket namespace covers both RPC phases.
+// translations here. The same ticket namespace covers all RPC phases.
 import type { DetailCommentItem, PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail/detail_tokens";
-import type { DetailEngineChoice, DetailTranslationOrigin, DetailTranslationPreferences } from "../../packages/venire-ui/src/components/detail/detail_translation";
+import type { DetailEngineChoice, DetailTranslationCapabilities, TranslationCloudProvider, DetailTranslationOrigin, DetailTranslationPreferences } from "../../packages/venire-ui/src/components/detail/detail_translation";
 import type { RpcDispatcher } from "./ptiloBackendCodec";
 
 type Input = PtiloArtworkDetailData & {
@@ -10,7 +10,7 @@ type Input = PtiloArtworkDetailData & {
   translatedArtistName?: string;
 };
 type RecordValue = Record<string, unknown>;
-type Plan = RecordValue & { dictionary?: RecordValue };
+type Plan = RecordValue & { dictionary?: RecordValue; apple?: RecordValue };
 type Job = { ticket: number; plans: (Plan | null)[] };
 export type Intent = "sync" | "toggle" | "retry" | "original" | "manual";
 
@@ -62,7 +62,60 @@ export function projectText(work: Input, result: Projection): PtiloArtworkDetail
   };
 }
 
+// Treat older or partially implemented hosts as unavailable. No opaque RPC
+// result, error object or credential may reach the durable settings or Crux.
+export async function readCapabilities(rpc: RpcDispatcher): Promise<DetailTranslationCapabilities> {
+  let value: Partial<DetailTranslationCapabilities> | undefined;
+  try { value = await rpc("translation.capabilities",{}); } catch {}
+  const cloud = value?.cloud === true;
+  return {apple:value?.apple === true, cloud,
+    baidu:cloud && value?.baidu === true, microsoft:cloud && value?.microsoft === true};
+}
+
+export async function saveTranslationCredential(
+  rpc: RpcDispatcher, capabilities: DetailTranslationCapabilities | undefined,
+  provider: TranslationCloudProvider, account: string, key: string,
+): Promise<DetailTranslationCapabilities | null> {
+  if (capabilities?.cloud!==true || (provider!=="baidu" && provider!=="microsoft")
+    || !key.trim() || (provider==="baidu" && !account.trim())) return null;
+  try {
+    const reply = await rpc<{ok?:boolean;configured?:boolean}|boolean|undefined>("translation.credentials.set",
+      {provider,account:account.trim(),key:key.trim()});
+    if (reply===false || (reply && typeof reply==="object" && (reply.ok===false || reply.configured===false))) return null;
+    return await readCapabilities(rpc);
+  } catch {
+    return null;
+  }
+}
+
+// Preserve Flutter preference keys. Ephemeral native capabilities, continuations
+// and credential fields are never valid keys in ptiloExtensions.detailTranslation.
+export function translationPreferences(value: unknown): DetailTranslationPreferences {
+  if (!value || typeof value!=="object" || Array.isArray(value)) return {};
+  const v = value as Record<string,unknown>;
+  const result:Record<string,unknown> = {};
+  for(const key of ["automatic","enableThinking"]) if(typeof v[key]==="boolean") result[key]=v[key];
+  for(const key of ["engine","display","model","localUrl","localModel"]) if(typeof v[key]==="string") result[key]=v[key];
+  for(const key of ["concurrency","segmentChars"]) if(Number.isInteger(v[key])) result[key]=v[key];
+  for(const key of ["parallel","fallbacks"]) if(Array.isArray(v[key])) {
+    result[key]=v[key].filter(id=>typeof id==="string");
+  }
+  for(const key of ["routes","preferredEngines"]) {
+    const record=v[key] as Record<string,unknown>;
+    if(!record || typeof record!=="object") continue;
+    const fields:Record<string,unknown> = {};
+    for(const kind of ["title","tag","body","author"]) {
+      const item=record[kind];
+      if(key==="routes" && Array.isArray(item)) fields[kind]=item.filter(id=>typeof id==="string");
+      if(key==="preferredEngines" && typeof item==="string") fields[kind]=item;
+    }
+    result[key]=fields;
+  }
+  return result;
+}
+
 export interface TranslationInput {
+  capabilities?: DetailTranslationCapabilities;
   key: string;
   settings: DetailTranslationPreferences;
   source: ReturnType<typeof detailTextInput>;
@@ -82,7 +135,9 @@ export async function sendDetailTranslation(
   const {key, settings, source:{work,source,fields}, target, bilingual, intent, previous, choice} = input;
   const request = {
     op:"translate", key, target, fields,
-    settings:{...settings, detailSession:{work, source, bilingual, intent, previous, choice}},
+    settings:{...translationPreferences(settings), detailSession:{work, source, bilingual, intent, previous, choice,
+      capabilities:input.capabilities, phase:undefined as unknown}},
+    dictionary:undefined as unknown,
     // The session sync event also resolves offline-only fields when auto is
     // off. Rust authorizes engine work separately for each intent.
     automatic:intent === "sync" && settings.automatic === true && settings.display !== "originalOnly",
@@ -93,17 +148,33 @@ export async function sendDetailTranslation(
     type Item = {tag:string; displayName?:string; card?:{preferredDisplay?:{source?:string}}};
     const result = await rpc<{items?:Item[]}>("tags.translate_batch",query).catch(() => null);
     if (!current()) return null;
-    const dictionary = Array.isArray(result?.items) ? result.items.map(item => ({
+    request.dictionary = Array.isArray(result?.items) ? result.items.map(item => ({
       tag:item.tag, displayName:item.displayName, source:item.card?.preferredDisplay?.source,
     })) : [];
-    job = dispatch({...request,dictionary}) as Job | null;
+    job = dispatch(request) as Job | null;
   }
-  if (!job) throw Error("detail_translation_rejected");
-  const replies: unknown[] = [];
-  for (const plan of job.plans) {
+  // Each phase consumes its own ticket. Rust keeps successful slots in the
+  // opaque continuation, and emits at most Rust → Apple → Rust.
+  for (let round=0; round<3; round++) {
+    if (!job) throw Error("detail_translation_rejected");
+    const replies: unknown[] = [];
+    for (const plan of job.plans) {
+      if (!current()) return null;
+      if (!plan) { replies.push(null); continue; }
+      try {
+        replies.push(plan.apple ? await rpc("translation.apple",plan.apple)
+          : await rpc("translation.translate",plan));
+      } catch {
+        replies.push(null);
+      }
+    }
     if (!current()) return null;
-    replies.push(plan ? await rpc("translation.translate",plan).catch(() => null) : null);
+    const output = dispatch({op:"translated",ticket:job.ticket,replies,display:""}) as
+      Projection | {next:unknown} | null;
+    if (!output || !("next" in output)) return output;
+    if (round===2) break;
+    request.settings.detailSession.phase = output.next;
+    job = dispatch(request) as Job | null;
   }
-  if (!current()) return null;
-  return dispatch({op:"translated", ticket:job.ticket, replies, display:""}) as Projection | null;
+  throw Error("detail_translation_invalid_continuation");
 }

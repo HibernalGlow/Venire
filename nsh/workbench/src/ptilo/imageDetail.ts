@@ -254,10 +254,11 @@ export function createImageDetail(
     if (!work || work.illustId <= 0 || detail() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
     const session = generation;
     detail.set("pending");
+    const scope = detailActions.currentScope();
     void client.detail(work).then(({data: next, slots: urls, summary}) => {
       if (session !== generation) return;
       batch(() => {
-        if (summary) {
+        if (summary && scope === detailActions.currentScope()) {
           const authorId = Number(summary.authorId) || work.authorId;
           const refreshed = {...work, authorId, artistName: next.artistName, title: next.title};
           art.set(refreshed);
@@ -415,7 +416,7 @@ export function createImageDetail(
             if (action === "download") download.set(ok ? "ready" : "failed");
             if (!ok) actionError.set(tr(action === "download" ? "downloads.submitError" : "detail.action_failed"));
           },
-          reset() { download.set("idle"); actionError.set(""); },
+          reset: close,
         });
       }
       // Don't use compact feed URLs while the authoritative slot map is pending.

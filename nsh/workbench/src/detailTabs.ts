@@ -46,6 +46,10 @@ export function createDetailTabs(props: DesktopDetailSidebarHostProps) {
   });
   const activeTabId = () => projection().active;
   const current = computed(() => props.artwork());
+  const detailCount = computed(() => {
+    const data = props.detailData();
+    return data && data.id === current()?.id ? data.pageCount : undefined;
+  });
   effect(() => {
     const art = current();
     const items = cache();
@@ -54,7 +58,7 @@ export function createDetailTabs(props: DesktopDetailSidebarHostProps) {
       return;
     }
     const title = art.title || "#" + art.id;
-    const total = art.pageCount ?? 1;
+    const total = detailCount() ?? art.pageCount ?? 1;
     const entry: Tab = {
       id: art.id, artwork: art, title, iconLabel: title.slice(0,1).toUpperCase(),
       subtitle: total > 1 ? total + "P" : art.artistName,

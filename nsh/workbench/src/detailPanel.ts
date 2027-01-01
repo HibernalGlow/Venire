@@ -26,7 +26,10 @@ export function createDetailPresentation(store: FreyaSharedStore, nav: () => str
     const next = panel({op:"edit",config:config(),scope,change})?.config;
     if (next) save(next);
   };
-  const scope = () => config().contextOverrides[context()] ? context() : "global";
+  // Flutter mutates the effective scene. An inherited scene becomes an
+  // independent override on the first edit, while the effective zone still
+  // reads from global defaults until that write completes.
+  const scope = () => context();
   const position = computed<DetailPosition>(() => zone().position ?? store.detailSidebarMode());
   const mode = computed<PtiloDetailSidebarMode>(() => {
     const value = position();

@@ -65,6 +65,7 @@ function resolveReactionsFacade(explicit?: ReactionsFacadePort): ReactionsFacade
 interface ReactionsFacadeResponse {
   readonly ok: boolean;
   readonly artworkKey?: string;
+  readonly ids?: readonly string[];
   readonly changed?: boolean;
   readonly revision?: number;
   readonly view?: ReactionsView;
@@ -381,6 +382,10 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
   };
 
   const controller: ReactionController = {
+    shortcuts: subject => {
+      revisionSignal();
+      return callFacade({op:"shortcuts",subject})?.ids ?? [];
+    },
     view: () => viewSignal(),
     revision: () => revisionSignal(),
     subjectState,

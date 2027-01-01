@@ -111,7 +111,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     void sharedReactionsBridge.hydrateSubjectFromBackend("artwork", key);
   });
   let generation = 0; let retryOpen: (() => void) | undefined;
-  const favoriteRevision = signal(0); const {effectiveFavoriteTags,effectiveMutedTags,tagMeaningBanner,handleFavoriteTag,
+  const favoriteRevision = signal(0); const {effectiveFavoriteTags,effectiveMutedTags,tagProjection,tagMeaningBanner,handleFavoriteTag,
     handleMuteTag,handleInspectTag,handleBatchFavorite,handleBatchMute} = detailTagActions(props);
   const favorite = (data: PtiloArtworkDetailData, op = "favorites.get") => {
     favoriteRevision();
@@ -410,7 +410,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             onToggleKeep={() => props.onToggleKeep(art)}
             onToggleWatchLater={props.onToggleWatchLater ? () => props.onToggleWatchLater!(art) : undefined}
             onToggleTranslate={translation?.toggle}
-            favoriteTags={effectiveFavoriteTags()}
+            tagProjection={tagProjection} favoriteTags={effectiveFavoriteTags()}
             mutedTags={effectiveMutedTags()}
             onInspectTagMeaning={handleInspectTag}
             onToggleFavoriteTag={handleFavoriteTag}
@@ -549,8 +549,8 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       hiddenModules: entries.filter(e => !e.visible).map(e => e.id as DetailModuleId),
     };
     const ctx = activeContextId();
-    if (props.editZone) return props.editZone(current.contextOverrides[ctx] ? ctx : "global", {kind:"patch",fields});
-    const next = normalizePtiloDetailCustomizerConfig({...current,globalZone:{...current.globalZone,...fields}});
+    if (props.editZone) return props.editZone(ctx, {kind:"patch",fields});
+    const next = normalizePtiloDetailCustomizerConfig({...current,contextOverrides:{...current.contextOverrides,[ctx]:{...activeZone(),...fields}}});
     config.set(next);
     props.onCustomizerChange?.(next);
   };

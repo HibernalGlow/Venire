@@ -1,6 +1,8 @@
 import { StateFacade } from "venire-state-nshm";
 import type { LivePtiloArtwork } from "../ptiloBackend";
 
+type WorkInfo = Pick<LivePtiloArtwork,"id"> & Partial<Pick<LivePtiloArtwork,
+  "title" | "authorId" | "artistName" | "previewUrl" | "pageCount" | "width" | "height">>;
 type WorkAction = "bookmark" | "keep" | "follow" | "later";
 type Action = WorkAction | "download";
 type Rpc = { method: string; params: Record<string, unknown> };
@@ -45,7 +47,8 @@ export function createDetailActions(send: (raw: string) => string) {
 
   function apply(out: Output | null, sink: Sink) {
     if (!out) return;
-    if (out.action && out.key && typeof out.selected === "boolean") sink.apply(out as ActionPatch);
+    if ((out.action === "bookmark" || out.action === "keep" || out.action === "follow") &&
+        out.key && typeof out.selected === "boolean") sink.apply(out as ActionPatch);
     for (const patch of out.patches ?? []) sink.apply(patch);
     if (out.followedArtists) sink.follow(out.followedArtists);
     if (out.watchLaterIds) sink.later(out.watchLaterIds);
@@ -65,6 +68,11 @@ export function createDetailActions(send: (raw: string) => string) {
             apply(dispatch({op:"hydrate", scope, since, method, reply:chunk}), sink);
           }
         } else {
+          if (method === "watch_later.list") {
+            if (!Array.isArray(reply)) throw Error("invalid_later_list");
+            // Do not pass titles, cover URLs or author names back to Crux.
+            reply = reply.map(({accountId, workId, workType}) => ({accountId, workId, workType}));
+          }
           apply(dispatch({op:"hydrate", scope, since, method, key, reply}), sink);
         }
       }).catch(() => { if (binding === sink) sink.failed(); });
@@ -78,10 +86,14 @@ export function createDetailActions(send: (raw: string) => string) {
     binding = undefined;
     // Roll back against the *old* LibraryGuard before switching its account.
     for (const patch of out.rollback ?? []) previous?.apply(patch);
-    for (const listener of observers) listener.reset();
+    if (previous) for (const listener of observers) listener.reset();
     if (!sink) return;
-    const current = binding = {...sink, scope:out.scope};
+    const current = {...sink, scope:out.scope};
+    binding = current;
     read(out.reads, current);
+    if (!previous) {
+      for (const observer of observers) read(dispatch({op:"read", work:work(observer.work,current)})?.reads,current);
+    }
     return {
       active: () => binding === current,
       dispose: () => { if (binding === current) bind(); },
@@ -90,7 +102,8 @@ export function createDetailActions(send: (raw: string) => string) {
         const key = dispatch({op:"reaction",scope:current.scope,subject,selected:true,action:"bookmark"})?.bookmarkTarget;
         if (!key) return;
         const art = [...observers].find(o => o.work.id === key)?.work;
-        if (art) void run("bookmark",art,current.bookmarked(key),undefined,true);
+        // A persisted reaction can finish after its originating view closes.
+        void run("bookmark",art ?? {id:key},current.bookmarked(key),undefined,true);
       },
       reaction: (subject: string, selected: boolean) => {
         if (binding !== current) return;
@@ -111,7 +124,7 @@ export function createDetailActions(send: (raw: string) => string) {
     }
   }
 
-  function work(art: LivePtiloArtwork, sink: Sink & {scope: number}) {
+  function work(art: WorkInfo, sink: Sink & {scope: number}) {
     return {
       id:art.id, accountId:sink.accountId, scope:sink.scope, authorId:art.authorId || 0,
       artistName:art.artistName || "", title:art.title || "", previewUrl:art.previewUrl || "",
@@ -133,8 +146,8 @@ export function createDetailActions(send: (raw: string) => string) {
     return () => { observers.delete(listener); };
   }
 
-  async function run(action: Action, art: LivePtiloArtwork, selected: boolean,
-    download?: (art: LivePtiloArtwork) => Promise<void>, automatic = false) {
+  async function run<T extends WorkInfo>(action: Action, art: T, selected: boolean,
+    download?: (art: T) => Promise<void>, automatic = false) {
     const sink = binding;
     const targets = [...observers].filter(o => o.work.id === art.id);
     const notify = (ok: boolean) => {
@@ -193,7 +206,7 @@ export function createDetailActions(send: (raw: string) => string) {
     } catch { notify(false); }
   }
 
-  return {bind, hints, observe, run};
+  return {bind, hints, observe, run, currentScope: () => binding?.scope};
 }
 
 // Both AppBubblePages and the main inspector share the app's native Runtime.
