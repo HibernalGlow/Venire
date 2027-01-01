@@ -368,6 +368,7 @@ export interface NovelFloatingScrubberCapsuleProps {
   readonly imageMarkers: readonly NovelImageMarker[]; readonly request?: OpenNovelRequest;
   readonly onScrubProgress: (value: number) => void; readonly onJumpToMarker: (marker: NovelImageMarker) => void;
   readonly onPrevChapter?: () => void; readonly onNextChapter?: () => void;
+  readonly prevLabel?: string; readonly nextLabel?: string;
 }
 
 /** 底部 Material 3 Expressive 悬浮进度浮岛（粗轨滑块 + 章节胶囊 + 插图断点预览）。 */
@@ -378,9 +379,11 @@ export function NovelFloatingScrubberCapsule(props: NovelFloatingScrubberCapsule
   const effectiveProgress = Math.max(0, Math.min(1, dragProgress() ?? props.progress));
   const pillText = dragProgress() !== null ? `${Math.round(effectiveProgress * 100)}%` : props.progressPillText;
   const activeMarker = pinnedIndex() !== null ? props.imageMarkers.find((m) => m.index === pinnedIndex()) ?? null : null;
+  const prevLabel = props.prevLabel ?? "上一章";
+  const nextLabel = props.nextLabel ?? "下一章";
   const jumpToMarker = (m: NovelImageMarker) => { pinnedIndex.set(null); props.onJumpToMarker(m); };
   return (
-    <View style={{ maxWidth: 620, width: "100%", paddingHorizontal: 16, gap: 8 }}>
+    <View style={{ width: "100%", maxWidth: 960, paddingHorizontal: 8, gap: 8 }}>
       {activeMarker ? (
         <View
           testID={`novel_reader_image_preview_${activeMarker.index}`}
@@ -406,8 +409,8 @@ export function NovelFloatingScrubberCapsule(props: NovelFloatingScrubberCapsule
       ) : null}
       <Card variant="filled" containerColor="surfaceContainerHigh" shape="extraLarge">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
-          {props.onPrevChapter ? <Button variant="tonal" label="上一章" accessibilityLabel="上一章" onPress={props.onPrevChapter} /> : null}
-          <View style={{ flex: 1, gap: 4 }}>
+          {props.onPrevChapter ? <Button variant="tonal" label={prevLabel} accessibilityLabel={prevLabel} onPress={props.onPrevChapter} /> : null}
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Slider value={effectiveProgress} min={0} max={1} onChange={(e) => {
               const next = typeof e.value === "number" ? e.value : e.value[0];
               const clamped = Math.max(0, Math.min(1, next));
@@ -426,7 +429,7 @@ export function NovelFloatingScrubberCapsule(props: NovelFloatingScrubberCapsule
           <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors().primaryContainer }}>
             <Text style={{ fontSize: 12, fontWeight: "700", color: colors().onPrimaryContainer }}>{pillText}</Text>
           </View>
-          {props.onNextChapter ? <Button variant="tonal" label="下一章" accessibilityLabel="下一章" onPress={props.onNextChapter} /> : null}
+          {props.onNextChapter ? <Button variant="tonal" label={nextLabel} accessibilityLabel={nextLabel} onPress={props.onNextChapter} /> : null}
         </View>
       </Card>
     </View>
@@ -439,7 +442,35 @@ export function NovelFloatingScrubberCapsule(props: NovelFloatingScrubberCapsule
 export interface NovelReaderViewProps {
   readonly request?: OpenNovelRequest; readonly contentText?: string;
   readonly preferences: NovelReaderTypographyPreferences;
+  readonly headerTrailing?: JSX.Element;
+  readonly hideBackButton?: boolean;
   readonly onExit?: () => void; readonly onOpenParagraphTranslate?: (text: string) => void;
+}
+
+function paginateNovelBlocks(blocks: readonly NovelContentBlock[]): NovelContentBlock[][] {
+  const pages: NovelContentBlock[][] = [];
+  let current: NovelContentBlock[] = [];
+  let chars = 0;
+  for (const b of blocks) {
+    if (b.kind === NovelBlockKind.pageBreak) {
+      if (current.length > 0) {
+        pages.push(current);
+        current = [];
+        chars = 0;
+      }
+      continue;
+    }
+    const len = b.text.length;
+    if (current.length > 0 && (chars + len > 1100 || current.length >= 14)) {
+      pages.push(current);
+      current = [];
+      chars = 0;
+    }
+    current.push(b);
+    chars += len;
+  }
+  if (current.length > 0) pages.push(current);
+  return pages.length > 0 ? pages : [[...blocks]];
 }
 
 function resolveEmbeddedImageUrl(
@@ -469,9 +500,15 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
   if (outline.length === 0 && pageStarts.length > 1) {
     for (let i = 0; i < pageStarts.length; i += 1) outline.push({ title: `第 ${i + 1} 页`, offset: pageStarts[i] });
   }
-  const initPage = props.request?.initialPage ?? 0;
-  const initOff = initPage > 0 && initPage < pageStarts.length ? pageStarts[initPage] : 0;
-  const currentOffset = signal<number>(initOff), progress = signal<number>(initOff / totalLen);
+  const pagedMode = props.preferences.readingMode === NovelReadingMode.paged;
+  const virtualPages = pagedMode ? paginateNovelBlocks(blocks) : [];
+  const totalPages = pagedMode ? Math.max(1, virtualPages.length) : Math.max(1, pageStarts.length);
+  const initPage = Math.max(0, Math.min(totalPages - 1, props.request?.initialPage ?? 0));
+  const initOff = pagedMode
+    ? (virtualPages[initPage]?.[0]?.startOffset ?? 0)
+    : (initPage > 0 && initPage < pageStarts.length ? pageStarts[initPage] : 0);
+  const currentPage = signal<number>(initPage);
+  const currentOffset = signal<number>(initOff), progress = signal<number>(totalPages > 1 ? initPage / (totalPages - 1) : initOff / totalLen);
   const controlsVisible = signal<boolean>(true), activePanel = signal<ReaderPanel | null>(null);
   const marks = signal<NovelMarkItem[]>([]), ttsActive = signal<boolean>(false);
   const darkPaperOverride = signal<boolean | null>(null);
@@ -488,16 +525,47 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
   void parsePageTurnDurationMs(props.preferences.pageTurnSpeed);
   void formatNovelExportText(props.request, contentText, blocks, false);
 
+  const jumpToPage = (nextPage: number) => {
+    const clampedPage = Math.max(0, Math.min(totalPages - 1, nextPage));
+    const pageStart = pagedMode
+      ? (virtualPages[clampedPage]?.[0]?.startOffset ?? 0)
+      : (pageStarts[clampedPage] ?? 0);
+    currentPage.set(clampedPage);
+    currentOffset.set(pageStart);
+    progress.set(totalPages > 1 ? clampedPage / (totalPages - 1) : pageStart / totalLen);
+    props.request?.sessionDelegate?.onProgressChanged?.(clampedPage, totalPages);
+  };
+  const turnPage = (delta: -1 | 1) => {
+    const target = currentPage() + delta;
+    if (target < 0) {
+      props.request?.onOpenPrevChapter?.();
+      return;
+    }
+    if (target >= totalPages) {
+      props.request?.onOpenNextChapter?.();
+      return;
+    }
+    jumpToPage(target);
+  };
   const jumpToOffset = (offset: number) => {
     const clamped = Math.max(0, Math.min(contentText.length, Math.round(offset)));
-    currentOffset.set(clamped); progress.set(clamped / totalLen);
-    const onProgress = props.request?.sessionDelegate?.onProgressChanged;
-    if (onProgress) {
-      let page = 0;
+    currentOffset.set(clamped);
+    let page = 0;
+    if (pagedMode) {
+      for (let i = 1; i < virtualPages.length; i += 1) {
+        if ((virtualPages[i]?.[0]?.startOffset ?? Number.MAX_SAFE_INTEGER) > clamped) break;
+        page = i;
+      }
+      currentPage.set(page);
+      progress.set(totalPages > 1 ? page / (totalPages - 1) : clamped / totalLen);
+    } else {
       for (let i = 1; i < pageStarts.length; i += 1) { if (pageStarts[i] > clamped) break; page = i; }
-      onProgress(page, Math.max(1, pageStarts.length));
+      currentPage.set(page);
+      progress.set(clamped / totalLen);
     }
+    props.request?.sessionDelegate?.onProgressChanged?.(page, totalPages);
   };
+  const visibleBlocks = () => (pagedMode ? (virtualPages[currentPage()] ?? blocks) : blocks);
   const currentChapterTitle = () => {
     let title = props.request?.title ?? "小说阅读";
     for (const entry of outline) if (currentOffset() >= entry.offset) title = entry.title;
@@ -513,25 +581,11 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
 
   return (
     <NovelReaderSystemBars fullScreen={fullScreen} hideStatusBar={!controlsVisible()} paper={paper()}>
-      <View testID="novel_reader_view" style={{ flex: 1, backgroundColor: paper() }}>
-        {controlsVisible() ? (
-          <NovelFloatingHeaderPill
-            visible={controlsVisible()}
-            title={currentChapterTitle()}
-            authorName={props.request?.authorName}
-            seriesTitle={props.request?.seriesTitle}
-            reserveTopTrailingSpace={Boolean(props.request?.reserveTopTrailingSpace)}
-            canPop={Boolean(props.onExit)}
-            onBack={() => props.onExit?.()}
-            onOpenSeriesToc={() => activePanel.set(activePanel() === "outline" ? null : "outline")}
-          />
-        ) : null}
+      <View testID="novel_reader_view" style={{ flex: 1, width: "100%", minWidth: 0, overflow: "hidden", position: "relative", backgroundColor: paper() }}>
         <View
-          role="button"
-          accessibilityLabel={controlsVisible() ? "隐藏阅读控制栏" : "显示阅读控制栏"}
-          onPress={() => controlsVisible.set(!controlsVisible())}
           style={{
             flex: 1,
+            minWidth: 0,
             paddingRight:
               activePanel() === "search"
                 ? 334
@@ -540,8 +594,16 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
                   : 0,
           }}
         >
-          <Scroll style={{ flex: 1 }} contentClass="px-5 py-4 gap-3">
-            {blocks.map((b) => (
+          <Scroll
+            style={{ flex: 1, minWidth: 0 }}
+            contentStyle={{
+              paddingHorizontal: 28,
+              paddingTop: 72,
+              paddingBottom: 148,
+              gap: 14,
+            }}
+          >
+            {visibleBlocks().map((b) => (
               <View>
                 {b.kind === NovelBlockKind.chapter ? (
                   <Text style={{ fontSize: 20, fontWeight: "700", color: ink(), paddingVertical: 6 }}>{b.text}</Text>
@@ -590,6 +652,55 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
             ))}
           </Scroll>
         </View>
+        {/* 3-zone tap/click overlay: left = prev page, center = toggle controls, right = next page */}
+        <View
+          style={{
+            position: "absolute",
+            top: 68,
+            bottom: 140,
+            left: 0,
+            right: activePanel() === "search" ? 334 : activePanel() === "outline" || activePanel() === "marks" ? 320 : 0,
+            flexDirection: "row",
+            zIndex: 4,
+          }}
+        >
+          <View
+            testID="novel_tap_prev_page"
+            role="button"
+            accessibilityLabel="上一页"
+            onPress={() => turnPage(-1)}
+            style={{ flex: 22 }}
+          />
+          <View
+            testID="novel_tap_toggle_controls"
+            role="button"
+            accessibilityLabel={controlsVisible() ? "隐藏阅读控制栏" : "显示阅读控制栏"}
+            onPress={() => controlsVisible.set(!controlsVisible())}
+            style={{ flex: 56 }}
+          />
+          <View
+            testID="novel_tap_next_page"
+            role="button"
+            accessibilityLabel="下一页"
+            onPress={() => turnPage(1)}
+            style={{ flex: 22 }}
+          />
+        </View>
+        {controlsVisible() ? (
+          <View style={{ position: "absolute", top: 0, left: 0, right: 0, zIndex: 10 }}>
+            <NovelFloatingHeaderPill
+              visible={controlsVisible()}
+              title={currentChapterTitle()}
+              authorName={props.request?.authorName}
+              seriesTitle={props.request?.seriesTitle}
+              reserveTopTrailingSpace={Boolean(props.request?.reserveTopTrailingSpace)}
+              canPop={!props.hideBackButton && Boolean(props.onExit)}
+              onBack={() => props.onExit?.()}
+              onOpenSeriesToc={() => activePanel.set(activePanel() === "outline" ? null : "outline")}
+              trailing={props.headerTrailing}
+            />
+          </View>
+        ) : null}
         {activePanel() === "outline" || activePanel() === "marks" ? (
           <View style={{ position: "absolute", right: 12, top: 72, width: 296, maxHeight: 400, borderRadius: 16, backgroundColor: colors().surfaceContainerHigh, borderWidth: 1, borderColor: colors().outlineVariant, padding: 12, gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -623,7 +734,7 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
           </View>
         ) : null}
         {controlsVisible() ? (
-          <View style={{ alignItems: "center", paddingBottom: 12, paddingTop: 6, gap: 8 }}>
+          <View style={{ position: "absolute", bottom: 18, left: 16, right: 16, alignItems: "center", gap: 8, zIndex: 10 }}>
             <NovelCompactFloatingToolbar
               isDarkPaper={isDarkPaper()}
               bookmarked={marks().length > 0}
@@ -636,7 +747,23 @@ export function NovelReaderView(props: NovelReaderViewProps): JSX.Element {
               onOpenTypography={() => activePanel.set(activePanel() === "outline" ? null : "outline")}
               onToggleBookmark={addBookmarkAtCurrent}
             />
-            <NovelFloatingScrubberCapsule progress={progress()} progressPillText={`${Math.round(progress() * 100)}%`} paperColor={paper()} imageMarkers={imageMarkers} request={props.request} onScrubProgress={(v) => { const c = Math.max(0, Math.min(1, v)); progress.set(c); jumpToOffset(contentText.length * c); }} onJumpToMarker={(m) => jumpToOffset(m.offset)} onPrevChapter={props.request?.onOpenPrevChapter} onNextChapter={props.request?.onOpenNextChapter} />
+            <NovelFloatingScrubberCapsule
+              progress={progress()}
+              progressPillText={pagedMode ? `${currentPage() + 1}/${totalPages}` : `${Math.round(progress() * 100)}%`}
+              paperColor={paper()}
+              imageMarkers={imageMarkers}
+              request={props.request}
+              prevLabel={pagedMode ? "上一页" : "上一章"}
+              nextLabel={pagedMode ? "下一页" : "下一章"}
+              onScrubProgress={(v) => {
+                const c = Math.max(0, Math.min(1, v));
+                if (pagedMode) jumpToPage(Math.round(c * Math.max(0, totalPages - 1)));
+                else { progress.set(c); jumpToOffset(contentText.length * c); }
+              }}
+              onJumpToMarker={(m) => jumpToOffset(m.offset)}
+              onPrevChapter={() => turnPage(-1)}
+              onNextChapter={() => turnPage(1)}
+            />
           </View>
         ) : null}
       </View>

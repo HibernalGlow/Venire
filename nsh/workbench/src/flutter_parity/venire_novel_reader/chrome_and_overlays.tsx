@@ -50,6 +50,7 @@ export interface NovelFloatingHeaderPillProps {
   readonly onOpenAuthor?: () => void;
   readonly onOpenSeriesToc?: () => void;
   readonly onOpenInBubble?: () => void;
+  readonly trailing?: unknown;
 }
 
 /** 1:1 对齐 Flutter `NovelFloatingHeaderPill`。 */
@@ -92,7 +93,8 @@ export function NovelFloatingHeaderPill(props: NovelFloatingHeaderPillProps) {
         pointerEvents: props.visible ? "auto" : "none",
       }}
     >
-      <View class="flex-row items-center gap-2">
+      <View class="flex-row items-center justify-between gap-2">
+        <View class="flex-row items-center gap-2 flex-1 min-w-0">
         {!props.reserveTopTrailingSpace && props.canPop ? (
           <Tooltip text="返回" placement="bottom">
             <IconButton testID="novel_reader_back_btn" accessibilityLabel="返回" variant="filled" size={46} onPress={props.onBack}>
@@ -144,6 +146,12 @@ export function NovelFloatingHeaderPill(props: NovelFloatingHeaderPillProps) {
               <VenireGlyph name="apps" size={18} color={() => theme().colors.onSecondaryContainer} />
             </IconButton>
           </Tooltip>
+        ) : null}
+        </View>
+        {props.trailing ? (
+          <View class="flex-row items-center gap-2" style={{ flexShrink: 0 }}>
+            {props.trailing as any}
+          </View>
         ) : null}
       </View>
     </View>

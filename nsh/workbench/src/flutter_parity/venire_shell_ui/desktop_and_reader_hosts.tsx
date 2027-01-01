@@ -439,7 +439,7 @@ export function VenireDesktopMenu(props: VenireDesktopMenuProps) {
 
 export function isVenireDesktopWindowingAvailable(): boolean {
   const os = platform();
-  return os === "darwin" || os === "windows" || os === "linux";
+  return os === "macos" || os === "windows" || os === "linux";
 }
 
 function defaultWindowSize(moduleId: string): { width: number; height: number } {
@@ -611,7 +611,7 @@ export function VenireDesktopMultiWindowApp(props: VenireDesktopMultiWindowAppPr
     </View>
   );
 
-  if (platform() !== "darwin") return views;
+  if (platform() !== "macos") return views;
   return (
     <VenireDesktopMenu
       title={props.title}
