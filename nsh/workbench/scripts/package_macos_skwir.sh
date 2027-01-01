@@ -25,9 +25,11 @@ fi
 
 mkdir -p "$OUT_DIR"
 echo "==> Packaging NSH macOS app to $OUT_DIR"
+# Keep Cargo online so ort-sys (venire-reader super-resolution) can resolve
+# its prebuilt ONNX Runtime instead of failing offline with link_error.
 (
   cd "$WORKBENCH_DIR"
-  nsh package --target macos --offline -o "$OUT_DIR"
+  nsh package --target macos -o "$OUT_DIR"
 )
 
 APP_PATH="$(find "$OUT_DIR" -maxdepth 1 -type d -name '*.app' | head -n 1)"

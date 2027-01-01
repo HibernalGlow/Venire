@@ -32,11 +32,11 @@ image = { version = "0.25", default-features = false, optional = true }
 anyhow = "1"
 log = "0.4"
 serde_json = "1"
-nsh-core = "=0.11.1"
-nsh-base = { version = "=0.11.1", default-features = false }
-nsh-dev = "=0.11.1"
-nsh-engine = { version = "=0.11.1", default-features = false, features = ["js"] }
-# Same-process NSH 0.11.1 + Skwir GPUI Fast backend (single gpui-fast instance, zero dylib).
+nsh-core = "=0.12.0"
+nsh-base = { version = "=0.12.0", default-features = false }
+nsh-dev = "=0.12.0"
+nsh-engine = { version = "=0.12.0", default-features = false, features = ["js"] }
+# Same-process NSH 0.12.0 + Skwir GPUI Fast backend (single gpui-fast instance, zero dylib).
 nsh-platform-gpui = { path = "../../../../../Wulfperl/embed/vendor/nsh-platform-gpui", default-features = false, features = ["dev", "js", "net", "runtime-shaders", "svg", "websocket"] }
 gpui = { package = "gpui-fast", version = "0.1.25", default-features = false, features = ["font-kit"] }
 gpui_platform = { package = "gpui-fast-platform", version = "0.1.25", default-features = false, features = ["font-kit", "runtime_shaders"] }
@@ -45,7 +45,7 @@ skwir-core = { path = "../../../../../Wulfperl/vendor/skwir/crates/core" }
 skwir-platform = { path = "../../../../../Wulfperl/vendor/skwir/crates/platform" }
 skwir-ui = { path = "../../../../../Wulfperl/vendor/skwir/crates/ui" }
 
-app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/nsh-m3/0.3.3", optional = true }
+app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/github.com/H2Sxxa/nsh-m3/7ded0adfcd7a8b217a7361f7efeb0f70fe6996c1", optional = true }
 app_venire_breeze_native = { package = "venire-breeze-native", path = "../../ext/venire-breeze-native" }
 app_venire_ptilo_native = { package = "venire-ptilo-native", path = "../../ext/venire-ptilo-native", optional = true }
 app_venire_wulfperl_native = { package = "venire-wulfperl-native", path = "../../ext/venire-wulfperl-native", optional = true }

@@ -12347,6 +12347,7 @@ dependencies = [
  "image",
  "nsh-core",
  "nsh-gpu",
+ "png",
  "rossi-reader-engine",
  "rustix",
  "serde",

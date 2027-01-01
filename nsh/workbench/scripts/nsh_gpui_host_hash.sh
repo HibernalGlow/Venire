@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 WORKBENCH_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$WORKBENCH_DIR/../.." && pwd)"
 
-NSH_VERSION="${NSH_VERSION_TARGET:-0.11.1}"
+NSH_VERSION="${NSH_VERSION_TARGET:-0.12.0}"
 ARCH="${NSH_HOST_ARCH:-arm64}"
 SHOW_MANIFEST=0
 
@@ -22,7 +22,7 @@ usage() {
 Usage: nsh_gpui_host_hash.sh [OPTIONS]
 
 Options:
-  --nsh-version <ver>  NSH CLI version (default: $NSH_VERSION_TARGET or 0.11.1)
+  --nsh-version <ver>  NSH CLI version (default: $NSH_VERSION_TARGET or 0.12.0)
   --arch <arch>        Target arch label (default: $NSH_HOST_ARCH or arm64)
   --manifest           Print all hashed inputs and per-file SHA-256 before host_hash
   -h, --help           Show this help

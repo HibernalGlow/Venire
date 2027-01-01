@@ -117,9 +117,14 @@ if [[ "${SKIP_NSH_PACKAGE:-0}" != "1" ]]; then
   fi
   echo "==> Packaging NSH Android APK to $OUT_DIR"
   mkdir -p "$OUT_DIR"
+  # Do not pass `--offline`: Cargo sets CARGO_NET_OFFLINE for build scripts,
+  # which makes ort-sys (enabled by venire-reader's super-resolution) skip its
+  # prebuilt ONNX Runtime lookup and fail the host describe / Android link with
+  # `OrtGetApiBase` undefined. Online, ort-sys reuses its cache or downloads
+  # the matching prebuilt archive per target instead.
   (
     cd "$WORKBENCH_DIR"
-    nsh package --target android --abi "$ANDROID_ABI" --offline -o "$OUT_DIR"
+    nsh package --target android --abi "$ANDROID_ABI" -o "$OUT_DIR"
   )
 fi
 

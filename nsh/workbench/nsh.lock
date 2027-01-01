@@ -3,10 +3,10 @@
   "packages": [
     {
       "name": "nsh-m3",
-      "version": "0.3.3",
-      "source": "crates.io",
-      "checksum": "sha256-372c79272ff9db1e4683e44ee1f1ad822f8407dceaa097cba11a4020a67d820c",
-      "dir": "nsh-m3/0.3.3",
+      "version": "0.4.3",
+      "source": "git+https://github.com/H2Sxxa/nsh-m3?rev=main",
+      "commit": "7ded0adfcd7a8b217a7361f7efeb0f70fe6996c1",
+      "dir": "github.com/H2Sxxa/nsh-m3/7ded0adfcd7a8b217a7361f7efeb0f70fe6996c1",
       "module": "nsh-m3",
       "exports": {
         "nsh-m3/icons": "src/icon/tsx/index.ts",

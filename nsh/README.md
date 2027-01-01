@@ -20,5 +20,5 @@ nsh/
 1. **单向依赖**：`hosts/*` → `workbench/` → `packages/{site-shell,reader-kit}` → `packages/venire-ui` → `nsh-ui`。
 2. **禁止裸用 `nsh-ui`**：业务包与 `workbench/` 一律从 `@venire/ui`（`packages/venire-ui`）导入，避免默认 shadcn 样式泄漏。
 3. **设计系统基线（`nsh-m3`）**：自 `2026-12-28` 起，NSH 通用 Material 3 Expressive 基础组件一律以 **`nsh-m3`**（`https://github.com/H2Sxxa/nsh-m3`、`https://docs.rs/crate/nsh-m3/latest`）为 Vanilla 基础，复用 Dynamic Color、Spring Motion、35 Morphing Shapes 与 Material Symbols，承载 `venire.DESIGN` 双主题；停止新增或平行手搓通用 M3 基础组件。
-4. **版本基线**：目标运行期为 NSH `0.11.1 (9b9260c)`；`crates.io` API 实测 `nsh-m3 0.3.3`（`2026-12-28T02:21:02Z`，`docs.rs` HTTP 200）依赖 `nsh-core ^0.11.1`、`nsh-base ^0.11.1`（`0.3.0` 依赖 `nsh-core ^0.11`、`nsh-base ^0.11`）。正式合入前经 `nsh add nsh-m3` 与锁文件校验。Rust 构建缓存统一指向 `nsh/workbench/target`。
+4. **版本基线**：目标运行期为 NSH `0.12.0 (7b4d3a7)`；`nsh-m3` 跟踪上游 `github:H2Sxxa/nsh-m3` `main`（`v0.4.3` + `7ded0adf`，含超椭圆连续圆角 `shapes={{ curve: "continuous" }}`，依赖 `nsh-core 0.12.0`、`nsh-base 0.12.0`）。正式合入前经 `nsh add` / `nsh update` 与锁文件校验。Rust 构建缓存统一指向 `nsh/workbench/target`。
 5. **提案与验收**：完整架构与分阶段验收标准见 `../backlog/docs/specs/` 与 `../nsh/migration/handoffs/`。

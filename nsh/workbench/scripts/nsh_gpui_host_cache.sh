@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 WORKBENCH_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$WORKBENCH_DIR/../.." && pwd)"
 
-NSH_VERSION="${NSH_VERSION_TARGET:-0.11.1}"
+NSH_VERSION="${NSH_VERSION_TARGET:-0.12.0}"
 ARCH="${NSH_HOST_ARCH:-arm64}"
 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$WORKBENCH_DIR/target}"
 CACHE_ROOT="${NSH_GPUI_HOST_CACHE_DIR:-$CARGO_TARGET_DIR/gpui-host-cache}"
@@ -446,12 +446,8 @@ cmd_run() {
   echo "==> Launching cached GPUI Host: $bin"
   (
     cd "$WORKBENCH_DIR"
-    CARGO_TARGET_DIR="$CARGO_TARGET_DIR" "$nsh_bin" dev --server-only --port "$port" "$entry" &
-    srv=$!
-    trap 'kill "$srv" 2>/dev/null || true' EXIT
-    "$bin" \
-      --dev-server "ws://127.0.0.1:${port}/ws" \
-      --app-id io.github.hibernalglow.venire
+    CARGO_TARGET_DIR="$CARGO_TARGET_DIR" bash "$REPO_ROOT/tools/nsh/dev_session.sh" \
+      --gpui-host "$bin" "$port" "$nsh_bin" dev --server-only --port "$port" "$entry"
   )
 }
 
