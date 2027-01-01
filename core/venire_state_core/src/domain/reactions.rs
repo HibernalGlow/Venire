@@ -622,9 +622,11 @@ impl ReactionsState {
                     .filter(|s| !s.is_empty())
                     .map(ToOwned::to_owned)
                     .unwrap_or_else(|| {
-                        let seq = self.next_custom_seq;
-                        self.next_custom_seq = self.next_custom_seq.saturating_add(1);
-                        format!("custom:{seq}")
+                        loop {
+                            let id = format!("custom:{}", self.next_custom_seq);
+                            self.next_custom_seq = self.next_custom_seq.wrapping_add(1);
+                            if !self.catalog.iter().any(|e| e.emoji_id == id) { break id; }
+                        }
                     });
                 let existing_order = self
                     .catalog
@@ -642,6 +644,7 @@ impl ReactionsState {
                     group_key: normalize_group_key(&group_key),
                     builtin: false,
                     sort_order: next_order,
+                    updated_at: self.catalog.iter().map(|e| e.updated_at).max().unwrap_or(0).saturating_add(1),
                     equivalent_tag: equivalent_tag
                         .as_deref()
                         .map(str::trim)

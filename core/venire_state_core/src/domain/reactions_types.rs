@@ -51,6 +51,8 @@ pub struct ReactionEmoji {
     pub builtin: bool,
     #[serde(default)]
     pub sort_order: i64,
+    #[serde(default)]
+    pub updated_at: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equivalent_tag: Option<String>,
 }
@@ -80,6 +82,7 @@ pub fn builtin_reaction_emojis() -> Vec<ReactionEmoji> {
             group_key: (*group_key).to_string(),
             builtin: true,
             sort_order: *sort_order,
+            updated_at: 0,
             equivalent_tag: None,
         })
         .collect()
@@ -436,4 +439,57 @@ pub fn reaction_artwork_key(raw: &str) -> String {
         return format!("pixiv:{native}");
     }
     id.strip_prefix("booru:").unwrap_or(id).to_string()
+}
+
+impl ReactionsView {
+    /// PtiloReactionShortcuts alternates newly edited custom emoji with recents.
+    /// Neither ring should be duplicated by the shortcut arc.
+    pub fn shortcuts(&self, subject: ReactionSubject) -> Vec<String> {
+        use std::collections::BTreeSet;
+        let cfg = &self.wheel_config;
+        let mut seen: BTreeSet<_> = cfg.inner_slot_ids.iter().collect();
+        if cfg.second_ring_enabled {
+            seen.extend(&cfg.outer_slot_ids);
+        }
+        let mut custom: Vec<_> = self.catalog.iter().filter(|e| !e.builtin).collect();
+        custom.sort_by_key(|e| (std::cmp::Reverse(e.updated_at), &e.emoji_id));
+        let mut custom = custom.into_iter().map(|e| &e.emoji_id);
+        let mut recent = match subject {
+            ReactionSubject::Artwork => self.recent_artwork_ids.iter(),
+            ReactionSubject::Artist => self.recent_artist_ids.iter(),
+        }.filter(|id| self.catalog.iter().any(|e| &e.emoji_id == *id));
+        let mut result = Vec::with_capacity(6);
+        while result.len() < 6 {
+            let before = result.len();
+            if let Some(id) = custom.find(|id| seen.insert(*id)) {
+                result.push(id.clone());
+            }
+            if result.len() < 6 && let Some(id) = recent.find(|id| seen.insert(*id)) {
+                result.push(id.clone());
+            }
+            if result.len() == before { break; }
+        }
+        result
+    }
+}
+
+#[test]
+fn shortcuts_interleave_recent_and_custom_without_duplicating_configured_rings() {
+    let mut view = ReactionsView {
+        catalog: builtin_reaction_emojis(),
+        recent_artwork_ids: ["heart", "color", "mood", "story", "world", "touch"]
+            .map(String::from).to_vec(),
+        ..Default::default()
+    };
+    for i in 0..4 {
+        let mut emoji = view.catalog[0].clone();
+        emoji.builtin = false;
+        emoji.updated_at = i;
+        emoji.emoji_id = format!("custom:{i}");
+        view.catalog.push(emoji);
+    }
+    assert_eq!(view.shortcuts(ReactionSubject::Artwork),
+        ["custom:3","color","custom:2","story","custom:1","world"]);
+    view.wheel_config.second_ring_enabled = true;
+    assert_eq!(view.shortcuts(ReactionSubject::Artwork),["custom:3","custom:2","custom:1","custom:0"]);
 }
