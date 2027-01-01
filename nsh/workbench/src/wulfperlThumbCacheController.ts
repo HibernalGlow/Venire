@@ -3,20 +3,28 @@
  *
  * Prevents cross-source thumbnail bleeding by automatically calling `clear`
  * whenever `sourceKey` changes, guards `finishTile` against stale source/epoch
- * completions, and deduplicates identical `(sourceKey, side, visible, ahead)`
- * frame planning requests.
+ * completions, deduplicates identical frame planning requests, and exposes
+ * direction-aware viewport planning (`planViewport`), remap (`remapShift`),
+ * and live scheduler/budget telemetry (`getStats`).
  */
 
 import {
   clearThumbCache,
   finishThumbCacheEntry,
+  getThumbSchedulerStats,
   isThumbCacheBridgeAvailable,
   planThumbCacheFrame,
+  planThumbViewportFrame,
+  remapThumbCacheShift,
   setThumbCacheSmall,
   type ThumbCacheBudgetResult,
   type ThumbCacheClearResult,
   type ThumbCacheFinishResult,
   type ThumbCachePlanSnapshot,
+  type ThumbCacheRemapResult,
+  type ThumbSchedulerStatsSnapshot,
+  type ThumbScrollDir,
+  type ThumbViewportPlanSnapshot,
 } from "./wulfperlThumbCache";
 
 export interface WulfperlThumbCacheAdapter {
@@ -26,6 +34,15 @@ export interface WulfperlThumbCacheAdapter {
     visible: readonly number[],
     ahead: readonly number[],
   ) => ThumbCachePlanSnapshot;
+  readonly planViewport?: (
+    side: number,
+    first: number,
+    last: number,
+    total: number,
+    cols: number,
+    pageRows: number,
+    dir: ThumbScrollDir,
+  ) => ThumbViewportPlanSnapshot;
   readonly finish: (
     index: number,
     side: number,
@@ -34,6 +51,12 @@ export interface WulfperlThumbCacheAdapter {
   ) => ThumbCacheFinishResult;
   readonly setSmall: (small: boolean) => ThumbCacheBudgetResult;
   readonly clear: () => ThumbCacheClearResult;
+  readonly remapShift?: (
+    removedIndices: readonly number[],
+    insertedBefore: number,
+    insertedCount: number,
+  ) => ThumbCacheRemapResult;
+  readonly getStats?: () => ThumbSchedulerStatsSnapshot;
 }
 
 export interface WulfperlThumbCacheFrameInput {
@@ -41,6 +64,17 @@ export interface WulfperlThumbCacheFrameInput {
   readonly side: number;
   readonly visible: readonly number[];
   readonly ahead?: readonly number[];
+}
+
+export interface WulfperlThumbViewportInput {
+  readonly sourceKey: string;
+  readonly side: number;
+  readonly first: number;
+  readonly last: number;
+  readonly total: number;
+  readonly cols: number;
+  readonly pageRows: number;
+  readonly dir?: ThumbScrollDir;
 }
 
 export interface WulfperlThumbCachePlanOutcome {
@@ -69,10 +103,19 @@ export interface WulfperlThumbCacheController {
   readonly planFrame: (
     input: WulfperlThumbCacheFrameInput,
   ) => WulfperlThumbCachePlanOutcome;
+  readonly planViewport: (
+    input: WulfperlThumbViewportInput,
+  ) => WulfperlThumbCachePlanOutcome;
   readonly finishTile: (
     input: WulfperlThumbCacheFinishInput,
   ) => ThumbCacheFinishResult;
   readonly setLowMemory: (lowMemory: boolean) => ThumbCacheBudgetResult | null;
+  readonly remapShift: (
+    removedIndices: readonly number[],
+    insertedBefore?: number,
+    insertedCount?: number,
+  ) => ThumbCacheRemapResult | null;
+  readonly getStats: () => ThumbSchedulerStatsSnapshot | null;
   readonly reset: () => ThumbCacheClearResult;
   readonly getState: () => WulfperlThumbCacheControllerState;
   readonly isAvailable: () => boolean;
@@ -81,9 +124,12 @@ export interface WulfperlThumbCacheController {
 const DEFAULT_ADAPTER: WulfperlThumbCacheAdapter = {
   isAvailable: isThumbCacheBridgeAvailable,
   plan: planThumbCacheFrame,
+  planViewport: planThumbViewportFrame,
   finish: finishThumbCacheEntry,
   setSmall: setThumbCacheSmall,
   clear: clearThumbCache,
+  remapShift: remapThumbCacheShift,
+  getStats: getThumbSchedulerStats,
 };
 
 function toNonNegInt(value: number): number {
@@ -97,7 +143,20 @@ function buildPlanSignature(
   visible: readonly number[],
   ahead: readonly number[],
 ): string {
-  return `${sourceKey}\0${side}\0${visible.join(",")}\0${ahead.join(",")}`;
+  return `frame\0${sourceKey}\0${side}\0${visible.join(",")}\0${ahead.join(",")}`;
+}
+
+function buildViewportSignature(
+  sourceKey: string,
+  side: number,
+  first: number,
+  last: number,
+  total: number,
+  cols: number,
+  pageRows: number,
+  dir: ThumbScrollDir,
+): string {
+  return `vp\0${sourceKey}\0${side}\0${first}\0${last}\0${total}\0${cols}\0${pageRows}\0${dir}`;
 }
 
 export function createWulfperlThumbCacheController(
@@ -110,22 +169,25 @@ export function createWulfperlThumbCacheController(
   let lastPlanSignature: string | null = null;
   let lastPlan: ThumbCachePlanSnapshot | null = null;
 
+  function ensureSource(sourceKey: string): ThumbCacheClearResult | null {
+    let cleared: ThumbCacheClearResult | null = null;
+    if (activeSourceKey !== null && activeSourceKey !== sourceKey) {
+      cleared = adapter.clear();
+      activeEpoch = cleared.epoch;
+      lastPlanSignature = null;
+      lastPlan = null;
+    }
+    activeSourceKey = sourceKey;
+    return cleared;
+  }
+
   function planFrame(
     input: WulfperlThumbCacheFrameInput,
   ): WulfperlThumbCachePlanOutcome {
     const safeSide = toNonNegInt(input.side);
     const safeVisible = input.visible.map(toNonNegInt);
     const safeAhead = (input.ahead ?? []).map(toNonNegInt);
-
-    let cleared: ThumbCacheClearResult | null = null;
-    if (activeSourceKey !== null && activeSourceKey !== input.sourceKey) {
-      cleared = adapter.clear();
-      activeEpoch = cleared.epoch;
-      lastPlanSignature = null;
-      lastPlan = null;
-    }
-
-    activeSourceKey = input.sourceKey;
+    const cleared = ensureSource(input.sourceKey);
 
     const signature = buildPlanSignature(
       input.sourceKey,
@@ -138,7 +200,7 @@ export function createWulfperlThumbCacheController(
         snapshot: lastPlan,
         cleared,
         deduped: true,
-        sourceKey: activeSourceKey,
+        sourceKey: activeSourceKey!,
       };
     }
 
@@ -151,7 +213,85 @@ export function createWulfperlThumbCacheController(
       snapshot,
       cleared,
       deduped: false,
-      sourceKey: activeSourceKey,
+      sourceKey: activeSourceKey!,
+    };
+  }
+
+  function planViewport(
+    input: WulfperlThumbViewportInput,
+  ): WulfperlThumbCachePlanOutcome {
+    const safeSide = toNonNegInt(input.side);
+    const safeTotal = toNonNegInt(input.total);
+    const safeFirst = Math.min(toNonNegInt(input.first), Math.max(0, safeTotal - 1));
+    const safeLast = Math.max(
+      safeFirst,
+      Math.min(toNonNegInt(input.last), Math.max(0, safeTotal - 1)),
+    );
+    const safeCols = Math.max(1, toNonNegInt(input.cols));
+    const safePageRows = Math.max(1, toNonNegInt(input.pageRows));
+    const safeDir: ThumbScrollDir =
+      input.dir === "down" || input.dir === "up" ? input.dir : "idle";
+
+    const cleared = ensureSource(input.sourceKey);
+    const signature = buildViewportSignature(
+      input.sourceKey,
+      safeSide,
+      safeFirst,
+      safeLast,
+      safeTotal,
+      safeCols,
+      safePageRows,
+      safeDir,
+    );
+    if (lastPlanSignature === signature && lastPlan !== null) {
+      return {
+        snapshot: lastPlan,
+        cleared,
+        deduped: true,
+        sourceKey: activeSourceKey!,
+      };
+    }
+
+    let snapshot: ThumbCachePlanSnapshot;
+    if (typeof adapter.planViewport === "function") {
+      snapshot = adapter.planViewport(
+        safeSide,
+        safeFirst,
+        safeLast,
+        safeTotal,
+        safeCols,
+        safePageRows,
+        safeDir,
+      );
+    } else {
+      // Fallback for adapters implementing only the 4-method legacy contract.
+      const visible: number[] = [];
+      if (safeTotal > 0) {
+        for (let i = safeFirst; i <= safeLast; i += 1) visible.push(i);
+      }
+      const pageItems = safeCols * safePageRows;
+      const ahead: number[] = [];
+      if (safeDir === "down" || safeDir === "idle") {
+        const downEnd = Math.min(safeTotal, safeLast + 1 + pageItems * 2);
+        for (let i = safeLast + 1; i < downEnd; i += 1) ahead.push(i);
+      }
+      if (safeDir === "up" || safeDir === "idle") {
+        const upCount = safeDir === "up" ? pageItems * 2 : pageItems;
+        const upStart = Math.max(0, safeFirst - upCount);
+        for (let i = safeFirst - 1; i >= upStart; i -= 1) ahead.push(i);
+      }
+      snapshot = adapter.plan(safeSide, visible, ahead);
+    }
+
+    lastPlanSignature = signature;
+    lastPlan = snapshot;
+    activeEpoch = snapshot.epoch;
+
+    return {
+      snapshot,
+      cleared,
+      deduped: false,
+      sourceKey: activeSourceKey!,
     };
   }
 
@@ -187,6 +327,32 @@ export function createWulfperlThumbCacheController(
     return adapter.setSmall(nextLowMemory);
   }
 
+  function remapShift(
+    removedIndices: readonly number[],
+    insertedBefore = 0,
+    insertedCount = 0,
+  ): ThumbCacheRemapResult | null {
+    if (typeof adapter.remapShift !== "function") {
+      return null;
+    }
+    const result = adapter.remapShift(
+      removedIndices.map(toNonNegInt),
+      toNonNegInt(insertedBefore),
+      toNonNegInt(insertedCount),
+    );
+    activeEpoch = result.epoch;
+    lastPlanSignature = null;
+    lastPlan = null;
+    return result;
+  }
+
+  function getStats(): ThumbSchedulerStatsSnapshot | null {
+    if (typeof adapter.getStats !== "function") {
+      return null;
+    }
+    return adapter.getStats();
+  }
+
   function reset(): ThumbCacheClearResult {
     const cleared = adapter.clear();
     activeSourceKey = null;
@@ -207,8 +373,11 @@ export function createWulfperlThumbCacheController(
 
   return {
     planFrame,
+    planViewport,
     finishTile,
     setLowMemory,
+    remapShift,
+    getStats,
     reset,
     getState,
     isAvailable: adapter.isAvailable,

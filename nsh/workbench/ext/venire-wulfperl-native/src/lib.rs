@@ -20,9 +20,14 @@ struct LoadedWulfperlFfi {
 
 static FFI: OnceLock<Result<LoadedWulfperlFfi, String>> = OnceLock::new();
 static THUMB_CACHE: OnceLock<Mutex<thumb_pool::ThumbCache<String>>> = OnceLock::new();
+static THUMB_SCHEDULER: OnceLock<thumb_pool::ThumbScheduler> = OnceLock::new();
 
 fn thumb_cache() -> &'static Mutex<thumb_pool::ThumbCache<String>> {
     THUMB_CACHE.get_or_init(|| Mutex::new(thumb_pool::ThumbCache::new()))
+}
+
+fn thumb_scheduler() -> &'static thumb_pool::ThumbScheduler {
+    THUMB_SCHEDULER.get_or_init(thumb_pool::ThumbScheduler::new)
 }
 
 #[native_module("venire-wulfperl-native")]
@@ -117,18 +122,150 @@ impl WulfperlBridge {
         format!("{{\"used\":{used},\"evicted\":{}}}", json_string_array(&evicted))
     }
 
-    /// Toggles 96 MiB / 24 MiB cache budget and evicts excess off-screen entries.
+    /// Toggles 96 MiB / 24 MiB cache budget and low-memory worker cap, evicting excess off-screen entries.
     pub fn thumb_cache_set_small(small: bool) -> String {
         let mut c = thumb_cache().lock().unwrap_or_else(|e| e.into_inner());
         let evicted = c.set_small(small);
-        format!("{{\"small\":{small},\"capacity\":{},\"evicted\":{}}}", c.capacity(), json_string_array(&evicted))
+        thumb_scheduler().set_low_memory(small);
+        format!(
+            "{{\"small\":{small},\"capacity\":{},\"evicted\":{}}}",
+            c.capacity(),
+            json_string_array(&evicted)
+        )
     }
 
-    /// Clears cached thumbnails, resets `pending`, and bumps `epoch`.
+    /// Clears cached thumbnails, resets `pending`, cancels queued scheduler work, and bumps `epoch`.
     pub fn thumb_cache_clear() -> String {
         let mut c = thumb_cache().lock().unwrap_or_else(|e| e.into_inner());
         let dropped = c.clear();
+        thumb_scheduler().set_wanted(Vec::new());
         format!("{{\"epoch\":{},\"dropped\":{}}}", c.epoch(), json_string_array(&dropped))
+    }
+
+    /// Direction-aware viewport planning wired atomically to `ThumbCache` + `ThumbScheduler`.
+    pub fn thumb_cache_plan_viewport(
+        side: u32,
+        first: u32,
+        last: u32,
+        total: u32,
+        cols: u32,
+        page_rows: u32,
+        dir: String,
+    ) -> String {
+        let scroll_dir = match dir.trim().to_ascii_lowercase().as_str() {
+            "down" => thumb_pool::ScrollDir::Down,
+            "up" => thumb_pool::ScrollDir::Up,
+            _ => thumb_pool::ScrollDir::Idle,
+        };
+        let mut c = thumb_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let dropped = c.set_side(side);
+        let ask = thumb_pool::plan_viewport_frame(
+            &mut c,
+            thumb_pool::Viewport {
+                first: first as usize,
+                last: last as usize,
+                total: total as usize,
+                cols: cols.max(1) as usize,
+                page_rows: page_rows.max(1) as usize,
+                dir: scroll_dir,
+            },
+        );
+        let jobs: Vec<thumb_pool::ThumbJob> = ask
+            .tiles
+            .iter()
+            .map(|&idx| {
+                thumb_pool::ThumbJob::new(
+                    idx,
+                    ask.side,
+                    ask.epoch,
+                    thumb_pool::JobClass::Light,
+                    0,
+                )
+            })
+            .collect();
+        c.mark_submitted(jobs.len());
+        thumb_scheduler().set_wanted(jobs);
+        let tiles = ask
+            .tiles
+            .iter()
+            .map(|i| i.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let dir_label = match scroll_dir {
+            thumb_pool::ScrollDir::Idle => "idle",
+            thumb_pool::ScrollDir::Down => "down",
+            thumb_pool::ScrollDir::Up => "up",
+        };
+        let stale_count = c.visible.iter().filter(|&&i| c.is_stale(i)).count();
+        format!(
+            "{{\"tiles\":[{tiles}],\"side\":{},\"epoch\":{},\"results\":{},\"capacity\":{},\"usedBytes\":{},\"budgetBytes\":{},\"staleCount\":{},\"dir\":{},\"dropped\":{}}}",
+            ask.side,
+            ask.epoch,
+            ask.results,
+            c.capacity(),
+            c.estimated_held_bytes(),
+            c.budget_bytes(),
+            stale_count,
+            json_escape(dir_label),
+            json_string_array(&dropped)
+        )
+    }
+
+    /// Remaps cached thumbnail indices across directory removals/insertions and bumps `epoch`.
+    pub fn thumb_cache_remap_shift(
+        removed_indices: Vec<u32>,
+        inserted_before: u32,
+        inserted_count: u32,
+    ) -> String {
+        let removed: std::collections::HashSet<usize> =
+            removed_indices.into_iter().map(|i| i as usize).collect();
+        let ins_at = inserted_before as usize;
+        let ins_n = inserted_count as usize;
+        let mut c = thumb_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let dropped = c.remap(|old| {
+            if removed.contains(&old) {
+                return None;
+            }
+            let removed_before = removed.iter().filter(|&&r| r < old).count();
+            let shifted = old.saturating_sub(removed_before);
+            if shifted >= ins_at {
+                Some(shifted.saturating_add(ins_n))
+            } else {
+                Some(shifted)
+            }
+        });
+        thumb_scheduler().set_wanted(Vec::new());
+        format!(
+            "{{\"epoch\":{},\"dropped\":{},\"len\":{},\"capacity\":{}}}",
+            c.epoch(),
+            json_string_array(&dropped),
+            c.len(),
+            c.capacity()
+        )
+    }
+
+    /// Returns a point-in-time snapshot of `ThumbCache` memory budget and `ThumbScheduler` telemetry.
+    pub fn thumb_scheduler_stats() -> String {
+        let c = thumb_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let s = thumb_scheduler().stats();
+        let stale_count = c.visible.iter().filter(|&&i| c.is_stale(i)).count();
+        format!(
+            "{{\"len\":{},\"staleCount\":{stale_count},\"capacity\":{},\"usedBytes\":{},\"budgetBytes\":{},\"side\":{},\"epoch\":{},\"small\":{},\"lightQueued\":{},\"heavyQueued\":{},\"running\":{},\"wanted\":{},\"cancelledBeforeIo\":{},\"handedToHeavy\":{},\"lowMemory\":{}}}",
+            c.len(),
+            c.capacity(),
+            c.estimated_held_bytes(),
+            c.budget_bytes(),
+            c.side(),
+            c.epoch(),
+            c.small,
+            s.light_queued,
+            s.heavy_queued,
+            s.running,
+            s.wanted,
+            s.cancelled_before_io,
+            s.handed_to_heavy,
+            s.low_memory
+        )
     }
 }
 

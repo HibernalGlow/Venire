@@ -109,4 +109,163 @@ mod tests {
         assert_eq!(cache.len(), 16);
         assert!((200..=215).all(|i| cache.is_stale(i) && cache.get(i).is_some()));
     }
+
+    /// Headless 20,000-item rapid scroll, jump, resize, and low-memory budget benchmark.
+    #[test]
+    fn benchmark_20k_rapid_scroll_budget_and_resize() {
+        use std::time::Instant;
+
+        const TOTAL_ITEMS: usize = 20_000;
+        const COLS: usize = 4;
+        const PAGE_ROWS: usize = 4;
+        const VISIBLE_COUNT: usize = COLS * PAGE_ROWS;
+
+        let mut cache: ThumbCache<String> = ThumbCache::new();
+        cache.set_side(MEDIUM_PX); // 512px -> 1 MiB/tile -> 96 MiB cap (96 tiles)
+        let sched = ThumbScheduler::new();
+
+        let t0 = Instant::now();
+        let mut frames = 0usize;
+        let mut peak_bytes = 0usize;
+        let mut low_mem_peak_bytes = 0usize;
+        let mut total_evictions = 0usize;
+        let mut total_submitted = 0usize;
+
+        let mut run_frame =
+            |first: usize, dir: ScrollDir, drain_limit: usize, cache: &mut ThumbCache<String>| {
+                let last = (first + VISIBLE_COUNT - 1).min(TOTAL_ITEMS - 1);
+                let ask = plan_viewport_frame(
+                    cache,
+                    Viewport {
+                        first,
+                        last,
+                        total: TOTAL_ITEMS,
+                        cols: COLS,
+                        page_rows: PAGE_ROWS,
+                        dir,
+                    },
+                );
+                let jobs: Vec<ThumbJob> = ask
+                    .tiles
+                    .iter()
+                    .map(|&idx| {
+                        let class = if idx % 3 == 0 {
+                            JobClass::Heavy
+                        } else {
+                            JobClass::Light
+                        };
+                        ThumbJob::new(idx, ask.side, ask.epoch, class, 256 * 1024)
+                    })
+                    .collect();
+                total_submitted += jobs.len();
+                sched.set_wanted(jobs);
+
+                let mut drained = 0usize;
+                while drained < drain_limit {
+                    let Some(job) = sched.dequeue_light(0) else {
+                        break;
+                    };
+                    if job.class == JobClass::Heavy {
+                        let _ = sched.handoff_to_heavy(job);
+                        if let Some(hjob) = sched.dequeue_heavy(0) {
+                            if sched.confirm_wanted_before_io(hjob.key) {
+                                let uri = format!(
+                                    "file:///bench/{}_{}.jpg",
+                                    hjob.key.side, hjob.key.index
+                                );
+                                let (_, evicted) = cache.finish(
+                                    hjob.key.index,
+                                    hjob.key.side,
+                                    hjob.key.epoch,
+                                    Some(uri),
+                                );
+                                total_evictions += evicted.len();
+                                sched.finish(hjob.key);
+                                drained += 1;
+                            }
+                        }
+                        continue;
+                    }
+                    if sched.confirm_wanted_before_io(job.key) {
+                        let uri = format!("file:///bench/{}_{}.jpg", job.key.side, job.key.index);
+                        let (_, evicted) = cache.finish(
+                            job.key.index,
+                            job.key.side,
+                            job.key.epoch,
+                            Some(uri),
+                        );
+                        total_evictions += evicted.len();
+                        sched.finish(job.key);
+                        drained += 1;
+                    }
+                }
+                frames += 1;
+                if cache.small {
+                    low_mem_peak_bytes = low_mem_peak_bytes.max(cache.estimated_held_bytes());
+                } else {
+                    peak_bytes = peak_bytes.max(cache.estimated_held_bytes());
+                }
+            };
+
+        // Phase 1: Idle first screen.
+        run_frame(0, ScrollDir::Idle, 32, &mut cache);
+        // Phase 2: 80 rapid downward scroll frames + large jumps across 20,000 items.
+        for step in 0..80 {
+            let first = (step * 240).min(TOTAL_ITEMS - VISIBLE_COUNT);
+            run_frame(first, ScrollDir::Down, 20, &mut cache);
+        }
+        // Phase 3: Reverse scroll upward for 20 frames.
+        for step in 0..20 {
+            let first = 19_000usize.saturating_sub(step * 400);
+            run_frame(first, ScrollDir::Up, 20, &mut cache);
+        }
+        // Phase 4: Mid-scroll resize 512px -> 768px (visible tiles stay stale, zero white flash).
+        let before_resize_visible = cache.visible.clone();
+        let cached_visible_before = before_resize_visible
+            .iter()
+            .filter(|&&i| cache.get(i).is_some())
+            .count();
+        let _dropped_resize = cache.set_side(LARGE_PX);
+        let stale_retained = before_resize_visible
+            .iter()
+            .filter(|&&i| cache.is_stale(i))
+            .count();
+        assert_eq!(stale_retained, cached_visible_before);
+
+        // Phase 5: Switch to 24 MiB low-memory mode and run 20 more frames at 320px.
+        cache.set_side(SQUARE_PX);
+        let _evicted_lm = cache.set_small(true);
+        sched.set_low_memory(true);
+        for step in 0..20 {
+            let first = (step * 800).min(TOTAL_ITEMS - VISIBLE_COUNT);
+            run_frame(first, ScrollDir::Down, 24, &mut cache);
+        }
+
+        let elapsed = t0.elapsed();
+        let stats = sched.stats();
+        println!(
+            "NSH69_BENCH total_items={TOTAL_ITEMS} frames={frames} elapsed_ms={:.3} us_per_frame={:.1} \
+             peak_mib={:.2} budget_mib={:.2} low_mem_peak_mib={:.2} low_mem_budget_mib={:.2} \
+             submitted={total_submitted} evictions={total_evictions} \
+             cancelled_before_io={} handed_to_heavy={} resize_stale_retained={stale_retained}",
+            elapsed.as_secs_f64() * 1000.0,
+            elapsed.as_secs_f64() * 1_000_000.0 / frames as f64,
+            peak_bytes as f64 / (1024.0 * 1024.0),
+            BUDGET_BYTES as f64 / (1024.0 * 1024.0),
+            low_mem_peak_bytes as f64 / (1024.0 * 1024.0),
+            SMALL_BUDGET_BYTES as f64 / (1024.0 * 1024.0),
+            stats.cancelled_before_io,
+            stats.handed_to_heavy,
+        );
+
+        assert!(
+            peak_bytes <= BUDGET_BYTES,
+            "desktop peak {peak_bytes} > {BUDGET_BYTES}"
+        );
+        assert!(
+            low_mem_peak_bytes <= SMALL_BUDGET_BYTES,
+            "low-memory peak {low_mem_peak_bytes} > {SMALL_BUDGET_BYTES}"
+        );
+        assert!(stats.handed_to_heavy > 0, "expected heavy worker handoffs");
+    }
 }

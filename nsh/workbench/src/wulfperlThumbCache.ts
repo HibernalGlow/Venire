@@ -35,11 +35,54 @@ export interface ThumbCacheClearResult {
   readonly dropped: readonly string[];
 }
 
+export type ThumbScrollDir = "idle" | "down" | "up";
+
+export interface ThumbViewportPlanSnapshot extends ThumbCachePlanSnapshot {
+  readonly usedBytes: number;
+  readonly budgetBytes: number;
+  readonly staleCount: number;
+  readonly dir: ThumbScrollDir;
+}
+
+export interface ThumbCacheRemapResult {
+  readonly epoch: number;
+  readonly dropped: readonly string[];
+  readonly len: number;
+  readonly capacity: number;
+}
+
+export interface ThumbSchedulerStatsSnapshot {
+  readonly len: number;
+  readonly staleCount: number;
+  readonly capacity: number;
+  readonly usedBytes: number;
+  readonly budgetBytes: number;
+  readonly side: number;
+  readonly epoch: number;
+  readonly small: boolean;
+  readonly lightQueued: number;
+  readonly heavyQueued: number;
+  readonly running: number;
+  readonly wanted: number;
+  readonly cancelledBeforeIo: number;
+  readonly handedToHeavy: number;
+  readonly lowMemory: boolean;
+}
+
 interface ThumbCacheBridgeLike {
   readonly thumbCachePlan?: (
     side: number,
     visible: number[],
     ahead: number[],
+  ) => string;
+  readonly thumbCachePlanViewport?: (
+    side: number,
+    first: number,
+    last: number,
+    total: number,
+    cols: number,
+    pageRows: number,
+    dir: ThumbScrollDir,
   ) => string;
   readonly thumbCacheFinish?: (
     index: number,
@@ -49,6 +92,12 @@ interface ThumbCacheBridgeLike {
   ) => string;
   readonly thumbCacheSetSmall?: (small: boolean) => string;
   readonly thumbCacheClear?: () => string;
+  readonly thumbCacheRemapShift?: (
+    removedIndices: number[],
+    insertedBefore: number,
+    insertedCount: number,
+  ) => string;
+  readonly thumbSchedulerStats?: () => string;
 }
 
 const bridge = WulfperlBridge as unknown as ThumbCacheBridgeLike;

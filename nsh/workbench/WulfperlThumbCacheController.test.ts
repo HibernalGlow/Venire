@@ -316,4 +316,104 @@ describe("createWulfperlThumbCacheController", () => {
     expect(mock.getClearCalls()).toBe(1);
     expect(mock.getPlanCalls().length).toBe(2);
   });
+
+  test("planViewport falls back cleanly with directional prefetch and deduplicates frames", () => {
+    const mock = createMockAdapter();
+    const controller = createWulfperlThumbCacheController(mock.adapter);
+
+    const idle = controller.planViewport({
+      sourceKey: "dir:/gallery-20k",
+      side: 512,
+      first: 40,
+      last: 43,
+      total: 20_000,
+      cols: 4,
+      pageRows: 1,
+      dir: "idle",
+    });
+    expect(idle.deduped).toBe(false);
+    expect(mock.getPlanCalls()[0]).toEqual({
+      side: 512,
+      visible: [40, 41, 42, 43],
+      ahead: [44, 45, 46, 47, 48, 49, 50, 51, 39, 38, 37, 36],
+    });
+
+    const dup = controller.planViewport({
+      sourceKey: "dir:/gallery-20k",
+      side: 512,
+      first: 40,
+      last: 43,
+      total: 20_000,
+      cols: 4,
+      pageRows: 1,
+      dir: "idle",
+    });
+    expect(dup.deduped).toBe(true);
+    expect(mock.getPlanCalls().length).toBe(1);
+
+    const down = controller.planViewport({
+      sourceKey: "dir:/gallery-20k",
+      side: 512,
+      first: 40,
+      last: 43,
+      total: 20_000,
+      cols: 4,
+      pageRows: 1,
+      dir: "down",
+    });
+    expect(down.deduped).toBe(false);
+    expect(mock.getPlanCalls()[1]).toEqual({
+      side: 512,
+      visible: [40, 41, 42, 43],
+      ahead: [44, 45, 46, 47, 48, 49, 50, 51],
+    });
+  });
+
+  test("remapShift and getStats delegate cleanly and invalidate frame dedup", () => {
+    const mock = createMockAdapter();
+    let remapCalls = 0;
+    const statsSnapshot = {
+      len: 12,
+      staleCount: 2,
+      capacity: 96,
+      usedBytes: 12 * 1024 * 1024,
+      budgetBytes: 96 * 1024 * 1024,
+      side: 512,
+      epoch: 5,
+      small: false,
+      lightQueued: 4,
+      heavyQueued: 2,
+      running: 1,
+      wanted: 7,
+      cancelledBeforeIo: 19,
+      handedToHeavy: 6,
+      lowMemory: false,
+    };
+    const controller = createWulfperlThumbCacheController({
+      ...mock.adapter,
+      remapShift: () => {
+        remapCalls += 1;
+        return { epoch: 5, dropped: ["tile://1"], len: 11, capacity: 96 };
+      },
+      getStats: () => statsSnapshot,
+    });
+
+    controller.planFrame({
+      sourceKey: "dir:/a",
+      side: 512,
+      visible: [0, 1],
+    });
+    const remapped = controller.remapShift([1], 0, 2);
+    expect(remapCalls).toBe(1);
+    expect(remapped?.epoch).toBe(5);
+    expect(controller.getState().epoch).toBe(5);
+    expect(controller.getStats()).toEqual(statsSnapshot);
+
+    const replanned = controller.planFrame({
+      sourceKey: "dir:/a",
+      side: 512,
+      visible: [0, 1],
+    });
+    expect(replanned.deduped).toBe(false);
+  });
 });
