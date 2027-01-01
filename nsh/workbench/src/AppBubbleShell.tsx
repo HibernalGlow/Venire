@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { cleanup, computed, effect, signal, untracked, Scroll, Text, View, type JSX } from "nsh";
 import { Button, Icon, IconButton } from "nsh-m3";
 import { APPS, ARROW_BACK, CLOSE, EXPAND_MORE, MORE_HORIZ, OPEN_IN_FULL, PICTURE_IN_PICTURE, TAB } from "nsh-m3/icons/rounded";
@@ -104,6 +105,7 @@ export function createBubbleShell(options: ShellOptions) {
     </BubbleImageResolver.Provider>;
   }
   function Stage(props: Pick<Parameters<typeof AppBubblePages>[0], "pages" | "detail">) {
+    const material = SystemMaterial();
     const theme = useVenireExpressiveTheme();
     const motion = useVenireMotionRole("navWorkspace");
     const top = () => compact() ? shell.safeTop() : 0;
@@ -175,7 +177,7 @@ export function createBubbleShell(options: ShellOptions) {
           style={{ left: anchor() + inset(), top: top() + vertical(), right: inset(), bottom: bottom() + vertical(),
             transform: progress() ? [{ translateY: progress() * 18 }, { scale: 1 - progress() * 0.04 }] : undefined,
             pointerEvents: focused() ? "auto" : "none", flexDirection:"column", paddingTop: hideHeader() ? 0 : headerHeight, display: focused() ? undefined : "none",
-            backgroundColor: theme().colors.surface, borderRadius: floating() ? 24 : 0, borderWidth: floating() ? 1 : 0, borderColor: theme().colors.outlineVariant,
+            backgroundColor: material.paint(floating() ? "overlay" : "content", theme().colors.surface), borderRadius: floating() ? 24 : 0, borderWidth: floating() ? 1 : 0, borderColor: theme().colors.outlineVariant,
             ...buildVenireTransitionStyle(motion(), "border-radius") }}
           onKeyDown={e => { if (e.key === "Escape" && focused()) b.navigateBackInWorkspace(); }}>
           {hideHeader() ? null : <View class="flex-row items-center px-[8px] gap-[6px]"
@@ -222,7 +224,7 @@ export function createBubbleShell(options: ShellOptions) {
           left: compact() ? 12 : anchor() + 6, width: Math.min(334, width() - 24),
           top: openTop() ? top() + 6 : undefined, bottom: openTop() ? undefined : bottom() + 12,
           maxHeight: Math.max(120, height() - top() - bottom() - 36),
-          backgroundColor: theme().colors.surfaceContainerHigh, borderRadius: 24, borderWidth: 1, borderColor: theme().colors.outlineVariant,
+          backgroundColor: material.paint("overlay", theme().colors.surfaceContainerHigh), borderRadius: 24, borderWidth: 1, borderColor: theme().colors.outlineVariant,
         }} onKeyDown={e => { if (e.key === "Escape") b.navigateBackInWorkspace(); }}>
           <View class="flex-row items-center px-[8px]">
             <Text class="flex-1 font-bold" style={{color:theme().colors.onSurface}}>{listLabel()}</Text>

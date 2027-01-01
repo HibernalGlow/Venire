@@ -1,3 +1,5 @@
+import { OpenNovelRequest } from "./flutter_parity/venire_contracts";
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { cleanup, computed, effect, List, signal, Text, untracked, View } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
@@ -107,13 +109,15 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
       ) : undefined;
       return <View class="flex-1">
         <NovelReaderView
-          request={{
+          request={new OpenNovelRequest({
+            sourceId: "pixiv", uri: "https://www.pixiv.net/novel/show.php?id=" + item.contentId,
+            seriesId: page.seriesId ? String(page.seriesId) : undefined,
             title: item.displayTitle,
             seriesTitle: page.seriesTitle,
             contentText: page.text,
             initialPage: 0,
             reserveTopTrailingSpace: false,
-          }}
+          })}
           preferences={{
             readingMode: NovelReadingMode.paged,
             themePreset: pages.isDark() ? NovelPaperPreset.dark : NovelPaperPreset.light,
@@ -149,11 +153,6 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
     </>;
   };
   return <View class="flex-1" onLayout={e => { if (e.bounds.size.width > 0) width.set(e.bounds.size.width); }}>
-    {item.kind === "artist" ? <View class="flex-row justify-center gap-[4px] py-[6px]">
-      {(["illusts", "manga", "novels"] as const).map(key =>
-        <Button size="small" variant={tab() === key ? "tonal" : "text"} label={tr("bubble." + key)}
-          onPress={() => b.selectTab(id, key)} />)}
-    </View> : null}
     {item.kind === "novelSeries" && item.contentId && !exporting() ?
       <Button testID="download-novel-series" variant="tonal" label={tr("downloads.series")} onPress={()=>exporting.set(true)}/> : null}
     {exporting() && item.contentId ?
@@ -164,6 +163,7 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
 }
 
 export function AppBubblePages(props: PageProps) {
+  const material = SystemMaterial();
   const { bubbles: b, pages } = props;
   const theme = useVenireExpressiveTheme();
   const inspector = createImageDetail(undefined, b.inspector);
@@ -211,7 +211,7 @@ export function AppBubblePages(props: PageProps) {
         <BubbleContent {...props} item={item} open={(key, art, page) => open(id(), key, art, page)} />
       </View>;
     }}</Each>
-    {detailId() ? <View class="absolute inset-0" style={{backgroundColor: theme().colors.surface}}>
+    {detailId() ? <View class="absolute inset-0" style={{backgroundColor: material.detail(theme().colors.surface)}}>
       {failed() ? <Retry retry={() => void present(detailId())} /> : inspector.art() ?
         <PtiloDetailViewHost {...props.detail} contextId={() => {
             const owner = b.activeItem();

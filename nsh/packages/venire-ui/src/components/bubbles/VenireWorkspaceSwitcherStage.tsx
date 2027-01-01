@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../chrome/system_material";
 /**
  * Unified Venire Workspace Switcher Stage.
  *
@@ -311,6 +312,7 @@ function FeaturedCompanionCard(props: {
 }
 
 export function VenireWorkspaceSwitcherStage(props: VenireWorkspaceSwitcherStageProps) {
+  const material = SystemMaterial();
   const selectedCategory = signal<string | null>(null);
   const searchQuery = signal("");
   const focusedId = signal("");
@@ -460,7 +462,7 @@ export function VenireWorkspaceSwitcherStage(props: VenireWorkspaceSwitcherStage
           onKeyDown={handleKeyDown}
           class="absolute inset-0 flex-col overflow-hidden"
           style={{
-            backgroundColor: hexWithAlpha(scheme().surfaceContainerLowest, 0.96),
+            backgroundColor: material.active("overlay") ? material.paint("overlay", scheme().surfaceContainerLowest) : hexWithAlpha(scheme().surfaceContainerLowest, 0.96),
           }}
         >
           {/* Top Bar */}

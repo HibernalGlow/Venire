@@ -50,6 +50,8 @@ export interface VenireBubbleTabRailProps {
   readonly rowLayout?: boolean;
   readonly onSelect: (id: string) => void;
   readonly onClose?: (id: string) => void;
+  readonly onCloseToRight?: (id:string) => void;
+  readonly onCloseAll?: () => void;
   readonly onCloseOthers?: (keepId: string) => void;
   readonly onMove?: (id: string, targetId: string, after: boolean) => void;
   readonly onDetach?: (id: string) => void;
@@ -424,6 +426,7 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
     </View>
   );
 
+  const hasRight = () => props.onCloseToRight && props.items.at(-1)?.id !== id();
   const hasOthers = () => props.items.length > 1;
   const toggleIcon = () => resolveToggleIcon(edge(), circle());
   const menuItems = () => [
@@ -432,12 +435,16 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
       ? [{ id: "toggle", label: tr(circle() ? "rossi.expand_tabs" : "rossi.collapse_tabs") }]
       : []),
     ...(props.onClose && hasOthers() ? [{ id: "closeOthers", label: tr("rossi.close_others") }] : []),
+    ...(hasRight() ? [{id:"closeRight",label:tr("detail.close_right")}] : []),
+    ...(props.onCloseAll && hasOthers() ? [{id:"closeAll",label:tr("detail.close_all")}] : []),
     ...(props.onClose ? [{ id: "close", label: tr("rossi.close"), destructive: true }] : []),
   ];
 
   const handleMenuSelect = (action: string) => {
     if (action === "detach") props.onDetach?.(id());
     else if (action === "toggle") props.onToggle?.();
+    else if (action === "closeRight") props.onCloseToRight?.(id());
+    else if (action === "closeAll") props.onCloseAll?.();
     else if (action === "closeOthers") closeOthers();
     else if (action === "close") close();
   };
@@ -544,6 +551,8 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
       {props.onClose && hasOthers()
         ? menuRow("closeOthers", tr("rossi.close_others"), CLOSE, closeOthers)
         : null}
+      {hasRight() ? menuRow("closeRight", tr("detail.close_right"), CLOSE, () => props.onCloseToRight?.(id())) : null}
+      {props.onCloseAll && hasOthers() ? menuRow("closeAll", tr("detail.close_all"), CLOSE, props.onCloseAll) : null}
       {props.onClose ? menuRow("close", tr("rossi.close"), CLOSE, close, true) : null}
     </ContextMenu>
   );
