@@ -67,7 +67,7 @@ pub fn snapshot(handle: i64) -> Result<Value> {
                 "sourceDisplayName":"Rossi","plugin":source,"nativeId":comic,"workId":0,"chapterId":id,
                 "title":format!("{} · {}",text(&book,"title"),text(ch,"name")),
                 "mediaUrl":"","outputPath":path.unwrap_or_default(),"status":"completed","progress":1,
-                "downloadedBytes":size,"totalBytes":size,"updatedAt":book["downloadedAt"].as_i64().unwrap_or(0)}));
+                "downloadedBytes":size,"totalBytes":size,"updatedAt":crate::rossi_download::completion_ms(ch, &book)}));
         }
     }
     Ok(Value::Array(rows))
@@ -159,11 +159,26 @@ mod tests {
         assert_eq!(row["status"], "completed");
         assert!(std::path::Path::new(text(row, "outputPath")).is_file());
         assert_eq!(row["downloadedBytes"], 5);
+        assert!(row["updatedAt"].as_i64().unwrap() > 0);
+        // Recreate a legacy archive with an ISO book date and no chapter date.
+        let mut book = downloads::get_by_key(h, "site:comic")?.unwrap();
+        let mut chapters: Value = serde_json::from_str(book["chapters"].as_str().unwrap())?;
+        chapters[0].as_object_mut().unwrap().remove("downloadedAt");
+        book["chapters"] = chapters;
+        book["downloadedAt"] = json!("2026-12-31T18:25:26.843Z");
+        downloads::put(h, &book)?;
+        assert_eq!(snapshot(h)?[0]["updatedAt"], 1798741526843_i64);
         let skipped = enqueue(&json!({"book":{"source":"site","comicId":"comic"},
             "selected":["1"],"chapters":[{"chapterId":"1"},{"chapterId":"2"}]}))?;
         assert_eq!(skipped, json!({"count":0,"errors":[]}));
         let pages = crate::rossi::offline_chapters(h, &task)?;
         assert_eq!(pages[0]["files"][0], row["outputPath"]);
+        let mut next = task.clone();
+        next["chapterId"] = json!("2");
+        crate::rossi_download::publish(&next, &[dir.path().join("a.jpg")])?;
+        let both = snapshot(h)?;
+        assert_eq!(both[0]["updatedAt"], 1798741526843_i64);
+        assert!(both[1]["updatedAt"].as_i64().unwrap() > 0);
         storage::reset_for_test();
         Ok(())
     }

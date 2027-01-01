@@ -17,6 +17,25 @@ fn field(row: &Value, key: &str, default: Value) -> Result<Value> {
     }
 }
 
+// The repository decodes date columns as ISO 8601. Embedded chapter dates
+// and the queue use epoch milliseconds. Keep the conversion at this boundary.
+pub(super) fn completion_ms(chapter: &Value, book: &Value) -> i64 {
+    use breeze_core::db::row::{date_millis, iso_to_millis};
+    [
+        &chapter["downloadedAt"],
+        &book["downloadedAt"],
+        &book["updatedAt"],
+        &book["createdAt"],
+    ]
+    .into_iter()
+    .find_map(|date| {
+        date_millis(date)
+            .or_else(|| date.as_str().and_then(iso_to_millis))
+            .filter(|ms| *ms > 0)
+    })
+    .unwrap_or_default()
+}
+
 pub fn publish(task: &Value, pages: &[PathBuf]) -> Result<()> {
     let state = storage::current()?;
     let root = &state.downloads_dir;
@@ -81,13 +100,21 @@ pub fn publish(task: &Value, pages: &[PathBuf]) -> Result<()> {
                 chapters = detail["extern"]["downloadChapters"].clone();
             }
             let list = chapters.as_array_mut().context("invalid stored chapters")?;
+            // Freeze legacy dates before the book timestamp advances.
+            for ch in list.iter_mut().filter(|ch| ch.is_object()) {
+                let stamp = completion_ms(ch, &row);
+                if stamp > 0 {
+                    ch["downloadedAt"] = json!(stamp);
+                }
+            }
             let mut entry = json!({"id":chapter,"name":task["chapterTitle"].as_str().unwrap_or(chapter),
                 "order":task["order"].as_i64().unwrap_or_default(),"logicalKey":chapter,
                 "storageChapterId":disk,"taskChapterId":task["requestId"].as_str().unwrap_or(chapter),
-                "groupTitle":"","images":images,"bytes":bytes});
+                "groupTitle":"","images":images,"bytes":bytes,"downloadedAt":now});
             if let Some(previous) = list.iter_mut().find(|ch| ch["id"] == chapter) {
                 // Repair missing pages without discarding per-chapter metadata.
                 previous["bytes"] = json!(bytes);
+                previous["downloadedAt"] = json!(now);
                 previous["images"] = entry["images"].take();
                 previous["storageChapterId"] = json!(disk);
             } else {

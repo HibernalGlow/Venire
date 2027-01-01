@@ -130,6 +130,11 @@ fn find_shared_file(root: &Path, pic: &BreezePictureRef) -> Option<PathBuf> {
     if pic.cartoon_id.is_empty() || pic.path.is_empty() {
         return None;
     }
+    if let Some(shared) =
+        crate::rossi::shared_page(root, &pic.plugin_id, &pic.cartoon_id, chapter_key(pic), &pic.path)
+    {
+        return Some(shared);
+    }
     let canonical = root.canonicalize().ok()?;
     for chapter in [chapter_key(pic), &pic.chapter_id] {
         let candidate =
