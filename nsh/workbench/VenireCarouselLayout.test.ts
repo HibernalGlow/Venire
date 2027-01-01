@@ -4,9 +4,13 @@ import {
   carouselPageWindow,
   centeredExtent,
   centeredFraction,
+  clampCarouselDistanceFraction,
+  createHorizontalListMouseDrag,
   detailCarouselGap,
   fitDetailMediaFrame,
   imageRatio,
+  resolveCarouselMouseDragOffset,
+  resolveCarouselMouseSnap,
 } from "../packages/venire-ui/src/components/carousel/venire_carousel_layout";
 import { artworkPreviewCovers, type LivePtiloArtwork } from "./src/ptiloBackendCodec";
 
@@ -102,4 +106,54 @@ test("Use preview images in source order without opening a video as an image", (
   } as unknown as LivePtiloArtwork;
   expect(artworkPreviewCovers(item)).toEqual(["cached-0", "thumb-1", "large-2"]);
   expect(artworkPreviewCovers({ ...item, mediaKind: "video" })).toEqual(["cached-0"]);
+});
+
+test("Mouse drag mirrors Flutter VenireCarouselScrollPhysics single-page and distance-paging modes", () => {
+  const width = 500;
+  const ext = 400;
+  // Default mode (distancePaging = false): dragging 1 full viewport moves 1 page (extent),
+  // and release is clamped to at most ±1 page from startPage.
+  expect(resolveCarouselMouseDragOffset(0, -width, width, ext, 5)).toBe(ext);
+  expect(resolveCarouselMouseSnap(0, 100, -60, ext, 5)).toBe(1);
+  expect(resolveCarouselMouseSnap(0, 100, 200, ext, 5)).toBe(0);
+  expect(resolveCarouselMouseSnap(ext, ext + 30, -20, ext, 5)).toBe(1);
+  expect(resolveCarouselMouseSnap(ext, ext + 40, -500, ext, 5)).toBe(2);
+  expect(resolveCarouselMouseSnap(ext, ext - 40, 500, ext, 5)).toBe(0);
+  // Even a huge drag in default mode is capped to ±1 page (Flutter parity)
+  expect(resolveCarouselMouseSnap(0, ext * 2.6, -40, ext, 5)).toBe(1);
+  expect(resolveCarouselMouseSnap(ext * 4, ext * 1.1, 40, ext, 5)).toBe(3);
+  // Boundary clamping
+  expect(resolveCarouselMouseSnap(0, 0, 600, ext, 5)).toBe(0);
+  expect(resolveCarouselMouseSnap(ext * 4, ext * 4, -600, ext, 5)).toBe(4);
+
+  // Distance paging mode (distancePaging = true): dragging threshold% of viewport advances 1 page
+  const distCfg = { distancePaging: true, distanceThresholdPercent: 35 };
+  expect(clampCarouselDistanceFraction(5)).toBe(0.1);
+  expect(clampCarouselDistanceFraction(150)).toBe(1.0);
+  expect(Math.abs(resolveCarouselMouseDragOffset(0, -(width * 0.35), width, ext, 5, distCfg) - ext)).toBeLessThan(1e-8);
+  expect(Math.abs(resolveCarouselMouseDragOffset(0, -(width * 0.70), width, ext, 5, distCfg) - ext * 2)).toBeLessThan(1e-8);
+  // No ±1 clamp in distance paging mode
+  expect(resolveCarouselMouseSnap(0, ext * 2.1, -40, ext, 5, distCfg)).toBe(2);
+  expect(resolveCarouselMouseSnap(ext * 4, ext * 1.2, 40, ext, 5, distCfg)).toBe(1);
+});
+
+test("Horizontal list mouse drag scrolls shelves and thumbnail strips without hijacking clicks", () => {
+  const calls: number[] = [];
+  const bindings = createHorizontalListMouseDrag(() => ({
+    scrollTo: ({ x }) => calls.push(x),
+  }));
+  bindings.onScroll({ offset: { x: 20 }, contentSize: { width: 800 }, size: { width: 300 } });
+  // Touch events are ignored so native touch scroll owns them
+  bindings.onTouchStart({ identifier: 1, pageX: 100, pageY: 50, pointerType: "touch", touches: [{}] });
+  expect(bindings.onMoveShouldSetResponderCapture({ identifier: 1, pageX: 60, pageY: 50, pointerType: "touch", touches: [{}] })).toBe(false);
+  // Mouse drag past horizontal slop claims responder and scrolls
+  bindings.onTouchStart({ identifier: 2, pageX: 200, pageY: 50, pointerType: "mouse", touches: [{}] });
+  expect(bindings.onMoveShouldSetResponderCapture({ identifier: 2, pageX: 197, pageY: 50, pointerType: "mouse", touches: [{}] })).toBe(false);
+  expect(bindings.onMoveShouldSetResponderCapture({ identifier: 2, pageX: 140, pageY: 52, pointerType: "mouse", touches: [{}] })).toBe(true);
+  bindings.onResponderMove({ identifier: 2, pageX: 100, pageY: 52, pointerType: "mouse", touches: [{}] });
+  bindings.onResponderRelease();
+  expect(calls).toEqual([80, 120]);
+  // Vertical mouse drag is rejected so parent vertical scroll keeps control
+  bindings.onTouchStart({ identifier: 3, pageX: 200, pageY: 50, pointerType: "mouse", touches: [{}] });
+  expect(bindings.onMoveShouldSetResponderCapture({ identifier: 3, pageX: 202, pageY: 80, pointerType: "mouse", touches: [{}] })).toBe(false);
 });

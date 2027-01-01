@@ -1,9 +1,9 @@
-import { computed, effect, linkedSignal, List, Scroll, signal, untracked, View, type JSX, type ScrollRef } from "nsh";
+import { computed, effect, linkedSignal, List, Scroll, signal, untracked, View, type GestureResponderEvent, type JSX, type ListRef, type ScrollRef } from "nsh";
 import { Carousel, CarouselItem } from "nsh-m3";
 import { Carousel as Pager, CarouselContent, CarouselItem as Page } from "nsh/base";
 import { useVenireMotion } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { carouselBoundary, carouselPageWindow, centeredExtent, maxPreviewFraction } from "./venire_carousel_layout";
+import { carouselBoundary, carouselPageWindow, centeredExtent, createHorizontalListMouseDrag, maxPreviewFraction, resolveCarouselMouseDragOffset, resolveCarouselMouseSnap, type VenireCarouselSwipeConfig } from "./venire_carousel_layout";
 
 export type VenireCarouselVariant = "multiBrowse" | "hero" | "centerAlignedHero" |
   "uncontained" | "uncontainedMultiAspect" | "fullScreen";
@@ -25,6 +25,8 @@ export interface VenireExpressiveCarouselProps {
   /** Embedded media already has the padding supplied by its parent. */
   embedded?: boolean;
   disabled?: boolean;
+  /** Mirrors Flutter `VenireCarouselSwipeConfig` (single-page vs continuous distance paging). */
+  swipeConfig?: VenireCarouselSwipeConfig;
   label?: (index: number) => string;
   onItemPress?: (index: number) => void;
   onItemLongPress?: (index: number) => void;
@@ -86,12 +88,22 @@ export function VenireExpressiveCarousel(p: VenireExpressiveCarouselProps) {
   const focus = computed(() => clampIndex(Math.round(position())));
   let scroll: ScrollRef | undefined;
   let lastExtent = 0;
+  let pendingTarget: number | null = null;
+  let pendingTargetAt = 0;
   effect(() => {
     if (!weighted() || !extent()) return;
-    const x = index() * extent();
-    const animated = lastExtent === extent() && Math.abs(x - untracked(offset)) < extent() * 2
+    const target = index();
+    const x = target * extent();
+    const curOffset = untracked(offset);
+    if (lastExtent === extent() && Math.abs(x - curOffset) < 1) {
+      pendingTarget = null;
+      return;
+    }
+    const animated = lastExtent === extent() && Math.abs(x - curOffset) < extent() * 2
       && !motion().systemReducedMotion && motion().tier !== "off";
     lastExtent = extent();
+    pendingTarget = target;
+    pendingTargetAt = Date.now();
     scroll?.scrollTo({ x, animated });
   });
 
@@ -167,6 +179,63 @@ export function VenireExpressiveCarousel(p: VenireExpressiveCarouselProps) {
     return ratio && Number.isFinite(ratio) && ratio > 0 && height() > 0 ? height() * ratio : p.itemExtent ?? 200;
   };
 
+  let mouseDrag: {
+    id: number;
+    startX: number;
+    startY: number;
+    startOffset: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number;
+    active: boolean;
+    rejected: boolean;
+  } | null = null;
+
+  let shelfScroll: ListRef | undefined;
+  const shelfMouseDrag = createHorizontalListMouseDrag(() => shelfScroll, { disabled: () => Boolean(p.disabled) });
+
+  const applyMouseDrag = (e: GestureResponderEvent) => {
+    if (!mouseDrag || !mouseDrag.active) return;
+    const dt = e.timestamp - mouseDrag.lastTime;
+    const stepDx = e.pageX - mouseDrag.lastX;
+    if (dt > 80) mouseDrag.velocity = 0;
+    if (stepDx !== 0) {
+      if (dt > 0 && dt <= 80) {
+        mouseDrag.velocity = Math.max(-8000, Math.min(8000, (stepDx * 1000) / dt));
+      }
+      mouseDrag.lastX = e.pageX;
+      mouseDrag.lastTime = e.timestamp;
+    }
+    const nextOffset = resolveCarouselMouseDragOffset(
+      mouseDrag.startOffset, e.pageX - mouseDrag.startX, width(), extent(), p.count, p.swipeConfig,
+    );
+    offset.set(nextOffset);
+    scroll?.scrollTo({ x: nextOffset, animated: false });
+  };
+
+  const finishMouseDrag = (e: GestureResponderEvent | null, cancelled: boolean) => {
+    const drag = mouseDrag;
+    mouseDrag = null;
+    if (!drag || !drag.active) return;
+    const ext = extent();
+    if (!ext) return;
+    const animated = !motion().systemReducedMotion && motion().tier !== "off";
+    const curOffset = e
+      ? resolveCarouselMouseDragOffset(
+          drag.startOffset, e.pageX - drag.startX, width(), ext, p.count, p.swipeConfig,
+        )
+      : untracked(offset);
+    const target = cancelled
+      ? index()
+      : resolveCarouselMouseSnap(drag.startOffset, curOffset, drag.velocity, ext, p.count, p.swipeConfig);
+    const targetX = target * ext;
+    lastExtent = ext;
+    pendingTarget = target;
+    pendingTargetAt = Date.now();
+    scroll?.scrollTo({ x: targetX, animated });
+    if (target !== index()) select(target);
+  };
+
   return (
     <View class="flex-1 w-full overflow-hidden"
       accessibilityState={{ disabled: p.disabled }}
@@ -196,6 +265,8 @@ export function VenireExpressiveCarousel(p: VenireExpressiveCarouselProps) {
           </Carousel>
         ) : shelf() ? (
           <List<number> horizontal class="flex-1" each={rows()} estimatedItemSize={p.itemExtent ?? 200}
+            ref={ref => { shelfScroll = ref; }}
+            {...shelfMouseDrag}
             contentStyle={{ gap: gap(), paddingLeft: p.embedded ? 4 : 16 }}>
             {row => <View class="h-full">{content(row(), () => shelfWidth(row()), () => shelfWidth(row()))}</View>}
           </List>
@@ -212,11 +283,75 @@ export function VenireExpressiveCarousel(p: VenireExpressiveCarouselProps) {
         ) : (
           <Scroll horizontal scrollbar={false} class="flex-1" bounces={false}
             ref={ref => { scroll = ref; }}
-            snapToInterval={extent()} disableIntervalMomentum
-            onScroll={e => offset.set(e.offset.x)}
+            snapToInterval={extent()} disableIntervalMomentum={!p.swipeConfig?.distancePaging}
+            onTouchStart={e => {
+              if (p.disabled || e.pointerType !== "mouse" || e.touches.length > 1 || !extent()) {
+                mouseDrag = null;
+                return;
+              }
+              mouseDrag = {
+                id: e.identifier,
+                startX: e.pageX,
+                startY: e.pageY,
+                startOffset: untracked(offset),
+                lastX: e.pageX,
+                lastTime: e.timestamp,
+                velocity: 0,
+                active: false,
+                rejected: false,
+              };
+            }}
+            onMoveShouldSetResponderCapture={e => {
+              if (!mouseDrag || mouseDrag.rejected || e.identifier !== mouseDrag.id) return false;
+              if (!mouseDrag.active) {
+                const dx = e.pageX - mouseDrag.startX;
+                const dy = e.pageY - mouseDrag.startY;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return false;
+                if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+                  mouseDrag.active = true;
+                  pendingTarget = null;
+                  applyMouseDrag(e);
+                } else {
+                  mouseDrag.rejected = true;
+                  return false;
+                }
+              }
+              return mouseDrag.active;
+            }}
+            onResponderGrant={() => true}
+            onResponderTerminationRequest={() => false}
+            onResponderMove={e => applyMouseDrag(e)}
+            onResponderRelease={e => finishMouseDrag(e, false)}
+            onResponderTerminate={() => finishMouseDrag(null, true)}
+            onTouchEnd={e => {
+              if (mouseDrag && !mouseDrag.active) mouseDrag = null;
+              else if (mouseDrag?.active) finishMouseDrag(e, false);
+            }}
+            onTouchCancel={() => finishMouseDrag(null, true)}
+            onScroll={e => {
+              if (!mouseDrag?.active) offset.set(e.offset.x);
+            }}
             onScrollEnd={e => {
+              if (mouseDrag?.active) return;
+              const ext = extent();
+              if (!ext) return;
+              const landed = Math.round(e.offset.x / ext);
+              if (pendingTarget !== null) {
+                const expired = Date.now() - pendingTargetAt > 600;
+                if (landed === pendingTarget) {
+                  pendingTarget = null;
+                  offset.set(e.offset.x);
+                  return;
+                }
+                if (!expired) {
+                  // Ignore stale onScrollEnd from a previous/interrupted programmatic jump
+                  // so it cannot echo select(oldIndex) back and trigger a ping-pong loop.
+                  return;
+                }
+                pendingTarget = null;
+              }
               offset.set(e.offset.x);
-              if (extent()) select(Math.round(e.offset.x / extent()));
+              select(landed);
             }}>
             <View class="relative h-full" style={{ width: width() + (p.count - 1) * extent() }}>
               <Each of={pages()}>{i => slide(i())}</Each>
