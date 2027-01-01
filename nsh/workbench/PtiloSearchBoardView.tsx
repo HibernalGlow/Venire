@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../packages/venire-ui/src/components/chrome/system_material";
 import { SiteScroll, SiteTitle } from "./src/MobileSiteChrome";
 import { downloadArtwork, hydrateArtworkCoverUrls, resolveCachedImageUrl } from "./src/ptiloBackend";
 import type { LivePtiloArtwork } from "./src/ptiloBackendCodec";
@@ -100,6 +101,7 @@ export interface PtiloSearchBoardViewProps {
 }
 
 export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
+  const material = SystemMaterial();
   const headerMode = signal<SearchHeaderMode>(props.initialHeaderMode ?? "search");
   const sourceIdx = signal(0);
   const mediaPill = signal<SearchMediaPill>("all");
@@ -206,7 +208,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const c = () => theme().colors;
 
   const dark = () => props.isDark();
-  const rootBg = () => c().surface;
+  const rootBg = () => material.content(c().surface);
   const pillBg = () => c().surfaceContainer;
   const pillBorder = () => c().outlineVariant;
   const activePillBg = () => c().secondaryContainer;
