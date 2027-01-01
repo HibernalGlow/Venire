@@ -33,6 +33,8 @@ import {
   mergeRossiReaderPreferences,
   openRossiReaderSession,
   registerRossiStateFacade,
+  setRossiBookPreferenceOverride,
+  toBookPreferenceOverride,
   turnRossiReaderPage,
 } from "./rossiCruxBridge";
 
@@ -47,6 +49,8 @@ export interface PtiloReaderHostProps {
   retryChapter?: () => void;
   /** Optional Pixiv Ugoira resolver; defaults to `resolvePtiloUgoiraPlayback`. */
   resolveUgoira?: (illustId: number) => Promise<UgoiraResolvedGif | null>;
+  /** Optional bookshelf context ordering for Crux prev/next book navigation. */
+  shelfContextKeys?: readonly string[];
   footer?: JSX.Element;
 }
 
@@ -332,6 +336,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       uniqueKey: rossiBookKey,
       chapterId: launch.source.chapterId,
       pageIndex: initialPage,
+      shelfContextKeys: props.shelfContextKeys,
     });
     cleanup(() => { closeRossiReaderSession(); });
   }
@@ -494,8 +499,12 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
         if (launch.source.kind !== "breezeComic") {
           void Storage.setItem(storageKey, JSON.stringify(effectiveRossiPrefs)).catch(() => {});
         }
-        if (launch.source.kind === "breezeComic" && (patch.readMode != null || patch.doublePageMode != null)) {
-          hydrateRossiReaderGlobalPreference(effectiveRossiPrefs);
+        if (launch.source.kind === "breezeComic") {
+          if (scope === "perWork") {
+            setRossiBookPreferenceOverride(rossiBookKey, toBookPreferenceOverride(patch));
+          } else {
+            hydrateRossiReaderGlobalPreference(effectiveRossiPrefs);
+          }
         }
         return true;
       }}

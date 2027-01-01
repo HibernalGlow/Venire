@@ -496,4 +496,156 @@ mod tests {
         }));
         assert_eq!(st.view().prev_book_key.as_deref(), Some("bika:1"));
     }
+
+    #[test]
+    fn full_override_quick_read_video_and_enhancement_epoch() {
+        let global = GlobalReadPreference::default();
+        let ov = ComicReadPreferenceOverride {
+            read_mode: Some(2),
+            double_page_mode: Some(true),
+            double_page_offset: Some(true),
+            auto_trim_enabled: Some(true),
+            trim_threshold: Some(24),
+            sr_enabled: Some(true),
+            sr_model: Some("realesrgan_4x".into()),
+            colorize_enabled: Some(true),
+            ocr_enabled: Some(true),
+            ocr_display_mode: Some("bilingual".into()),
+        };
+        let resolved = global.resolve_with(Some(&ov));
+        assert_eq!(resolved.read_mode, 2);
+        assert!(resolved.double_page_mode);
+        assert!(resolved.double_page_offset);
+        assert!(resolved.auto_trim_enabled);
+        assert_eq!(resolved.trim_threshold, 24);
+        assert!(resolved.sr_enabled);
+        assert_eq!(resolved.sr_model, "realesrgan_4x");
+        assert!(resolved.colorize_enabled);
+        assert!(resolved.ocr_enabled);
+        assert_eq!(resolved.ocr_display_mode, "bilingual");
+        assert_eq!(global.resolve_with(None), global);
+
+        assert_eq!(
+            evaluate_super_resolution_condition(
+                false,
+                &SuperResolutionConditionInput {
+                    source_width: 800,
+                    source_height: 1200,
+                    viewport_width: 1600,
+                    viewport_height: 2400,
+                    scale_factor: 2,
+                    force_upscale: false,
+                    is_animated: false,
+                }
+            ),
+            SuperResolutionDecision::SkipDisabled
+        );
+        assert_eq!(
+            evaluate_super_resolution_condition(
+                true,
+                &SuperResolutionConditionInput {
+                    source_width: 800,
+                    source_height: 1200,
+                    viewport_width: 820,
+                    viewport_height: 1220,
+                    scale_factor: 2,
+                    force_upscale: false,
+                    is_animated: false,
+                }
+            ),
+            SuperResolutionDecision::SkipGainTooSmall
+        );
+        assert_eq!(
+            evaluate_super_resolution_condition(
+                true,
+                &SuperResolutionConditionInput {
+                    source_width: 800,
+                    source_height: 1200,
+                    viewport_width: 1600,
+                    viewport_height: 2400,
+                    scale_factor: 2,
+                    force_upscale: false,
+                    is_animated: true,
+                }
+            ),
+            SuperResolutionDecision::SkipAnimated
+        );
+
+        let qr_last = resolve_quick_read(
+            Some("ch2"),
+            7,
+            &["ch1".into(), "ch2".into(), "ch3".into()],
+            &["ch1".into()],
+            &["ch2".into()],
+        )
+        .unwrap();
+        assert_eq!(qr_last.chapter_id, "ch2");
+        assert_eq!(qr_last.page_index, 7);
+        assert!(qr_last.use_offline);
+
+        let qr_unread = resolve_quick_read(
+            None,
+            0,
+            &["ch1".into(), "ch2".into(), "ch3".into()],
+            &["ch1".into()],
+            &["ch3".into()],
+        )
+        .unwrap();
+        assert_eq!(qr_unread.chapter_id, "ch2");
+        assert_eq!(qr_unread.page_index, 0);
+        assert!(!qr_unread.use_offline);
+
+        let mut st = RossiReaderSessionState::default();
+        st.apply(RossiReaderSessionEvent::SetGlobalPreference { preference: global });
+        st.apply(RossiReaderSessionEvent::OpenBook {
+            unique_key: "bika:1".into(),
+            chapter_id: "ch1".into(),
+            page_index: 2,
+            shelf_context_keys: vec!["bika:0".into(), "bika:1".into(), "bika:2".into()],
+        });
+        st.apply(RossiReaderSessionEvent::SetBookPreferenceOverride {
+            unique_key: "bika:1".into(),
+            overrides: ov,
+        });
+        let view = st.view();
+        assert_eq!(view.prev_book_key.as_deref(), Some("bika:0"));
+        assert_eq!(view.next_book_key.as_deref(), Some("bika:2"));
+        assert_eq!(view.effective_preference.trim_threshold, 24);
+        assert_eq!(view.effective_preference.ocr_display_mode, "bilingual");
+
+        let ep = view.session_epoch;
+        assert!(st.apply(RossiReaderSessionEvent::SetEnhancementPageStatus {
+            epoch: ep,
+            page_index: 2,
+            status: PageProcessingStatus::Ready,
+        }));
+        assert!(!st.apply(RossiReaderSessionEvent::SetEnhancementPageStatus {
+            epoch: ep + 1,
+            page_index: 2,
+            status: PageProcessingStatus::Failed,
+        }));
+        assert_eq!(
+            st.view().current_page_enhancement_status,
+            PageProcessingStatus::Ready
+        );
+        assert!(st.apply(RossiReaderSessionEvent::ToggleOriginalCompare {
+            enabled: true,
+        }));
+        assert!(st.view().original_compare);
+
+        st.apply(RossiReaderSessionEvent::UpdateVideoState {
+            video: VideoPageSessionState {
+                active: true,
+                page_index: 2,
+                position_ms: 1500,
+                duration_ms: 10_000,
+                paused: false,
+                muted: false,
+                subtitle_track: Some("zh".into()),
+            },
+        });
+        st.apply(RossiReaderSessionEvent::TurnPage { page_index: 3 });
+        assert!(!st.view().video.active);
+        assert!(st.view().video.paused);
+    }
 }

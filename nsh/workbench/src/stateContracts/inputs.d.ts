@@ -595,10 +595,12 @@ export interface ComicReadPreferenceOverride {
     readonly colorize_enabled?: (boolean | null);
     readonly double_page_mode?: (boolean | null);
     readonly double_page_offset?: (boolean | null);
+    readonly ocr_display_mode?: (string | null);
     readonly ocr_enabled?: (boolean | null);
     readonly read_mode?: (number | null);
     readonly sr_enabled?: (boolean | null);
     readonly sr_model?: (string | null);
+    readonly trim_threshold?: (number | null);
 }
 export interface VideoPageSessionState {
     readonly active: boolean;
