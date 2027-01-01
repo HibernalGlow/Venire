@@ -18,6 +18,7 @@ mod rossi_pages;
 mod detail_gesture;
 mod detail_panel;
 mod scroll_chrome;
+mod settings_core;
 mod widget_board;
 
 use std::sync::{Mutex, OnceLock};
@@ -192,6 +193,14 @@ impl StateFacade {
     pub fn widget_board(request_json: String) -> String {
         widget_board::request(&request_json)
             .unwrap_or_else(|error| serde_json::json!({ "error": error }))
+            .to_string()
+    }
+
+    /// Query or mutate NSH-51 settings schema, search index, activity stats,
+    /// and workspace-isolated undo/redo history backed by `venire_state_core`.
+    pub fn settings_core(request_json: String) -> String {
+        settings_core::request(&request_json)
+            .unwrap_or_else(|error| serde_json::json!({ "ok": false, "error": error }))
             .to_string()
     }
 

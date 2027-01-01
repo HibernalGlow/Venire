@@ -13,6 +13,7 @@ use crate::dispatch_and_resolve;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum ReactionsRequest {
+    Shortcuts { subject: ReactionSubject },
     ArtworkKey { id: String },
     View,
     Subject {
@@ -45,6 +46,10 @@ enum ReactionsRequest {
 pub fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
     let req: ReactionsRequest = serde_json::from_str(raw).map_err(|e| e.to_string())?;
     match req {
+        ReactionsRequest::Shortcuts { subject } => Ok(json!({
+            "ok": true,
+            "ids": runtime.view().data.reactions.shortcuts(subject)
+        })),
         ReactionsRequest::ArtworkKey { id } => Ok(json!({
             "ok": true,
             "artworkKey": venire_state_core::domain::reactions::reaction_artwork_key(&id)
