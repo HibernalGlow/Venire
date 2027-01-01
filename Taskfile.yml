@@ -11,8 +11,11 @@ version: '3'
 #   task dev:rossi           从 vendor/rossi 启动独立 Rossi（macOS）
 #   task dev:ptilo           从 vendor/ptilo 启动独立 Ptilo（Compose Desktop）
 #   task dev:ptilo:flutter   从 vendor/ptilo/flutter 启动独立版 Flutter Ptilo（macOS，含 Rossi/Fushi/Prisma/Venire）
-#   task nsh                 启动 Venire NSH（固定单套优化 dev：依赖 O2 / 本体 O1，走 target/debug）
-#   task build:nsh           只编译 Skwir GPUI 宿主，不启动，默认跳过 Quill
+#   task nsh                 启动 Venire NSH（默认 debug：依赖 O2 / 本体 O1；NSH_PROFILE=release 编译/启动 release）
+#   task build:nsh           只编译宿主，不启动，默认 gpui-skwir 且跳过 Quill（NSH_PROFILE=release 同样生效）
+#   task build:nsh:apk       编译并签名 NSH Android release APK（arm64，不含 Skwir；支持 NSH_TARGET_MODE=box）
+#   缓存与 profile 覆盖示例：task nsh NSH_TARGET=gpui-skwir NSH_PROFILE=release NSH_TARGET_MODE=box
+#   NSH_TARGET_MODE=local|box 只覆盖本次缓存盘（不改保存选择）；NSH_TARGET_DIR=/abs/path 直接指定 Cargo target 目录
 #   task test:nsh            运行 nsh/workbench 全部 NSH 无头测试
 #   task check:nsh           运行 nsh/workbench 类型检查
 #   task build:ptilo:macos   从 vendor/ptilo/flutter 编译独立版 Ptilo macOS release 应用
@@ -82,6 +85,11 @@ env:
   DEVELOPER_DIR: '{{.XCODE_DEVELOPER}}'
   # 非 NSH 任务保留原有自动选择。NSH 在命令内显式固定目录，覆盖外层 Task 环境。
   CARGO_TARGET_DIR: '{{.RUST_TARGET_DIR}}'
+  # NSH 构建参数：支持 CLI 变量（task nsh NSH_PROFILE=release ...）或继承环境，
+  # 由 tools/nsh/target.sh 解析 profile 子目录与缓存盘。
+  NSH_PROFILE: '{{.NSH_PROFILE | default "debug"}}'
+  NSH_TARGET_MODE: '{{.NSH_TARGET_MODE | default ""}}'
+  NSH_TARGET_DIR: '{{.NSH_TARGET_DIR | default ""}}'
   # 与 Ptilo 共用 OpenJDK 21 与 APFS ~/.gradle 缓存
   JAVA_HOME: '{{.JDK21_HOME}}'
   GRADLE_USER_HOME: '{{.HOME}}/.gradle'
@@ -196,7 +204,7 @@ tasks:
 
   # 入口只负责选择和分发，预编译由具体启动任务负责，取消菜单时不触发构建。
   nsh:
-    desc: 启动 Venire NSH（NSH_TARGET=... 跳过菜单，NSH_QUILL=1 加编 Quill，追加 -- --build-only 只编译）
+    desc: 启动 Venire NSH（NSH_TARGET=... 跳过菜单，NSH_PROFILE=release 选 release，NSH_TARGET_MODE=local|box 或 NSH_TARGET_DIR=... 临时选目录，NSH_QUILL=1 加编 Quill，追加 -- --build-only 只编译）
     interactive: true
     silent: true
     cmds:
@@ -261,6 +269,26 @@ tasks:
     cmds:
       - bash tools/nsh/target.sh local
 
+  target:prune:
+    desc: 清理 incremental/build 中重复的旧 hash 缓存（默认每个 crate 保留最新 1 份；INCLUDE_BUILD=1 含 build，KEEP_BUILD=1 控制份数，DRY_RUN=1 预览）
+    silent: true
+    vars:
+      KEEP: '1'
+      KEEP_BUILD: '1'
+      INCLUDE_BUILD: '0'
+      DRY_RUN: '0'
+    cmds:
+      - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
+        flags="--keep {{.KEEP}}"
+        if [ "{{.INCLUDE_BUILD}}" = "1" ]; then
+          flags="$flags --include-build --keep-build {{.KEEP_BUILD}}"
+        fi
+        if [ "{{.DRY_RUN}}" = "1" ]; then
+          flags="$flags --dry-run"
+        fi
+        python3 "{{.ROOT_DIR}}/tools/nsh/prune_incremental.py" --target-dir "$CARGO_TARGET_DIR" $flags
+
   dev:nsh:
     desc: 启动 Venire NSH 桌面版（默认 AppKit，NSH_BUILD_VIEWS=1 编 Skwir，NSH_QUILL=1 编 Quill，NSH_TARGET 可选 gpui/web/tui）
     dir: nsh/workbench
@@ -288,7 +316,7 @@ tasks:
             skwir_found=""
             for p in \
               "${VENIRE_SKWIR_DYLIB:-}" \
-              "$CARGO_TARGET_DIR/debug/libvenire_skwir_view.dylib" \
+              "$CARGO_TARGET_DIR/${NSH_CARGO_PROFILE_DIR:-debug}/libvenire_skwir_view.dylib" \
               "$root/build/skwir/migration-local/embedded-pin/Contents/Frameworks/libvenire_skwir_view.dylib" \
               "$root/build/FlutterSmoke.app/Contents/Frameworks/libvenire_skwir_view.dylib" \
               "$root/build/skwir/package-test/Contents/Frameworks/libvenire_skwir_view.dylib"
@@ -316,22 +344,22 @@ tasks:
         elif [ "${CARGO_QUIET:-0}" = "1" ]; then
           export CARGO_TERM_PROGRESS_WHEN=never
         fi
-        if [ -n "$target" ]; then
-          if [ -n "$vflag" ]; then
-            "{{.NSH}}" run "$vflag" --target "$target" "{{.NSH_ENTRY}}"
-          else
-            "{{.NSH}}" run --target "$target" "{{.NSH_ENTRY}}"
-          fi
-        else
-          if [ -n "$vflag" ]; then
-            "{{.NSH}}" dev "$vflag" "{{.NSH_ENTRY}}"
-          else
-            "{{.NSH}}" dev "{{.NSH_ENTRY}}"
-          fi
+        release_flag=""
+        if [ "${NSH_PROFILE:-debug}" = "release" ]; then
+          release_flag="--release"
         fi
+        if [ -n "$target" ]; then
+          set -- "{{.NSH}}" run $vflag $release_flag --target "$target" "{{.NSH_ENTRY}}"
+        else
+          set -- "{{.NSH}}" dev $vflag $release_flag "{{.NSH_ENTRY}}"
+        fi
+        case "$target" in
+          ""|gpui) bash "{{.ROOT_DIR}}/tools/nsh/dev_session.sh" "$@" ;;
+          *) "$@" ;;
+        esac
 
   build:nsh:
-    desc: 只编译，不启动（默认 gpui-skwir，不含 Quill；可传 NSH_QUILL=1 或 NSH_TARGET=gpui-slim/gpui-minimal/native）
+    desc: 只编译，不启动（默认 gpui-skwir，不含 Quill；NSH_PROFILE=release 编 release；可传 NSH_QUILL=1 或 NSH_TARGET=gpui-slim/gpui-minimal/native）
     dir: nsh/workbench
     silent: true
     env:
@@ -350,6 +378,19 @@ tasks:
         esac
         bash "{{.ROOT_DIR}}/tools/nsh/dev_gpui.sh" "$variant" --build-only
 
+  build:nsh:apk:
+    desc: 编译并签名 NSH Android release APK（arm64，不含 Skwir；支持 NSH_TARGET_MODE=local|box 或 NSH_TARGET_DIR=...）
+    dir: nsh/workbench
+    cmds:
+      - |
+        . "{{.ROOT_DIR}}/tools/nsh/target.sh"
+        nsh_bin="{{.NSH}}"
+        case "$nsh_bin" in
+          */*) export PATH="$(dirname "$nsh_bin"):$PATH" ;;
+        esac
+        export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+        bash "{{.ROOT_DIR}}/nsh/workbench/scripts/package_android_nsh.sh"
+
   build:native:nsh:
     desc: 预编译 AppKit 的 Breeze 与 Skwir 视图库/worker（NSH_QUILL=1 加编 Quill 视图库）
     cmds:
@@ -366,7 +407,9 @@ tasks:
     cmds:
       - |
         . "{{.ROOT_DIR}}/tools/nsh/target.sh"
-        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "{{.ROOT_DIR}}/nsh/workbench/ext/venire-breeze-ffi/Cargo.toml" --lib
+        release_flag=""
+        if [ "$NSH_PROFILE" = release ]; then release_flag="--release"; fi
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "{{.ROOT_DIR}}/nsh/workbench/ext/venire-breeze-ffi/Cargo.toml" --lib $release_flag
 
   build:skwir:nsh:
     desc: 预编译 Skwir AppKit 内嵌视图动态库 libvenire_skwir_view.dylib 与 skwir-archive-worker，供 venire-skwir-native 加载（共用 nsh/workbench/.cargo/config.toml）
@@ -381,7 +424,9 @@ tasks:
       - |
         . "{{.ROOT_DIR}}/tools/nsh/target.sh"
         src="$(python3 "{{.ROOT_DIR}}/tools/skwir/prepare.py")"
-        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$src/Cargo.toml" --locked -p skwir-macos-view -p skwir-archive-worker
+        release_flag=""
+        if [ "$NSH_PROFILE" = release ]; then release_flag="--release"; fi
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$src/Cargo.toml" --locked -p skwir-macos-view -p skwir-archive-worker $release_flag
 
   build:quill:nsh:
     desc: 预编译 Quill AppKit 内嵌视图动态库 libvenire_quill_view.dylib，供 venire-quill-native 加载（可用 QUILL_DIR 指定仓库路径；共用 nsh/workbench/.cargo/config.toml）
@@ -401,7 +446,9 @@ tasks:
           echo "未找到 Quill 仓库: $quill_dir（可通过 QUILL_DIR=... 指定路径）" >&2
           exit 1
         fi
-        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$quill_dir/Cargo.toml" --locked -p quill-macos-view --config "{{.ROOT_DIR}}/tools/quill/dev.toml"
+        release_flag=""
+        if [ "$NSH_PROFILE" = release ]; then release_flag="--release"; fi
+        PATH="/opt/homebrew/opt/rustup/bin:$PATH" cargo build --manifest-path "$quill_dir/Cargo.toml" --locked -p quill-macos-view --config "{{.ROOT_DIR}}/tools/quill/dev.toml" $release_flag
 
   dev:nsh:gpui-slim:
     desc: 启动裁剪版 GPUI 宿主（关掉 editor/math/plot/shader/term/highlight/rich-editor/webview/updater；按 profile 缓存二进制零重编切换；NSH_REBUILD=1 强制重编）

@@ -8,7 +8,8 @@ trap 'rm -rf "$tmp"' EXIT
 cd -P "$tmp"
 tmp=$PWD
 unset VENIRE_TARGET_MODE NSH_SKIP_BREEZE NSH_REBUILD NSH_BUILD_VIEWS VENIRE_BREEZE_FFI_LIB
-unset NSH_QUILL NSH_HOST_FEATURES NSH_BUILD_ONLY
+unset NSH_QUILL NSH_HOST_FEATURES NSH_BUILD_ONLY REQUEST_RELOAD NSH_PORT
+unset NSH_PROFILE NSH_TARGET_MODE NSH_TARGET_DIR NSH_CARGO_PROFILE_DIR
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
 git init -q
 mkdir -p bin tools/{nsh,quill} nsh/workbench/{hosts/venire-skwir-gpui-host,hosts/venire-gpui-host/src,ext} BOX
@@ -20,7 +21,7 @@ export CARGO_BUILD_BUILD_DIR="$tmp/ignored"
 sed "s|/opt/homebrew/opt/rustup/bin|$tmp/bin|g" "$repo/Taskfile.yml" > Taskfile.yml
 sed "s|/opt/homebrew/opt/rustup/bin|$tmp/bin|g" "$repo/tools/nsh/dev_gpui.sh" > tools/nsh/dev_gpui.sh
 sed "s|=/Volumes/|=$tmp/|g" "$repo/tools/nsh/target.sh" > tools/nsh/target.sh
-cp "$repo/tools/nsh/launch_tui.sh" tools/nsh/
+cp "$repo/tools/nsh/"{launch_tui,dev_session}.sh tools/nsh/
 mkdir BOX/VenireBuild.sparsebundle
 cat > tools/nsh/box_image.py <<'STUB'
 import sys
@@ -35,11 +36,15 @@ cat > bin/cargo <<'STUB'
 set -eu
 [ "$CARGO_BUILD_BUILD_DIR" = "$CARGO_TARGET_DIR" ] || exit 1
 echo "cargo $CARGO_TARGET_DIR $*" >> "$TRACE"
+profile=debug
+for arg in "$@"; do
+  if [ "$arg" = "--release" ]; then profile=release; fi
+done
 case "$*" in
   *hosts/*)
     host=$(basename "$(dirname "$3")")
-    mkdir -p "$CARGO_TARGET_DIR/debug"
-    cp "$PWD/../../bin/nsh" "$CARGO_TARGET_DIR/debug/$host"
+    mkdir -p "$CARGO_TARGET_DIR/$profile"
+    cp "$PWD/../../bin/nsh" "$CARGO_TARGET_DIR/$profile/$host"
     ;;
 esac
 STUB
@@ -47,6 +52,15 @@ cat > bin/nsh <<'STUB'
 #!/usr/bin/env bash
 [ "${CARGO_BUILD_BUILD_DIR:-}" = "$CARGO_TARGET_DIR" ] || exit 1
 echo "$(basename "$0") $CARGO_TARGET_DIR ${VENIRE_BREEZE_FFI_LIB:-} $*" >> "$TRACE"
+if [[ "$*" != *--server-only* && -n "${REQUEST_RELOAD:-}" ]]; then
+  [ -d "${VENIRE_NSH_RELOAD_DIR:-}" ] || exit 2
+  [ ! -e "$VENIRE_NSH_RELOAD_DIR/reload" ] || exit 3
+  if [ ! -e "$TRACE.session" ]; then
+    echo "$VENIRE_NSH_RELOAD_DIR" > "$TRACE.session"
+    touch "$VENIRE_NSH_RELOAD_DIR/reload"
+    exit "$REQUEST_RELOAD"
+  fi
+fi
 STUB
 chmod +x bin/cargo bin/nsh
 expect() { grep -Fq -- "$1" "$TRACE" || { cat "$TRACE"; exit 1; }; }
@@ -174,5 +188,79 @@ expect "-p quill-macos-view"
 task build:quill:nsh
 expect "-p quill-macos-view"
 expect "--config $tmp/tools/quill/dev.toml"
+# Release profile is selected per invocation, with a separate host cache per
+# Cargo profile and matching dylib lookup directories.
+: > "$TRACE"
+NSH_PROFILE=release NSH_TARGET_MODE=box task nsh NSH_TARGET=gpui-skwir
+expect "cargo $box_dir build --manifest-path $tmp/nsh/workbench/ext/venire-breeze-ffi/Cargo.toml --lib --release"
+expect "cargo $box_dir build --manifest-path hosts/venire-skwir-gpui-host/Cargo.toml --features with-full --release"
+expect "venire-skwir-gpui-host-full $box_dir $box_dir/release/libvenire_breeze_ffi.dylib"
+[ -x "$box_dir/profiles/release/venire-skwir-gpui-host-full" ]
+task target > status.log
+grep -Fq "NSH CARGO_TARGET_DIR: $local_dir" status.log
+grep -Fq "其他 Rust 任务: $local_dir" status.log
+# The temporary disk override does not save the selection; the release host
+# is reused without rebuilding the host crate.
+: > "$TRACE"
+NSH_PROFILE=release NSH_TARGET_MODE=box task nsh NSH_TARGET=gpui-skwir
+if grep -q 'build --manifest-path hosts/' "$TRACE"; then exit 1; fi
+expect "venire-skwir-gpui-host-full $box_dir $box_dir/release/libvenire_breeze_ffi.dylib"
+# An explicit absolute target directory works without touching BOX.
+custom_dir="$tmp/custom-target"
+: > "$TRACE"
+NSH_TARGET_DIR="$custom_dir" NSH_PROFILE=release task build:nsh NSH_TARGET=gpui-slim
+expect_build_only "cargo $custom_dir build --manifest-path hosts/venire-gpui-host/Cargo.toml --features with-app-all --release"
+[ -x "$custom_dir/profiles/release/venire-gpui-host-slim" ]
+# Release reaches nsh run/dev and the AppKit helper dylibs as well.
+: > "$TRACE"
+NSH_PROFILE=release task nsh NSH_TARGET=native NSH_BUILD_VIEWS=1
+expect "-p skwir-macos-view -p skwir-archive-worker --release"
+expect "nsh $local_dir $local_dir/release/libvenire_breeze_ffi.dylib dev --release App.tsx"
+: > "$TRACE"
+NSH_PROFILE=release task nsh NSH_TARGET=gpui
+expect "nsh $local_dir $local_dir/release/libvenire_breeze_ffi.dylib run --release --target gpui App.tsx"
+# Invalid profile and relative target directories stop before any build.
+: > "$TRACE"
+if NSH_PROFILE=fast task build:nsh NSH_TARGET=gpui-slim > error.log 2>&1; then exit 1; fi
+grep -q 'NSH_PROFILE' error.log
+[ ! -s "$TRACE" ]
+if NSH_TARGET_DIR=relative task build:nsh NSH_TARGET=gpui-slim > error.log 2>&1; then exit 1; fi
+grep -q 'NSH_TARGET_DIR' error.log
+[ ! -s "$TRACE" ]
+# Android NSH packaging reuses target.sh for BOX and explicit target directories.
+mkdir -p nsh/workbench/scripts
+cat > nsh/workbench/scripts/package_android_nsh.sh <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[ "$CARGO_BUILD_BUILD_DIR" = "$CARGO_TARGET_DIR" ] || exit 1
+echo "android $CARGO_TARGET_DIR $VENIRE_TARGET_MODE" >> "$TRACE"
+STUB
+chmod +x nsh/workbench/scripts/package_android_nsh.sh
+: > "$TRACE"
+task build:nsh:apk NSH_TARGET_MODE=box
+expect "android $box_dir box"
+: > "$TRACE"
+task build:nsh:apk NSH_TARGET_DIR="$custom_dir"
+expect "android $custom_dir explicit"
+# A reload consumes one request, retains entry/target and reuses cached hosts.
+for target in native gpui gpui-slim gpui-skwir; do
+  : > "$TRACE"
+  rm -f "$TRACE.session"
+  REQUEST_RELOAD=0 task nsh NSH_TARGET="$target" NSH_ENTRY="SettingsBentoCapture.tsx"
+  [ ! -e "$(cat "$TRACE.session")" ]
+  case "$target" in
+    native) command_args='dev SettingsBentoCapture.tsx' ;;
+    gpui) command_args='run --target gpui SettingsBentoCapture.tsx' ;;
+    gpui-slim) command_args='--dev-server ws://127.0.0.1:8791/ws' ;;
+    gpui-skwir) command_args='--dev-server ws://127.0.0.1:8792/ws' ;;
+  esac
+  [ "$(grep -Fc -- "$command_args" "$TRACE")" = 2 ]
+done
+: > "$TRACE"
+rm -f "$TRACE.session"
+if REQUEST_RELOAD=4 task nsh NSH_TARGET=native > error.log 2>&1; then exit 1; fi
+[ "$(grep -Fc 'dev App.tsx' "$TRACE")" = 1 ]
+[ ! -e "$(cat "$TRACE.session")" ]
+
 [ ! -e "$tmp/ignored" ]
 echo 'NSH cache selection checks passed'

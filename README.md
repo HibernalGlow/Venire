@@ -61,6 +61,8 @@ touch vendor/rossi/.env.proxy flutter/apps/unified/.env.proxy
 
 选择保存在本地 Git 配置目录。两盘分别缓存，切换不会搬移或删除缓存，切回时可复用该盘已有的编译结果。BOX 模式下映像缺失、不可写或挂载点被占用时，NSH 停止构建。未设置或旧的 `auto` 模式下，NSH 固定使用内盘。`task target:auto` 只为其他 Rust 任务恢复自动选盘，同时将 NSH 重置到内盘。
 
+NSH 默认编译 debug。`NSH_PROFILE=release`（或 `debug`）用于单次覆盖 Cargo profile：GPUI 宿主与 Breeze/Skwir/Quill 动态库都编到对应目录，release 宿主副本缓存在 `profiles/release/`。例如在 BOX 上临时编译 release：`task nsh NSH_TARGET=gpui-skwir NSH_PROFILE=release NSH_TARGET_MODE=box`。`NSH_TARGET_MODE=local|box` 只覆盖本次缓存盘、不改保存的选择；`NSH_TARGET_DIR=/abs/path` 直接指定 Cargo target 目录。这些参数也可用同名环境变量传入。
+
 从仓库根目录启动聚合版，直接进入 **Ptilo**。
 
 ```sh

@@ -53,10 +53,18 @@ quill_config=
 case ",${feats// /,}," in
   *,with-quill,*) quill_config="$root/tools/quill/dev.toml" ;;
 esac
+build_profile=${NSH_PROFILE:-debug}
+profile_dir=${NSH_CARGO_PROFILE_DIR:-$build_profile}
 cached_bin="$CARGO_TARGET_DIR/profiles/$host-$profile"
+if [ "$build_profile" != debug ]; then
+  cached_bin="$CARGO_TARGET_DIR/profiles/$build_profile/$host-$profile"
+fi
 needs_build() {
   # Explicit builds let Cargo check external Skwir and core changes too.
   if [ "$build_only" = 1 ] || [ "${NSH_REBUILD:-0}" = 1 ] || [ ! -x "$cached_bin" ]; then
+    return 0
+  fi
+  if [ ext/venire-state-nshm/src/dev_launcher.rs -nt "$cached_bin" ]; then
     return 0
   fi
   # Both hosts import this component from the slim host's source tree.
@@ -81,12 +89,19 @@ if needs_build; then
   fi
   if [ -n "$feats" ]; then args+=(--features "$feats"); fi
   if [ -n "$quill_config" ]; then args+=(--config "$quill_config"); fi
+  if [ "$build_profile" = release ]; then args+=(--release); fi
   # Scope the host's rustflags to Cargo to preserve the rust-describe cache.
-  RUSTFLAGS="-Z share-generics=y" cargo "${args[@]}"
-  mkdir -p "$CARGO_TARGET_DIR/profiles"
-  cp -c "$CARGO_TARGET_DIR/debug/$host" "$cached_bin" 2>/dev/null || cp "$CARGO_TARGET_DIR/debug/$host" "$cached_bin"
+  # Release builds keep Cargo's normal release flags instead of dev generics sharing.
+  if [ "$build_profile" = debug ]; then
+    RUSTFLAGS="-Z share-generics=y" cargo "${args[@]}"
+  else
+    cargo "${args[@]}"
+  fi
+  mkdir -p "$(dirname "$cached_bin")"
+  cp -c "$CARGO_TARGET_DIR/$profile_dir/$host" "$cached_bin" 2>/dev/null ||
+    cp "$CARGO_TARGET_DIR/$profile_dir/$host" "$cached_bin"
 else
-  echo "✓ 复用缓存宿主: ${host}-${profile}（改了外部依赖 Rust 请加 NSH_REBUILD=1）"
+  echo "✓ 复用缓存宿主: ${host}-${profile}（${build_profile}；改了外部依赖 Rust 请加 NSH_REBUILD=1）"
 fi
 
 if [ "$build_only" = 1 ]; then
@@ -99,9 +114,6 @@ if [ "${NSH_VERBOSE:-0}" = 1 ]; then
   export CARGO_TERM_PROGRESS_WHEN=never
   args+=(-v)
 fi
-"$nsh" "${args[@]}" --server-only --port "$port" "$entry" &
-srv=$!
-trap 'kill "$srv" 2>/dev/null || true' EXIT
 if [ "$variant" = skwir ]; then
   for wdir in "$root"/build/{dist/Wulfperl,dist/Skwir,SkwirSmoke}.app/Contents/MacOS; do
     if [ -x "$wdir/skwir-archive-worker" ]; then
@@ -111,4 +123,5 @@ if [ "$variant" = skwir ]; then
     fi
   done
 fi
-"$cached_bin" --dev-server "ws://127.0.0.1:$port/ws" --app-id io.github.hibernalglow.venire
+exec bash "$root/tools/nsh/dev_session.sh" --gpui-host "$cached_bin" "$port" \
+  "$nsh" "${args[@]}" --server-only --port "$port" "$entry"
