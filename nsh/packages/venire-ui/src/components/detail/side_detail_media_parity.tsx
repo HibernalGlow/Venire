@@ -5,7 +5,7 @@
  * - `venire_side_detail_customize_sheet.dart`
  */
 
-import { Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type JSX } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { detailHexAlpha, detailSchemeFromExpressiveColors } from "./detail_tokens";
 
@@ -137,10 +137,10 @@ export function normalizeVenireThumbnailBarSettings(
 }
 
 export function normalizeVenireSideDetailConfig(
-  input: Partial<VenireSideDetailConfig> & { readonly tabsMinWidth: number },
+  input: Partial<VenireSideDetailConfig> = {},
 ): VenireSideDetailConfig {
   return {
-    tabsMinWidth: Math.max(0, Number.isFinite(input.tabsMinWidth) ? input.tabsMinWidth : 640),
+    tabsMinWidth: Math.max(0, typeof input.tabsMinWidth === "number" && Number.isFinite(input.tabsMinWidth) ? input.tabsMinWidth : 640),
     mediaMode: input.mediaMode ?? VenireDetailMediaMode.auto,
     tabsPlacement: input.tabsPlacement ?? VenireDetailTabsPlacement.overlay,
     imageLoadFrame: { ...DEFAULT_VENIRE_IMAGE_LOAD_FRAME_CONFIG, ...(input.imageLoadFrame ?? {}) },
@@ -198,7 +198,7 @@ export interface VenireDetailThumbnailStripProps {
   readonly activePage: number;
   readonly onSelectPage: (index: number) => void;
   readonly settings?: VenireThumbnailBarSettings;
-  readonly thumbnailBuilder?: (index: number) => VNode;
+  readonly thumbnailBuilder?: (index: number) => JSX.Element;
   readonly pageLabel?: (index: number) => string;
   readonly indicatorSemanticsLabel?: (active: number, total: number) => string;
   readonly customizeTooltip?: string;
@@ -263,7 +263,7 @@ export function VenireDetailThumbnailStrip(props: VenireDetailThumbnailStripProp
                 ? props.indicatorSemanticsLabel(safe + 1, props.pageCount)
                 : `第 ${safe + 1} 页，共 ${props.pageCount} 页，点击展开全部`
             }
-            onClick={() => props.onOpenAllPages?.()}
+            onPress={() => props.onOpenAllPages?.()}
             class="items-center justify-center rounded-full"
             style={{
               cursor: "pointer",
@@ -282,7 +282,7 @@ export function VenireDetailThumbnailStrip(props: VenireDetailThumbnailStripProp
         {props.onOpenCustomization ? (
           <View
             accessibilityLabel={props.customizeTooltip ?? "自定义多图切换区外观"}
-            onClick={props.onOpenCustomization}
+            onPress={props.onOpenCustomization}
             class="items-center justify-center rounded-full"
             style={{ cursor: "pointer", width: 28, height: 28, backgroundColor: s.surfaceContainerHigh }}
           >
@@ -315,7 +315,7 @@ export function VenireDetailThumbnailStrip(props: VenireDetailThumbnailStripProp
                 testID={`venire_side_detail_thumb_${idx}`}
                 accessibilityLabel={props.pageLabel ? props.pageLabel(idx) : `第 ${idx + 1} 页`}
                 accessibilityState={{ selected }}
-                onClick={() => props.onSelectPage(idx)}
+                onPress={() => props.onSelectPage(idx)}
                 class="items-center justify-center overflow-hidden"
                 style={{
                   cursor: "pointer",
@@ -410,7 +410,7 @@ export function VenireImageLoadSettings(props: VenireImageLoadSettingsProps) {
               testID={`detail_image_load_indicator_style_${opt.value}`}
               accessibilityLabel={`加载指示样式：${opt.zh}`}
               accessibilityState={{ selected }}
-              onClick={() => props.onChanged({ ...cfg, indicatorStyle: opt.value })}
+              onPress={() => props.onChanged({ ...cfg, indicatorStyle: opt.value })}
               class="px-[10px] py-[7px] rounded-full"
               style={{
                 cursor: "pointer",
@@ -431,7 +431,7 @@ export function VenireImageLoadSettings(props: VenireImageLoadSettingsProps) {
           testID="detail_image_load_frame_percent_switch"
           accessibilityLabel="切换显示百分比"
           accessibilityState={{ checked: cfg.showPercentage }}
-          onClick={() => props.onChanged({ ...cfg, showPercentage: !cfg.showPercentage })}
+          onPress={() => props.onChanged({ ...cfg, showPercentage: !cfg.showPercentage })}
           class="flex-row items-center justify-between py-[6px]"
           style={{ cursor: "pointer" }}
         >
@@ -445,7 +445,7 @@ export function VenireImageLoadSettings(props: VenireImageLoadSettingsProps) {
         testID="detail_image_load_frame_toggle"
         accessibilityLabel="切换加载边框动效"
         accessibilityState={{ checked: cfg.enabled }}
-        onClick={() => props.onChanged({ ...cfg, enabled: !cfg.enabled })}
+        onPress={() => props.onChanged({ ...cfg, enabled: !cfg.enabled })}
         class="flex-row items-center justify-between py-[6px]"
         style={{ cursor: "pointer" }}
       >
@@ -464,7 +464,7 @@ export function VenireImageLoadSettings(props: VenireImageLoadSettingsProps) {
                   testID={`detail_image_load_frame_style_${opt.value}`}
                   accessibilityLabel={`边框风格：${opt.zh}`}
                   accessibilityState={{ selected }}
-                  onClick={() => props.onChanged({ ...cfg, style: opt.value })}
+                  onPress={() => props.onChanged({ ...cfg, style: opt.value })}
                   class="px-[10px] py-[5px] rounded-full"
                   style={{
                     cursor: "pointer",
@@ -484,7 +484,7 @@ export function VenireImageLoadSettings(props: VenireImageLoadSettingsProps) {
             testID="detail_image_load_frame_center_switch"
             accessibilityLabel="切换中央加载指示器"
             accessibilityState={{ checked: cfg.showCenterIndicator }}
-            onClick={() => props.onChanged({ ...cfg, showCenterIndicator: !cfg.showCenterIndicator })}
+            onPress={() => props.onChanged({ ...cfg, showCenterIndicator: !cfg.showCenterIndicator })}
             class="flex-row items-center justify-between py-[6px]"
             style={{ cursor: "pointer" }}
           >
@@ -502,7 +502,7 @@ export function VenireImageLoadSettings(props: VenireImageLoadSettingsProps) {
 export interface VenireDetailMediaViewProps {
   readonly config: VenireSideDetailConfig;
   readonly pageCount: number;
-  readonly pageBuilder: (index: number, active: boolean) => VNode;
+  readonly pageBuilder: (index: number, active: boolean) => JSX.Element;
   readonly pageLabel: (index: number) => string;
   readonly mediaKey?: string | number;
   readonly initialPage?: number;
@@ -510,12 +510,12 @@ export interface VenireDetailMediaViewProps {
   readonly onPageChanged?: (index: number) => void;
   readonly onOpenPage?: (index: number) => void;
   readonly thumbnailSettings?: VenireThumbnailBarSettings;
-  readonly thumbnailBuilder?: (index: number) => VNode;
+  readonly thumbnailBuilder?: (index: number) => JSX.Element;
   readonly onOpenAllPages?: () => void;
   readonly onOpenCustomization?: () => void;
   readonly indicatorSemanticsLabel?: (active: number, total: number) => string;
   readonly customizeTooltip?: string;
-  readonly outsideTabsBuilder?: (media: VNode, tabs: VNode) => VNode;
+  readonly outsideTabsBuilder?: (media: JSX.Element, tabs: JSX.Element) => JSX.Element;
   readonly isDark?: boolean;
 }
 
@@ -549,7 +549,7 @@ export function VenireDetailMediaView(props: VenireDetailMediaViewProps) {
     <View
       testID="venire_side_detail_carousel"
       accessibilityLabel={`${props.pageLabel(activePage)}，点击打开阅读器`}
-      onClick={() => props.onOpenPage?.(activePage)}
+      onPress={() => props.onOpenPage?.(activePage)}
       class="relative flex-1 overflow-hidden"
       style={{ cursor: "pointer" }}
     >
@@ -577,7 +577,7 @@ export function VenireDetailMediaView(props: VenireDetailMediaViewProps) {
             <View
               accessibilityLabel={props.pageLabel(i)}
               accessibilityState={{ selected }}
-              onClick={() => selectPage(i)}
+              onPress={() => selectPage(i)}
               class="px-[12px] py-[6px] rounded-full"
               style={{ cursor: "pointer", backgroundColor: selected ? s.primaryContainer : "transparent" }}
             >
@@ -629,7 +629,7 @@ export function VenireDetailMediaView(props: VenireDetailMediaViewProps) {
             <View
               testID="venire_side_detail_tabs_customize"
               accessibilityLabel={props.customizeTooltip ?? "自定义多图切换区外观"}
-              onClick={props.onOpenCustomization}
+              onPress={props.onOpenCustomization}
               class="px-[8px] py-[4px] rounded-full"
               style={{ cursor: "pointer" }}
             >
@@ -674,7 +674,7 @@ export function VenireDetailMediaView(props: VenireDetailMediaViewProps) {
                 testID={`venire_side_detail_all_pages_${i}`}
                 accessibilityLabel={props.pageLabel(i)}
                 accessibilityState={{ selected }}
-                onClick={() => { selectPage(i); allPagesOpen.set(false); }}
+                onPress={() => { selectPage(i); allPagesOpen.set(false); }}
                 class="items-center justify-center rounded-[12px] overflow-hidden"
                 style={{
                   cursor: "pointer",

@@ -515,7 +515,7 @@ export function LaneBStatusNotice(props: {
               props.title(),
             )}
             accessibilityState={{ disabled: false }}
-            onClick={props.onDismiss}
+            onPress={props.onDismiss}
             style={{
               width: 24,
               height: 24,
@@ -563,7 +563,7 @@ export function LaneBStatusNotice(props: {
         <View
           accessibilityLabel={formatLaneBRetryA11yLabel(props.actionLabel?.() ?? "重试", props.title())}
           accessibilityState={{ disabled: false }}
-          onClick={props.onAction}
+          onPress={props.onAction}
           style={{
             marginTop: 2,
             paddingHorizontal: 10,

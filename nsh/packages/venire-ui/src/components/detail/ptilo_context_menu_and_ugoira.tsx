@@ -96,7 +96,7 @@ export function PtiloSceneContextMenuSheet(
       <View style={{ padding: 8, minWidth: 180, gap: 2 }}>
         {actions().map((action) => (
             <View
-              onClick={() => {
+              onPress={() => {
                 action.onPress?.();
                 props.onCloseMenu?.();
               }}
@@ -108,11 +108,11 @@ export function PtiloSceneContextMenuSheet(
               }}
             >
               <Text
-                style={() => ({
+                style={{
                   fontSize: 13,
                   fontWeight: "600",
-                  color: theme().scheme.onSurface,
-                })}
+                  color: theme().colors.onSurface,
+                }}
               >
                 {action.label}
               </Text>
@@ -188,81 +188,81 @@ export function PtiloUgoiraControlsOverlay(
 
   return (
     <View
-      style={() => ({
+      style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
         paddingHorizontal: 12,
         paddingVertical: 7,
         borderRadius: 999,
-        backgroundColor: theme().scheme.surfaceContainerHigh,
+        backgroundColor: theme().colors.surfaceContainerHigh,
         borderWidth: 1,
-        borderColor: theme().scheme.outlineVariant,
-      })}
+        borderColor: theme().colors.outlineVariant,
+      }}
     >
       <View
-        onClick={togglePlay}
-        style={() => ({
+        onPress={togglePlay}
+        style={{
           cursor: "pointer",
           paddingHorizontal: 10,
           paddingVertical: 4,
           borderRadius: 999,
-          backgroundColor: theme().scheme.primaryContainer,
-        })}
+          backgroundColor: theme().colors.primaryContainer,
+        }}
       >
         <Text
-          style={() => ({
+          style={{
             fontSize: 12,
             fontWeight: "700",
-            color: theme().scheme.onPrimaryContainer,
-          })}
+            color: theme().colors.onPrimaryContainer,
+          }}
         >
           {isPlaying() ? "暂停" : "播放"}
         </Text>
       </View>
 
-      <View onClick={() => stepFrame(-1)} style={{ cursor: "pointer", padding: 4 }}>
+      <View onPress={() => stepFrame(-1)} style={{ cursor: "pointer", padding: 4 }}>
         <DetailGlyph
           name="back"
           size={14}
-          color={() => theme().scheme.onSurfaceVariant}
+          color={() => theme().colors.onSurfaceVariant}
         />
       </View>
 
       <Text
-        style={() => ({
+        style={{
           fontSize: 12,
           fontWeight: "700",
-          color: theme().scheme.onSurface,
-        })}
+          color: theme().colors.onSurface,
+        }}
       >
         {`${frame() + 1} / ${safeTotal()}`}
       </Text>
 
-      <View onClick={() => stepFrame(1)} style={{ cursor: "pointer", padding: 4 }}>
+      <View onPress={() => stepFrame(1)} style={{ cursor: "pointer", padding: 4 }}>
         <DetailGlyph
           name="chevronRight"
           size={14}
-          color={() => theme().scheme.onSurfaceVariant}
+          color={() => theme().colors.onSurfaceVariant}
         />
       </View>
 
       <View
-        onClick={cycleSpeed}
-        style={() => ({
+        onPress={cycleSpeed}
+        style={{
           cursor: "pointer",
           paddingHorizontal: 9,
           paddingVertical: 4,
           borderRadius: 999,
-          backgroundColor: theme().scheme.secondaryContainer,
-        })}
+          backgroundColor: theme().colors.secondaryContainer,
+        }}
       >
         <Text
-          style={() => ({
+          style={{
             fontSize: 12,
             fontWeight: "700",
-            color: theme().scheme.onSecondaryContainer,
-          })}
+            color: theme().colors.onSecondaryContainer,
+          }}
         >
           {`${speed().toFixed(1)}×`}
         </Text>

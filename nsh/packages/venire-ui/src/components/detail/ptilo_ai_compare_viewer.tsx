@@ -182,7 +182,7 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
     <Card
       variant="filled"
       radius={24}
-      containerColor={theme().scheme.surfaceContainerLow}
+      containerColor="surfaceContainerLow"
     >
       <View
         testID="ai_compare_root"
@@ -245,9 +245,9 @@ export function PtiloAiCompareViewer(props: PtiloAiCompareViewerProps) {
             height: 260,
             borderRadius: 20,
             overflow: "hidden",
-            backgroundColor: theme().scheme.surfaceContainerHighest,
+            backgroundColor: theme().colors.surfaceContainerHighest,
             borderWidth: 1,
-            borderColor: theme().scheme.outlineVariant,
+            borderColor: theme().colors.outlineVariant,
           }}
         >
           <AiCompareStageContent

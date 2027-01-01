@@ -34,16 +34,16 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
     <Card
       variant="filled"
       radius={20}
-      containerColor={theme().scheme.surfaceContainerLow}
+      containerColor="surfaceContainerLow"
     >
       <View style={{ padding: 14, flexDirection: "column", gap: 10, minWidth: 0 }}>
         <Text
-          style={() => ({
+          style={{
             fontSize: 13,
             fontWeight: "700",
-            color: theme().scheme.onSurface,
+            color: theme().colors.onSurface,
             flexShrink: 1,
-          })}
+          }}
         >
           {props.title ?? tr("detail.ugoira_progress_position")}
         </Text>
@@ -57,8 +57,8 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
                 <View
                   accessibilityLabel={`${props.title ?? tr("detail.ugoira_progress_position")}：${label}`}
                   accessibilityState={{ selected: isSelected() }}
-                  onClick={() => handleSelect(opt.value)}
-                  style={() => ({
+                  onPress={() => handleSelect(opt.value)}
+                  style={{
             cursor: "pointer",
                     flex: 1,
                     flexShrink: 1,
@@ -68,35 +68,35 @@ export function PtiloUgoiraSettings(props: PtiloUgoiraSettingsProps) {
                     borderRadius: 999,
                     borderWidth: 1,
                     borderColor: isSelected()
-                      ? theme().scheme.primary
-                      : theme().scheme.outlineVariant,
+                      ? theme().colors.primary
+                      : theme().colors.outlineVariant,
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
                     gap: 6,
                     backgroundColor: isSelected()
-                      ? theme().scheme.primaryContainer
-                      : theme().scheme.surfaceContainerHigh,
-                  })}
+                      ? theme().colors.primaryContainer
+                      : theme().colors.surfaceContainerHigh,
+                  }}
                 >
                   <DetailGlyph
                     name={opt.glyph}
                     size={15}
                     color={() =>
                       isSelected()
-                        ? theme().scheme.onPrimaryContainer
-                        : theme().scheme.onSurfaceVariant
+                        ? theme().colors.onPrimaryContainer
+                        : theme().colors.onSurfaceVariant
                     }
                   />
                   <Text
-                    style={() => ({
+                    style={{
                       fontSize: 12,
                       fontWeight: isSelected() ? "700" : "500",
                       color: isSelected()
-                        ? theme().scheme.onPrimaryContainer
-                        : theme().scheme.onSurfaceVariant,
+                        ? theme().colors.onPrimaryContainer
+                        : theme().colors.onSurfaceVariant,
                       flexShrink: 1,
-                    })}
+                    }}
                   >
                     {label}
                   </Text>

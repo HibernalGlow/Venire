@@ -39,14 +39,14 @@ export interface AiCompareStageContentProps {
 export function CompareBadge(props: CompareBadgeProps) {
   const theme = useVenireExpressiveTheme();
   const background = () => {
-    if (props.tone === "primary") return theme().scheme.primaryContainer;
-    if (props.tone === "tertiary") return theme().scheme.tertiaryContainer;
-    return theme().scheme.inverseSurface;
+    if (props.tone === "primary") return theme().colors.primaryContainer;
+    if (props.tone === "tertiary") return theme().colors.tertiaryContainer;
+    return theme().colors.onSurface;
   };
   const foreground = () => {
-    if (props.tone === "primary") return theme().scheme.onPrimaryContainer;
-    if (props.tone === "tertiary") return theme().scheme.onTertiaryContainer;
-    return theme().scheme.inverseOnSurface;
+    if (props.tone === "primary") return theme().colors.onPrimaryContainer;
+    if (props.tone === "tertiary") return theme().colors.onTertiaryContainer;
+    return theme().colors.inverseOnSurface;
   };
   return (
     <View
@@ -87,7 +87,7 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: theme().scheme.primaryContainer,
+          backgroundColor: theme().colors.primaryContainer,
         }}
       >
         {props.hasEnhanced() ? (
@@ -116,14 +116,14 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
               <DetailGlyph
                 name="sparkle"
                 size={16}
-                color={() => theme().scheme.onPrimaryContainer}
+                color={() => theme().colors.onPrimaryContainer}
               />
             ) : null}
             <Text
               style={{
                 fontSize: 11,
                 fontWeight: "600",
-                color: theme().scheme.onPrimaryContainer,
+                color: theme().colors.onPrimaryContainer,
               }}
             >
               {props.hasOriginal() ? "AI 增强图待加载…" : "AI 增强画布"}
@@ -142,7 +142,7 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
           bottom: 0,
           width: `${Math.round(props.split() * 1000) / 10}%`,
           overflow: "hidden",
-          backgroundColor: theme().scheme.surfaceContainerHigh,
+          backgroundColor: theme().colors.surfaceContainerHigh,
         }}
       >
         {props.hasOriginal() ? (
@@ -171,14 +171,14 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
               <DetailGlyph
                 name="layers"
                 size={16}
-                color={() => theme().scheme.onSurfaceVariant}
+                color={() => theme().colors.onSurfaceVariant}
               />
             ) : null}
             <Text
               style={{
                 fontSize: 11,
                 fontWeight: "600",
-                color: theme().scheme.onSurfaceVariant,
+                color: theme().colors.onSurfaceVariant,
               }}
             >
               {props.hasEnhanced() ? "原图待加载…" : "原图画布"}
@@ -211,21 +211,21 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
               borderRadius: 16,
               alignItems: "center",
               gap: 4,
-              backgroundColor: theme().scheme.surfaceContainerLow,
+              backgroundColor: theme().colors.surfaceContainerLow,
               borderWidth: 1,
-              borderColor: theme().scheme.outlineVariant,
+              borderColor: theme().colors.outlineVariant,
             }}
           >
             <DetailGlyph
               name="sparkle"
               size={18}
-              color={() => theme().scheme.primary}
+              color={() => theme().colors.primary}
             />
             <Text
               style={{
                 fontSize: 12,
                 fontWeight: "700",
-                color: theme().scheme.onSurface,
+                color: theme().colors.onSurface,
               }}
             >
               暂无可对比图片
@@ -233,7 +233,7 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
             <Text
               style={{
                 fontSize: 11,
-                color: theme().scheme.onSurfaceVariant,
+                color: theme().colors.onSurfaceVariant,
               }}
             >
               等待原图与 AI 增强图加载
@@ -292,10 +292,10 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
               ? props.geometry().dividerLeft
               : `${Math.round(props.split() * 1000) / 10}%`,
           width: AI_COMPARE_DIVIDER_WIDTH,
-          backgroundColor: theme().scheme.primary,
+          backgroundColor: theme().colors.primary,
           borderLeftWidth: 1,
           borderRightWidth: 1,
-          borderColor: theme().scheme.surface,
+          borderColor: theme().colors.surface,
           pointerEvents: "none",
         }}
       />
@@ -315,16 +315,16 @@ export function AiCompareStageContent(props: AiCompareStageContentProps) {
           borderRadius: 999,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: theme().scheme.primary,
+          backgroundColor: theme().colors.primary,
           borderWidth: 2,
-          borderColor: theme().scheme.surface,
+          borderColor: theme().colors.surface,
           pointerEvents: "none",
         }}
       >
         <DetailGlyph
           name="layers"
           size={16}
-          color={() => theme().scheme.onPrimary}
+          color={() => theme().colors.onPrimary}
         />
       </View>
     </>

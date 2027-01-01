@@ -136,7 +136,6 @@ export function DetailDynamicColorSwatchBar(props: DetailDynamicColorSwatchBarPr
         <View class="flex-row items-center gap-[4px] shrink-0">
           {props.swatches.slice(0, 4).map((hex) => (
             <View
-              key={hex}
               class="rounded-full"
               style={{
                 width: 12,
@@ -154,7 +153,7 @@ export function DetailDynamicColorSwatchBar(props: DetailDynamicColorSwatchBarPr
         <Switch
           testID="detail-dynamic-color-toggle"
           checked={props.enabled}
-          onChange={(next: boolean) => props.onToggleEnabled?.(next)}
+          onChange={({checked}) => props.onToggleEnabled?.(checked)}
         />
       ) : null}
     </View>

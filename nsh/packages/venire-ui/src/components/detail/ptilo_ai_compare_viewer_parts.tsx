@@ -49,7 +49,7 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
       <DetailGlyph
         name="sparkle"
         size={18}
-        color={() => theme().scheme.primary}
+        color={() => theme().colors.primary}
       />
       <Text
         accessibilityLevel={2}
@@ -57,7 +57,7 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
           flex: 1,
           fontSize: 16,
           fontWeight: "800",
-          color: theme().scheme.onSurface,
+          color: theme().colors.onSurface,
         }}
       >
         {`AI 增强分屏对比${props.title ? ` · ${props.title}` : ""}`}
@@ -80,7 +80,7 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
             : `重置分屏比例为 50%（当前原图 ${props.percentage()}%）`
         }
         accessibilityState={{ selected: props.isDefaultSplit() }}
-        onClick={props.onReset}
+        onPress={props.onReset}
         style={{
           cursor: "pointer",
           width: 32,
@@ -89,12 +89,12 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: props.isDefaultSplit()
-            ? theme().scheme.primaryContainer
-            : theme().scheme.surfaceContainerHigh,
+            ? theme().colors.primaryContainer
+            : theme().colors.surfaceContainerHigh,
           borderWidth: 1,
           borderColor: props.isDefaultSplit()
-            ? theme().scheme.primary
-            : theme().scheme.outlineVariant,
+            ? theme().colors.primary
+            : theme().colors.outlineVariant,
         }}
       >
         <DetailGlyph
@@ -102,8 +102,8 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
           size={15}
           color={() =>
             props.isDefaultSplit()
-              ? theme().scheme.onPrimaryContainer
-              : theme().scheme.onSurfaceVariant
+              ? theme().colors.onPrimaryContainer
+              : theme().colors.onSurfaceVariant
           }
         />
       </View>
@@ -112,7 +112,7 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
         <View
           testID="ai_compare_close_button"
           accessibilityLabel="关闭 AI 增强分屏对比"
-          onClick={() => props.onClose?.()}
+          onPress={() => props.onClose?.()}
           style={{
             cursor: "pointer",
             width: 32,
@@ -120,15 +120,15 @@ export function AiCompareHeader(props: AiCompareHeaderProps) {
             borderRadius: 999,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: theme().scheme.surfaceContainerHigh,
+            backgroundColor: theme().colors.surfaceContainerHigh,
             borderWidth: 1,
-            borderColor: theme().scheme.outlineVariant,
+            borderColor: theme().colors.outlineVariant,
           }}
         >
           <DetailGlyph
             name="close"
             size={16}
-            color={() => theme().scheme.onSurface}
+            color={() => theme().colors.onSurface}
           />
         </View>
       ) : null}
@@ -158,7 +158,7 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
               : "已达原图最小分屏比例 5%"
           }
           accessibilityState={{ disabled: !props.canNudgeLeft() }}
-          onClick={() => { if (props.canNudgeLeft()) props.onNudge(-0.05); }}
+          onPress={() => { if (props.canNudgeLeft()) props.onNudge(-0.05); }}
           style={{
             cursor: props.canNudgeLeft() ? "pointer" : "default",
             width: 30,
@@ -167,17 +167,17 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: props.canNudgeLeft()
-              ? theme().scheme.surfaceContainerHigh
-              : theme().scheme.surfaceContainerLow,
+              ? theme().colors.surfaceContainerHigh
+              : theme().colors.surfaceContainerLow,
             borderWidth: 1,
-            borderColor: theme().scheme.outlineVariant,
+            borderColor: theme().colors.outlineVariant,
             opacity: props.canNudgeLeft() ? 1 : 0.45,
           }}
         >
           <DetailGlyph
             name="back"
             size={14}
-            color={() => theme().scheme.onSurfaceVariant}
+            color={() => theme().colors.onSurfaceVariant}
           />
         </View>
 
@@ -211,7 +211,7 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
               : "已达原图最大分屏比例 95%"
           }
           accessibilityState={{ disabled: !props.canNudgeRight() }}
-          onClick={() => { if (props.canNudgeRight()) props.onNudge(0.05); }}
+          onPress={() => { if (props.canNudgeRight()) props.onNudge(0.05); }}
           style={{
             cursor: props.canNudgeRight() ? "pointer" : "default",
             width: 30,
@@ -220,17 +220,17 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: props.canNudgeRight()
-              ? theme().scheme.surfaceContainerHigh
-              : theme().scheme.surfaceContainerLow,
+              ? theme().colors.surfaceContainerHigh
+              : theme().colors.surfaceContainerLow,
             borderWidth: 1,
-            borderColor: theme().scheme.outlineVariant,
+            borderColor: theme().colors.outlineVariant,
             opacity: props.canNudgeRight() ? 1 : 0.45,
           }}
         >
           <DetailGlyph
             name="chevronRight"
             size={14}
-            color={() => theme().scheme.onSurfaceVariant}
+            color={() => theme().colors.onSurfaceVariant}
           />
         </View>
       </View>
@@ -242,8 +242,8 @@ export function AiCompareToolbar(props: AiCompareToolbarProps) {
         style={{
           fontSize: 11,
           color: props.hasBothImages()
-            ? theme().scheme.onSurfaceVariant
-            : theme().scheme.onSurface,
+            ? theme().colors.onSurfaceVariant
+            : theme().colors.onSurface,
         }}
       >
         {props.statusHint()}
