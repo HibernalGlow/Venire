@@ -2,6 +2,7 @@
 //! contents travel only with the operation that needs them.
 mod actions;
 mod layout;
+mod tabs;
 mod translation;
 use crate::Revisioned;
 use crux_core::{
@@ -12,11 +13,15 @@ use crux_core::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Event {
+    Tabs {
+        scope: String,
+        change: tabs::Change,
+    },
     Context {
         nav: String,
     },
@@ -42,12 +47,37 @@ pub enum Event {
     Cancel {
         key: String,
     },
+    BindAccount {
+        account_id: u64,
+    },
+    Read {
+        work: actions::Work,
+    },
+    Hints {
+        scope: u64,
+        hints: Vec<actions::Hint>,
+    },
+    Hydrate {
+        scope: u64,
+        since: u64,
+        method: String,
+        #[serde(default)]
+        key: String,
+        reply: Value,
+    },
+    Reaction {
+        action: Action,
+        scope: u64,
+        subject: String,
+        selected: bool,
+    },
     Work {
         action: Action,
         selected: bool,
         work: actions::Work,
     },
     Toggle {
+        scope: Option<u64>,
         action: Action,
         key: String,
         selected: bool,
@@ -56,6 +86,7 @@ pub enum Event {
         ticket: u64,
         ok: bool,
         actual: Option<bool>,
+        reply: Option<Value>,
     },
     /// Hydration is allowed only before the first user intent for this key.
     Seed {
@@ -97,12 +128,15 @@ struct Pending {
     action: Action,
     key: String,
     before: bool,
+    name: String,
+    rpc: bool,
 }
 #[derive(Default)]
 pub struct Model {
+    tabs: tabs::Sessions,
     revision: u64,
     jobs: HashMap<u64, Pending>,
-    changed: HashSet<(Action, String)>,
+    actions: actions::Actions,
     batches: HashMap<u64, translation::Batch>,
 }
 
@@ -110,18 +144,53 @@ impl Model {
     fn apply(&mut self, event: Event) -> Option<Value> {
         let ticket = self.revision.checked_add(1)?;
         match event {
+            Event::Tabs { scope, change } => self.tabs.apply(scope, change, ticket),
             Event::Context { nav } => Some(json!({"context":layout::context(&nav)})),
             Event::Edit {
                 config,
                 scope,
                 change,
             } => layout::edit(config, &scope, change).map(|config| json!({"config":config})),
+            Event::BindAccount { account_id } => Some(self.bind(account_id, ticket)),
+            Event::Hints { scope, hints } => {
+                if self.actions.scope != scope {
+                    return None;
+                }
+                self.hints(hints)
+            }
+            Event::Read { work } => self.read(work),
+            Event::Hydrate {
+                scope,
+                since,
+                method,
+                key,
+                reply,
+            } => {
+                if scope != self.actions.scope || since < scope || since > self.revision {
+                    return None;
+                }
+                self.hydrate(&method, &key, since, reply)
+            }
+            Event::Reaction {
+                action,
+                scope,
+                subject,
+                selected,
+            } => {
+                if self.actions.scope != scope {
+                    return None;
+                }
+                self.reaction(action, &subject, selected)
+            }
             Event::Seed {
                 action,
                 key,
                 selected,
             } => {
-                if key.is_empty() || self.changed.contains(&(action, key.clone())) {
+                if key.is_empty()
+                    || self.actions.changed(action, &key)
+                    || self.pending(action, &key)
+                {
                     return None;
                 }
                 Some(json!({"action":action,"key":key,"selected":selected}))
@@ -130,45 +199,22 @@ impl Model {
                 action,
                 selected,
                 work,
-            } => {
-                let Some((key, operation)) = work.operation(action, !selected) else {
-                    return Some(json!({"unsupported":true}));
-                };
-                let mut intent = self.apply(Event::Toggle {
-                    action,
-                    key,
-                    selected,
-                })?;
-                intent["rpc"] = operation;
-                Some(intent)
-            }
+            } => self.work(work, action, selected),
             Event::Toggle {
                 action,
                 key,
                 selected,
+                scope,
             } => {
-                if key.trim().is_empty()
-                    || action == Action::Translate
-                    || self.jobs.len() >= 128
-                    || self
-                        .jobs
-                        .values()
-                        .any(|job| job.action == action && job.key == key)
-                {
+                if self.actions.scope != scope.unwrap_or_default() {
                     return None;
                 }
-                if !matches!(action, Action::Download) {
-                    self.changed.insert((action, key.clone()));
-                }
-                self.jobs.insert(
-                    ticket,
-                    Pending {
-                        action,
-                        key: key.clone(),
-                        before: selected,
-                    },
-                );
-                Some(json!({"ticket":ticket,"action":action,"key":key,"selected":!selected}))
+                let key = if action == Action::Download {
+                    actions::download_key(&key)?
+                } else {
+                    key
+                };
+                self.begin(action, key, selected, String::new(), false)
             }
             Event::Translate {
                 key,
@@ -200,6 +246,8 @@ impl Model {
                         action: Action::Translate,
                         key,
                         before: false,
+                        name: String::new(),
+                        rpc: false,
                     },
                 );
                 self.batches.insert(ticket, batch);
@@ -221,24 +269,17 @@ impl Model {
                 self.batches.retain(|id, _| self.jobs.contains_key(id));
                 (n != self.jobs.len()).then(|| json!({"cancelled":true}))
             }
-            Event::Finish { ticket, ok, actual } => {
-                let Pending {
-                    action,
-                    key,
-                    before,
-                } = self.jobs.remove(&ticket)?;
-                self.batches.remove(&ticket);
-                let selected = if ok {
-                    actual.unwrap_or(!before)
-                } else {
-                    before
-                };
-                Some(json!({"action":action,"key":key,"selected":selected,"ok":ok}))
-            }
+            Event::Finish {
+                ticket,
+                ok,
+                actual,
+                reply,
+            } => self.finish(ticket, ok, actual, reply),
             Event::Reset => {
+                self.tabs = Default::default();
                 self.jobs.clear();
                 self.batches.clear();
-                self.changed.clear();
+                self.actions = Default::default();
                 Some(json!({"reset":true}))
             }
         }
