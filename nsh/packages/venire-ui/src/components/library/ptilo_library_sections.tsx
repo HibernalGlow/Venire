@@ -1,6 +1,6 @@
 // vendor/ptilo/flutter/lib/features/library/ptilo_library_sections.dart
 import { signal, Text, View } from "nsh";
-import { Badge, Button, Card, SearchBar } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, SearchBar } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph } from "../icons/VenireGlyph";
 
@@ -69,9 +69,13 @@ export function Tree__PtiloLibrarySections__confirmClearHistory(
   );
 }
 
+export type PtiloHistoryViewMode = "gallery" | "list";
+
 export interface PtiloLibraryTrailingSliversProps {
   readonly items?: readonly PtiloLibraryHistoryItem[];
   readonly searchQuery?: string;
+  readonly viewMode?: PtiloHistoryViewMode;
+  readonly onViewModeChange?: (mode: PtiloHistoryViewMode) => void;
   readonly onSearchChange?: (query: string) => void;
   readonly onClearSearch?: () => void;
   readonly onClearHistory?: () => void;
@@ -85,6 +89,12 @@ export function Tree__PtiloLibrarySections__buildTrailingSlivers(
   const c = () => themeState().colors;
   const localQuery = signal(props.searchQuery ?? "");
   const query = () => props.searchQuery ?? localQuery();
+  const localViewMode = signal<PtiloHistoryViewMode>(props.viewMode ?? "list");
+  const viewMode = () => props.viewMode ?? localViewMode();
+  const selectViewMode = (mode: PtiloHistoryViewMode) => {
+    localViewMode.set(mode);
+    props.onViewModeChange?.(mode);
+  };
   const items = () => {
     const q = query().trim().toLowerCase();
     const all = props.items ?? [];
@@ -121,6 +131,26 @@ export function Tree__PtiloLibrarySections__buildTrailingSlivers(
             }}
           />
         </View>
+        <ButtonGroup
+          testID="library-history-view-mode"
+          variant="connected"
+          spacing={2}
+        >
+          <ButtonGroupItem
+            testID="library-history-view-gallery"
+            selected={viewMode() === "gallery"}
+            accessibilityLabel="画廊视图"
+            label="画廊"
+            onPress={() => selectViewMode("gallery")}
+          />
+          <ButtonGroupItem
+            testID="library-history-view-list"
+            selected={viewMode() === "list"}
+            accessibilityLabel="列表视图"
+            label="列表"
+            onPress={() => selectViewMode("list")}
+          />
+        </ButtonGroup>
         {props.onClearHistory ? (
           <Button
             testID="library-clear-history-btn"
@@ -145,7 +175,13 @@ export function Tree__PtiloLibrarySections__buildTrailingSlivers(
           暂无匹配的浏览记录
         </Text>
       ) : (
-        <View style={{ rowGap: 6 }}>
+        <View
+          style={
+            viewMode() === "gallery"
+              ? { flexDirection: "row", flexWrap: "wrap", gap: 8 }
+              : { rowGap: 6 }
+          }
+        >
           {items().map((it) => (
             <Card variant="filled" radius={14} containerColor={c().surfaceContainer}>
               <View
