@@ -18,7 +18,7 @@ import {
   drawSearchGlyph,
   PTILO_MEDIA_LENSES,
   PTILO_SEARCH_SOURCES,
-  resolveSearchPalette,
+  useSearchPalette,
   type PtiloMediaLensId,
   type PtiloSearchSourceId,
   type PtiloSearchSourceSpec,
@@ -76,7 +76,7 @@ export function PtiloSearchSourceScopeStrip(
     props.themeMode
       ? props.themeMode()
       : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-  const palette = () => resolveSearchPalette(props.isDark(), mode());
+  const palette = useSearchPalette(props.isDark, mode);
 
   const externalList = () =>
     props.externalSources ? props.externalSources() : DEFAULT_EXTERNAL_SOURCES;

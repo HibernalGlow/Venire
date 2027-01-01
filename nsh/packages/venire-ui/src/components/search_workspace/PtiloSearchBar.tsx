@@ -23,7 +23,7 @@ import {
 import { PtiloSearchTypeSwitcher } from "./PtiloSearchTypeSwitcher";
 import {
   drawSearchGlyph,
-  resolveSearchPalette,
+  useSearchPalette,
   type PtiloAutocompleteTag,
   type PtiloSearchTypeId,
   type VenireThemeMode,
@@ -75,7 +75,7 @@ export function PtiloSearchBar(props: PtiloSearchBarProps) {
   const height = props.compact ? 46 : 48;
   const mode = () =>
     props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-  const palette = () => resolveSearchPalette(props.isDark(), mode());
+  const palette = useSearchPalette(props.isDark, mode);
   const isFocused = () => (props.focused ? props.focused() : internalFocused());
   const isLoading = () => (props.isLoading ? props.isLoading() : false);
   const hasQuery = () => props.query().length > 0;

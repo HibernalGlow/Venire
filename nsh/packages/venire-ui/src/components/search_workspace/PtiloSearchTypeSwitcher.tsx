@@ -15,7 +15,7 @@ import { VENIRE_DESKTOP_FEEL } from "../../tokens/venire_theme";
 import {
   drawSearchGlyph,
   PTILO_SEARCH_TYPES,
-  resolveSearchPalette,
+  useSearchPalette,
   type PtiloSearchTypeId,
   type VenireThemeMode,
 } from "./search_tokens";
@@ -46,7 +46,7 @@ export function PtiloSearchTypeSwitcher(props: PtiloSearchTypeSwitcherProps) {
     (props.selectedType() === "smart" || props.selectedType() === "keyword");
 
   const mode = () => (props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode);
-  const palette = () => resolveSearchPalette(props.isDark(), mode());
+  const palette = useSearchPalette(props.isDark, mode);
 
   const closeMenu = () => {
     menuOpen.set(false);

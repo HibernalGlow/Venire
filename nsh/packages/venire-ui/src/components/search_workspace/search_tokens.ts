@@ -171,15 +171,40 @@ export interface VenireSearchPalette {
   readonly onSurfaceVariant: string;
 }
 
+import {
+  useVenireExpressiveTheme,
+  type VenireExpressiveColors,
+} from "../expressive/expressive_theme";
+
 /**
- * Single-source search palette derived strictly from `VENIRE_EXPRESSIVE_SURFACES`,
- * `VENIRE_ENERGY_SURFACES`, and `VENIRE_ENERGY_HUE_PAIRS` (zero duplicated hex).
+ * Single-source search palette derived from active Expressive theme colors
+ * (falling back to `VENIRE_EXPRESSIVE_SURFACES` when called outside a reactive tree),
+ * `VENIRE_ENERGY_SURFACES`, and `VENIRE_ENERGY_HUE_PAIRS`.
  */
 export function resolveSearchPalette(
   isDark: boolean,
   themeMode: VenireThemeMode = "energy",
+  expressiveColors?: VenireExpressiveColors,
 ): VenireSearchPalette {
   if (themeMode === "calm_m3e") {
+    if (expressiveColors) {
+      return {
+        surface: expressiveColors.surface,
+        barBg: expressiveColors.surfaceContainer,
+        barBorder: expressiveColors.outlineVariant,
+        surfaceBright: expressiveColors.surfaceContainerHigh,
+        surfaceContainerHigh: expressiveColors.surfaceContainerHigh,
+        surfaceContainerHighest: expressiveColors.surfaceContainerHighest,
+        secondaryContainer: expressiveColors.secondaryContainer,
+        onSecondaryContainer: expressiveColors.onSecondaryContainer,
+        primary: expressiveColors.primary,
+        onPrimary: expressiveColors.onPrimary,
+        primaryContainer: expressiveColors.primaryContainer,
+        onPrimaryContainer: expressiveColors.onPrimaryContainer,
+        onSurface: expressiveColors.onSurface,
+        onSurfaceVariant: expressiveColors.onSurfaceVariant,
+      };
+    }
     const t = isDark
       ? VENIRE_EXPRESSIVE_SURFACES.dark
       : VENIRE_EXPRESSIVE_SURFACES.light;
@@ -223,4 +248,12 @@ export function resolveSearchPalette(
       ? "rgba(242,243,245,0.68)"
       : "rgba(24,26,31,0.64)",
   };
+}
+
+export function useSearchPalette(
+  isDark: () => boolean,
+  themeMode: () => VenireThemeMode,
+): () => VenireSearchPalette {
+  const theme = useVenireExpressiveTheme();
+  return () => resolveSearchPalette(isDark(), themeMode(), theme().colors);
 }
