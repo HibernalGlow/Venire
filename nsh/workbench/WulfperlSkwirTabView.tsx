@@ -80,6 +80,7 @@ import {
   formatTagRemoved,
   formatWulfperlNativeFailureBanner,
 } from "./src/wulfperlTabViewHelpers";
+import { resolveSkwirPauseCacheAction } from "./src/skwirSessionCache";
 
 /** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
 const SkwirNativeView = nativeComponent<
@@ -494,7 +495,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   effect(() => {
     const native = nativeMode();
     const paused = suspended();
-    const keepSiblings = !!launch() && !native;
+    const hasReaderLaunch = !!launch();
     if (!native) nativeRef = null;
     untracked(() => {
       if (native || paused) {
@@ -502,12 +503,18 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         // replies before they can repopulate a hidden list or start a scan.
         dirSeq++;
         dirLoading.set(false);
-        if (native) pendingDirectory = null;
-        if (!keepSiblings) {
-          entries.set([]);
-          tagIndex.set(null);
-          booted = false;
-        }
+        const decision = resolveSkwirPauseCacheAction({
+          nativeMode: native,
+          suspended: paused,
+          hasReaderLaunch,
+          entryCount: entries().length,
+          currentDir: currentDir(),
+          pendingDirectory,
+        });
+        pendingDirectory = decision.nextPendingDirectory;
+        if (!decision.keepEntries) entries.set([]);
+        if (!decision.keepTagIndex) tagIndex.set(null);
+        if (!decision.keepBooted) booted = false;
         return;
       }
       if (!booted) boot();
