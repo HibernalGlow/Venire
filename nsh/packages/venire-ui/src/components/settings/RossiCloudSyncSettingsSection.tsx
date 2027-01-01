@@ -36,8 +36,22 @@ export interface BreezeSyncConfigPayload {
   };
 }
 
+export interface RossiCloudSyncViewSummary {
+  readonly provider: "none" | "web_dav" | "s3";
+  readonly endpoint_display: string;
+  readonly auto_sync_enabled: boolean;
+  readonly sync_phase: "idle" | "testing" | "syncing" | "succeeded" | "failed";
+  readonly last_sync_at_ms?: number | null;
+  readonly last_merged_records: number;
+  readonly last_sync_message?: string | null;
+  readonly backup_phase: "idle" | "exporting" | "restoring" | "succeeded" | "failed";
+  readonly last_backup_message?: string | null;
+  readonly tracked_setting_timestamps: number;
+}
+
 export interface RossiCloudSyncSettingsSectionProps {
   readonly initialConfig?: BreezeSyncConfigPayload;
+  readonly syncView?: () => RossiCloudSyncViewSummary | null;
   readonly onSaveConfig?: (cfg: BreezeSyncConfigPayload) => boolean | void;
   readonly onTestConnection: (cfg: BreezeSyncConfigPayload) => Promise<{ ok: boolean; error?: string }>;
   readonly onRunSync: (
@@ -46,10 +60,19 @@ export interface RossiCloudSyncSettingsSectionProps {
   ) => Promise<{ ok: boolean; message?: string; error?: string }>;
 }
 
+const SYNC_PHASE_LABELS: Record<RossiCloudSyncViewSummary["sync_phase"], string> = {
+  idle: "空闲",
+  testing: "检测中",
+  syncing: "同步中",
+  succeeded: "已完成",
+  failed: "失败",
+};
+
 export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSectionProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const init = props.initialConfig?.syncSetting;
+  const coreView = () => props.syncView?.() ?? null;
   const serviceType = signal<BreezeSyncServiceType>(init?.syncServiceType ?? "none");
   const encryptionKey = signal(init?.encryptionKey ?? "");
   const syncSettings = signal(init?.syncSettings ?? false);
@@ -145,12 +168,29 @@ export function RossiCloudSyncSettingsSection(props: RossiCloudSyncSettingsSecti
       }}
     >
       <View class="flex-col" style={{ rowGap: 2 }}>
-        <Text style={{ fontSize: 16, fontWeight: "700", color: c().onSurface }}>
-          Rossi / Breeze 云同步
-        </Text>
+        <View class="flex-row items-center justify-between flex-wrap" style={{ columnGap: 8, rowGap: 4 }}>
+          <Text style={{ fontSize: 16, fontWeight: "700", color: c().onSurface }}>
+            Rossi / Breeze 云同步
+          </Text>
+          {coreView() ? (
+            <Chip
+              testID="sync-core-status-chip"
+              label={SYNC_PHASE_LABELS[coreView()!.sync_phase]}
+              selected={coreView()!.sync_phase === "syncing" || coreView()!.sync_phase === "succeeded"}
+            />
+          ) : null}
+        </View>
         <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
-          使用 Breeze 的同步格式。保存设置后可测试连接或手动同步。
+          使用 Breeze 的同步格式（仅 WebDAV / S3，无 breeze-server 远程模式）。保存设置后可测试连接或手动同步。
         </Text>
+        {coreView() ? (
+          <Text
+            testID="sync-core-summary"
+            style={{ fontSize: 11, color: c().onSurfaceVariant }}
+          >
+            {`Core 脱敏状态：${coreView()!.endpoint_display || "未配置端点"} · 已合并 ${coreView()!.last_merged_records} 条 · LWW 时间戳 ${coreView()!.tracked_setting_timestamps} 项`}
+          </Text>
+        ) : null}
       </View>
 
       <View class="flex-row items-center flex-wrap" style={{ columnGap: 8, rowGap: 6 }}>

@@ -164,13 +164,45 @@ export function RossiOperationBindingSettingsPanel() {
   );
 }
 
+import {
+  configureRedactedRossiSyncProvider,
+  extractMergedCountFromMessage,
+  finishRossiCloudSyncEvent,
+  getRossiSyncConfigView,
+  triggerRossiCloudSyncEvent,
+  type RossiSyncConfigView,
+} from "../../src/rossiSyncState";
+
 export function RossiCloudSyncSettingsPanel() {
+  const syncView = signal<RossiSyncConfigView | null>(getRossiSyncConfigView());
+  const refreshView = () => syncView.set(getRossiSyncConfigView());
+
   return (
     <RossiCloudSyncSettingsSection
       initialConfig={loadRossiCloudSettings()}
-      onSaveConfig={cfg => mutateBookshelf("sync.save", {syncSetting:cfg.syncSetting})}
+      syncView={syncView}
+      onSaveConfig={(cfg) => {
+        const ok = mutateBookshelf("sync.save", { syncSetting: cfg.syncSetting });
+        if (ok) {
+          configureRedactedRossiSyncProvider(cfg);
+          refreshView();
+        }
+        return ok;
+      }}
       onTestConnection={testRossiCloudSync}
-      onRunSync={runRossiCloudSync}
+      onRunSync={async (mode, cfg) => {
+        configureRedactedRossiSyncProvider(cfg);
+        triggerRossiCloudSyncEvent(mode);
+        refreshView();
+        const res = await runRossiCloudSync(mode, cfg);
+        finishRossiCloudSyncEvent({
+          ok: res.ok,
+          mergedRecords: extractMergedCountFromMessage(res.message),
+          message: res.ok ? (res.message ?? "同步完成") : (res.error ?? "同步失败"),
+        });
+        refreshView();
+        return res;
+      }}
     />
   );
 }
