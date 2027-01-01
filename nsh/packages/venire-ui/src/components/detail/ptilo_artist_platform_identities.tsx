@@ -82,8 +82,8 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
       <View
         accessibilityLabel={label()}
         accessibilityState={{ disabled: !props.onPress }}
-        onClick={() => props.onPress?.()}
-        style={() => ({ cursor: "pointer",
+        onPress={() => props.onPress?.()}
+        style={{ cursor: "pointer",
           width: 34,
           height: 34,
           borderRadius: 999,
@@ -91,17 +91,17 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: hasUid()
-            ? theme().scheme.primaryContainer
-            : theme().scheme.surfaceContainerHigh,
-        })}
+            ? theme().colors.primaryContainer
+            : theme().colors.surfaceContainerHigh,
+        }}
       >
         <DetailGlyph
           name="openExternal"
           size={16}
           color={() =>
             hasUid()
-              ? theme().scheme.onPrimaryContainer
-              : theme().scheme.onSurfaceVariant
+              ? theme().colors.onPrimaryContainer
+              : theme().colors.onSurfaceVariant
           }
         />
       </View>
@@ -109,8 +109,8 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
       <View
         accessibilityLabel={label()}
         accessibilityState={{ disabled: !props.onPress }}
-        onClick={() => props.onPress?.()}
-        style={() => ({ cursor: "pointer",
+        onPress={() => props.onPress?.()}
+        style={{ cursor: "pointer",
           flexDirection: "row",
           alignItems: "center",
           gap: 6,
@@ -120,28 +120,28 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
           maxWidth: "100%",
           flexShrink: 1,
           backgroundColor: hasUid()
-            ? theme().scheme.primaryContainer
-            : theme().scheme.surfaceContainerHigh,
-        })}
+            ? theme().colors.primaryContainer
+            : theme().colors.surfaceContainerHigh,
+        }}
       >
         <DetailGlyph
           name="openExternal"
           size={15}
           color={() =>
             hasUid()
-              ? theme().scheme.onPrimaryContainer
-              : theme().scheme.onSurfaceVariant
+              ? theme().colors.onPrimaryContainer
+              : theme().colors.onSurfaceVariant
           }
         />
         <Text
-          style={() => ({
+          style={{
             fontSize: 12,
             fontWeight: "700",
             flexShrink: 1,
             color: hasUid()
-              ? theme().scheme.onPrimaryContainer
-              : theme().scheme.onSurfaceVariant,
-          })}
+              ? theme().colors.onPrimaryContainer
+              : theme().colors.onSurfaceVariant,
+          }}
         >
           {label()}
         </Text>
@@ -180,7 +180,7 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
 
   return (
     <View
-      style={() => ({
+      style={{
         flexDirection: "row",
         alignItems: "center",
         borderRadius: 999,
@@ -190,14 +190,14 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
         paddingVertical: props.dense ? 4 : 6,
         gap: 6,
         backgroundColor: isActive()
-          ? theme().scheme.secondaryContainer
-          : theme().scheme.surfaceContainerHigh,
-      })}
+          ? theme().colors.secondaryContainer
+          : theme().colors.surfaceContainerHigh,
+      }}
     >
       <View
         accessibilityLabel={`打开 ${displayText()}`}
         accessibilityState={{ disabled: !props.onPress }}
-        onClick={() => props.onPress?.(props.item)}
+        onPress={() => props.onPress?.(props.item)}
         style={{ cursor: "pointer",
           flexDirection: "row",
           alignItems: "center",
@@ -211,19 +211,19 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
           size={props.dense ? 12 : 14}
           color={() =>
             isActive()
-              ? theme().scheme.onSecondaryContainer
-              : theme().scheme.onSurfaceVariant
+              ? theme().colors.onSecondaryContainer
+              : theme().colors.onSurfaceVariant
           }
         />
         <Text
-          style={() => ({
+          style={{
             fontSize: props.dense ? 11 : 12,
             fontWeight: "600",
             flexShrink: 1,
             color: isActive()
-              ? theme().scheme.onSecondaryContainer
-              : theme().scheme.onSurfaceVariant,
-          })}
+              ? theme().colors.onSecondaryContainer
+              : theme().colors.onSurfaceVariant,
+          }}
         >
           {displayText()}
         </Text>
@@ -232,7 +232,7 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
         !props.dense && Boolean(props.onCopyId) ? (
           <View
             accessibilityLabel={`复制 ${platformLabel()} ID ${props.item.nativeId}`}
-            onClick={() => props.onCopyId?.(props.item)}
+            onPress={() => props.onCopyId?.(props.item)}
             style={{ cursor: "pointer", padding: 2, borderRadius: 999, flexShrink: 0 }}
           >
             <DetailGlyph
@@ -240,8 +240,8 @@ export function PlatformIdentityChip(props: PlatformIdentityChipProps) {
               size={13}
               color={() =>
                 isActive()
-                  ? theme().scheme.onSecondaryContainer
-                  : theme().scheme.onSurfaceVariant
+                  ? theme().colors.onSecondaryContainer
+                  : theme().colors.onSurfaceVariant
               }
             />
           </View>
@@ -305,18 +305,18 @@ export function PtiloArtistPlatformIdentitiesCard(
         <View style={{ padding: 12, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text
-              style={() => ({
+              style={{
                 flex: 1,
                 minWidth: 0,
                 flexShrink: 1,
                 fontSize: 14,
                 fontWeight: "800",
-                color: theme().scheme.onSurface,
-              })}
+                color: theme().colors.onSurface,
+              }}
             >
               跨平台身份
             </Text>
-            {() => (props.loading ? <Badge count="加载中" /> : null)}
+            {() => (props.loading ? <Badge label="加载中" /> : null)}
             {() =>
               props.onOpenPixiv ? (
                 <PtiloPixivJumpButton
@@ -344,10 +344,10 @@ export function PtiloArtistPlatformIdentitiesCard(
               </View>
             ) : (
               <Text
-                style={() => ({
+                style={{
                   fontSize: 12,
-                  color: theme().scheme.onSurfaceVariant,
-                })}
+                  color: theme().colors.onSurfaceVariant,
+                }}
               >
                 {props.loading
                   ? "正在加载跨平台身份…"
@@ -389,20 +389,20 @@ export function PtiloExternalArtistBioDetail(
           <Card variant="outlined">
             <View style={{ padding: 12, gap: 8 }}>
               <Text
-                style={() => ({
+                style={{
                   fontSize: 14,
                   fontWeight: "800",
-                  color: theme().scheme.onSurface,
-                })}
+                  color: theme().colors.onSurface,
+                }}
               >
                 简介
               </Text>
               <Text
-                style={() => ({
+                style={{
                   fontSize: 13,
                   lineHeight: 20,
-                  color: theme().scheme.onSurface,
-                })}
+                  color: theme().colors.onSurface,
+                }}
               >
                 {bio()}
               </Text>
@@ -416,11 +416,11 @@ export function PtiloExternalArtistBioDetail(
           <Card variant="outlined">
             <View style={{ padding: 12, gap: 8 }}>
               <Text
-                style={() => ({
+                style={{
                   fontSize: 14,
                   fontWeight: "800",
-                  color: theme().scheme.onSurface,
-                })}
+                  color: theme().colors.onSurface,
+                }}
               >
                 别名
               </Text>
@@ -428,21 +428,21 @@ export function PtiloExternalArtistBioDetail(
                 {() =>
                   aliases().map((alias) => (
                     <View
-                      style={() => ({
+                      style={{
                         paddingHorizontal: 10,
                         paddingVertical: 4,
                         borderRadius: 999,
                         maxWidth: "100%",
-                        backgroundColor: theme().scheme.secondaryContainer,
-                      })}
+                        backgroundColor: theme().colors.secondaryContainer,
+                      }}
                     >
                       <Text
-                        style={() => ({
+                        style={{
                           fontSize: 12,
                           fontWeight: "600",
                           flexShrink: 1,
-                          color: theme().scheme.onSecondaryContainer,
-                        })}
+                          color: theme().colors.onSecondaryContainer,
+                        }}
                       >
                         {alias}
                       </Text>
@@ -492,23 +492,23 @@ export function Tree_PtiloArtistPlatformIdentitiesCard__copyPlatformId(
   return (
     <View
       accessibilityLabel={`复制 ${formatPlatformName(props.item.platform)} ID ${props.item.nativeId}`}
-      onClick={() => props.onCopyId?.(props.item)}
-      style={() => ({ cursor: "pointer",
+      onPress={() => props.onCopyId?.(props.item)}
+      style={{ cursor: "pointer",
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 999,
         maxWidth: "100%",
         flexShrink: 1,
-        backgroundColor: theme().scheme.secondaryContainer,
-      })}
+        backgroundColor: theme().colors.secondaryContainer,
+      }}
     >
       <Text
-        style={() => ({
+        style={{
           fontSize: 12,
           fontWeight: "600",
           flexShrink: 1,
-          color: theme().scheme.onSecondaryContainer,
-        })}
+          color: theme().colors.onSecondaryContainer,
+        }}
       >
         {`复制 ${props.item.nativeId}`}
       </Text>

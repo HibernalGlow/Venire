@@ -124,9 +124,8 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
               : "批量收藏（请先选择作品）"
           }
           onPress={() => props.onBatchBookmark?.()}
-        >
-          收藏
-        </ButtonGroupItem>
+          label="收藏"
+        />
         <ButtonGroupItem
           disabled={!hasSelection()}
           accessibilityLabel={
@@ -135,9 +134,8 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
               : "批量加入 Keep（请先选择作品）"
           }
           onPress={() => props.onBatchKeep?.()}
-        >
-          Keep
-        </ButtonGroupItem>
+          label="Keep"
+        />
         <ButtonGroupItem
           disabled={!hasSelection()}
           accessibilityLabel={
@@ -146,9 +144,8 @@ export function PtiloArtistSelectionBar(props: PtiloArtistSelectionBarProps) {
               : "批量下载（请先选择作品）"
           }
           onPress={() => props.onBatchDownload?.()}
-        >
-          下载
-        </ButtonGroupItem>
+          label="下载"
+        />
       </ButtonGroup>
 
       {props.onBatchAddReactions || props.onBatchRemoveReactions ? (
@@ -329,7 +326,7 @@ export function PtiloArtistArtworkTabStrip(
                 style={{
                   fontSize: 12,
                   fontWeight: active ? "800" : "600",
-                  maxLines: 1,
+                  numberOfLines: 1,
                   textOverflow: "ellipsis",
                   color: active ? c().onPrimaryContainer : c().onSurfaceVariant,
                 }}

@@ -171,7 +171,7 @@ export function PtiloArtistMangaSeriesSection(
                     fontWeight: "800",
                     lineHeight: 18,
                     color: c().onSurface,
-                    maxLines: 2,
+                    numberOfLines: 2,
                     textOverflow: "ellipsis",
                   }}
                 >

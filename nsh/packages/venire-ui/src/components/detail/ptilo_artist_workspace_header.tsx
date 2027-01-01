@@ -51,8 +51,8 @@ export interface PtiloArtistWorkspaceHeaderProps {
 }
 
 const DEFAULT_TAB_ICONS: Record<string, VenireGlyphName> = {
-  all: "grid",
-  illustrations: "image",
+  all: "gridView",
+  illustrations: "photos",
   manga: "book",
   novels: "openBook",
   bookmarks: "heart",
@@ -80,9 +80,9 @@ export function PtiloArtistWorkspaceHeader(
 
   const layoutIcon = (): VenireGlyphName => {
     const mode = props.layoutMode ?? "masonry";
-    if (mode === "grid") return "grid";
+    if (mode === "grid") return "gridView";
     if (mode === "stream") return "layers";
-    return "masonry";
+    return "dashboard";
   };
 
   const renderLeading = () => (
@@ -149,7 +149,7 @@ export function PtiloArtistWorkspaceHeader(
           fontWeight: "600",
           lineHeight: 20,
           color: s().onSurface,
-          maxLines: 1,
+          numberOfLines: 1,
           textOverflow: "ellipsis",
           flexShrink: 1,
         }}
@@ -169,7 +169,7 @@ export function PtiloArtistWorkspaceHeader(
         >
           {tabs().map((tab: ArtistWorkspaceTabOption) => {
             const selected = props.activeTabId === tab.id;
-            const iconName = tab.icon ?? DEFAULT_TAB_ICONS[tab.id] ?? "grid";
+            const iconName = tab.icon ?? DEFAULT_TAB_ICONS[tab.id] ?? "gridView";
             const labelText =
               wide() && tab.count !== undefined && tab.count > 0
                 ? `${tab.label} ${tab.count}`

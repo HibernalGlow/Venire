@@ -208,7 +208,7 @@ export function PtiloArtistNovelSeriesSection(
                     fontSize: 13,
                     fontWeight: "800",
                     color: c().onSurface,
-                    maxLines: 2,
+                    numberOfLines: 2,
                     textOverflow: "ellipsis",
                   }}
                 >
@@ -328,7 +328,7 @@ export function PtiloArtistExpressiveNovelTile(
             fontSize: 14,
             fontWeight: "700",
             color: c().onSurface,
-            maxLines: 2,
+            numberOfLines: 2,
             textOverflow: "ellipsis",
           }}
         >
@@ -361,7 +361,7 @@ export function PtiloArtistExpressiveNovelTile(
                 fontSize: 11,
                 fontWeight: "700",
                 color: c().onTertiaryContainer,
-                maxLines: 1,
+                numberOfLines: 1,
                 textOverflow: "ellipsis",
               }}
             >
@@ -374,7 +374,7 @@ export function PtiloArtistExpressiveNovelTile(
             style={{
               fontSize: 11,
               color: c().onSurfaceVariant,
-              maxLines: 1,
+              numberOfLines: 1,
               textOverflow: "ellipsis",
             }}
           >

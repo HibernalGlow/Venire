@@ -160,7 +160,7 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
       >
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 12,
             fontWeight: "700",
@@ -180,7 +180,7 @@ export function ArtistWorkCard(props: ArtistWorkCardProps) {
         >
           <Text
             style={{
-              maxLines: 1,
+              numberOfLines: 1,
               textOverflow: "ellipsis",
               fontSize: 11,
               color: c().onSurfaceVariant,
@@ -315,7 +315,7 @@ export function ArtistSectionTile(props: ArtistSectionTileProps) {
     >
       <Text
         style={{
-          maxLines: 3,
+          numberOfLines: 3,
           textOverflow: "ellipsis",
           fontSize: 13,
           fontWeight: "600",
@@ -327,7 +327,7 @@ export function ArtistSectionTile(props: ArtistSectionTileProps) {
       {props.item.subtitle && props.item.subtitle !== props.item.title ? (
         <Text
           style={{
-            maxLines: 1,
+            numberOfLines: 1,
             textOverflow: "ellipsis",
             fontSize: 11,
             color: c().onSurfaceVariant,

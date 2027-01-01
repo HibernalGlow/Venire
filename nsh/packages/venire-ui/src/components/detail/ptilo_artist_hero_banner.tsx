@@ -284,7 +284,7 @@ export function PtiloArtistHeroBanner(props: PtiloArtistHeroBannerProps) {
                     fontWeight: "800",
                     lineHeight: wide() ? 28 : 22,
                     color: s().onSurface,
-                    maxLines: 1,
+                    numberOfLines: 1,
                     textOverflow: "ellipsis",
                     flexShrink: 1,
                   }}
@@ -328,7 +328,7 @@ export function PtiloArtistHeroBanner(props: PtiloArtistHeroBannerProps) {
                     fontSize: 11,
                     lineHeight: 15,
                     color: s().onSurfaceVariant,
-                    maxLines: 1,
+                    numberOfLines: 1,
                     textOverflow: "ellipsis",
                     flexShrink: 1,
                   }}
@@ -343,7 +343,7 @@ export function PtiloArtistHeroBanner(props: PtiloArtistHeroBannerProps) {
                     fontSize: 11,
                     lineHeight: 15,
                     color: s().primary,
-                    maxLines: 1,
+                    numberOfLines: 1,
                     textOverflow: "ellipsis",
                   }}
                 >
@@ -431,7 +431,7 @@ export function PtiloArtistHeroBanner(props: PtiloArtistHeroBannerProps) {
                   fontSize: 12,
                   lineHeight: 16,
                   color: s().onSurfaceVariant,
-                  maxLines: 2,
+                  numberOfLines: 2,
                   textOverflow: "ellipsis",
                 }}
               >

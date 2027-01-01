@@ -134,7 +134,7 @@ export function PtiloArtistWorkspaceProfile(
               >
                 {props.profile.name}
               </Text>
-              {props.profile.isPremium ? <Badge count="Premium" /> : null}
+              {props.profile.isPremium ? <Badge label="Premium" /> : null}
             </View>
             <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
               {props.profile.account
@@ -197,7 +197,7 @@ export function PtiloArtistWorkspaceProfile(
             style={{
               ...(bioExpanded()
                 ? {}
-                : { maxLines: 6, textOverflow: "ellipsis" }),
+                : { numberOfLines: 6, textOverflow: "ellipsis" }),
               fontSize: 13,
               lineHeight: 20,
               color: c().onSurface,
@@ -328,7 +328,7 @@ export function PtiloArtistWorkspaceProfile(
           </View>
           <Switch
             checked={Boolean(props.isMuted)}
-            onChange={(next) => props.onToggleMute?.(next)}
+            onChange={({checked}) => props.onToggleMute?.(checked)}
             accessibilityLabel="屏蔽此画师"
           />
         </View>

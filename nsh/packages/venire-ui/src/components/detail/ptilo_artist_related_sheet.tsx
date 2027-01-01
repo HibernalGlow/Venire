@@ -204,7 +204,7 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
               style={{
                 fontSize: 14,
                 fontWeight: "700",
-                maxLines: 1,
+                numberOfLines: 1,
                 textOverflow: "ellipsis",
                 color: c().onSurface,
               }}
@@ -215,7 +215,7 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
               <Text
                 style={{
                   fontSize: 11,
-                  maxLines: 1,
+                  numberOfLines: 1,
                   textOverflow: "ellipsis",
                   color: c().onSurfaceVariant,
                 }}
