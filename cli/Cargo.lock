@@ -7096,6 +7096,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "venire_bubbles_core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "venire_social_core"
 version = "0.1.0"
 dependencies = [
@@ -7134,6 +7142,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+ "venire_bubbles_core",
 ]
 
 [[package]]

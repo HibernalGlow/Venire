@@ -6,7 +6,10 @@ use std::path::Path;
 use async_trait::async_trait;
 use log_commands::CrossLogsHandler;
 use serde_json::{Value, json};
-use source_commands::{CrossSourceExportHandler, CrossSourceLayoutHandler, CrossSourceListHandler};
+use source_commands::{
+    CrossSourceExportBatchHandler, CrossSourceExportHandler, CrossSourceLayoutHandler,
+    CrossSourceListHandler,
+};
 use venire_cli_core::{
     ArgKind, ArgSpec, CliError, CliModule, CliResult, CommandDescriptor, CommandHandler,
     MediaSearchHit, OutputSink, Permissions, RuntimeContext, StreamEvent, TaskSummary,
@@ -199,6 +202,7 @@ impl CliModule for CrossCliModule {
             Box::new(CrossSourceListHandler),
             Box::new(CrossSourceLayoutHandler),
             Box::new(CrossSourceExportHandler),
+            Box::new(CrossSourceExportBatchHandler),
         ]
     }
 }
