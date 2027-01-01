@@ -166,6 +166,13 @@ pub enum HostOperation {
     UndoReaction {
         token: String,
     },
+    PersistFeedDensitySettings {
+        entries: std::collections::BTreeMap<String, serde_json::Value>,
+    },
+    PersistFeedTimelineConfig {
+        destination: String,
+        config_json: String,
+    },
 }
 
 /// Acknowledgement returned by the Rust host handler (`Buffer` or async worker).

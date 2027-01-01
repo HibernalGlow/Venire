@@ -9,6 +9,7 @@ use crate::{
         account_sync::{AccountSyncEvent, AccountSyncState, AccountSyncView, SyncStatus},
         artist_workspace::{ArtistWorkspaceEvent, ArtistWorkspaceState, ArtistWorkspaceView},
         download::{DownloadEvent, DownloadQueueState, DownloadQueueView},
+        feed_density::{FeedDensityEvent, FeedDensityMutationEffect, FeedDensityState, FeedDensityView},
         library_guard::{ArtworkMuteQuery, LibraryGuardEvent, LibraryGuardState, LibraryGuardView},
         novel_progress::{NovelProgressEvent, NovelProgressState, NovelProgressView},
         reactions::{ReactionMutationEffect, ReactionsEvent, ReactionsState, ReactionsView},
@@ -43,6 +44,7 @@ pub enum VenireEvent {
     ImageDetail(ImageDetailEvent),
     WidgetBoard(BoardEvent),
     Reactions(ReactionsEvent),
+    FeedDensity(FeedDensityEvent),
     RossiPolicy(RossiPolicyEvent),
     RossiShelf(RossiShelfEvent),
     RossiPages(PagesEvent),
@@ -100,6 +102,7 @@ pub struct VenireModel {
     pub image_detail: ImageDetailState,
     pub widget_boards: Boards,
     pub reactions: ReactionsState,
+    pub feed_density: FeedDensityState,
     pub rossi_policy: RossiPolicyState,
     pub rossi_shelf: RossiShelfState,
     pub rossi_pages: Pages,
@@ -152,6 +155,8 @@ pub struct VenireViewModel {
     #[serde(default)]
     pub reactions: ReactionsView,
     #[serde(default)]
+    pub feed_density: FeedDensityView,
+    #[serde(default)]
     pub rossi_policy: RossiPolicyView,
     #[serde(default)]
     pub rossi_shelf: RossiShelfView,
@@ -194,6 +199,7 @@ impl VenireApp {
             VenireEvent::ImageDetail(_) => Ok(()),
             VenireEvent::WidgetBoard(ev) => model.widget_boards.validate(ev),
             VenireEvent::Reactions(ev) => model.reactions.validate(ev),
+            VenireEvent::FeedDensity(ev) => model.feed_density.validate(ev),
             VenireEvent::RossiPolicy(ev) => model.rossi_policy.validate(ev),
             VenireEvent::RossiShelf(ev) => model.rossi_shelf.validate(ev),
             VenireEvent::RossiPages(ev) => model.rossi_pages.validate(ev),
@@ -510,6 +516,37 @@ impl App for VenireApp {
                     Ok((false, _)) | Err(_) => Command::done(),
                 }
             }
+            VenireEvent::FeedDensity(ev) => match model.feed_density.apply(ev) {
+                Ok((true, effect)) => {
+                    model.bump_revision();
+                    match effect {
+                        Some(FeedDensityMutationEffect::PersistKv { entries }) => {
+                            emit_render_and_host(HostOperation::PersistFeedDensitySettings { entries })
+                        }
+                        Some(FeedDensityMutationEffect::PersistTimeline { destination, config }) => {
+                            emit_render_and_host(HostOperation::PersistFeedTimelineConfig {
+                                destination,
+                                config_json: serde_json::to_string(&config).unwrap_or_else(|_| "{}".into()),
+                            })
+                        }
+                        Some(FeedDensityMutationEffect::PersistKvAndTimeline { entries, destination, config }) => {
+                            let kv_op = HostOperation::PersistFeedDensitySettings { entries };
+                            let tl_op = HostOperation::PersistFeedTimelineConfig {
+                                destination,
+                                config_json: serde_json::to_string(&config).unwrap_or_else(|_| "{}".into()),
+                            };
+                            let (kv_cb, tl_cb) = (kv_op.clone(), tl_op.clone());
+                            Command::all([
+                                render(),
+                                Command::request_from_shell(kv_op).then_send(move |ack| VenireEvent::HostAck { operation: kv_cb, ack }),
+                                Command::request_from_shell(tl_op).then_send(move |ack| VenireEvent::HostAck { operation: tl_cb, ack }),
+                            ])
+                        }
+                        None => render(),
+                    }
+                }
+                Ok((false, _)) | Err(_) => Command::done(),
+            },
             VenireEvent::ReaderProgress(ev) => {
                 if model.reader_progress.apply(ev) {
                     model.bump_revision();
@@ -917,6 +954,7 @@ impl App for VenireApp {
                 image_detail: model.image_detail.view().clone(),
                 widget_boards: model.widget_boards.view(),
                 reactions: model.reactions.view(),
+                feed_density: model.feed_density.view(),
                 rossi_policy: model.rossi_policy.view(),
                 rossi_shelf: model.rossi_shelf.view(),
                 rossi_pages: model.rossi_pages.view(),

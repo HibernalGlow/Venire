@@ -3,6 +3,7 @@ pub mod artist_workspace;
 pub mod bubbles;
 pub mod download;
 pub mod detail_gesture;
+pub mod feed_density;
 pub mod image_detail;
 pub mod library_guard;
 pub mod novel_progress;

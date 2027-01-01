@@ -24,6 +24,12 @@ pub use domain::{
         ActiveArtistSummary, ArtistWorkspaceEvent, ArtistWorkspaceTab, ArtistWorkspaceView,
     },
     download::{DownloadEvent, DownloadQueueView, DownloadStatus, DownloadSummary, DownloadTask},
+    feed_density::{
+        CardAspectMode, CardInfoStyle, CardTagDisplayMode, DensityTier, FeedDensityEvent,
+        FeedDensityHydration, FeedDensityState, FeedDensityView, FeedLayoutMode,
+        SocialArrangement, TimelineAxis, TimelineConfig, TimelineGranularity, TimelineIntraSort,
+        TimelineOrder, TimelinePreset, TimelineSubGroup, TimelineSubGroupLayout,
+    },
     library_guard::{
         AccountLibraryState, ArtworkMuteQuery, ContentSource, LibraryGuardEvent, LibraryGuardView,
     },
