@@ -34,14 +34,30 @@ fn history(q: &Query) -> Reply {
         return Ok(json!({"items":[]}));
     }
     let viewing = q.tab == "history";
-    rpc(
-        "tasks.history.list",
-        json!({
-            "sourceId":q.source,"query":if viewing {q.search.as_str()}else{""},
-            "fileStatus":q.file_status,"offset":q.page.saturating_mul(center::PAGE),
-            "limit":if viewing{center::PAGE}else{1}
-        }),
-    )
+    let fetch = |offset: usize, limit: usize| {
+        rpc(
+            "tasks.history.list",
+            json!({
+                "sourceId":q.source,"query":if viewing {q.search.as_str()}else{""},
+                "fileStatus":q.file_status,"offset":offset,"limit":limit
+            }),
+        )
+    };
+    if !viewing {
+        return fetch(0, 1);
+    }
+    if !q.oldest_first {
+        return fetch(q.page.saturating_mul(center::PAGE), center::PAGE);
+    }
+    let mut head = fetch(0, center::PAGE)?;
+    let (offset, limit) = center::oldest_history_window(q, &head);
+    if offset == 0 {
+        if let Some(items) = head["items"].as_array_mut() {
+            items.truncate(limit);
+        }
+        return Ok(head);
+    }
+    fetch(offset, limit)
 }
 
 fn command(op: &str, id: &str) -> Reply {
@@ -403,7 +419,11 @@ fn handle(mut args: Value) -> Reply {
             if q.tab != "history" || q.source == "rossi" {
                 return Err("Invalid history scope".into());
             }
-            let mut page = Query { page: 0, ..q };
+            let mut page = Query {
+                page: 0,
+                oldest_first: false,
+                ..q
+            };
             let mut ids = vec![];
             loop {
                 let h = history(&page)?;

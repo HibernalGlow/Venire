@@ -36,12 +36,27 @@ fn err_json(code: &str, message: impl AsRef<str>) -> String {
 
 fn default_engine_for_source(canonical_source: &str) -> &'static str {
     match canonical_source {
+        "danbooru" | "aibooru" => "danbooru",
         "yandere" | "konachan" | "konachan_com" => "moebooru",
         "gelbooru" | "safebooru" | "rule34" | "realbooru" | "tbib" => "gelbooru",
         "e621" | "e926" => "e621",
         "pawchive" => "pawchive",
         "kemono" | "coomer" => "creator_archive",
         "wallhaven" => "wallhaven",
+        "anime_pictures" => "anime_pictures",
+        "zerochan" => "zerochan",
+        "sankaku" => "sankaku",
+        "philomena" | "derpibooru" | "furbooru" => "philomena",
+        "szurubooru" => "szurubooru",
+        "hydrus" => "hydrus",
+        "shimmie2" => "shimmie2",
+        "eshuushuu" => "eshuushuu",
+        "nozomi" => "nozomi",
+        "hybooru" => "hybooru",
+        "rule34us" => "rule34us",
+        "paheal" => "paheal",
+        "arena" => "arena",
+        "fapello" => "fapello",
         _ => "danbooru",
     }
 }

@@ -170,3 +170,66 @@ fn transfer_archive_and_redownload() {
     assert_eq!(paths.len(), 3);
     assert!(paths.iter().all(|p| Path::new(p).is_file()));
 }
+
+#[test]
+fn archived_chapter_visible_on_first_page_and_local_day() {
+    // Run with the matching Breeze library. Keep both singleton databases in
+    // a dedicated subprocess and never reuse the developer's download store.
+    if std::env::var_os("VENIRE_BREEZE_FFI_LIB").is_none() {
+        return;
+    }
+    if std::env::var_os("VENIRE_ARCHIVE_TEST_CHILD").is_none() {
+        let home = std::env::temp_dir().join(format!("venire-archive-{}", std::process::id()));
+        std::fs::create_dir(&home).unwrap();
+        let status = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "download_center::tests::archived_chapter_visible_on_first_page_and_local_day",
+                "--nocapture",
+            ])
+            .env("VENIRE_ARCHIVE_TEST_CHILD", "1")
+            .env("HOME", &home)
+            .env("FREYA_HOME", home.join(".freya"))
+            .env("PTILO_RUST_DB_PATH", home.join("test.db"))
+            .env("PTILO_FREYA_DISABLE", "1")
+            .current_dir(&home)
+            .status()
+            .unwrap();
+        std::fs::remove_dir_all(home).unwrap();
+        assert!(status.success());
+        return;
+    }
+
+    let home = std::env::current_dir().unwrap().canonicalize().unwrap();
+    let init = venire_breeze_native::BreezeFacade::init_storage(
+        json!({"baseDir":home.join("rossi")}).to_string(),
+    );
+    let init: Value = serde_json::from_str(&init).unwrap();
+    assert_eq!(init["ok"], true);
+    for i in 0..=center::PAGE {
+        let book = json!({"uniqueKey":format!("site:{i}"),"source":"site","comicId":i.to_string(),
+            "title":"Offline","description":"","storageRoot":"","cover":{},"creator":{},
+            "titleMeta":[],"metadata":[],"detailJson":{},"downloadedAt":if i == center::PAGE {1798741526843_i64} else {1798655126843_i64},
+            "chapters":[{"id":"ep-1","name":"One","images":[{"path":"1.jpg"}]}]});
+        breeze("downloads.put", book).unwrap();
+    }
+    let page = |order| {
+        handle(json!({"op":"page","query":{"tab":"completed","oldestFirst":order},"breeze":true,"ptilo":true})).unwrap()
+    };
+    let newest = page(false);
+    assert_eq!(newest["pages"], 2);
+    let row = &newest["items"][0];
+    assert_eq!(row["nativeId"], center::PAGE.to_string());
+    assert_eq!(row["updatedAt"], 1798741526843_i64);
+    assert_eq!(row["chapterId"], "ep-1");
+    assert_eq!(page(true)["items"][0]["updatedAt"], 1798655126843_i64);
+
+    let out = crate::timeline_facade::build_sections_impl(
+        &json!([{"id":row["taskId"], "ingestedAtMs":row["updatedAt"].as_i64().unwrap() + 8*3600_000}]).to_string(),
+        r#"{"enabled":true,"axis":"ingestedAt","granularity":"day","order":"descending","intraSort":"preserveOrder"}"#,
+        0., 0.,
+    );
+    let timeline: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(timeline["data"][0]["bucketKey"], "day:2027-01-01");
+    assert_eq!(timeline["data"][0]["itemIds"][0], row["taskId"]);
+}
