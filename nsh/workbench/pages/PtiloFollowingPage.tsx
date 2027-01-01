@@ -9,13 +9,19 @@ import { DEFAULT_FOLLOWING_WIDGET_PLACEMENTS } from "../../packages/venire-ui/sr
 
 import { cleanup, computed, effect, signal, Text, View } from "nsh";
 import { resolvePtiloGridSpacing } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import { PtiloFeedDensityPopover } from "../../packages/venire-ui/src/components/discover/PtiloFeedDensityPanel";
+import {
+  bindFeedDensityPanelProps,
+  createFeedDensityCruxController,
+  type FeedDensityStorePort,
+} from "../src/feedDensityCruxBridge";
 import {
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
 } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import { fetchAuxiliaryRecommendations, setFollow, type LivePtiloArtwork } from "../src/ptiloBackend";
+import { fetchAuxiliaryRecommendations, resolveCachedImageUrl, setFollow, type LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   FOLLOWING_RETRY_COOLDOWN_MS,
   K_FOLLOWING_QUICK_BAR_MODE_KEY,
@@ -81,14 +87,21 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const restrict = signal<PtiloFollowingRestrict>(props.initialRestrict ?? "all");
   const mediaLens = signal<PtiloFollowingMediaLens>(props.initialMediaLens ?? "all");
   const cardConfig = computed(() => props.sharedStore?.cardDensityConfig() ?? null);
-  const layoutModeOverride = signal<PtiloFollowingLayoutMode | null>(
-    props.initialLayoutMode ?? null,
-  );
-  const layoutMode = (): PtiloFollowingLayoutMode => {
-    const override = layoutModeOverride();
-    if (override !== null) return override;
-    return cardConfig()?.layoutMode === "stream" ? "stream" : "masonry";
+  const fallbackStore: FeedDensityStorePort = {
+    stringValue: (_k, f) => f,
+    boolValue: (_k, f) => f,
+    numberValue: (_k, f) => f,
+    setSettingValue: async () => {},
   };
+  const densityCrux = createFeedDensityCruxController(props.sharedStore ?? fallbackStore, {
+    destination: "following",
+  });
+  if (props.initialLayoutMode) {
+    densityCrux.setLayoutMode(props.initialLayoutMode);
+  }
+  const showDensityPopover = signal(false);
+  const layoutMode = (): PtiloFollowingLayoutMode =>
+    densityCrux.effectiveLayoutMode() === "stream" ? "stream" : "masonry";
   const sortOrder = signal<PtiloFollowingSortOrder>("newest");
   const selectedArtistId = signal<string | null>(props.initialSelectedArtistId ?? null);
   const groupByArtist = signal(props.initialGroupByArtist ?? false);
@@ -100,6 +113,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const filterSheetOpen = signal(props.initialFilterSheetOpen ?? false);
   const quickBarSheetOpen = signal(false);
   const showRecommended = signal(props.initialShowRecommended ?? true);
+  const isReordering = signal(false);
 
   const internalLoading = signal(false);
   const internalError = signal<string | null>(null);
@@ -248,16 +262,17 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
 
   const hPad = () => (isCompact() ? 12 : 24);
   const gap = () => (isCompact() ? 8 : 12);
+  const densityView = () => densityCrux.view();
   const gridSpacing = () =>
-    resolvePtiloGridSpacing(cardConfig()?.gridSpacingDp ?? gap());
-  const cornerRadius = () => cardConfig()?.cornerRadiusDp ?? 8;
-  const cardMinWidth = () => cardConfig()?.cardMinWidthDp ?? 210;
-  const densityOffset = () => cardConfig()?.densityOffset ?? 0;
-  const aspectMode = () => cardConfig()?.aspectMode ?? "masonry";
-  const infoStyle = () => cardConfig()?.infoStyle ?? "overlay";
-  const showTags = () => cardConfig()?.cardShowTags ?? true;
+    resolvePtiloGridSpacing(densityView().grid_spacing_dp ?? gap());
+  const cornerRadius = () => densityView().corner_radius_dp ?? cardConfig()?.cornerRadiusDp ?? 8;
+  const cardMinWidth = () => densityView().masonry_min_width_dp ?? 210;
+  const densityOffset = () => densityView().density_offset ?? 0;
+  const aspectMode = () => densityView().aspect_mode ?? "masonry";
+  const infoStyle = () => densityView().info_style ?? "overlay";
+  const showTags = () => densityView().card_show_tags ?? true;
   const showAiBadge = () => cardConfig()?.cardShowAiBadge ?? true;
-  const enableMultiCarousel = () => cardConfig()?.masonryMultiImageCarousel ?? true;
+  const enableMultiCarousel = () => densityView().masonry_multi_image_carousel ?? true;
   const artists = signal<readonly PtiloRecommendedArtistCardData[]>([]);
   const recommendationError = signal("");
   let request = 0;
@@ -271,13 +286,33 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
     const onEnter = props.sharedStore?.recommendedArtistsRefreshOnEnter() ?? false;
     void fetchAuxiliaryRecommendations("artist", { accountId, onEnter }).then(items => {
       if (current !== request) return;
-      artists.set(items.flatMap(item => {
+      const mapped = items.flatMap(item => {
         const name = item.name ?? item.authorName;
         if (!item.id || !name) return [];
         return [{ id: String(item.id), name, followed: item.isFollowed,
           avatarUrl: item.avatarUrl ?? item.authorAvatarUrl,
           previews: (item.works ?? []).flatMap(w => w.previewUrl ? [w.previewUrl] : []) }];
-      }));
+      });
+      artists.set(mapped);
+      for (const artist of mapped) {
+        const avatar = artist.avatarUrl;
+        if (typeof avatar === "string" && avatar.startsWith("http")) {
+          void resolveCachedImageUrl(avatar).then(localUri => {
+            if (!localUri || current !== request) return;
+            artists.update(list => list.map(a => a.id === artist.id ? { ...a, avatarUrl: localUri } : a));
+          });
+        }
+        for (const rawPreview of artist.previews) {
+          if (typeof rawPreview === "string" && rawPreview.startsWith("http")) {
+            void resolveCachedImageUrl(rawPreview).then(localUri => {
+              if (!localUri || current !== request) return;
+              artists.update(list => list.map(a => a.id === artist.id
+                ? { ...a, previews: a.previews.map(p => p === rawPreview ? localUri : p) }
+                : a));
+            });
+          }
+        }
+      }
     }).catch(e => { if (current === request) recommendationError.set(String(e)); });
   });
   const recommended = () => props.recommendedArtists ?? artists();
@@ -297,7 +332,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const headerBadgeText = () =>
     props.unreadCountText ?? (activeArtists().length > 0 ? String(activeArtists().length) : null);
   const headerAccountInitial = () =>
-    props.accountInitial ?? (props.authenticated === false ? tr("following.guest_initial") : "PX");
+    props.accountInitial ?? (props.authenticated === false ? tr("following.guest_initial") : "");
 
   const title = () => (
     <FollowingHeaderBar
@@ -311,10 +346,14 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
       dataStatus={dataStatus}
       headerAccountInitial={headerAccountInitial}
       headerBadgeText={headerBadgeText}
+      topBarBubble={props.topBarBubble}
       onBack={props.onBack}
       onSelectMediaLens={handleSelectMediaLens}
       onOpenQuickReview={resolveQuickReviewHandler()}
+      isReordering={isReordering}
+      onToggleReorder={() => isReordering.update((v) => !v)}
       onOpenSearch={props.onOpenSearch}
+      onOpenSettings={props.onOpenSettings}
       onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
       onRefresh={() => triggerBackendFetch(restrict())}
       onOpenFilterSheet={() => filterSheetOpen.set(true)}
@@ -333,13 +372,13 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
         <View style={{ paddingHorizontal: hPad(), paddingTop: 10 }}>{title()}</View>
       </SiteTitle> : null}
       <SiteScroll class="flex-1">
-          <PageTopBoard page="following" />
+          <PageTopBoard page="following" hideTriggerWhenEmpty={true} />
         <View
           style={{
             minWidth: 0,
             paddingLeft: hPad(),
             paddingRight: hPad(),
-            paddingTop: chrome ? gap() : isCompact() ? 42 : 18,
+            paddingTop: chrome ? gap() : isCompact() ? 42 : 12,
             paddingBottom: chrome ? 24 : isCompact()
               ? resolveMobileBottomPadding(props.safeAreaBottom, { fallback: 108 })
               : 88,
@@ -369,26 +408,45 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             onToggleSortOrder={() =>
               sortOrder.update((s) => (s === "newest" ? "popular" : "newest"))
             }
-            onToggleLayoutMode={() =>
-              layoutModeOverride.set(layoutMode() === "masonry" ? "stream" : "masonry")
-            }
+            onToggleLayoutMode={() => showDensityPopover.update((v) => !v)}
           />
           {recommendationError() ? <Text style={{ color: pal().onSurface }}>{recommendationError()}</Text> : null}
           {recommended().length > 0 ? (
-            <FreyaWidgetBoard boardKey="following" defaults={DEFAULT_FOLLOWING_WIDGET_PLACEMENTS}
-              cellHeight={260} render={() => (
-            <FollowingRecommendedStrip
-              pal={pal}
-              isCompact={isCompact}
-              recommended={recommended}
-              previewCount={() => props.sharedStore?.numberValue("cards.recommendedArtistPreviewCount", 6) ?? 6}
-              showRecommended={showRecommended}
-              onToggleShowRecommended={() => showRecommended.update((v) => !v)}
-              onOpenRecommendedArtists={props.onOpenRecommendedArtists}
-              onOpenArtist={props.onOpenArtist}
-              onToggleFollowArtist={props.onToggleFollowArtist ?? toggleArtist}
-            />
-              )} />
+            !isReordering() ? (
+              <FollowingRecommendedStrip
+                pal={pal}
+                isCompact={isCompact}
+                recommended={recommended}
+                previewCount={() => props.sharedStore?.numberValue("cards.recommendedArtistPreviewCount", 6) ?? 6}
+                showRecommended={showRecommended}
+                onToggleShowRecommended={() => showRecommended.update((v) => !v)}
+                onOpenRecommendedArtists={props.onOpenRecommendedArtists}
+                onOpenArtist={props.onOpenArtist}
+                onToggleFollowArtist={props.onToggleFollowArtist ?? toggleArtist}
+              />
+            ) : (
+              <FreyaWidgetBoard
+                boardKey="following"
+                defaults={DEFAULT_FOLLOWING_WIDGET_PLACEMENTS}
+                editing={isReordering}
+                toggleEditing={() => isReordering.update((v) => !v)}
+                flexibleHeight={true}
+                selfShelled={() => true}
+                render={() => (
+                  <FollowingRecommendedStrip
+                    pal={pal}
+                    isCompact={isCompact}
+                    recommended={recommended}
+                    previewCount={() => props.sharedStore?.numberValue("cards.recommendedArtistPreviewCount", 6) ?? 6}
+                    showRecommended={showRecommended}
+                    onToggleShowRecommended={() => showRecommended.update((v) => !v)}
+                    onOpenRecommendedArtists={props.onOpenRecommendedArtists}
+                    onOpenArtist={props.onOpenArtist}
+                    onToggleFollowArtist={props.onToggleFollowArtist ?? toggleArtist}
+                  />
+                )}
+              />
+            )
           ) : null}
           {activeArtists().length > 0 ? (
             <FollowingArtistRail
@@ -440,6 +498,17 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
           ) : null}
         </View>
       </SiteScroll>
+      <PtiloFeedDensityPopover
+        testID="following-density-popover"
+        open={showDensityPopover}
+        onOpenChange={(open) => showDensityPopover.set(open)}
+        anchorTop={() => (isCompact() ? 108 : 98)}
+        anchorRight={hPad}
+        {...bindFeedDensityPanelProps(densityCrux)}
+        showTimeline={true}
+        showDesktopOnly={!isCompact()}
+        showWeightedWall={false}
+      />
       <FollowingFilterSheetHost
         pal={pal}
         isCompact={isCompact}

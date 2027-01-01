@@ -119,6 +119,8 @@ export interface PtiloFollowingPageProps {
   readonly onToggleFollowArtist?: (artistId: string) => void;
   readonly onOpenQuickReview?: () => void;
   readonly onOpenSearch?: () => void;
+  readonly onOpenSettings?: () => void;
+  readonly topBarBubble?: () => import("nsh").JSX.Element | null;
   readonly onOpenTopBarCustomizer?: () => void;
   readonly onRefresh?: (restrict: PtiloFollowingRestrict) => void;
   readonly onLoadMore?: () => void;

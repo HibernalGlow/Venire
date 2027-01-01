@@ -145,7 +145,7 @@ export function FollowingRecommendedStrip(props: {
       </View>
 
       {props.showRecommended() ? (
-        <Scroll horizontal={true}>
+        <Scroll horizontal={true} style={{ flexGrow: 0, flexShrink: 0 }}>
           <View class="flex-row gap-[10px] pr-[12px]">
             {props.recommended().map((artist) => {
               const limit = Math.max(1, Math.min(12, Math.round(props.previewCount?.() ?? 6)));
