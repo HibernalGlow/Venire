@@ -117,3 +117,26 @@ test("DesktopDetailDockedHeader prevents clipping", () => {
   expect(headerSrc).toContain("flexShrink: 0");
   expect(headerSrc).toContain("iconOnlyModeSwitcher");
 });
+
+import {
+  PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
+  resolveAdaptiveDetailTabStyle,
+  resolvePtiloDetailZone,
+} from "../packages/venire-ui/src/components/detail/detail_customizer_contract";
+
+test("per-context defaults enable tabs module only for artist and search and use auto adaptive tab style", () => {
+  expect(PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone.tabsStyle).toBe("auto");
+  expect(PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone.tabsShowCloseButton).toBe(false);
+  expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "following").tabsMode).toBe("inline");
+  expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "following").moduleOrder).not.toContain("tabs");
+  expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "quickReview").tabsMode).toBe("inline");
+  expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "recommend").tabsMode).toBe("inline");
+  expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "artist").tabsMode).toBe("module");
+  expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "artist").moduleOrder[0]).toBe("tabs");
+  expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "search").tabsMode).toBe("module");
+  expect(resolvePtiloDetailZone(PTILO_DETAIL_CUSTOMIZER_DEFAULTS, "search").moduleOrder[0]).toBe("tabs");
+
+  expect(resolveAdaptiveDetailTabStyle("auto", 420)).toBe("selectedOnly");
+  expect(resolveAdaptiveDetailTabStyle("auto", 300)).toBe("coverOnly");
+  expect(resolveAdaptiveDetailTabStyle("standard", 280)).toBe("standard");
+});

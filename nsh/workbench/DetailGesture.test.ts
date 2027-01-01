@@ -101,3 +101,39 @@ test("only a single image follows the swipe-to-switch-work preference", () => {
     expect(state.opened).toEqual([]);
   } finally { controls.dispose(); }
 });
+
+test("crux coordinates content wheel collapse, dock/media alpha projection, contentScroll, and toggleExpand", () => {
+  const { controls, axes } = fixture(false);
+  try {
+    const content = controls.bindings("content");
+    expect(axes().dock_alpha).toBe(0);
+    expect(axes().media_alpha).toBe(1);
+    expect(axes().show_restore).toBe(false);
+
+    // Toggle expand from resting snaps directly to full collapsed dock state.
+    controls.toggleExpand();
+    expect(axes().y).toBe(1);
+    expect(axes().dock_alpha).toBe(1);
+    expect(axes().media_alpha).toBe(0);
+    expect(axes().show_restore).toBe(true);
+
+    // Toggle expand again restores full image.
+    controls.toggleExpand();
+    expect(axes().y).toBe(0);
+    expect(axes().dock_alpha).toBe(0);
+    expect(axes().media_alpha).toBe(1);
+    expect(axes().show_restore).toBe(false);
+
+    // Downward wheel in content collapses the image first before inner scrolling.
+    content.onWheel(wheel(0, 140));
+    expect(axes().y).toBeGreaterThan(0);
+    expect(axes().media_alpha).toBeLessThan(1);
+
+    // Restore via collapse(), then verify native content scroll past threshold auto-snaps collapse in CRUX.
+    controls.collapse();
+    expect(axes().y).toBe(0);
+    controls.contentScroll(80, 400);
+    expect(axes().y).toBe(1);
+    expect(axes().dock_alpha).toBe(1);
+  } finally { controls.dispose(); }
+});

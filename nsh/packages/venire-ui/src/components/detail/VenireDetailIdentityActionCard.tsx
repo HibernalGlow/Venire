@@ -43,6 +43,7 @@ export interface VenireDetailIdentityActionCardProps {
   readonly isFollowed: () => boolean;
   readonly isKept?: () => boolean;
   readonly isWatchLater?: () => boolean;
+  readonly translation?: import("./detail_translation").DetailTranslation;
   readonly isTranslated?: () => boolean;
   /** Optional 0..1 heart bounce interpolation for motion keyframe capture. */
   readonly heartBounceProgress?: () => number;
@@ -75,6 +76,7 @@ export function VenireDetailIdentityActionCard(
   const accent = () => props.artistAccentHex ?? scheme().primary;
   const localKept = signal(false);
   const localWatchLater = signal(false);
+  const translationMenu = signal(false);
   const localTranslated = signal(false);
   const localStarred = signal(false);
   const localReviewNote = signal("");
@@ -92,7 +94,7 @@ export function VenireDetailIdentityActionCard(
   const handleToggleKeep = () => {
     const nextKept = !kept();
     if (!props.isKept) localKept.set(nextKept);
-    props.reactionController?.toggleExplicitKeep(reactionSubjectKey(), nextKept);
+    if (!props.onToggleKeep) props.reactionController?.toggleExplicitKeep(reactionSubjectKey(), nextKept);
     props.onToggleKeep?.();
   };
   const handleToggleWatchLater = () => {
@@ -389,7 +391,7 @@ export function VenireDetailIdentityActionCard(
             outerRadius={19}
             testID="detail-action-translate-btn"
             label=""
-            accessibilityLabel={translated() ? "切换为原文" : "翻译作品信息"}
+            accessibilityLabel={tr(props.translation?.busy() ? "detail.translate_busy" : translated() ? "detail.translate_original" : "detail.translate_content_a11y")}
             selected={translated()}
             leadingIcon={
               <DetailGlyph
@@ -409,7 +411,7 @@ export function VenireDetailIdentityActionCard(
             outerRadius={19}
             testID="detail-action-translate-menu"
             label=""
-            accessibilityLabel="翻译选项"
+            accessibilityLabel={tr("detail.translate_tags_desc_a11y")}
             leadingIcon={
               <DetailGlyph
                 name="chevronDown"
@@ -417,9 +419,23 @@ export function VenireDetailIdentityActionCard(
                 color={() => scheme().onSurfaceVariant}
               />
             }
-            onPress={handleToggleTranslate}
+            onPress={() => props.translation ? translationMenu.update(v=>!v) : handleToggleTranslate()}
           />
         </VenireSuperellipseConnectedGroup>
+        {props.translation?.busy() ? <Text style={{color:scheme().primary}}>{tr("detail.translate_busy")}</Text> : null}
+        {props.translation?.failed() ? <Button variant="text" size="small" label={tr("detail.translate_partial")}
+          onPress={props.translation.retry}/> : null}
+        {props.translation && translationMenu() ? <View class="flex-row flex-wrap gap-[4px]" style={{width:"100%"}}>
+          <Button size="extraSmall" variant={props.translation.automatic()?"filled":"tonal"}
+            label={tr("detail.translate_auto")} onPress={()=>props.translation?.update({automatic:!props.translation.automatic()})}/>
+          {(["originalOnly","translatedOnly","translatedAbove","translatedBelow"] as const).map((display,i)=>
+            <Button size="extraSmall" variant={props.translation?.mode()===display?"filled":"tonal"}
+              label={tr(["detail.translate_original","detail.translate_only","detail.translate_above","detail.translate_below"][i])}
+              onPress={()=>props.translation?.update({display})}/>)}
+          {["index_translate","google"].map(engine=><Button size="extraSmall"
+            label={engine==="google"?"Google":"Index Translate"} variant={props.translation?.engine()===engine?"filled":"tonal"}
+            onPress={()=>props.translation?.update({engine})}/>)}
+        </View> : null}
 
         {/* Rating Star Badge (`☆`) + `+ 添加评价` Radial Wheel (Crux-backed Keep upgrade) */}
         {props.reactionController ? (

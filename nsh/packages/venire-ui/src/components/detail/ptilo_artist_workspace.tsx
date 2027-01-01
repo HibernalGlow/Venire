@@ -216,7 +216,7 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
               borderBottomRightRadius: isLast ? 999 : 8,
               borderCurve: "continuous",
               backgroundColor: item.destructive
-                ? detailHexAlpha(c().errorContainer, 0.42)
+                ? detailHexAlpha(c().errorContainer ?? c().error, c().errorContainer ? 0.42 : 0.18)
                 : detailHexAlpha(c().surfaceContainerHigh, 0.9),
               opacity: item.disabled ? 0.45 : 1,
             }}
@@ -748,7 +748,7 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: detailHexAlpha(c().scrim, 0.54),
+            backgroundColor: detailHexAlpha(c().scrim ?? "#000000", 0.54),
             alignItems: "center",
             justifyContent: "center",
             padding: 20,

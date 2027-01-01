@@ -1,3 +1,4 @@
+import { DetailPositionMenu } from "./DetailPositionMenu";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 /**
  * `PtiloImageDetailPageParts` — Extracted cohesive UI blocks, toolbar,
@@ -15,6 +16,10 @@ import {
   Icon,
   IconButton,
 } from "nsh-m3";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../expressive/VenireSuperellipseButtons";
 import {
   PICTURE_IN_PICTURE, BOOKMARK,
   ARROW_BACK as CHEVRON_LEFT,
@@ -62,6 +67,7 @@ import type { PtiloDetailModuleEntry } from "./PtiloDetailSidebarTabsAndOrder";
 type DetailColorScheme = ReturnType<typeof detailSchemeFromExpressiveColors>;
 
 export interface PtiloImageDetailPageProps {
+  readonly editZone?: import("./detail_zone").EditZone;
   readonly rossiLayouts?: import("./rossi_detail_layout").RossiDetailLayouts;
   readonly detached?: boolean;
   readonly gestureBridge: import("./detail_gestures").DetailGestureBridge;
@@ -74,6 +80,7 @@ export interface PtiloImageDetailPageProps {
   readonly isFollowed: () => boolean;
   readonly isKept?: () => boolean;
   readonly isWatchLater?: () => boolean;
+  readonly translation?: import("./detail_translation").DetailTranslation;
   readonly isTranslated?: () => boolean;
   readonly selectedTags?: () => readonly string[];
   readonly heartBounceProgress?: () => number;
@@ -176,6 +183,8 @@ export interface PtiloImageDetailPageProps {
   readonly onBatchDownloadChapters?: (chapterIds?: readonly string[]) => Promise<number>;
   readonly onBatchMarkChaptersRead?: (chapterIds: readonly string[]) => void;
   readonly reactionController?: ReactionController;
+  readonly tabsSlot?: (onVerticalWheel?: (e: import("nsh").WheelEvent) => void) => JSX.Element | null;
+  readonly tabsCount?: () => number;
 }
 
 export function sideDrawerVariantLabel(variant: string): string {
@@ -242,63 +251,119 @@ export interface PtiloDetailToolbarProps extends DetailDownloadAction {
 }
 
 export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
+  const showLayout = props.primaryActions.some(rule => rule.id === "layout");
+  const actionList: {
+    testID?: string;
+    label: string;
+    selected?: boolean;
+    icon: JSX.Element;
+    onPress: () => void;
+  }[] = [];
+  if (props.onDownload) {
+    actionList.push({
+      testID: "detail-toolbar-download",
+      label: tr("detail.download"),
+      icon: (
+        <Icon
+          source={props.downloadState?.() === "ready" ? DOWNLOAD_DONE : FOLDER}
+          size={17}
+          color={props.downloadState?.() === "failed" ? "error" : "onSecondaryContainer"}
+        />
+      ),
+      onPress: props.onDownload,
+    });
+  }
+  if (props.onPopDetail) {
+    actionList.push({
+      testID: "detail-toolbar-pop-bubble",
+      label: tr("detail.pop_bubble"),
+      icon: <Icon source={PICTURE_IN_PICTURE} size={17} color="onSecondaryContainer" />,
+      onPress: props.onPopDetail,
+    });
+  }
+  actionList.push({
+    testID: "detail-comments-toggle",
+    label: tr("detail.full_comments"),
+    icon: <Icon source={LIST} size={16} color="onSurfaceVariant" />,
+    onPress: () => props.onOpenInspector("comments"),
+  });
+  if (showLayout) {
+    actionList.push({
+      label: tr("detail.toggle_layout"),
+      icon: <Icon source={LAYERS} size={16} color="onSurfaceVariant" />,
+      onPress: props.onCycleLayout,
+    });
+  }
+  actionList.push({
+    testID: "detail-customize-toggle",
+    label: tr("detail.customize_detail"),
+    selected: props.customizeActive,
+    icon: (
+      <Icon
+        source={props.customizeActive ? CLOSE : SETTINGS}
+        size={16}
+        color={props.customizeActive ? "onPrimary" : "onSecondaryContainer"}
+      />
+    ),
+    onPress: () => props.onOpenInspector("customize"),
+  });
+
   return (
     <View
       testID="detail-toolbar"
-      class="h-[46px] px-[8px] flex-row items-center justify-between gap-[4px]"
-      style={{ backgroundColor: props.scheme().surfaceContainerLow }}
+      class="h-[44px] px-[8px] flex-row items-center justify-between gap-[6px]"
+      style={{ backgroundColor: "transparent" }}
     >
       <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 1, minWidth: 0 }}>
-        <IconButton
-          testID="detail-back"
-          accessibilityLabel={tr("common.back")}
-          variant="tonal"
-          size="small"
-          onPress={props.onBackClose}
-        >
-          <Icon source={CHEVRON_LEFT} size={18} color={props.scheme().onSurface} />
-        </IconButton>
-        <Text
-          class="text-[16px] leading-[22px] font-extrabold"
-          style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", flexShrink: 1, minWidth: 0 }}
-        >
-          {tr("detail.artwork_detail")}
-        </Text>
-      </View>
-      <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
+        <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+          <VenireSuperellipseConnectedItem
+            testID="detail-back"
+            index={0}
+            count={1}
+            size={36}
+            outerRadius={18}
+            label=""
+            leadingIcon={<Icon source={CHEVRON_LEFT} size={18} color="onSurface" />}
+            accessibilityLabel={tr("common.back")}
+            onPress={props.onBackClose}
+          />
+        </VenireSuperellipseConnectedGroup>
         <Chip
           variant="assist"
           label={props.wideLayout ? `${props.pageCount}P · ${props.resolution}` : `${props.pageCount}P`}
         />
-        {props.onDownload ? <DetailDownloadButton onDownload={props.onDownload} downloadState={props.downloadState} /> : null}
-        <ButtonGroup variant="connected" size="small" spacing={2}>
-        {props.onPopDetail ? <ButtonGroupItem testID="detail-toolbar-pop-bubble" label=""
-          leadingIcon={<Icon source={PICTURE_IN_PICTURE} size={17} color="onSecondaryContainer" />}
-          accessibilityLabel={tr("detail.pop_bubble")} onPress={props.onPopDetail} /> : null}
-        <ButtonGroupItem testID="detail-comments-toggle" label=""
-          leadingIcon={<Icon source={LIST} size={16} color="onSurfaceVariant" />}
-          accessibilityLabel={tr("detail.full_comments")} onPress={() => props.onOpenInspector("comments")} />
-        </ButtonGroup>
-        {props.primaryActions.some(rule => rule.id === "layout") ? (
-          <IconButton accessibilityLabel={tr("detail.toggle_layout")} variant="text" size="small"
-            onPress={props.onCycleLayout}>
-            <Icon source={LAYERS} size={16} color={props.scheme().onSurfaceVariant} />
-          </IconButton>
-        ) : null}
-        <IconButton testID="detail-customize-toggle" accessibilityLabel={tr("detail.customize_detail")}
-          accessibilityState={{selected: props.customizeActive}} variant={props.customizeActive ? "filled" : "tonal"}
-          size="small" onPress={() => props.onOpenInspector("customize")}>
-          <Icon source={props.customizeActive ? CLOSE : SETTINGS} size={16}
-            color={props.customizeActive ? "onPrimary" : "onSecondaryContainer"} />
-        </IconButton>
+      </View>
+      <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
+        <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+          {actionList.map((act, idx) => (
+            <VenireSuperellipseConnectedItem
+              testID={act.testID}
+              index={idx}
+              count={actionList.length}
+              size={36}
+              outerRadius={18}
+              selected={act.selected}
+              label=""
+              leadingIcon={act.icon}
+              accessibilityLabel={act.label}
+              onPress={act.onPress}
+            />
+          ))}
+        </VenireSuperellipseConnectedGroup>
       </View>
     </View>
   );
 }
 
 export interface PtiloDetailQuickStripToolbarProps extends DetailDownloadAction {
+  zone?: () => import("./detail_customizer_contract").PtiloDetailZoneConfig;
+  edit?: (change:import("./detail_zone").DetailEdit) => void;
+  inlineTabs?: () => JSX.Element | null;
+  danmaku?: boolean;
+  toggleDanmaku?: () => void;
   readonly onPopDetail?: () => void;
   readonly onToggleArtist?: () => boolean;
+  readonly onToggleExpand?: () => boolean;
   readonly scheme: () => DetailColorScheme;
   readonly pageCount: number;
   readonly commentsCount: number;
@@ -355,24 +420,56 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
   const inspectorActive = () => props.customizeActive || props.commentsActive;
   const currentMode = (): PtiloDetailSidebarMode => props.sidebarMode ? props.sidebarMode() : "dockedRight";
 
-  const cycleSidebarMode = () => {
-    if (props.onSidebarModeChange) {
-      const order: readonly PtiloDetailSidebarMode[] = ["dockedRight", "dockedLeft", "floatingCenter", "fullFloating"];
-      const idx = order.indexOf(currentMode());
-      props.onSidebarModeChange(order[(idx + 1) % order.length]);
-      return;
-    }
-    props.onCycleLayout();
+  const positionsOpen = signal(false);
+  const hoverTabs = signal(false);
+  const width = signal(420);
+  const tools = () => (props.zone?.().toolbarActions ?? []).filter(t => t.visible &&
+    (t.id !== "bubble" || props.onPopDetail) && (t.id !== "pin" || props.edit || props.onToggleSidebarExpanded));
+  const capacity = () => Math.max(0,Math.min(6,Math.floor((width() - (props.onDownload ? 286 : 246))/38)));
+  const primary = () => tools().filter(t => !t.overflowOnly).slice(0,capacity());
+  const overflow = () => tools().filter(t => !primary().some(p => p.id === t.id));
+  const tool = (id:PtiloDetailToolbarActionId) => {
+    const selected = () => id === "layout" ? positionsOpen() : id === "danmaku" ? !!props.danmaku :
+      id === "pin" && (currentMode() === "dockedLeft" || currentMode() === "dockedRight");
+    const press = () => {
+      moreMenuOpen.set(false);
+      if (id === "layout") return positionsOpen.update(v => !v);
+      positionsOpen.set(false);
+      if (id === "pin") return props.edit ? props.edit({kind:"pin"}) : props.onToggleSidebarExpanded?.();
+      if (id === "bubble") return props.onPopDetail?.();
+      if (id === "danmaku") return props.toggleDanmaku?.();
+      if (id === "customize") return props.onOpenInspector("customize");
+      props.onClose();
+    };
+    const labels = {layout:"detail.switch_dock_floating",bubble:"detail.pop_bubble",pin:"detail.pin",
+      danmaku:"detail.danmaku",close:"detail.close_detail",customize:"detail.customize_detail"};
+    return <IconButton size={props.zone?.().compactButtons ? 32 : 34}
+      testID={id === "bubble" ? "detail-quick-strip-pop-bubble" : `detail-quick-strip-${id}-btn`}
+      variant={selected() ? "filled" : "tonal"} accessibilityLabel={tr(labels[id])}
+      accessibilityState={{selected:selected()}} onPress={press}>
+      {id === "layout" || id === "pin" ? <Canvas style={{width:16,height:16}}
+        draw={ctx => (id === "layout" ? drawQuickStripDockRight : drawQuickStripGridDots)(ctx,selected()?s().onPrimary:s().onSurfaceVariant)}/>
+        : <Icon source={id === "bubble" ? PICTURE_IN_PICTURE : id === "close" ? CLOSE : id === "danmaku" ? LIST : SETTINGS}
+          size={17} color={selected() ? "onPrimary" : "onSecondaryContainer"}/>}
+    </IconButton>;
   };
 
   return (
     <View
       testID="detail-quick-strip-toolbar"
+      onLayout={e => {if(e.bounds.size.width > 0) width.set(e.bounds.size.width)}}
+      onMouseMove={() => hoverTabs.set(true)} onMouseLeave={() => hoverTabs.set(false)}
       class="flex-col px-[10px] pt-[6px] pb-[8px] gap-[6px]"
       style={{ backgroundColor: s().surface }}
     >
-      {/* Top centered drag handle pill (Flutter detail-dockedRight.png sage-green handle) */}
-      <View class="w-full items-center pb-[2px]">
+      {props.zone?.().tabsMode === "inline" || (props.zone?.().tabsMode === "hover" && hoverTabs()) ? props.inlineTabs?.() : null}
+      {props.zone?.().showDragHandle !== false ? <View
+        testID="detail-quick-strip-handle"
+        accessibilityLabel={tr("detail.toggle_layout")}
+        onPress={() => props.onToggleExpand?.()}
+        class="w-full items-center py-[3px]"
+        style={{ cursor: "pointer" }}
+      >
         <View
           style={{
             width: moreMenuOpen() ? 46 : 38,
@@ -381,7 +478,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
             backgroundColor: detailHexAlpha(s().primary, 0.72),
           }}
         />
-      </View>
+      </View> : null}
 
       {/* Single expressive Quick-Strip Row (1:1 detail-dockedRight.png) */}
       <View class="flex-row items-center justify-between gap-[6px]" style={{ minHeight: 36 }}>
@@ -437,64 +534,10 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
         {/* Right: [⊞ | ◫] Connected Group + [📖 阅读 | 收起 ∨ / 更多 ∧] Split Group + Circular [⋮] */}
         <View class="flex-row items-center gap-[6px]" style={{ flexShrink: 0 }}>
         {props.onDownload ? <DetailDownloadButton onDownload={props.onDownload} downloadState={props.downloadState} /> : null}
-          {/* Window / Layout 2-icon Connected Group */}
-          <View
-            testID="detail-quick-strip-window-group"
-            class="flex-row items-center"
-            style={{ gap: 2 }}
-          >
-            {props.onToggleSidebarExpanded ? (
-              <View
-                testID="detail-quick-strip-collapse-btn"
-                accessibilityLabel={tr("detail.sidebar_collapse")}
-                class="w-[32px] h-[34px] items-center justify-center"
-                style={{
-                  cursor: "pointer",
-                  backgroundColor: s().surfaceContainerHigh,
-                  borderTopLeftRadius: 17,
-                  borderBottomLeftRadius: 17,
-                  borderTopRightRadius: 4,
-                  borderBottomRightRadius: 4,
-                }}
-                onPress={props.onToggleSidebarExpanded}
-              >
-                <Canvas
-                  style={{ width: 16, height: 16 }}
-                  draw={(ctx) => drawQuickStripGridDots(ctx, s().onSurfaceVariant)}
-                />
-              </View>
-            ) : null}
-            <View
-              testID="detail-quick-strip-layout-btn"
-              accessibilityLabel={tr("detail.switch_dock_floating")}
-              class="w-[32px] h-[34px] items-center justify-center"
-              style={{
-                cursor: "pointer",
-                backgroundColor: s().surfaceContainerHigh,
-                borderTopLeftRadius: props.onToggleSidebarExpanded ? 4 : 17,
-                borderBottomLeftRadius: props.onToggleSidebarExpanded ? 4 : 17,
-                borderTopRightRadius: 17,
-                borderBottomRightRadius: 17,
-              }}
-              onPress={cycleSidebarMode}
-            >
-              <Canvas
-                style={{ width: 16, height: 16 }}
-                draw={(ctx) => drawQuickStripDockRight(ctx, s().onSurfaceVariant)}
-              />
-            </View>
+          <View testID="detail-quick-strip-window-group" class="flex-row items-center gap-[2px]">
+            {primary().map(rule => tool(rule.id))}
           </View>
-
-          {/* Primary Split Connected Group: [📖 阅读 | 更多 ∧ / 收起 ∨] */}
-          <View
-            testID="detail-quick-strip-split-group"
-            class="flex-row items-center"
-            style={{ gap: 2 }}
-          >
-            {props.onPopDetail ? <IconButton testID="detail-quick-strip-pop-bubble" size={34} variant="tonal"
-              accessibilityLabel={tr("detail.pop_bubble")} onPress={props.onPopDetail}>
-              <Icon source={PICTURE_IN_PICTURE} size={17} color="onSecondaryContainer" />
-            </IconButton> : null}
+          <View testID="detail-quick-strip-split-group" class="flex-row items-center gap-[2px]">
             {props.onOpenReader ? (
               <View
                 testID="detail-quick-strip-reader-btn"
@@ -529,7 +572,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
                 borderTopRightRadius: 17,
                 borderBottomRightRadius: 17,
               }}
-              onPress={() => moreMenuOpen.update((v) => !v)}
+              onPress={() => { positionsOpen.set(false); moreMenuOpen.update((v) => !v); }}
             >
               <Text
                 class="text-[12px] font-semibold"
@@ -570,6 +613,9 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
         </View>
       </View>
 
+      {positionsOpen() && props.edit ? <DetailPositionMenu
+        position={() => props.zone?.().position ?? currentMode()}
+        select={mode => {positionsOpen.set(false);props.edit?.({kind:"position",mode})}}/> : null}
       {/* Anchored More Menu Popover (mode Connected Group + comments/customize/order/close) */}
       {moreMenuOpen() ? (
         <Card
@@ -583,23 +629,15 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
             borderColor: detailHexAlpha(s().outlineVariant, 0.55),
           }}
         >
-          {props.onSidebarModeChange ? (
-            <View class="flex-col gap-[6px]">
-              <Text class="text-[11px] font-semibold" style={{ color: s().onSurfaceVariant }}>
-                {tr("detail.dock_floating_mode")}
-              </Text>
-              <PtiloSidebarModeSwitcher
-                mode={currentMode()}
-                expanded={props.sidebarExpanded ? props.sidebarExpanded() : true}
-                compact={true}
-                onChangeMode={(next) => {
-                  props.onSidebarModeChange?.(next);
-                  moreMenuOpen.set(false);
-                }}
-                onToggleExpanded={props.onToggleSidebarExpanded}
-              />
-            </View>
-          ) : null}
+          <View class="flex-row flex-wrap items-center gap-[4px]">
+            {overflow().map(rule => tool(rule.id))}
+            {props.onToggleSidebarExpanded ? <Button label={tr("detail.sidebar_collapse")} size="extraSmall"
+              onPress={props.onToggleSidebarExpanded}/> : null}
+          </View>
+          {props.edit ? <DetailPositionMenu position={() => props.zone?.().position ?? currentMode()}
+            select={mode => {moreMenuOpen.set(false);props.edit?.({kind:"position",mode})}}/> :
+            props.onSidebarModeChange ? <PtiloSidebarModeSwitcher mode={currentMode()} expanded={true} compact
+              onChangeMode={props.onSidebarModeChange}/> : null}
           <View class="flex-row flex-wrap items-center gap-[6px]">
             <Button
               testID="detail-more-comments-btn"

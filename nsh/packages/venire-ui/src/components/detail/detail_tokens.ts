@@ -357,7 +357,8 @@ export function detailSchemeFromExpressiveColors(
   return applyDetailAmoledOverride(base, isDark, amoledBlack);
 }
 
-export function detailParseHex(hex: string): [number, number, number] {
+export function detailParseHex(hex: string | undefined | null): [number, number, number] {
+  if (typeof hex !== "string" || !hex) return [0, 0, 0];
   const clean = hex.replace("#", "").trim();
   const full =
     clean.length === 3
@@ -371,7 +372,7 @@ export function detailParseHex(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function detailHexAlpha(hex: string, alpha: number): string {
+export function detailHexAlpha(hex: string | undefined | null, alpha: number): string {
   const [r, g, b] = detailParseHex(hex);
   const a = Math.max(0, Math.min(1, alpha));
   return `rgba(${r}, ${g}, ${b}, ${a.toFixed(4)})`;

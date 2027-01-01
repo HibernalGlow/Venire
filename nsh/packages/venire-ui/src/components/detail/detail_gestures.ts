@@ -23,9 +23,24 @@ export interface DetailAxes {
   cue: number;
   shift: number;
   claimed: boolean;
+  dock_alpha: number;
+  media_alpha: number;
+  fold_comments: boolean;
+  show_restore: boolean;
 }
 type Action = "reader" | { page: number } | { work: number } | null;
-export const restingAxes: DetailAxes = { x: 0, y: 0, flip: 0, cue: 0, shift: 0, claimed: false };
+export const restingAxes: DetailAxes = {
+  x: 0,
+  y: 0,
+  flip: 0,
+  cue: 0,
+  shift: 0,
+  claimed: false,
+  dock_alpha: 0,
+  media_alpha: 1,
+  fold_comments: false,
+  show_restore: false,
+};
 
 export function createDetailGestures(bridge: DetailGestureBridge, port: {
   multi: boolean;
@@ -99,6 +114,14 @@ export function createDetailGestures(bridge: DetailGestureBridge, port: {
     layout(width: number, height: number, side: boolean) {
       if (side !== size.side) collapse();
       size = { width, height, side };
+    },
+    contentScroll(offset: number, maxOffset: number) {
+      send({ op: "content_scroll", offset, max_offset: maxOffset, compact: size.width < 640, side: size.side }, true);
+    },
+    toggleExpand() {
+      if (size.side) return false;
+      send({ op: "toggle_expand", compact: size.width < 640 }, true);
+      return true;
     },
     closeArtist: () => send({ op: "close_artist" }, true),
     toggleArtist() {

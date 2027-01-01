@@ -3,6 +3,16 @@
  */
 
 export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
+  "detail.library_scope": "Library",
+  "detail.other_scope": "Other pages",
+  "detail.tab_close_button": "Show tab close buttons",
+  "detail.tool_overflow": "Move %{label} to or from More",
+  "detail.action_failed": "Could not save. Please try again.",
+  "detail.translate_auto": "Translate automatically",
+  "detail.translate_above": "Translation above",
+  "detail.translate_below": "Translation below",
+  "detail.translate_only": "Translation only",
+  "detail.translate_partial": "Some text was not translated. Retry",
   "detail.follow": "Follow",
   "detail.following": "Following",
   "detail.follow_artist": "Follow artist",
@@ -272,6 +282,16 @@ export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
 };
 
 export const DICT_DETAIL_ZH_CN: Readonly<Record<string, string>> = {
+  "detail.library_scope": "收藏",
+  "detail.other_scope": "其他页面",
+  "detail.tab_close_button": "显示标签关闭按钮",
+  "detail.tool_overflow": "切换%{label}在更多中的显示",
+  "detail.action_failed": "保存失败，请重试",
+  "detail.translate_auto": "自动翻译",
+  "detail.translate_above": "译文在上",
+  "detail.translate_below": "译文在下",
+  "detail.translate_only": "只看译文",
+  "detail.translate_partial": "部分内容未翻译，点击重试",
   "detail.follow": "关注",
   "detail.following": "已关注",
   "detail.follow_artist": "关注画师",

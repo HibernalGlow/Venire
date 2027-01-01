@@ -16,7 +16,8 @@
  * 11. 「画布弹幕控制」 (`关 | 开` connected group)
  */
 
-import { Canvas, Scroll, signal, Text, View } from "nsh";
+import { DetailPositionMenu } from "./DetailPositionMenu";
+import { Canvas, type CanvasRenderingContext2D, Scroll, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
@@ -75,6 +76,8 @@ const SCENE_SCOPE_OPTIONS: readonly { readonly id: "global" | PtiloDetailContext
   { id: "discover", label: "发现" },
   { id: "search", label: "搜索" },
   { id: "ranking", label: "榜单" },
+  { id: "library", label: tr("detail.library_scope") },
+  { id: "other", label: tr("detail.other_scope") },
 ];
 
 const TABS_MODE_LABELS: Readonly<Record<PtiloDetailTabsMode, string>> = {
@@ -85,6 +88,8 @@ const TABS_MODE_LABELS: Readonly<Record<PtiloDetailTabsMode, string>> = {
 };
 
 const TABS_STYLE_LABELS: Readonly<Record<PtiloDetailTabsStyle, string>> = {
+  auto: "自适应",
+  selectedOnly: "仅选中展开",
   standard: "封面+标题",
   compact: "紧凑",
   coverOnly: "仅封面",
@@ -204,6 +209,7 @@ function drawCookieHeaderBadge(ctx: CanvasRenderingContext2D, bgColor: string, i
 }
 
 export interface PtiloDetailInspectorPanelProps {
+  readonly editZone?: import("./detail_zone").EditZone;
   readonly config: () => PtiloDetailCustomizerConfig;
   readonly scheme: () => VenireDetailScheme;
   readonly wideLayout: boolean;
@@ -264,6 +270,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
 
   const updateZone = (patch: Partial<PtiloDetailZoneConfig>) => {
     const scope = selectedScope();
+    if (props.editZone) return props.editZone(scope, {kind:"patch",fields:patch});
     const nextZone: PtiloDetailZoneConfig = { ...activeZone(), ...patch };
     if (scope === "global") {
       props.onUpdateConfig({ ...cfg(), globalZone: nextZone });
@@ -286,8 +293,9 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
 
   const handleResetScope = () => {
     const scope = selectedScope();
+    if (props.editZone) return props.editZone(scope, {kind:"reset"});
     if (scope === "global") {
-      props.onUpdateConfig(PTILO_DETAIL_CUSTOMIZER_DEFAULTS);
+      props.onUpdateConfig({...cfg(),globalZone:PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone});
       return;
     }
     const nextOverrides = { ...cfg().contextOverrides };
@@ -296,7 +304,15 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
   };
 
   const toolbarActions = () => activeZone().toolbarActions;
-  const moduleOrder = () => activeZone().moduleOrder;
+  const moduleOrder = () => activeZone().moduleOrder.filter(id => id !== "tabs" || activeZone().tabsMode === "module");
+  const width = () => activeZone().sidebarWidth ?? 420;
+  const zoneSwitches = [
+    ["autoAdaptForNarrowWidth","detail.auto_switch_narrow_layout"],
+    ["compactButtons","detail.compact_toolbar_icons"],
+    ["showDragHandle","detail.show_toolbar_drag_handle"],
+    ["showDragOut","detail.drag_export"],
+    ["tabsShowCloseButton","detail.tab_close_button"],
+  ] as const;
 
   const cardStyle = () => ({
     borderRadius: 20,
@@ -313,8 +329,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       <View class="flex-row items-center justify-between gap-[10px]">
         <View class="flex-row items-center gap-[10px]" style={{ flex: 1, minWidth: 0 }}>
           <Canvas
-            width={34}
-            height={34}
+            style={{width:34,height:34}}
             draw={(ctx) => drawCookieHeaderBadge(ctx, s().primaryContainer, s().onPrimaryContainer)}
           />
           <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
@@ -561,32 +576,30 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
           {props.wideLayout ? "展开方式与固定（持久化）" : tr("detail.mobile_layout_mode")}
         </Text>
+        {props.editZone ? <>
+          <DetailPositionMenu position={() => activeZone().position ?? props.sidebarMode?.() ?? "dockedRight"}
+            select={mode => props.editZone?.(selectedScope(),{kind:"position",mode})} />
+          {zoneSwitches.map(([key,label]) => <View class="flex-row items-center justify-between gap-[8px]">
+            <Text class="text-[12px] flex-1" style={{color:s().onSurface}}>{tr(label)}</Text>
+            <Switch checked={activeZone()[key] === true} accessibilityLabel={tr(label)}
+              onChange={e => updateZone({[key]:e.checked})}/>
+          </View>)}
+          {activeZone().autoAdaptForNarrowWidth ? <ButtonGroup variant="connected" size="small">
+            {(["floatingCenter","domeSheet"] as const).map(style => <ButtonGroupItem
+              label={tr(style === "domeSheet" ? "detail.layout_dome_sheet" : "detail.layout_floating_center")}
+              selected={activeZone().narrowWidthFallbackStyle === style}
+              onPress={() => updateZone({narrowWidthFallbackStyle:style})} />)}
+          </ButtonGroup> : null}
+          <Text class="text-[12px]" style={{color:s().onSurface}}>{tr("detail.sidebar_width")} {width()}px</Text>
+          <Slider value={width()} min={280} max={820} step={1} accessibilityLabel={tr("detail.sidebar_width")}
+            onChange={e => updateZone({sidebarWidth:typeof e.value === "number" ? e.value : e.value[0]})}/>
+        </> : null}
         {props.wideLayout ? (
           <View class="flex-col gap-[8px]">
-            <ButtonGroup variant="connected" size="small">
-              {(["dockedLeft", "dockedRight", "center", "floatingRight"] as const).map((m) => (
-                <ButtonGroupItem
-                  label={detailDesktopModeLabel(m)}
-                  selected={cfg().layout.desktopMode === m}
-                  accessibilityLabel={detailDesktopModeLabel(m)}
-                  accessibilityState={{ selected: cfg().layout.desktopMode === m }}
-                  onPress={() => {
-                    props.onSetDesktopMode(m);
-                    if (props.onSidebarModeChange) {
-                      const mapped: PtiloDetailSidebarMode =
-                        m === "dockedLeft"
-                          ? "dockedLeft"
-                          : m === "center"
-                            ? "floatingCenter"
-                            : m === "floatingRight"
-                              ? "fullFloating"
-                              : "dockedRight";
-                      props.onSidebarModeChange(mapped);
-                    }
-                  }}
-                />
-              ))}
-            </ButtonGroup>
+            {!props.editZone ? <ButtonGroup variant="connected" size="small">
+              {PTILO_DETAIL_DESKTOP_LAYOUT_MODES.map(m => <ButtonGroupItem label={detailDesktopModeLabel(m)}
+                selected={cfg().layout.desktopMode === m} onPress={() => props.onSetDesktopMode(m)} />)}
+            </ButtonGroup> : null}
 
             {/* Interactive Side Drawer Width Slider */}
             <View class="flex-col gap-[4px]">
@@ -741,7 +754,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 variant="text"
                 size="small"
                 disabled={atTop}
-                onPress={() => props.onMoveModule(id, -1)}
+                onPress={() => props.editZone ? props.editZone(selectedScope(),{kind:"move",tool:false,id:id,delta:-1}) : props.onMoveModule(id, -1)}
               >
                 <Icon source={ARROW_UPWARD} size={14} color={s().onSurfaceVariant} />
               </IconButton>
@@ -751,7 +764,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 variant="text"
                 size="small"
                 disabled={atBottom}
-                onPress={() => props.onMoveModule(id, 1)}
+                onPress={() => props.editZone ? props.editZone(selectedScope(),{kind:"move",tool:false,id:id,delta:1}) : props.onMoveModule(id, 1)}
               >
                 <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
               </IconButton>
@@ -760,7 +773,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 accessibilityState={{ checked: !hidden, selected: hidden }}
                 variant={hidden ? "tonal" : "text"}
                 size="small"
-                onPress={() => props.onToggleModuleHidden(id)}
+                onPress={() => props.editZone ? props.editZone(selectedScope(),{kind:"visibility",tool:false,id}) : props.onToggleModuleHidden(id)}
               >
                 <Icon
                   source={VISIBILITY_OFF}
@@ -773,7 +786,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         })}
       </View>
 
-      {props.onPersistModuleOrder ? (
+      {props.onPersistModuleOrder && !props.editZone ? (
         <PtiloDetailModuleOrderCustomizer
           modules={moduleOrder().map((id) => ({
             id,
@@ -824,7 +837,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 variant="text"
                 size="small"
                 disabled={atTop}
-                onPress={() => props.onMoveToolbarAction(rule.id, -1)}
+                onPress={() => props.editZone ? props.editZone(selectedScope(),{kind:"move",tool:true,id:rule.id,delta:-1}) : props.onMoveToolbarAction(rule.id, -1)}
               >
                 <Icon source={ARROW_UPWARD} size={14} color={s().onSurfaceVariant} />
               </IconButton>
@@ -834,16 +847,19 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 variant="text"
                 size="small"
                 disabled={atBottom}
-                onPress={() => props.onMoveToolbarAction(rule.id, 1)}
+                onPress={() => props.editZone ? props.editZone(selectedScope(),{kind:"move",tool:true,id:rule.id,delta:1}) : props.onMoveToolbarAction(rule.id, 1)}
               >
                 <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
               </IconButton>
+              {props.editZone ? <Button size="extraSmall" variant={rule.overflowOnly ? "filled" : "text"}
+                label={tr("detail.more")} accessibilityLabel={tr("detail.tool_overflow",{label})}
+                onPress={() => props.editZone?.(selectedScope(),{kind:"overflow",id:rule.id})}/> : null}
               <IconButton
                 accessibilityLabel={tr("detail.toggle_tool", { label })}
                 accessibilityState={{ checked: rule.visible, selected: !rule.visible }}
                 variant={rule.visible ? "text" : "tonal"}
                 size="small"
-                onPress={() => props.onToggleToolbarAction(rule.id)}
+                onPress={() => props.editZone ? props.editZone(selectedScope(),{kind:"visibility",tool:true,id:rule.id}) : props.onToggleToolbarAction(rule.id)}
               >
                 <Icon
                   source={VISIBILITY_OFF}

@@ -14,6 +14,7 @@
  * tests, and desktop/mobile detail page hosts.
  */
 
+import { flutterZones, readPlacement, type ZonePlacement } from "./detail_zone";
 import type {
   VenireControlDialBarDisplayMode,
   VenireControlDialBindings,
@@ -99,6 +100,8 @@ export const PTILO_DETAIL_TABS_MODES = [
 export type PtiloDetailTabsMode = (typeof PTILO_DETAIL_TABS_MODES)[number];
 
 export const PTILO_DETAIL_TABS_STYLES = [
+  "auto",
+  "selectedOnly",
   "standard",
   "compact",
   "coverOnly",
@@ -106,6 +109,19 @@ export const PTILO_DETAIL_TABS_STYLES = [
 ] as const;
 
 export type PtiloDetailTabsStyle = (typeof PTILO_DETAIL_TABS_STYLES)[number];
+
+/** Minimum container width (px) at which `auto` tab style expands the active tab label. */
+export const PTILO_DETAIL_TABS_AUTO_EXPAND_WIDTH = 360;
+
+export function resolveAdaptiveDetailTabStyle(
+  style: PtiloDetailTabsStyle,
+  containerWidthPx: number,
+): Exclude<PtiloDetailTabsStyle, "auto"> {
+  if (style !== "auto") return style;
+  return Number.isFinite(containerWidthPx) && containerWidthPx >= PTILO_DETAIL_TABS_AUTO_EXPAND_WIDTH
+    ? "selectedOnly"
+    : "coverOnly";
+}
 
 export const PTILO_DETAIL_MODULE_IDS = [
   "tabs",
@@ -180,15 +196,18 @@ export interface PtiloDetailToolbarActionRule {
   readonly visible: boolean;
   /** When true, prefers collapsing into the `⋮` overflow menu on narrow widths. */
   readonly overflowOnly?: boolean;
+  readonly shaped?: boolean;
 }
 
-export interface PtiloDetailZoneConfig {
+export interface PtiloDetailZoneConfig extends ZonePlacement {
   readonly toolbarActions: readonly PtiloDetailToolbarActionRule[];
   readonly moduleOrder: readonly PtiloDetailModuleId[];
   readonly tabsMode: PtiloDetailTabsMode;
   readonly tabsStyle: PtiloDetailTabsStyle;
   /** Clamped to `[120, 280]`, default `176` (matches Dart `PtiloDetailZoneConfig`). */
   readonly tabsMaxWidth: number;
+  /** Whether to show per-tab close buttons; defaults to false. */
+  readonly tabsShowCloseButton?: boolean;
   /** Hidden module IDs (excluded from render while preserving relative `moduleOrder`). */
   readonly hiddenModules: readonly PtiloDetailModuleId[];
 }
@@ -341,8 +360,9 @@ export const PTILO_DETAIL_DEFAULT_ZONE_CONFIG: PtiloDetailZoneConfig = {
   toolbarActions: PTILO_DETAIL_DEFAULT_TOOLBAR_ACTIONS,
   moduleOrder: PTILO_DETAIL_DEFAULT_MODULE_ORDER,
   tabsMode: "inline",
-  tabsStyle: "standard",
+  tabsStyle: "auto",
   tabsMaxWidth: PTILO_DETAIL_TABS_WIDTH_BOUNDS.default,
+  tabsShowCloseButton: false,
   hiddenModules: [],
 };
 
@@ -373,11 +393,21 @@ export const PTILO_DETAIL_DEFAULT_LAYOUT_CONFIG: PtiloDetailLayoutConfig = {
   mobileCollapseSecondarySections: true,
 };
 
+const PTILO_DETAIL_MODULE_TABS_ZONE_DEFAULT: PtiloDetailZoneConfig = {
+  ...PTILO_DETAIL_DEFAULT_ZONE_CONFIG,
+  moduleOrder: PTILO_DETAIL_DEFAULT_MODULE_ORDER_WITH_TABS,
+  tabsMode: "module",
+};
+
 export const PTILO_DETAIL_CUSTOMIZER_DEFAULTS: PtiloDetailCustomizerConfig = {
   schemaVersion: 1,
   layout: PTILO_DETAIL_DEFAULT_LAYOUT_CONFIG,
   globalZone: PTILO_DETAIL_DEFAULT_ZONE_CONFIG,
-  contextOverrides: {},
+  // Matches ~/.freya/ per-context preferences: multi-tab record module enabled in artist & search only.
+  contextOverrides: {
+    artist: PTILO_DETAIL_MODULE_TABS_ZONE_DEFAULT,
+    search: PTILO_DETAIL_MODULE_TABS_ZONE_DEFAULT,
+  },
   controlDial: PTILO_DETAIL_DEFAULT_DIAL_BINDINGS,
   sideDrawer: PTILO_DETAIL_DEFAULT_SIDE_DRAWER_CONFIG,
   imageLoadFrame: PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
@@ -524,6 +554,7 @@ export function normalizePtiloDetailZoneConfig(
       toolbarActions.push({
         id: item.id,
         visible: Boolean(item.visible),
+        shaped: item.shaped,
         ...(item.overflowOnly !== undefined ? { overflowOnly: Boolean(item.overflowOnly) } : {}),
       });
     }
@@ -544,13 +575,13 @@ export function normalizePtiloDetailZoneConfig(
   for (const id of raw?.moduleOrder ?? baseOrder) {
     if (
       MODULE_ID_SET.has(id) &&
-      (tabsMode === "module" || id !== "tabs") &&
       !seenModules.has(id)
     ) {
       seenModules.add(id);
       moduleOrder.push(id);
     }
   }
+  if (tabsMode === "module" && !seenModules.has("tabs")) { moduleOrder.unshift("tabs"); seenModules.add("tabs"); }
   for (const id of baseOrder) {
     if (!seenModules.has(id)) {
       seenModules.add(id);
@@ -568,11 +599,13 @@ export function normalizePtiloDetailZoneConfig(
   }
 
   return {
+    ...readPlacement(raw),
     toolbarActions,
     moduleOrder,
     tabsMode,
     tabsStyle,
     tabsMaxWidth,
+    tabsShowCloseButton: Boolean(raw?.tabsShowCloseButton ?? false),
     hiddenModules,
   };
 }
@@ -580,7 +613,7 @@ export function normalizePtiloDetailZoneConfig(
 /** Resolves effective zone config for a given navigation context ID. */
 export function resolvePtiloDetailZone(
   config: PtiloDetailCustomizerConfig,
-  contextId: PtiloDetailContextId,
+  contextId: PtiloDetailContextId = "other",
 ): PtiloDetailZoneConfig {
   const override = config.contextOverrides[contextId];
   return override ? normalizePtiloDetailZoneConfig(override) : normalizePtiloDetailZoneConfig(config.globalZone);
@@ -756,6 +789,7 @@ export function encodePtiloDetailCustomizerConfig(
 ): Record<string, unknown> {
   const normalized = normalizePtiloDetailCustomizerConfig(config);
   return {
+    ...flutterZones(normalized),
     schemaVersion: normalized.schemaVersion,
     layout: { ...normalized.layout },
     globalZone: {
@@ -775,11 +809,45 @@ export function encodePtiloDetailCustomizerConfig(
   };
 }
 
-/** Safely decodes unknown JSON from `~/.freya/` with fallback to defaults. */
+function bridgeFlutterZoneJson(raw: unknown): Partial<PtiloDetailZoneConfig> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const rawActions = Array.isArray(raw.toolbarActions) ? raw.toolbarActions : undefined;
+  const toolbarActions = rawActions
+    ?.filter(isRecord)
+    .map((entry) => ({
+      id: entry.id as PtiloDetailToolbarActionId, shaped: entry.shaped === true,
+      visible: entry.visible !== undefined ? Boolean(entry.visible) : entry.placement !== "hidden",
+      overflowOnly: entry.overflowOnly !== undefined ? Boolean(entry.overflowOnly) : entry.placement === "overflow",
+    }));
+  return {
+    ...readPlacement(raw),
+    ...(toolbarActions ? { toolbarActions } : {}),
+    ...(Array.isArray(raw.moduleOrder) ? { moduleOrder: raw.moduleOrder as PtiloDetailModuleId[] } : {}),
+    ...(typeof raw.tabsMode === "string" ? { tabsMode: raw.tabsMode as PtiloDetailTabsMode } : {}),
+    ...(typeof raw.tabsStyle === "string" ? { tabsStyle: raw.tabsStyle as PtiloDetailTabsStyle } : {}),
+    ...(typeof raw.tabsMaxWidth === "number" ? { tabsMaxWidth: raw.tabsMaxWidth } : {}),
+    ...(typeof raw.tabsShowCloseButton === "boolean" ? { tabsShowCloseButton: raw.tabsShowCloseButton } : {}),
+    ...(Array.isArray(raw.hiddenModules) ? { hiddenModules: raw.hiddenModules as PtiloDetailModuleId[] } : {}),
+  };
+}
+
+/** Safely decodes unknown JSON from `~/.freya/` (both NSH and Flutter Dart formats) with fallback to defaults. */
 export function decodePtiloDetailCustomizerConfig(
   json: unknown,
 ): PtiloDetailCustomizerConfig {
   if (!isRecord(json)) return PTILO_DETAIL_CUSTOMIZER_DEFAULTS;
+  if ("default" in json || "contexts" in json) {
+    const contextsRaw = isRecord(json.contexts) ? json.contexts : {};
+    const contextOverrides: Partial<Record<PtiloDetailContextId, PtiloDetailZoneConfig>> = {};
+    for (const ctx of PTILO_DETAIL_CONTEXT_IDS) {
+      const bridged = bridgeFlutterZoneJson(contextsRaw[ctx]);
+      if (bridged) contextOverrides[ctx] = normalizePtiloDetailZoneConfig(bridged);
+    }
+    return normalizePtiloDetailCustomizerConfig({
+      ...json, globalZone: normalizePtiloDetailZoneConfig(bridgeFlutterZoneJson(json.default)),
+      contextOverrides,
+    });
+  }
   return normalizePtiloDetailCustomizerConfig(
     json as Partial<PtiloDetailCustomizerConfig>,
   );

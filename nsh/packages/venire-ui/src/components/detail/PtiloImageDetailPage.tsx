@@ -10,8 +10,10 @@
  * - Mobile (`wideLayout !== true`): mounts `VenireControlDial` + inline expandable card.
  */
 
-import { cleanup, computed, signal, View } from "nsh";
+import { cleanup, computed, Image, signal, Text, View } from "nsh";
 import { Button } from "nsh-m3";
+import { DetailGlyph } from "./DetailGlyph";
+import { detailHexAlpha } from "./detail_tokens";
 import { RossiDetailSettings } from "./RossiDetailSettings";
 import { ROSSI_DETAIL_DEFAULTS } from "./rossi_detail_layout";
 import { tr } from "../../i18n/nsh_i18n";
@@ -31,6 +33,7 @@ import {
   clampPtiloDetailPageIndex,
   clampPtiloDetailSideDrawerWidth,
   clampPtiloDetailZoom,
+  PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION,
   normalizePtiloDetailCustomizerConfig,
   PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
   PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
@@ -171,7 +174,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     resolvePtiloDetailZone(currentConfig(), props.contextId ?? "other");
   const visibleModuleOrder = (): readonly PtiloDetailModuleId[] => {
     const zone = activeZone();
-    return zone.moduleOrder.filter(id => !(source && id === "tags") && !zone.hiddenModules.includes(id));
+    return zone.moduleOrder.filter(id => (id !== "tabs" || zone.tabsMode === "module") && !(source && id === "tags") && !zone.hiddenModules.includes(id));
   };
 
   const safePageIndex = () => clampPtiloDetailPageIndex(props.activePage(), artwork.pageCount);
@@ -179,7 +182,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const projection = signal({ axes: restingAxes, settle: false });
   const axes = () => projection().axes;
   const expanded = computed(() => Math.max(axes().x, axes().y, axes().flip) > 0.001);
-  const interaction = computed(() => currentConfig().imageInteraction);
+  const interaction = computed(() => currentConfig().imageInteraction ?? PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION);
   const changeWork = (step: number) => {
     const next = (props.artworkIndex?.() ?? 0) + step;
     if (next >= 0 && next < (props.artworkCount ?? 1)) props.onStepArtwork?.(next);
@@ -360,7 +363,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const renderCommentsList = () => (
     <PtiloDetailCommentsList
-      artwork={artwork}
+      artwork={props.translation?.displayed() ?? artwork}
       scheme={scheme}
       isCommentsLoading={props.isCommentsLoading}
       commentsError={props.commentsError}
@@ -384,6 +387,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const renderGeneralPanel = () => (
     <PtiloDetailInspectorPanel
+      editZone={props.editZone}
       config={currentConfig}
       scheme={scheme}
       wideLayout={props.wideLayout === true}
@@ -419,7 +423,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const renderCard = (moduleId: PtiloDetailModuleId) => (
         <PtiloDetailModuleCard
-          moduleId={moduleId}
+          moduleId={moduleId} translation={props.translation} groupTags={interaction().tagsGroupByCategory}
           artwork={artwork}
           isDark={props.isDark}
           themeMode={mode}
@@ -478,6 +482,10 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onOpenReader={props.onOpenReader}
           reactionController={props.reactionController}
           onOpenCommentsInspector={() => openInspector("comments")}
+          tabsSlot={activeZone().tabsMode === "module" && props.tabsSlot
+            ? () => props.tabsSlot?.(contentWheelForward)
+            : undefined}
+          tabsCount={props.tabsCount}
         />
   );
   const header = () => (
@@ -521,6 +529,88 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     props.wideLayout ? drawerOpen() && drawerPanel() === "comments" : mobilePanel() === "comments";
 
   const hoverBackReveal = createVenireHoverRevealState();
+  const stripWheelForward = gestures.bindings("strip").onWheel;
+  const contentWheelForward = gestures.bindings("content").onWheel;
+  const dockCover = () => props.imageAt?.(0) ?? artwork.pageImages?.[0];
+  const renderCollapsedDock = () => {
+    const s = scheme();
+    const cover = dockCover();
+    return (
+      <View
+        testID="ptilo_detail_thumbnail_dock_bar"
+        role="button"
+        focusable
+        accessibilityLabel={tr("detail.restore_image")}
+        onPress={gestures.collapse}
+        pressedStyle={{ opacity: 0.85 }}
+        class="flex-row items-center gap-[10px] px-[8px]"
+        style={{
+          height: 54,
+          borderRadius: 27,
+          cursor: "pointer",
+          backgroundColor: s.surfaceContainerHigh,
+          borderWidth: 1,
+          borderColor: detailHexAlpha(s.outlineVariant, 0.42),
+        }}
+      >
+        <View
+          testID="ptilo_detail_dock_cover"
+          class="items-center justify-center overflow-hidden shrink-0"
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 12,
+            backgroundColor: s.surfaceContainerHighest,
+          }}
+        >
+          {cover ? (
+            <Image src={cover} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ) : (
+            <Text class="text-[13px] font-bold" style={{ color: s.onSurfaceVariant }}>
+              {(artwork.title.trim()[0] ?? "P").toUpperCase()}
+            </Text>
+          )}
+        </View>
+        <View class="flex-1 flex-col" style={{ minWidth: 0, gap: 1 }}>
+          <Text
+            class="text-[12.5px] leading-[16px] font-bold"
+            style={{
+              color: s.onSurface,
+              flexWrap: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
+            {artwork.title}
+          </Text>
+          <Text
+            class="text-[11px] leading-[14px]"
+            style={{
+              color: s.onSurfaceVariant,
+              flexWrap: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
+            {`${artwork.artistName}${artwork.pageCount > 1 ? ` · ${artwork.pageCount}P` : ""} · 点击恢复原图`}
+          </Text>
+        </View>
+        <View
+          class="flex-row items-center gap-[3px] px-[10px] shrink-0"
+          style={{
+            height: 30,
+            borderRadius: 15,
+            backgroundColor: s.primaryContainer,
+          }}
+        >
+          <DetailGlyph name="chevronDown" size={14} color={() => s.onPrimaryContainer} />
+          <Text class="text-[11.5px] font-bold" style={{ color: s.onPrimaryContainer }}>
+            恢复
+          </Text>
+        </View>
+      </View>
+    );
+  };
 
   const mainStage = (
     <View testID="detail-page-root" class="flex-1 relative" style={{backgroundColor: scheme().surface}}
@@ -539,6 +629,10 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         onDetailScroll={props.onDetailScroll}
         gestures={gestures}
         projection={projection}
+        collapsedDock={renderCollapsedDock}
+        belowImageTabs={activeZone().tabsMode === "belowImage" && props.tabsSlot
+          ? () => props.tabsSlot?.(stripWheelForward)
+          : undefined}
         restore={() => (
           <VenireDetailCollapsePill
             label={axes().flip > 0.12 ? tr("detail.restore_image") : tr("detail.collapse")}
@@ -558,12 +652,20 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         onOpenArtist={props.onOpenBubbleArtist ?? props.onOpenPixivArtist}
         compactSheet={() => !props.wideLayout && currentConfig().layout.mobileMode === "compactSheet"}
         immersive={() => !props.wideLayout && currentConfig().layout.mobileMode === "immersive"}
-        swap={() => ["dockedLeft", "floatingLeft"].includes(currentConfig().layout.desktopMode)}
+        swap={() => ["dockedLeft", "floatingLeft"].includes(activeZone().position ?? currentConfig().layout.desktopMode)}
         header={header}
         toolbar={
           props.useQuickStripToolbar ? (
             <PtiloDetailQuickStripToolbar
+              zone={activeZone} edit={props.editZone ? change => {
+                const ctx = props.contextId ?? "other";
+                props.editZone?.(currentConfig().contextOverrides[ctx] ? ctx : "global", change);
+              } : undefined}
+              inlineTabs={props.tabsSlot ? () => props.tabsSlot?.(stripWheelForward) : undefined}
+              danmaku={interaction()?.danmakuEnabled}
+              toggleDanmaku={() => updateConfig({...currentConfig(),imageInteraction:{...PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION,...interaction(),danmakuEnabled:!interaction()?.danmakuEnabled}})}
               onToggleArtist={gestures.toggleArtist}
+              onToggleExpand={gestures.toggleExpand}
               onPopDetail={props.onPopDetail}
               onDownload={downloadAction} downloadState={props.downloadState}
               scheme={scheme}

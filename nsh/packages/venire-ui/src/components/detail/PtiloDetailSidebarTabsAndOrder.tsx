@@ -6,17 +6,22 @@
  * - `vendor/ptilo/flutter/lib/features/detail/ptilo_detail_module_order_editor.dart`
  */
 
-import { Image, Scroll, signal, Text, View, type ImageAsset } from "nsh";
+import { signal, Text, View, type ImageAsset, type WheelEvent } from "nsh";
 import { Badge, Button, Card, Divider, IconButton, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { tr } from "../../i18n/nsh_i18n";
 import { AppGlyphs, VenireGlyph } from "../icons/VenireGlyph";
+import {
+  VenireBubbleTabRail,
+  type VenireBubbleTabItem,
+  type VenireBubbleTabMode,
+} from "../bubbles/VenireBubbleTabRail";
 
 // ---------------------------------------------------------------------------
 // 1. Multi-tab strip data model & helpers
 // ---------------------------------------------------------------------------
 
-export type PtiloDetailTabStyle = "standard" | "compact" | "coverOnly" | "labelOnly";
+export type PtiloDetailTabStyle = "auto" | "selectedOnly" | "standard" | "compact" | "coverOnly" | "labelOnly";
 
 export interface PtiloDetailSidebarTab {
   readonly id: string;
@@ -30,18 +35,28 @@ export interface PtiloDetailSidebarTabStripProps {
   readonly tabs: readonly PtiloDetailSidebarTab[];
   readonly activeTabId?: string | null;
   readonly tabStyle?: PtiloDetailTabStyle;
+  readonly containerWidth?: number;
   readonly maxTabWidth?: number;
   readonly showNewButton?: boolean;
   readonly showCloseAll?: boolean;
+  /** Defaults to false: hide per-tab close button unless explicitly enabled. */
+  readonly showCloseButton?: boolean;
+  /** Render without outer Card container (e.g. inside Bento module surface). */
+  readonly bare?: boolean;
+  readonly onVerticalWheel?: (e: WheelEvent) => void;
   readonly onSelectTab?: (tabId: string) => void;
   readonly onCloseTab?: (tabId: string) => void;
+  readonly onCloseOtherTabs?: (keepTabId: string) => void;
+  readonly onMoveTab?: (fromId: string, targetId: string, after: boolean) => void;
+  readonly onDetachTab?: (tabId: string) => void;
+  readonly onToggleExpanded?: () => void;
   readonly onNewTab?: () => void;
   readonly onCloseAllTabs?: () => void;
   readonly testID?: string;
 }
 
 export function resolveDetailTabWidth(style: PtiloDetailTabStyle, maxTabWidth?: number): number {
-  const cap = Math.max(48, Math.min(240, maxTabWidth ?? 168));
+  const cap = Math.max(48, Math.min(280, maxTabWidth ?? 168));
   if (style === "coverOnly") return 44;
   if (style === "compact") return Math.min(cap, 128);
   if (style === "labelOnly") return Math.min(cap, 140);
@@ -95,11 +110,11 @@ export function closeDetailTab(
 }
 
 /** Reorder tabs inside the sidebar tab strip safely. */
-export function reorderDetailTab(
-  tabs: readonly PtiloDetailSidebarTab[],
+export function reorderDetailTab<T extends PtiloDetailSidebarTab>(
+  tabs: readonly T[],
   fromIndex: number,
   toIndex: number,
-): PtiloDetailSidebarTab[] {
+): T[] {
   if (
     fromIndex < 0 ||
     fromIndex >= tabs.length ||
@@ -124,164 +139,46 @@ export function resolveOrderedVisibleModules(
 
 export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProps) {
   const themeState = useVenireExpressiveTheme();
-  const style = () => props.tabStyle ?? "standard";
-  const tabWidth = () => resolveDetailTabWidth(style(), props.maxTabWidth);
+  const rawStyle = () => props.tabStyle ?? "auto";
+  const style = () => {
+    const s = rawStyle();
+    if (s !== "auto") return s;
+    return (props.containerWidth ?? 420) >= 360 ? "selectedOnly" : "coverOnly";
+  };
+  const expanded = () => style() !== "coverOnly";
+  const railMode = (): VenireBubbleTabMode => {
+    const s = style();
+    if (s === "selectedOnly") return "selectedOnly";
+    if (s === "labelOnly") return "labelOnly";
+    if (s === "compact") return "compact";
+    return "expanded";
+  };
+  const itemWidth = () => {
+    const s = style();
+    if (s === "coverOnly" || s === "selectedOnly") return undefined;
+    if (props.maxTabWidth !== undefined) return resolveDetailTabWidth(s, props.maxTabWidth);
+    if (s === "compact") return 144;
+    if (s === "labelOnly") return 148;
+    return 194;
+  };
+  const items = (): readonly VenireBubbleTabItem[] =>
+    props.tabs.map((tab) => ({
+      id: tab.id,
+      title: tab.title,
+      subtitle: style() === "standard" ? tab.subtitle : undefined,
+      tooltip: tab.subtitle ? `${tab.title} · ${tab.subtitle}` : tab.title,
+      cover: tab.thumbnail ?? null,
+      fallbackLabel: tab.iconLabel ?? (tab.title.trim().slice(0, 1).toUpperCase() || "T"),
+      badge: "favorite",
+    }));
 
-  return (
-    <Card
-      testID={props.testID ?? "ptilo-detail-multi-tab-strip"}
-      variant="filled"
-      shape="large"
-      containerColor="surfaceContainerLow"
-      style={{ backgroundColor: themeState().colors.surfaceContainerLow }}
-    >
-      <View
-        class="flex-row items-center"
-        style={{ minHeight: 48, paddingHorizontal: 8, gap: 6 }}
-      >
-        <Scroll horizontal={true} style={{ flex: 1, minWidth: 0 }}>
-          <View class="flex-row items-center" style={{ gap: 6, paddingVertical: 4 }}>
-            {props.tabs.map((tab) => {
-              const active = tab.id === props.activeTabId;
-              const initials =
-                tab.iconLabel ?? (tab.title.trim().slice(0, 1).toUpperCase() || "T");
-              const resolvedWidth =
-                style() === "standard" && props.maxTabWidth === undefined
-                  ? 204
-                  : tabWidth();
-              return (
-                <View
-                  testID={`detail-sidebar-tab-${tab.id}`}
-                  accessibilityLabel={`切换标签：${tab.title}`}
-                  accessibilityState={{ selected: active }}
-                  onPress={() => props.onSelectTab?.(tab.id)}
-                  class="flex-row items-center"
-                  style={{
-                    width: resolvedWidth,
-                    minHeight: 38,
-                    paddingHorizontal: style() === "coverOnly" ? 6 : 8,
-                    paddingVertical: 4,
-                    gap: 6,
-                    borderRadius: 12,
-                    borderCurve: "continuous",
-                    backgroundColor: active
-                      ? themeState().colors.secondaryContainer
-                      : themeState().colors.surfaceContainerHigh,
-                    borderWidth: active ? 1 : 0,
-                    borderColor: themeState().colors.primary,
-                    flexShrink: 0,
-                    overflow: "hidden",
-                    cursor: "pointer",
-                  }}
-                >
-                  {style() !== "labelOnly" ? (
-                    <View
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 7,
-                        overflow: "hidden",
-                        backgroundColor: themeState().colors.primaryContainer,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                      }}
-                    >
-                      {tab.thumbnail ? (
-                        <Image
-                          src={tab.thumbnail}
-                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                        />
-                      ) : (
-                        <Text
-                          style={{
-                            fontSize: 10,
-                            fontWeight: "800",
-                            color: themeState().colors.onPrimaryContainer,
-                          }}
-                        >
-                          {initials}
-                        </Text>
-                      )}
-                    </View>
-                  ) : null}
-
-                  {style() !== "coverOnly" ? (
-                    <View
-                      class="flex-col"
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        overflow: "hidden",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11.5,
-                          lineHeight: 15,
-                          fontWeight: active ? "800" : "600",
-                          color: active
-                            ? themeState().colors.onSecondaryContainer
-                            : themeState().colors.onSurface,
-                          flexWrap: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          flexShrink: 1,
-                          minWidth: 0,
-                        }}
-                      >
-                        {tab.title}
-                      </Text>
-                      {style() === "standard" && tab.subtitle ? (
-                        <Text
-                          style={{
-                            fontSize: 9.5,
-                            lineHeight: 12,
-                            color: active
-                              ? themeState().colors.onSecondaryContainer
-                              : themeState().colors.onSurfaceVariant,
-                            flexWrap: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            flexShrink: 1,
-                            minWidth: 0,
-                          }}
-                        >
-                          {tab.subtitle}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  {props.onCloseTab && style() !== "coverOnly" ? (
-                    <IconButton
-                      testID={`detail-sidebar-tab-close-${tab.id}`}
-                      accessibilityLabel={`关闭标签：${tab.title}`}
-                      variant="text"
-                      size={22}
-                      onPress={() => props.onCloseTab?.(tab.id)}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: "700",
-                          color: active
-                            ? themeState().colors.onSecondaryContainer
-                            : themeState().colors.onSurfaceVariant,
-                        }}
-                      >
-                        ×
-                      </Text>
-                    </IconButton>
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
-        </Scroll>
-
-        {props.showNewButton !== false && props.onNewTab ? (
+  const trailing = () => {
+    const hasNew = props.showNewButton !== false && Boolean(props.onNewTab);
+    const hasCloseAll = Boolean(props.showCloseAll && props.onCloseAllTabs && props.tabs.length > 1);
+    if (!hasNew && !hasCloseAll) return null;
+    return (
+      <View class="flex-row items-center shrink-0" style={{ gap: 4, paddingHorizontal: 4 }}>
+        {hasNew ? (
           <IconButton
             testID="detail-sidebar-tab-new"
             accessibilityLabel="新建标签页"
@@ -296,18 +193,93 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
             />
           </IconButton>
         ) : null}
-
-        {props.showCloseAll && props.onCloseAllTabs && props.tabs.length > 1 ? (
-          <Button
+        {hasCloseAll ? (
+          <View
+            role="button"
+            focusable
             testID="ptilo-detail-close-all-tabs"
-            variant="text"
-            size="extraSmall"
             accessibilityLabel={`关闭全部 ${props.tabs.length} 个标签`}
-            label={`全部关闭 (${props.tabs.length})`}
+            tooltip={`关闭全部 ${props.tabs.length} 个标签`}
             onPress={props.onCloseAllTabs}
-          />
+            pressedStyle={{ opacity: 0.72 }}
+            class="flex-row items-center justify-center shrink-0"
+            style={{
+              height: 32,
+              paddingHorizontal: 9,
+              borderRadius: 999,
+              gap: 3,
+              backgroundColor: themeState().colors.surfaceContainerHigh,
+              cursor: "pointer",
+            }}
+          >
+            <VenireGlyph
+              name={AppGlyphs.close}
+              size={13}
+              color={() => themeState().colors.onSurfaceVariant}
+            />
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: "700",
+                color: themeState().colors.onSurfaceVariant,
+              }}
+            >
+              {String(props.tabs.length)}
+            </Text>
+          </View>
         ) : null}
       </View>
+    );
+  };
+
+  const showClose = () => Boolean(props.showCloseButton && props.onCloseTab);
+  const rail = () => (
+    <VenireBubbleTabRail
+      items={items()}
+      activeId={props.activeTabId}
+      horizontal={true}
+      edge="top"
+      expanded={expanded()}
+      rowLayout={true}
+      mode={railMode()}
+      itemWidth={itemWidth()}
+      showSelectedClose={showClose()}
+      showInlineClose={showClose()}
+      flushLeading={true}
+      onVerticalWheel={props.onVerticalWheel}
+      idPrefix="detail-sidebar-tab"
+      railTestID="detail-sidebar-tab-rail"
+      listTestID="detail-sidebar-tab-list"
+      listAccessibilityLabel="图片详情多标签记录"
+      tabTestID={(id) => `detail-sidebar-tab-${id}`}
+      tabCloseTestID={(id) => `detail-sidebar-tab-close-${id}`}
+      onSelect={(id) => props.onSelectTab?.(id)}
+      onClose={props.onCloseTab}
+      onCloseOthers={props.onCloseOtherTabs}
+      onMove={props.onMoveTab}
+      onDetach={props.onDetachTab}
+      onToggle={props.onToggleExpanded}
+      trailing={trailing}
+    />
+  );
+
+  if (props.bare) {
+    return (
+      <View testID={props.testID ?? "ptilo-detail-multi-tab-strip"} style={{ overflow: "hidden" }}>
+        {rail()}
+      </View>
+    );
+  }
+
+  return (
+    <Card
+      testID={props.testID ?? "ptilo-detail-multi-tab-strip"}
+      variant="filled"
+      shape="large"
+      containerColor="surfaceContainerLow"
+      style={{ backgroundColor: themeState().colors.surfaceContainerLow, overflow: "hidden" }}
+    >
+      {rail()}
     </Card>
   );
 }
@@ -340,7 +312,7 @@ export interface PtiloDetailModuleOrderConfig {
 }
 
 export const DEFAULT_DETAIL_SIDEBAR_MODULES: readonly PtiloDetailModuleEntry[] = [
-  { id: "tabs", label: "多标签页栏", visible: true },
+  { id: "tabs", label: "多标签记录", visible: true },
   { id: "identity", label: "作品信息与作者", visible: true },
   { id: "tags", label: "标签区", visible: true },
   { id: "comments", label: "评论区", visible: true },

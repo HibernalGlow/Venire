@@ -73,6 +73,7 @@ function toTagGroupInputs(artwork: PtiloArtworkDetailData): DetailTagInput[] {
 
 export interface PtiloDetailModuleCardProps {
   readonly moduleId: PtiloDetailModuleId;
+  readonly groupTags?: boolean;
   readonly artwork: PtiloArtworkDetailData;
   readonly isDark: () => boolean;
   readonly themeMode: () => VenireThemeMode;
@@ -81,6 +82,7 @@ export interface PtiloDetailModuleCardProps {
   readonly isFollowed: () => boolean;
   readonly isKept?: () => boolean;
   readonly isWatchLater?: () => boolean;
+  readonly translation?: import("./detail_translation").DetailTranslation;
   readonly isTranslated?: () => boolean;
   readonly selectedTags?: () => readonly string[];
   readonly favoriteTags?: readonly string[];
@@ -135,17 +137,44 @@ export interface PtiloDetailModuleCardProps {
   readonly onOpenReader?: () => void;
   readonly reactionController?: ReactionController;
   readonly onOpenCommentsInspector: () => void;
+  readonly tabsSlot?: () => import("nsh").JSX.Element | null;
+  readonly tabsCount?: () => number;
 }
 
 export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
   const { artwork } = props;
+  const display = () => props.translation?.displayed() ?? artwork;
   switch (props.moduleId) {
+    case "tabs": {
+      const rendered = props.tabsSlot?.();
+      if (!rendered) return null;
+      const count = props.tabsCount?.() ?? 0;
+      return (
+        <VenireDetailBentoSurface
+          variant="stats"
+          padding={10}
+          isDark={props.isDark}
+          themeMode={props.themeMode}
+        >
+          <View testID="detail-module-tabs" class="flex-col gap-[6px]">
+            <VenireDetailBentoSectionHeader
+              title="多标签记录"
+              countText={count > 0 ? String(count) : undefined}
+              accentColor={props.scheme().primary}
+              isDark={props.isDark}
+              themeMode={props.themeMode}
+            />
+            {rendered}
+          </View>
+        </VenireDetailBentoSurface>
+      );
+    }
     case "identity":
       return (
         <VenireDetailIdentityActionCard
           comic={Boolean(artwork.breezePluginId)}
-          title={artwork.title}
-          artistName={artwork.artistName}
+          title={display().title} translation={props.translation}
+          artistName={display().artistName}
           artistHandle={artwork.artistHandle}
           artistInitial={artwork.artistInitial}
           artistAccentHex={artwork.artistAccentHex}
@@ -199,20 +228,14 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           </VenireDetailBentoSurface>
         );
       }
-      const mode: TagDisplayMode | undefined =
-        props.isTranslated !== undefined
-          ? props.isTranslated()
-            ? "translated"
-            : "original"
-          : undefined;
       return (
         <PtiloDetailTagGroups
           title={tr("detail.tags")}
-          tags={toTagGroupInputs(artwork)}
+          tags={toTagGroupInputs(display())} groupByCategory={props.groupTags}
           siteId={artwork.breezePluginId ? artwork.breezePluginId : artwork.sourceLabel}
           favoriteTags={artwork.breezePluginId ? artwork.tags.filter(t => t.tone === "favorite").map(t => t.label) : props.favoriteTags}
           mutedTags={props.mutedTags}
-          displayMode={mode}
+          displayMode={props.isTranslated ? props.isTranslated() ? "translated" : "original" : undefined}
           selectedTags={props.selectedTags?.()}
           buildCopyUrl={props.buildTagCopyUrl}
           customTagMenuItems={props.customTagMenuItems}
@@ -234,20 +257,20 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
     case "comments": {
       if (artwork.breezePluginId && !artwork.breezeComments) return null;
       const floors = props.commentsFloors?.() ?? [];
-      const previewItems = floors.length > 0
+      const previewItems = () => floors.length > 0
         ? floors.map((f) => ({
             id: f.id,
             author: f.userName?.trim() || tr("detail.comment_user_fallback", { id: f.userId }),
             timestamp: f.createdAtLabel ?? "",
             text: f.content,
           }))
-        : (artwork.comments ?? []).map((c, idx) => ({
+        : (display().comments ?? []).map((c, idx) => ({
             id: c.id || `c_${idx}`,
             author: c.author,
             timestamp: c.timestamp,
             text: c.text,
           }));
-      const count = previewItems.length;
+      const count = previewItems().length;
       const errText = props.commentsError?.();
       return (
         <VenireDetailBentoSurface
@@ -305,9 +328,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           ) : (
             <Scroll class="mt-[8px]" style={{ maxHeight: 220 }}>
               <View class="flex-col gap-[6px]">
-                {previewItems.map((cm) => (
+                {previewItems().map((cm) => (
                   <View
-                    key={cm.id}
                     onPress={props.onOpenCommentsInspector}
                     class="flex-row items-start gap-[8px] px-[10px] py-[8px] rounded-[14px]"
                     style={{
@@ -390,7 +412,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
       );
     case "stats": {
       const rawId = artwork.id.split(":").pop() ?? artwork.id;
-      const caption = artwork.description?.trim() ?? "";
+      const caption = () => display().description?.trim() ?? "";
       return (
         <VenireDetailBentoSurface
           variant="stats"
@@ -443,12 +465,12 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
               />
             ) : null}
           </View>
-          {caption ? (
+          {caption() ? (
             <Text
               class="mt-[8px] text-[12px] leading-[17px]"
               style={{ color: props.scheme().onSurface }}
             >
-              {caption}
+              {caption()}
             </Text>
           ) : null}
         </VenireDetailBentoSurface>
