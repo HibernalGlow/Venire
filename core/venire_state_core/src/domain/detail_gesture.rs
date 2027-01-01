@@ -59,6 +59,15 @@ pub enum Event {
     ToggleArtist {
         compact: bool,
     },
+    ToggleExpand {
+        compact: bool,
+    },
+    ContentScroll {
+        offset: f64,
+        max_offset: f64,
+        compact: bool,
+        side: bool,
+    },
     Fold,
     Unfold,
 }
@@ -71,15 +80,47 @@ pub enum Action {
     Work(i8),
 }
 
-#[derive(Default, Debug, Copy, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq)]
 pub struct View {
-    x: f64,
-    y: f64,
-    flip: f64,
-    cue: f64,
-    shift: f64,
-    claimed: bool,
-    action: Option<Action>,
+    pub x: f64,
+    pub y: f64,
+    pub flip: f64,
+    pub cue: f64,
+    pub shift: f64,
+    pub claimed: bool,
+    pub dock_alpha: f64,
+    pub media_alpha: f64,
+    pub fold_comments: bool,
+    pub show_restore: bool,
+    pub action: Option<Action>,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            x: 0.,
+            y: 0.,
+            flip: 0.,
+            cue: 0.,
+            shift: 0.,
+            claimed: false,
+            dock_alpha: 0.,
+            media_alpha: 1.,
+            fold_comments: false,
+            show_restore: false,
+            action: None,
+        }
+    }
+}
+
+impl View {
+    fn sync_projection(&mut self) {
+        let expansion = self.y.max(self.flip);
+        self.dock_alpha = unit((expansion - 0.55) / 0.35);
+        self.media_alpha = 1. - unit((expansion - 0.35) / 0.45);
+        self.fold_comments = self.flip > 0.35;
+        self.show_restore = self.x.max(expansion) > 0.06;
+    }
 }
 
 #[derive(Debug, Copy, Clone, PartialEq)]
@@ -165,9 +206,20 @@ impl Context {
         if self.side || self.zone == Zone::Drawer {
             return Axis::Native;
         }
-        // A scrollable column owns vertical drags except a pull from its top.
-        if self.zone == Zone::Content && (!self.at_top || dy < 0. || v.y.max(v.flip) <= 0.85) {
-            return Axis::Native;
+        // Coordinate vertical drags on Content with image collapse:
+        // - Dragging up (dy < 0) while the image is not yet collapsed claims Axis::Details.
+        // - Dragging down (dy > 0) only claims when scrolled to top and expanded/folded.
+        if self.zone == Zone::Content {
+            let expanded = v.y.max(v.flip);
+            if dy < 0. {
+                if v.y < 0.85 && v.flip < 0.5 {
+                    return Axis::Details;
+                }
+                return Axis::Native;
+            }
+            if !self.at_top || expanded <= 0.05 {
+                return Axis::Native;
+            }
         }
         if (canvas && dy > 0. && v.y < 0.15 && v.flip < 0.95)
             || (v.flip > 0.12 && ((canvas && dy < 0.) || (!canvas && dy > 0.)))
@@ -336,8 +388,9 @@ impl Model {
                     *v = old.start;
                 }
             }
-            // A wheel over a Scroll is observed while it scrolls natively.
-            // Only borrow reverse overscroll at the top of a content column.
+            // Coordinate wheel scrolling across Canvas, Strip, and Content:
+            // - Scrolling down over Content collapses the image first (up to y == 1.0).
+            // - Scrolling up over Content restores the image once scrolled back to top.
             Event::Wheel {
                 ctx,
                 x,
@@ -363,15 +416,40 @@ impl Model {
                         if ctx.zone != Zone::Canvas || v.x > 0.05 {
                             v.x = unit(v.x - scale * x / ctx.horizontal());
                         }
-                    } else if ctx.zone != Zone::Drawer
-                        && (ctx.zone != Zone::Content || (ctx.at_top && y < 0.))
-                    {
-                        if v.flip > 0.05 && y < 0. {
-                            v.flip = unit(v.flip + scale * y / ctx.vertical());
-                        } else {
-                            v.y = unit(v.y + scale * y / ctx.vertical());
+                    } else if ctx.zone != Zone::Drawer {
+                        let content_collapse =
+                            ctx.zone == Zone::Content && y > 0. && v.y < 0.99 && v.flip < 0.5;
+                        let content_restore = ctx.zone == Zone::Content
+                            && ctx.at_top
+                            && y < 0.
+                            && v.y.max(v.flip) > 0.;
+                        if ctx.zone != Zone::Content || content_collapse || content_restore {
+                            if v.flip > 0.05 && y < 0. {
+                                v.flip = unit(v.flip + scale * y / ctx.vertical());
+                            } else {
+                                v.y = unit(v.y + scale * y / ctx.vertical());
+                            }
                         }
                     }
+                }
+            }
+            Event::ContentScroll {
+                offset,
+                max_offset,
+                compact,
+                side,
+            } if !side && self.drag.is_none() && offset.is_finite() && max_offset.is_finite() => {
+                let snap_dock = if compact { 1.0 } else { 0.68 };
+                if offset >= 56. && v.y < snap_dock && v.flip < 0.5 {
+                    v.y = snap_dock;
+                }
+            }
+            Event::ToggleExpand { compact } if self.drag.is_none() => {
+                if v.y.max(v.flip) > 0.1 {
+                    v.y = 0.;
+                    v.flip = 0.;
+                } else {
+                    v.y = if compact { 1.0 } else { 0.68 };
                 }
             }
             Event::Collapse => {
@@ -392,6 +470,7 @@ impl Model {
             Event::Unfold if self.drag.is_none() && v.flip > 0.5 => v.flip = 0.,
             _ => {}
         }
+        v.sync_projection();
     }
 }
 
@@ -637,25 +716,46 @@ mod tests {
         assert_eq!(send(Unfold).unwrap(), View::default());
     }
     #[test]
-    fn nested_scroll_keeps_wheel_until_the_top_and_artist_close_preserves_detail() {
+    fn nested_scroll_coordinates_collapse_and_artist_close_preserves_detail() {
         let mut rt = Runtime::default();
-        let strip = ctx(Zone::Strip);
         let content = ctx(Zone::Content);
         let scrolled = Context {
             at_top: false,
             ..content
         };
         let mut send = |event| rt.dispatch(event).map(|s| s.data);
-        assert_eq!(send(wheel(content, 0., 100., 0)), None);
-        assert_eq!(send(wheel(strip, 0., 300., 10)).unwrap().y, 1.);
+        // Downward wheel over content collapses image first and updates dock_alpha/media_alpha.
+        let mid = send(wheel(content, 0., 100., 0)).unwrap();
+        assert!(mid.y > 0. && mid.y < 1.);
+        let full = send(wheel(content, 0., 300., 10)).unwrap();
+        assert_eq!(full.y, 1.);
+        assert_eq!(full.dock_alpha, 1.);
+        assert_eq!(full.media_alpha, 0.);
+        assert!(full.show_restore);
+        // Once collapsed, downward wheel yields to native scroll (no redundant snapshot).
+        assert_eq!(send(wheel(scrolled, 0., 120., 15)), None);
+        // Upward wheel while not at top yields to native scroll.
         assert_eq!(send(wheel(scrolled, 0., -120., 20)), None);
         assert_eq!(send(ToggleArtist { compact: true }).unwrap().x, 1.);
         let closed = send(CloseArtist).unwrap();
         assert_eq!((closed.x, closed.y), (0., 1.));
+        // Upward wheel at top restores the full image and clears dock_alpha.
         assert_eq!(
             send(wheel(content, 0., -300., 30)).unwrap(),
             View::default()
         );
+        // ContentScroll >= 56px auto-snaps to collapsed dock on compact viewports.
+        let snapped = send(ContentScroll {
+            offset: 60.,
+            max_offset: 400.,
+            compact: true,
+            side: false,
+        })
+        .unwrap();
+        assert_eq!(snapped.y, 1.);
+        assert_eq!(snapped.dock_alpha, 1.);
+        // ToggleExpand restores back to resting.
+        assert_eq!(send(ToggleExpand { compact: true }).unwrap(), View::default());
     }
 
     #[test]
