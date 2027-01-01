@@ -46,6 +46,10 @@ pub use domain::{
     rossi_reader_session::{RossiReaderSessionEvent, RossiReaderSessionView},
     rossi_shelf::{RossiShelfEvent, RossiShelfView},
     rossi_sync_config::{RossiSyncConfigEvent, RossiSyncConfigView},
+    rpc_cache::{
+        RpcCacheEvent, RpcCacheMutationEffect, RpcCacheState, RpcCacheStatsPayload,
+        RpcCacheStatus, RpcCacheView, compute_hit_rate_bps,
+    },
 };
 pub use effect::{
     HostAck, HostOperation, OpaqueHandleRef, OpaqueShellOperation, SerializedVenireEffect,

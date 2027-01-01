@@ -173,6 +173,10 @@ pub enum HostOperation {
         destination: String,
         config_json: String,
     },
+    RefreshRpcCacheStats,
+    ClearRpcCache {
+        scope_prefix: Option<String>,
+    },
 }
 
 /// Acknowledgement returned by the Rust host handler (`Buffer` or async worker).

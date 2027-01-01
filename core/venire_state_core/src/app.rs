@@ -22,6 +22,7 @@ use crate::{
         },
         rossi_shelf::{RossiShelfEvent, RossiShelfState, RossiShelfView},
         rossi_sync_config::{RossiSyncConfigEvent, RossiSyncConfigState, RossiSyncConfigView},
+        rpc_cache::{RpcCacheEvent, RpcCacheMutationEffect, RpcCacheState, RpcCacheView},
     },
     effect::{
         HostAck, HostOperation, OpaqueHandleRef, OpaqueShellOperation, ShellBridgeAck,
@@ -45,6 +46,7 @@ pub enum VenireEvent {
     WidgetBoard(BoardEvent),
     Reactions(ReactionsEvent),
     FeedDensity(FeedDensityEvent),
+    RpcCache(RpcCacheEvent),
     RossiPolicy(RossiPolicyEvent),
     RossiShelf(RossiShelfEvent),
     RossiPages(PagesEvent),
@@ -103,6 +105,7 @@ pub struct VenireModel {
     pub widget_boards: Boards,
     pub reactions: ReactionsState,
     pub feed_density: FeedDensityState,
+    pub rpc_cache: RpcCacheState,
     pub rossi_policy: RossiPolicyState,
     pub rossi_shelf: RossiShelfState,
     pub rossi_pages: Pages,
@@ -157,6 +160,8 @@ pub struct VenireViewModel {
     #[serde(default)]
     pub feed_density: FeedDensityView,
     #[serde(default)]
+    pub rpc_cache: RpcCacheView,
+    #[serde(default)]
     pub rossi_policy: RossiPolicyView,
     #[serde(default)]
     pub rossi_shelf: RossiShelfView,
@@ -200,6 +205,7 @@ impl VenireApp {
             VenireEvent::WidgetBoard(ev) => model.widget_boards.validate(ev),
             VenireEvent::Reactions(ev) => model.reactions.validate(ev),
             VenireEvent::FeedDensity(ev) => model.feed_density.validate(ev),
+            VenireEvent::RpcCache(ev) => model.rpc_cache.validate(ev),
             VenireEvent::RossiPolicy(ev) => model.rossi_policy.validate(ev),
             VenireEvent::RossiShelf(ev) => model.rossi_shelf.validate(ev),
             VenireEvent::RossiPages(ev) => model.rossi_pages.validate(ev),
@@ -544,6 +550,21 @@ impl App for VenireApp {
                         }
                         None => render(),
                     }
+                }
+                Ok((false, _)) | Err(_) => Command::done(),
+            },
+            VenireEvent::RpcCache(ev) => match model.rpc_cache.apply(ev) {
+                Ok((true, Some(RpcCacheMutationEffect::RefreshStats))) => {
+                    model.bump_revision();
+                    emit_render_and_host(HostOperation::RefreshRpcCacheStats)
+                }
+                Ok((true, Some(RpcCacheMutationEffect::Clear { scope_prefix }))) => {
+                    model.bump_revision();
+                    emit_render_and_host(HostOperation::ClearRpcCache { scope_prefix })
+                }
+                Ok((true, None)) => {
+                    model.bump_revision();
+                    render()
                 }
                 Ok((false, _)) | Err(_) => Command::done(),
             },
@@ -955,6 +976,7 @@ impl App for VenireApp {
                 widget_boards: model.widget_boards.view(),
                 reactions: model.reactions.view(),
                 feed_density: model.feed_density.view(),
+                rpc_cache: model.rpc_cache.view(),
                 rossi_policy: model.rossi_policy.view(),
                 rossi_shelf: model.rossi_shelf.view(),
                 rossi_pages: model.rossi_pages.view(),

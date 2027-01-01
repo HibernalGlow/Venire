@@ -16,6 +16,7 @@ mod reactions;
 mod rossi;
 mod rossi_pages;
 mod detail_gesture;
+mod detail_panel;
 mod scroll_chrome;
 mod widget_board;
 
@@ -118,6 +119,11 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
+    /// Resolve detail edits and deliver only the current Crux operation.
+    pub fn detail_panel(request_json: String) -> String {
+        detail_panel::request(&request_json)
+    }
+
     /// Create an isolated Crux gesture session for a mounted inspector.
     pub fn detail_gesture_create() -> u64 {
         detail_gesture::create()
