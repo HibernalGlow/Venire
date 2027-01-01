@@ -139,4 +139,35 @@ describe("rossi_hover_reveal (1:1 port of reader_hover_reveal_layer.dart)", () =
     ctrl.dispose();
     expect(timers.pending.size).toBe(0);
   });
+
+  test("entering bar clears stuck trigger state when exitTrigger is dropped", () => {
+    const timers = createFakeTimers();
+    const topEvents: boolean[] = [];
+    const bottomEvents: boolean[] = [];
+    const ctrl = createRossiHoverRevealController({
+      isEnabled: () => true,
+      isLockedOpen: () => false,
+      getHideDelayMs: () => 300,
+      onTopHoveredChange: (v) => topEvents.push(v),
+      onBottomHoveredChange: (v) => bottomEvents.push(v),
+      setTimer: timers.setTimer,
+      clearTimer: timers.clearTimer,
+    });
+
+    ctrl.enterTopTrigger();
+    ctrl.enterTopBar();
+    ctrl.exitTopBar();
+    expect(timers.pending.size).toBe(1);
+    timers.flushAll();
+    expect(topEvents).toEqual([true, false]);
+
+    ctrl.enterBottomTrigger();
+    ctrl.enterBottomBar();
+    ctrl.exitBottomBar();
+    expect(timers.pending.size).toBe(1);
+    timers.flushAll();
+    expect(bottomEvents).toEqual([true, false]);
+
+    ctrl.dispose();
+  });
 });

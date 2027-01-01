@@ -307,7 +307,8 @@ export function RossiReaderView(props: RossiReaderViewProps) {
       <RossiReaderEdgeProgressBar
         currentPage={currentPage()}
         totalPages={props.pages.length}
-        rtl={rtl()}
+        rtl={layoutMode() !== "vertical" && rtl()}
+        visible={!chromeVis().bottomBar}
       />
 
       {chromeVis().bottomBar ? (

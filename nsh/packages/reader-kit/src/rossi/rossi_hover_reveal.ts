@@ -13,9 +13,19 @@
  */
 
 export const ROSSI_HOVER_TRIGGER_HEIGHT = 24;
+export const ROSSI_HOVER_TRIGGER_HEIGHT_MIN = 8;
+export const ROSSI_HOVER_TRIGGER_HEIGHT_MAX = 150;
 export const ROSSI_HOVER_HIDE_DELAY_MIN_MS = 100;
 export const ROSSI_HOVER_HIDE_DELAY_MAX_MS = 3000;
 export const ROSSI_HOVER_HIDE_DELAY_DEFAULT_MS = 500;
+
+export function clampRossiHoverTriggerHeight(height: number): number {
+  if (!Number.isFinite(height)) return ROSSI_HOVER_TRIGGER_HEIGHT;
+  return Math.max(
+    ROSSI_HOVER_TRIGGER_HEIGHT_MIN,
+    Math.min(ROSSI_HOVER_TRIGGER_HEIGHT_MAX, Math.round(height)),
+  );
+}
 
 export interface RossiHoverLockState {
   readonly menuVisible: boolean;
@@ -156,6 +166,9 @@ export function createRossiHoverRevealController(
     },
     enterTopBar() {
       if (disposed || !options.isEnabled()) return;
+      // Hand off ownership when the revealed bar overlays the trigger strip so
+      // leaving the bar still hides it even if exitTopTrigger is never sent.
+      topTriggerHovered = false;
       topBarHovered = true;
       clearTopTimer();
       setTop(true);
@@ -178,6 +191,7 @@ export function createRossiHoverRevealController(
     },
     enterBottomBar() {
       if (disposed || !options.isEnabled()) return;
+      bottomTriggerHovered = false;
       bottomBarHovered = true;
       clearBottomTimer();
       setBottom(true);

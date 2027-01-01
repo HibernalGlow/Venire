@@ -5,6 +5,7 @@
 import { createAnimatedValue, List, Text, View, signal, effect, type ListRef } from "nsh";
 import {
   ButtonGroup,
+  ButtonGroupItem,
   Card,
   Icon,
   IconButton,
@@ -31,7 +32,7 @@ import { readerThumbs } from "./rossi_native_session";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import {
   VenireSuperellipseButton,
-  superellipseConnectedCorners,
+  VenireSuperellipseConnectedGroup,
 } from "../../../venire-ui/src/components/expressive/VenireSuperellipseButtons";
 import {
   ROSSI_BOTTOM_BAR_OUTER_MARGIN,
@@ -136,9 +137,6 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
     }
   });
 
-  // Keep reference to ButtonGroup / IconButton for contract compliance while rendering
-  // exact Rossi icon-only ConnectedButtonGroup geometry (`48×48` / `44×44`, `spacing: 2`).
-  void ButtonGroup;
   void IconButton;
 
   const connectedItems = () => {
@@ -291,36 +289,29 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
             </VenireSuperellipseButton>
           ) : null}
 
-          {/* Icon-only tonal ConnectedButtonGroup (`spacing: 2`, outer superellipse 24, inner 6) */}
-          <View class="flex-row items-center" style={{ gap: 2 }}>
-            {connectedItems().map((item, idx, arr) => {
-              return (
-                <VenireSuperellipseButton
-                  testID={item.testID}
-                  accessibilityLabel={item.label}
-                  onPress={item.onPress}
-                  selected={item.selected}
-                  radius={superellipseConnectedCorners(idx, arr.length, {
-                    outerRadius: 24,
-                    innerRadius: 6,
-                    selected: item.selected,
-                    selectedRadius: 16,
-                  })}
-                  fillColor={item.selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
-                  style={{
-                    width: btnSize(),
-                    height: btnSize(),
-                  }}
-                >
+          {/* Icon-only tonal ConnectedButtonGroup (nsh-m3 ButtonGroup variant="connected" + superellipse contour) */}
+          <VenireSuperellipseConnectedGroup
+            radius={24}
+            size={btnSize()}
+            spacing={2}
+          >
+            {connectedItems().map((item) => (
+              <ButtonGroupItem
+                testID={item.testID}
+                label=""
+                accessibilityLabel={item.label}
+                selected={item.selected}
+                leadingIcon={
                   <Icon
                     source={item.icon}
                     size={19}
                     color={item.selected ? "onSecondaryContainer" : "onSurfaceVariant"}
                   />
-                </VenireSuperellipseButton>
-              );
-            })}
-          </View>
+                }
+                onPress={item.onPress}
+              />
+            ))}
+          </VenireSuperellipseConnectedGroup>
         </View>
       </Card>
 
@@ -464,30 +455,29 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
               style={{ height: spec().isCompact ? 46 : 52 }}
             >
               {hasJumpBack() || hasJumpForward() ? (
-                <View testID="rossi-slider-history-controls" class="flex-row items-center" style={{ gap: 2 }}>
-                  <VenireSuperellipseButton
+                <VenireSuperellipseConnectedGroup
+                  testID="rossi-slider-history-controls"
+                  radius={15}
+                  size={30}
+                  spacing={2}
+                >
+                  <ButtonGroupItem
                     testID="rossi-slider-history-back"
+                    label=""
                     accessibilityLabel={readerLabel("historyBack")}
                     disabled={!hasJumpBack()}
+                    leadingIcon={<Icon source={CHEVRON_LEFT} size={16} color="onSurfaceVariant" />}
                     onPress={props.onJumpHistoryBack}
-                    radius={superellipseConnectedCorners(0, 2, { outerRadius: 15, innerRadius: 5 })}
-                    fillColor={theme().colors.surfaceContainerHigh}
-                    style={{ width: 30, height: 30 }}
-                  >
-                    <Icon source={CHEVRON_LEFT} size={16} color="onSurfaceVariant" />
-                  </VenireSuperellipseButton>
-                  <VenireSuperellipseButton
+                  />
+                  <ButtonGroupItem
                     testID="rossi-slider-history-forward"
+                    label=""
                     accessibilityLabel={readerLabel("historyForward")}
                     disabled={!hasJumpForward()}
+                    leadingIcon={<Icon source={CHEVRON_RIGHT} size={16} color="onSurfaceVariant" />}
                     onPress={props.onJumpHistoryForward}
-                    radius={superellipseConnectedCorners(1, 2, { outerRadius: 15, innerRadius: 5 })}
-                    fillColor={theme().colors.surfaceContainerHigh}
-                    style={{ width: 30, height: 30 }}
-                  >
-                    <Icon source={CHEVRON_RIGHT} size={16} color="onSurfaceVariant" />
-                  </VenireSuperellipseButton>
-                </View>
+                  />
+                </VenireSuperellipseConnectedGroup>
               ) : null}
 
               <View

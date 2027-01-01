@@ -282,15 +282,21 @@ describe("Rossi bars responsive layout contract regression", () => {
 describe("RossiNativeReader chrome visibility & pin contract (rossi-32)", () => {
   test("toggle clears popup/panel while top/bottom visibility respects pin & hover-reveal flags and motion timing", () => {
     const readerSrc = readFileSync(join(ROSSI_DIR, "RossiNativeReader.tsx"), "utf8");
-    expect(readerSrc).toContain("const showTop = () => visible() || topPinned();");
-    expect(readerSrc).toContain("const showBottom = () => visible() || bottomPinned();");
-    expect(readerSrc).toContain("const topRevealed = () => showTop() || topHovered();");
-    expect(readerSrc).toContain("const bottomRevealed = () => showBottom() || bottomHovered();");
-    expect(readerSrc).toMatch(/const toggle = \(\) => \{\s*popup\.set\(null\);\s*panel\.set\(null\);\s*visible\.update\(v => !v\);\s*\};/);
+    expect(readerSrc).toContain("const showTop = () => !forceHide() && (visible() || topPinned());");
+    expect(readerSrc).toContain("const showBottom = () => !forceHide() && (visible() || bottomPinned());");
+    expect(readerSrc).toContain("const topRevealed = () => !forceHide() && (showTop() || topHovered());");
+    expect(readerSrc).toContain("const bottomRevealed = () => !forceHide() && (showBottom() || bottomHovered());");
+    expect(readerSrc).toMatch(/const toggle = \(\) => \{\s*popup\.set\(null\);\s*panel\.set\(null\);\s*if \(forceHide\(\)\) \{ forceHide\.set\(false\); visible\.set\(true\); return; \}\s*if \(visible\(\)\) hoverCtrl\.reset\(\);\s*visible\.update\(v => !v\);\s*\};/);
     expect(settingsPopoverSrc).toContain('testID="rossi-pin-top"');
     expect(settingsPopoverSrc).toContain('testID="rossi-pin-bottom"');
-    expect(readerSrc).toContain("onToggleTopPin={toggleTop}");
-    expect(readerSrc).toContain("onToggleBottomPin={toggleBottom}");
+    expect(settingsPopoverSrc).toContain('testID="rossi-force-hide-chrome"');
+    expect(settingsPopoverSrc).toContain('testID="rossi-hover-trigger-top-slider"');
+    expect(settingsPopoverSrc).toContain('testID="rossi-hover-trigger-bottom-slider"');
+    expect(settingsPopoverSrc).toContain('testID="rossi-hover-hide-delay-slider"');
+    expect(readerSrc).toContain("<RossiReaderSettingsSheet");
+    expect(readerSrc).toContain("toggleForceHideChrome: toggleForceHide");
+    expect(readerSrc).toContain("onTogglePinTop={toggleTop}");
+    expect(readerSrc).toContain("onTogglePinBottom={toggleBottom}");
     expect(readerSrc).toContain("opacity: topRevealed() ? 1 : 0");
     expect(readerSrc).toContain('pointerEvents: topRevealed() ? "auto" : "none"');
     expect(readerSrc).toContain("opacity: bottomRevealed() ? 1 : 0");
@@ -314,7 +320,7 @@ describe("RossiNativeReader title trim fallback & thumbnail toggle contract (ros
     expect(readerSrc).toContain('const toggleThumbnails = () => flip("showThumbnailStrip", thumbnails);');
     expect(readerSrc).toContain('readerPreferenceWriter(props.rossiPreferences, props.onSavePreferences');
     expect(settingsPopoverSrc).toContain('testID="rossi-toggle-thumbs"');
-    expect(readerSrc).toContain("onToggleThumbnails={toggleThumbnails}");
+    expect(readerSrc).toContain("showThumbnailStrip: thumbnails()");
     expect(readerSrc).toContain("onToggleThumbnailStrip={toggleThumbnails}");
   });
 });
@@ -333,13 +339,21 @@ describe("Rossi original progress bar RTL direction & overlay HUD contract", () 
   });
 
   test("overlay HUD mirrors 3px edge progress bar, page badge, slideshow pill & pre-translate pill", () => {
+    const readerSrc = readFileSync(join(ROSSI_DIR, "RossiNativeReader.tsx"), "utf8");
     expect(overlayHudSrc).toContain("useVenireExpressiveTheme");
     expect(overlayHudSrc).toContain('testID="rossi-edge-progress-bar"');
+    expect(overlayHudSrc).toContain('direction: "ltr"');
     expect(overlayHudSrc).toContain('justifyContent: props.rtl ? "flex-end" : "flex-start"');
+    expect(overlayHudSrc).toContain("computeRossiEdgeProgressRatio");
+    expect(overlayHudSrc).toContain("<If when={show()}>");
+    expect(overlayHudSrc).not.toContain("if (!show()) return null;");
     expect(overlayHudSrc).toContain('testID="rossi-page-info-badge"');
     expect(overlayHudSrc).toContain("left: props.rtl ? 12 : undefined");
     expect(overlayHudSrc).toContain('testID="rossi-slideshow-progress"');
     expect(overlayHudSrc).toContain('testID="rossi-pre-translate-progress"');
+    expect(readerSrc).toContain('const edgeProgressRtl = () => layoutLabel() !== "vertical" && directionLabel() === "rtl";');
+    expect(readerSrc).toContain("rtl={edgeProgressRtl()} visible={showEdgeProgress() && !bottomRevealed()}");
+    expect(settingsPopoverSrc).toContain('testID="rossi-toggle-edge-progress-glow"');
   });
 });
 

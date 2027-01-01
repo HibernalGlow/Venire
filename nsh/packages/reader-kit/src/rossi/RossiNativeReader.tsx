@@ -8,11 +8,14 @@ import { OperationBinding, Reader, ReaderPreview } from "venire-reader";
 import { createReaderPreviewRequests } from "./rossi_preview_requests";
 import { RossiPageOverview, type OverviewChapters } from "./RossiPageOverview";
 import { useVenireMotionRole } from "../../../venire-ui/src/components/expressive/expressive_motion";
+import { createPageMotion } from "./rossi_page_motion";
 import { createImageBuffer, type ImageSpread, type PageImage } from "./rossi_image_buffer";
-import { readerImageBox, type ReaderImageRequest } from "./rossi_pixel_layout";
+import { enhancedImageBox, readerImageBox, type ReaderImageRequest } from "./rossi_pixel_layout";
 import { imageEnhancement } from "./rossi_image_enhancement";
+import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
-import { RossiReaderSettingsPopover } from "./RossiReaderSettingsPopover";
+import { RossiReaderSettingsSheet, type RossiResolvedReaderSettings } from "./settings/RossiReaderSettingsSheet";
+import { buildRossiReaderSettingsActions, buildRossiReaderSettingsCapabilities, buildRossiReaderSettingsSnapshot, createRossiEnhancementActions, resolveReaderViewportBackgroundColor, syncRossiLiveSignalsFromPatch } from "./settings/rossi_reader_settings_bridge";
 import { RossiReaderBottomBar } from "./RossiReaderBottomBar";
 import {
   RossiReaderEdgeProgressBar,
@@ -21,9 +24,8 @@ import {
   RossiReaderSlideshowProgress,
 } from "./RossiReaderOverlayHud";
 import {
-  ROSSI_HOVER_TRIGGER_HEIGHT,
-  createRossiHoverRevealController,
-  isHoverRevealLockReleased,
+  ROSSI_HOVER_TRIGGER_HEIGHT, clampRossiHoverTriggerHeight,
+  createRossiHoverRevealController, isHoverRevealLockReleased,
 } from "./rossi_hover_reveal";
 import { RossiRadialMenuOverlay } from "./RossiRadialMenuOverlay";
 import {
@@ -90,22 +92,25 @@ export interface RossiNativeReaderProps {
   readonly isMediaPage?: (index: number) => boolean;
   readonly resolveImage?: (src: string) => Promise<string>;
   readonly onJumpReady?: (jump: (index: number) => void) => void;
-  readonly onPageChange?: (pageIndex: number) => void;
+  readonly onPageChange?: (pageIndex: number, pageCount?: number) => void;
   readonly bookmarked?: (pageIndex: number) => boolean;
   readonly onToggleBookmark?: (pageIndex: number) => void;
   readonly onOpenDetail?: (pageIndex: number) => void;
+  readonly downloaded?: boolean;
+  readonly onDownload?: () => void;
+  readonly artist?: string;
+  readonly workKey?: string;
+  readonly hasPerWorkOverride?: boolean;
+  readonly onClearPerWorkOverride?: () => void;
 }
-
 const Viewport = gpuView<ReaderViewportProps, ReaderEvents>("venire-reader/viewport", {
   props: ["session", "panX", "panY", "pinchScale", "scrollY", "loupeX", "loupeY", "loupeSize", "transitionMs"],
   events: ["pageChanged", "loadState", "zoomChanged", "error", "settingsChanged", "orderChanged", "upscaleChanged"],
 });
-
 const ArchivePage = nativeComponent<
   {request: ReaderImageRequest},
   {dimensions: PixelSize; settled: boolean}
 >("dev.venire/archive-page", {props: ["request"], events: ["dimensions", "settled"]});
-
 export function RossiNativeReader(props: RossiNativeReaderProps) {
   registerReaderLabels();
   const source = props.sourceDescriptor;
@@ -113,7 +118,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const width = signal(props.viewportWidth ?? 1280);
   const height = signal(props.viewportHeight ?? 800);
   const initialCount = source.kind === "local" ? 0 : source.pages.length;
-  const initialPage = Math.max(0, Math.min(source.page ?? 0, Math.max(0, initialCount - 1)));
+  const initialPage = Math.max(0, source.kind === "local" ? source.page ?? 0 : Math.min(source.page ?? 0, initialCount - 1));
   const page = signal(initialPage);
   const sourcePage = signal(initialPage);
   const order = signal<readonly number[]>([]);
@@ -129,27 +134,30 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const directionLabel = () => native()?.direction ?? preferredDirection(preferences);
   const pinchLabel = signal(1);
   const visible = signal(true);
-  const topPinned = signal(preferences.topBarPinned ?? false);
-  const bottomPinned = signal(preferences.bottomBarPinned ?? false);
-  const showTop = () => visible() || topPinned();
-  const showBottom = () => visible() || bottomPinned();
-  const topHovered = signal(false);
-  const bottomHovered = signal(false);
+  const topPinned = signal(preferences.topBarPinned ?? false), bottomPinned = signal(preferences.bottomBarPinned ?? false);
+  const forceHide = signal(false);
+  const showTop = () => !forceHide() && (visible() || topPinned());
+  const showBottom = () => !forceHide() && (visible() || bottomPinned());
+  const topHovered = signal(false), bottomHovered = signal(false);
   const sliderRolling = signal(false);
   const hoverRevealEnabled = signal(preferences.hoverRevealEnabled ?? (platform() !== "ios" && platform() !== "android"));
-  const topRevealed = () => showTop() || topHovered();
-  const bottomRevealed = () => showBottom() || bottomHovered();
+  const hoverTopH = signal(preferences.hoverTriggerAreaTop ?? ROSSI_HOVER_TRIGGER_HEIGHT), hoverBottomH = signal(preferences.hoverTriggerAreaBottom ?? ROSSI_HOVER_TRIGGER_HEIGHT), hoverDelayMs = signal(preferences.hoverHideDelayMs ?? 500);
+  const topRevealed = () => !forceHide() && (showTop() || topHovered());
+  const bottomRevealed = () => !forceHide() && (showBottom() || bottomHovered());
   const showEdgeProgress = signal(preferences.showBottomProgressBar ?? true);
+  const edgeProgressGlow = signal(preferences.bottomProgressBarGlow ?? true);
   const showPageBadge = signal(preferences.pageInfoShowPage ?? true);
+  const edgeProgressRtl = () => layoutLabel() !== "vertical" && directionLabel() === "rtl";
   const upscaleAuto = signal(preferences.upscaleAutoEnabled ?? false), upscaleThreshold = signal(preferences.upscaleResolutionThreshold ?? "720P");
   const upscaleConditional = signal(preferences.upscaleConditionalEnabled ?? false), translateStage = signal(preferences.translatePreprocessStage ?? "translate");
   const translateAuto = signal(preferences.translateAutoPage ?? false), translateSkipInpaint = signal(preferences.translateSkipInpaint ?? false);
+  const liveSettingsPatch = signal<Partial<RossiResolvedReaderSettings>>({});
+  const readerTheme = useVenireExpressiveTheme();
   const jumpHistory = signal<RossiJumpHistoryState>(createRossiJumpHistory());
   const thumbnails = signal(preferences.showThumbnailStrip ?? true);
   const loupe = signal(preferences.magnifierEnabled ?? false);
   const radialOpen = signal(false);
   const nineGridPreview = signal(false);
-
   const bindingBridge = () => resolveOperationBindingBridge(OperationBinding);
   const mediaMotion = useVenireMotionRole("mediaChrome");
   const turnDuration = () => preferences?.noAnimation || reduceMotion() ? 0 : mediaMotion().durationMs;
@@ -202,6 +210,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     if (!id || !handle.owns(id) || !ready() || !spread().length || props.isMediaPage?.(sourcePage())) return;
     return { session: id, width: width() * pinchLabel(), height: height() * pinchLabel() };
   }, state => upscale.set(state));
+  const turn = createPageMotion(createAnimatedValue, signal(false), turnDuration, width, directionLabel, layoutLabel);
   const images = createImageBuffer(
     next => layers.set(next),
     () => {
@@ -213,7 +222,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     () => {
       loading.set(false);
       error.set(readerLabel("failed"));
-    },
+    }, turn,
   );
   function settleImage(item: PageImage, ok: boolean) {
     if (session()?.owns(native()?.session ?? 0)) images.settled(item, ok);
@@ -226,7 +235,6 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     const view: Snapshot = JSON.parse(Reader.getViewModel()).data;
     const pages = view?.imagePages;
     if (!pages?.length || !session()?.owns(view.session)) return;
-    previewReady.set(true);
     native.set({...view, intervalMs: view.slideshowIntervalMs, paused: view.slideshowPaused});
     zoom.set(view.zoom);
     order.set(view.order);
@@ -258,7 +266,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
         const src = source.pages[index].src;
         return props.resolveImage ? props.resolveImage(src) : src;
       },
-      () => !!session()?.owns(view.session),
+      () => !!session()?.owns(view.session), view.page,
     );
   }
   function retry() {
@@ -294,22 +302,20 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
       const handle = openReaderSession(Reader, source, syncProjection, preferences);
       if (handle) {
         session.set(handle);
-        const pagesReady = () => {
-          const sort = preferences.readerPageOrderMode;
-          if (sort && sort !== "original") handle.run(r => r.setSort(sort));
-          else syncProjection();
-        };
+        const sort = preferences.readerPageOrderMode;
+        // A local book consumes this setting on its indexing worker.
+        if (sort && sort !== "original") Reader.setSort(sort);
         if (source.kind === "local" && typeof localReader.prepareLocal === "function") {
           void localReader.prepareLocal(handle.session).then(ok => {
             if (!handle.owns(handle.session)) return;
             if (!ok) throw Error(readerLabel("failed"));
-            pagesReady();
+            syncProjection();
           }).catch(() => {
             if (!handle.owns(handle.session)) return;
             loading.set(false);
             error.set(readerLabel("failed"));
           });
-        } else pagesReady();
+        } else syncProjection();
         syncEnhancementState();
         if (typeof Reader.restoreEnhancement === "function") {
           void Reader.restoreEnhancement(handle.session).then(restored => {
@@ -355,6 +361,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const hoverCtrl = createRossiHoverRevealController({
     isEnabled: () => hoverRevealEnabled() && platform() !== "ios" && platform() !== "android",
     isLockedOpen: () => visible() || sliderRolling() || panel() !== null || popup() !== null,
+    getHideDelayMs: () => hoverDelayMs(),
     onTopHoveredChange: hovered => topHovered.set(hovered),
     onBottomHoveredChange: hovered => bottomHovered.set(hovered),
   });
@@ -367,7 +374,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     prevHoverLock = nextLock;
   });
   untracked(open);
-  cleanup(() => { hoverCtrl.dispose(); session()?.dispose(); });
+  cleanup(() => { images.reset(); hoverCtrl.dispose(); session()?.dispose(); });
 
   const close = () => {
     if (closing) return;
@@ -384,9 +391,15 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     else close();
   };
   const toggle = () => {
-    popup.set(null);
-    panel.set(null);
+    popup.set(null); panel.set(null);
+    if (forceHide()) { forceHide.set(false); visible.set(true); return; }
+    if (visible()) hoverCtrl.reset();
     visible.update(v => !v);
+  };
+  const toggleForceHide = () => {
+    const next = !forceHide();
+    forceHide.set(next);
+    if (next) { popup.set(null); panel.set(null); hoverCtrl.reset(); visible.set(false); }
   };
   const toggleThumbnails = () => flip("showThumbnailStrip", thumbnails);
   const toggleTop = () => flip("topBarPinned", topPinned);
@@ -522,13 +535,18 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     }
   };
 
+  let lastReportedCount = 0;
   function receivePage(event: ReaderPageEvent) {
     session()?.receive(event, (index, total, changed, originalIndex) => {
       previewReady.set(true);
       page.set(index);
       count.set(total);
       sourcePage.set(originalIndex);
-      if (changed) props.onPageChange?.(originalIndex);
+      const countChanged = total > 0 && lastReportedCount !== total;
+      if (countChanged) lastReportedCount = total;
+      if (changed || countChanged) {
+        props.onPageChange?.(originalIndex, total > 0 ? total : undefined);
+      }
     });
   }
 
@@ -566,7 +584,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
         enhanced.loaded(index, src, ok);
       };
       return <Image src={src} testID={`rossi-enhanced-page-${index}`}
-        fadeDuration={0} style={{...box(), objectFit: "fill", opacity: showEnhanced() ? 1 : 0}}
+        fadeDuration={0} style={{...enhancedImageBox(request(), pixels()), objectFit: "fill", opacity: showEnhanced() ? 1 : 0}}
         onLoad={() => settle(true)} onError={() => settle(false)} />;
     }
     return (
@@ -599,6 +617,30 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   keymap.bind("pageup", () => { if (!overview()) prev(); });
   keymap.bind("mod+g", () => { visible.set(true); showOverview(); });
   keymap.bind("mod+0", () => selectScale("original"));
+  const resolvedSettings = () => buildRossiReaderSettingsSnapshot(preferences, {
+    ...liveSettingsPatch(), topBarPinned: topPinned(), bottomBarPinned: bottomPinned(), forceHideChrome: forceHide(),
+    showThumbnailStrip: thumbnails(), showBottomProgressBar: showEdgeProgress(), bottomProgressBarGlow: edgeProgressGlow(),
+    pageInfoShowPage: showPageBadge(), hoverRevealEnabled: hoverRevealEnabled(), hoverTriggerAreaTop: hoverTopH(),
+    hoverTriggerAreaBottom: hoverBottomH(), hoverHideDelayMs: hoverDelayMs(), magnifierEnabled: loupe(),
+    readMode: layoutLabel() === "vertical" ? 3 : directionLabel() === "rtl" ? 2 : 1,
+    doublePageMode: layoutLabel() === "double", autoScroll: (native()?.intervalMs ?? 0) > 0 && !native()?.paused,
+  });
+  const settingsCaps = () => buildRossiReaderSettingsCapabilities({
+    source, title: props.title?.trim() || title, workKey: props.workKey,
+    hasChapters: (props.overviewChapters?.chapters.length ?? 0) > 1, isTouchDevice: touchGrid, hasPerWorkOverride: props.hasPerWorkOverride,
+  });
+  const settingsActions = () => buildRossiReaderSettingsActions({
+    source, title: props.title?.trim() || title, workKey: props.workKey,
+    hasChapters: (props.overviewChapters?.chapters.length ?? 0) > 1, isTouchDevice: touchGrid, hasPerWorkOverride: props.hasPerWorkOverride,
+    preferences, livePrefs: liveSettingsPatch(), save,
+    applyLivePatch: p => syncRossiLiveSignalsFromPatch(p, { liveSettingsPatch, topPinned, bottomPinned, thumbnails, showEdgeProgress, edgeProgressGlow, showPageBadge, hoverRevealEnabled, hoverTopH, hoverBottomH, hoverDelayMs, loupe }),
+    selectLayout, toggleDirection, setSlideshowMs: ms => session()?.run(r => r.setSlideshow(ms)),
+    toggleForceHideChrome: toggleForceHide, resetHover: () => hoverCtrl.reset(),
+    toggleLoupe: () => { flip("magnifierEnabled", loupe); popup.set(null); loupeX.set(0); loupeY.set(0); },
+    openNineGrid: () => { popup.set(null); nineGridPreview.set(true); }, openRadialMenu: () => { radialOpen.set(true); popup.set(null); },
+    onClearPerWorkOverride: props.onClearPerWorkOverride,
+    ...createRossiEnhancementActions({ upscale, updateUpscale: fn => upscale.update(fn), translate, updateTranslate: fn => translate.update(fn), count, dispatchEnhancement, save, setUpscaleAuto: v => upscaleAuto.set(v), setUpscaleThreshold: v => upscaleThreshold.set(v), setUpscaleConditional: v => upscaleConditional.set(v), setTranslateStage: v => translateStage.set(v), setTranslateAuto: v => translateAuto.set(v), setTranslateSkipInpaint: v => translateSkipInpaint.set(v) }),
+  });
 
   return (
     <View class="flex-1" testID="rossi-native-reader" focusable
@@ -638,12 +680,14 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
             }}>
             <If when={spread().length > 0}>
               <View class="absolute inset-0 overflow-hidden" testID="rossi-image-viewport"
-                style={{backgroundColor: "#121212", pointerEvents: "none"}}>
-                {/* Each preserves both native Image identities across promotion.
-                    Only the front spread paints, including when motion is off. */}
+                style={{
+                  backgroundColor: resolveReaderViewportBackgroundColor(resolvedSettings().readerBackgroundMode, readerTheme().colors),
+                  paddingHorizontal: resolvedSettings().sidePaddingEnabled ? Math.round((width() * resolvedSettings().sidePaddingPercent) / 200) : 0,
+                  pointerEvents: "none",
+                }}>
                 <Each of={layers()}>
                   {(layer, slot) => (
-                    <View class="absolute inset-0 flex-row" style={{opacity: slot() === 0 ? 1 : 0}}>
+                    <View class="absolute inset-0 flex-row" style={turn.style(slot())}>
                       <Each of={layer().items}>
                         {item => projectedImage(item, layer().items.length)}
                       </Each>
@@ -674,15 +718,15 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 }
               }}
               accessibilityLabel={readerLabel(visible() ? "hide" : "show")} />
-            {!touchGrid && hoverRevealEnabled() && !topRevealed() ? (
+            {!touchGrid && hoverRevealEnabled() ? (
               <View testID="rossi-hover-top-trigger" class="absolute top-0 inset-x-0"
-                style={{ height: ROSSI_HOVER_TRIGGER_HEIGHT }}
+                style={{ height: clampRossiHoverTriggerHeight(hoverTopH()) }}
                 onMouseEnter={() => hoverCtrl.enterTopTrigger()}
                 onMouseLeave={() => hoverCtrl.exitTopTrigger()} />
             ) : null}
-            {!touchGrid && hoverRevealEnabled() && !bottomRevealed() ? (
+            {!touchGrid && hoverRevealEnabled() ? (
               <View testID="rossi-hover-bottom-trigger" class="absolute bottom-0 inset-x-0"
-                style={{ height: ROSSI_HOVER_TRIGGER_HEIGHT }}
+                style={{ height: clampRossiHoverTriggerHeight(hoverBottomH()) }}
                 onMouseEnter={() => hoverCtrl.enterBottomTrigger()}
                 onMouseLeave={() => hoverCtrl.exitBottomTrigger()} />
             ) : null}
@@ -732,90 +776,47 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 onRotateStep={() => session()?.run(r => r.rotate(90))}
                 onResetRotation={() => session()?.run(r => r.rotate(-(native()?.rotation ?? 0)))}
                 onFitModeChange={selectScale}
-                onToggleUpscale={() => dispatchEnhancement({ type: "set_upscale", enabled: !upscale().bookEnabled })}
-                onToggleForceUpscale={() => dispatchEnhancement({ type: "set_force_upscale", enabled: !upscale().forceUpscale })}
-                onToggleDenoise={() => dispatchEnhancement({ type: "set_denoise", enabled: !upscale().denoiseEnabled })}
-                onToggleOriginalPreview={() => dispatchEnhancement({ type: "set_original_preview", enabled: !upscale().originalPreview })}
+                onToggleUpscale={() => settingsActions().onToggleUpscale?.()}
+                onToggleForceUpscale={() => settingsActions().onToggleForceUpscale?.()}
+                onToggleDenoise={() => settingsActions().onToggleDenoise?.()}
+                onToggleOriginalPreview={() => settingsActions().onToggleOriginalPreview?.()}
                 onSelectUpscaleModel={modelId => dispatchEnhancement({ type: "set_upscale_model", model_id: modelId })}
                 upscaleAutoEnabled={upscale().autoEnabled ?? upscaleAuto()}
                 upscaleResolutionThreshold={upscale().resolutionThreshold ?? upscaleThreshold()}
                 upscaleConditionalEnabled={upscale().conditionalEnabled ?? upscaleConditional()}
-                onSetUpscaleAuto={v => { dispatchEnhancement({ type: "set_upscale_auto", enabled: v }, () => upscale.update(u => ({ ...u, autoEnabled: v }))); if (save({ upscaleAutoEnabled: v })) upscaleAuto.set(v); }}
-                onSetUpscaleThreshold={v => { dispatchEnhancement({ type: "set_upscale_resolution_threshold", threshold: v }, () => upscale.update(u => ({ ...u, resolutionThreshold: v }))); if (save({ upscaleResolutionThreshold: v })) upscaleThreshold.set(v); }}
-                onSetUpscaleConditional={v => { dispatchEnhancement({ type: "set_upscale_conditional", enabled: v }, () => upscale.update(u => ({ ...u, conditionalEnabled: v }))); if (save({ upscaleConditionalEnabled: v })) upscaleConditional.set(v); }}
-                onTogglePageTranslation={() => dispatchEnhancement(
-                  { type: "toggle_page_translation" },
-                  () => translate.update(tr => {
-                    const nextOn = !tr.pageEnabled;
-                    return { ...tr, pageEnabled: nextOn, phase: !nextOn ? "idle" : (upscale().originalPreview ? "blocked_by_original_preview" : "showing") };
-                  }),
-                )}
-                onSetTranslationDisplayMode={(mode: TranslateDisplayMode) => dispatchEnhancement(
-                  { type: "set_translation_display_mode", mode },
-                  () => translate.update(tr => ({ ...tr, displayMode: mode })),
-                )}
-                onToggleBilingualPanel={() => dispatchEnhancement(
-                  { type: "set_bilingual_panel", open: !translate().bilingualOpen },
-                  () => translate.update(tr => ({ ...tr, bilingualOpen: !tr.bilingualOpen })),
-                )}
+                onSetUpscaleAuto={v => settingsActions().onSetUpscaleAuto?.(v)}
+                onSetUpscaleThreshold={v => settingsActions().onSetUpscaleThreshold?.(v)}
+                onSetUpscaleConditional={v => settingsActions().onSetUpscaleConditional?.(v)}
+                onTogglePageTranslation={() => settingsActions().onTogglePageTranslation?.()}
+                onSetTranslationDisplayMode={(mode: TranslateDisplayMode) => settingsActions().onSetTranslationDisplayMode?.(mode)}
+                onToggleBilingualPanel={() => settingsActions().onToggleBilingualPanel?.()}
                 translatePreprocessStage={translate().preprocessStage ?? translateStage()}
                 translateAutoPage={translate().autoTranslatePage ?? translateAuto()}
                 translateSkipInpaint={translate().skipInpaint ?? translateSkipInpaint()}
-                onSetTranslatePreprocessStage={v => { dispatchEnhancement({ type: "set_translate_preprocess_stage", stage: v }, () => translate.update(tr => ({ ...tr, preprocessStage: v }))); if (save({ translatePreprocessStage: v })) translateStage.set(v); }}
-                onSetTranslateAutoPage={v => { dispatchEnhancement({ type: "set_translate_auto_page", enabled: v }, () => translate.update(tr => ({ ...tr, autoTranslatePage: v }))); if (save({ translateAutoPage: v })) translateAuto.set(v); }}
-                onSetTranslateSkipInpaint={v => { dispatchEnhancement({ type: "set_translate_skip_inpaint", enabled: v }, () => translate.update(tr => ({ ...tr, skipInpaint: v }))); if (save({ translateSkipInpaint: v })) translateSkipInpaint.set(v); }}
-                onStartChapterPreTranslate={() => dispatchEnhancement(
-                  { type: "start_chapter_pre_translate" },
-                  () => translate.update(tr => ({ ...tr, chapterPhase: "running", chapterTotal: Math.max(1, count()) })),
-                )}
-                onPauseChapterPreTranslate={() => dispatchEnhancement(
-                  { type: "pause_chapter_pre_translate" },
-                  () => translate.update(tr => ({ ...tr, chapterPhase: "paused" })),
-                )}
-                onStopChapterPreTranslate={() => dispatchEnhancement(
-                  { type: "stop_chapter_pre_translate" },
-                  () => translate.update(tr => ({ ...tr, chapterPhase: "idle", chapterDone: 0 })),
-                )}
-                onTogglePinTop={toggleTop}
+                onSetTranslatePreprocessStage={v => settingsActions().onSetTranslatePreprocessStage?.(v)}
+                onSetTranslateAutoPage={v => settingsActions().onSetTranslateAutoPage?.(v)}
+                onSetTranslateSkipInpaint={v => settingsActions().onSetTranslateSkipInpaint?.(v)}
+                onStartChapterPreTranslate={() => settingsActions().onStartChapterPreTranslate?.()}
+                onPauseChapterPreTranslate={() => settingsActions().onPauseChapterPreTranslate?.()}
+                onStopChapterPreTranslate={() => settingsActions().onStopChapterPreTranslate?.()}
+                onTogglePinTop={toggleTop} downloaded={props.downloaded} onDownload={props.onDownload}
                 onOpenMore={settings} onOpenSettings={settings} />
-              {popup() === "settings" ? (
-                <RossiReaderSettingsPopover
-                  topPinned={topPinned()} bottomPinned={bottomPinned()} showThumbnails={thumbnails()}
-                  showEdgeProgress={showEdgeProgress()} showPageBadge={showPageBadge()}
-                  hoverRevealEnabled={hoverRevealEnabled()} showHoverReveal={!touchGrid}
-                  loupeEnabled={loupe()} nineGridPreview={nineGridPreview()} radialOpen={radialOpen()}
-                  onToggleTopPin={toggleTop} onToggleBottomPin={toggleBottom} onToggleThumbnails={toggleThumbnails}
-                  onToggleEdgeProgress={() => flip("showBottomProgressBar", showEdgeProgress)}
-                  onTogglePageBadge={() => flip("pageInfoShowPage", showPageBadge)}
-                  onToggleHoverReveal={() => { flip("hoverRevealEnabled", hoverRevealEnabled); if (!hoverRevealEnabled()) hoverCtrl.reset(); }}
-                  onToggleLoupe={() => { flip("magnifierEnabled", loupe); popup.set(null); loupeX.set(0); loupeY.set(0); }}
-                  onOpenNineGrid={() => { popup.set(null); nineGridPreview.set(true); }}
-                  onOpenRadialMenu={() => { radialOpen.set(true); popup.set(null); }}
-                  onClose={() => popup.set(null)}
-                />
-              ) : null}
             </View>
             <RossiReaderPageInfoBadge
-              currentPage={page()}
-              totalPages={count()}
-              rtl={native()?.direction === "rtl"}
-              vertical={layoutLabel() === "vertical"}
-              visible={showPageBadge() && !bottomRevealed()}
-              safeAreaBottom={props.safeAreaBottom}
+              currentPage={page()} totalPages={count()}
+              rtl={edgeProgressRtl()} vertical={layoutLabel() === "vertical"}
+              visible={showPageBadge() && !bottomRevealed()} safeAreaBottom={props.safeAreaBottom}
             />
             <RossiReaderSlideshowProgress
-              currentPage={page()}
-              totalPages={count()}
+              currentPage={page()} totalPages={count()}
               isRunning={(native()?.intervalMs ?? 0) > 0 && !native()?.paused}
               isPaused={(native()?.intervalMs ?? 0) > 0 && Boolean(native()?.paused)}
-              showLabel={width() >= 420}
-              safeAreaBottom={props.safeAreaBottom}
+              showLabel={width() >= 420} safeAreaBottom={props.safeAreaBottom}
             />
             <RossiReaderEdgeProgressBar
-              currentPage={page()}
-              totalPages={count()}
-              rtl={native()?.direction === "rtl"}
-              visible={showEdgeProgress()}
+              currentPage={page()} totalPages={count()}
+              rtl={edgeProgressRtl()} visible={showEdgeProgress() && !bottomRevealed()}
+              glow={edgeProgressGlow()} noAnimation={Boolean(preferences.noAnimation) || reduceMotion()}
             />
             <View class="absolute bottom-0 inset-x-0 transition-opacity"
               onMouseEnter={() => hoverCtrl.enterBottomBar()}
@@ -828,18 +829,14 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 order={order()}
                 nativePageCount={count()} currentPage={page()} viewportWidth={width()}
                 rtl={directionLabel() === "rtl"} safeAreaBottom={props.safeAreaBottom} showThumbnailStrip={thumbnails() && bottomRevealed() && !overview() && previewReady()}
-                bottomPinned={bottomPinned()}
-                jumpHistory={jumpHistory()}
-                onJumpHistoryBack={stepJumpBack}
-                onJumpHistoryForward={stepJumpForward}
+                bottomPinned={bottomPinned()} jumpHistory={jumpHistory()}
+                onJumpHistoryBack={stepJumpBack} onJumpHistoryForward={stepJumpForward}
                 onSliderRollingChange={rolling => sliderRolling.set(rolling)}
                 onPageChange={jumpTo} onNext={next} onPrevious={prev}
                 previewSession={session()?.session} requestPreview={requestPreview}
                 releaseStrip={touchGrid ? ReaderPreview.release : undefined}
-                onOpenOverview={showOverview}
-                onToggleThumbnailStrip={toggleThumbnails}
-                onTogglePinBottom={toggleBottom}
-                onToggleRtl={toggleDirection}
+                onOpenOverview={showOverview} onToggleThumbnailStrip={toggleThumbnails}
+                onTogglePinBottom={toggleBottom} onToggleRtl={toggleDirection}
                 bookmarked={props.bookmarked?.(sourcePage())}
                 onToggleBookmark={props.onToggleBookmark ? () => props.onToggleBookmark?.(sourcePage()) : undefined}
                 onOpenDetail={props.onOpenDetail ? () => props.onOpenDetail?.(sourcePage()) : undefined}
@@ -916,6 +913,14 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
           total={count()} order={order()} page={page()} chapters={props.overviewChapters}
           close={() => popup.set(null)} select={index => { popup.set(null); jumpTo(index); }} />
       ) : null}
+      <RossiReaderSettingsSheet
+        open={popup() === "settings"}
+        onClose={() => popup.set(null)}
+        viewportWidth={width()} viewportHeight={height()}
+        safeAreaTop={props.safeAreaTop} safeAreaBottom={props.safeAreaBottom}
+        settings={resolvedSettings()} capabilities={settingsCaps()}
+        upscale={upscale()} translate={translate()} actions={settingsActions()}
+      />
       {nineGridPreview() ? (
         <View
           testID="rossi-nine-grid-overlay"
@@ -982,15 +987,10 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
       />
       {error() ? (
         <View class="absolute inset-0 items-center justify-center p-4">
-          <Card variant="filled" containerColor="surfaceContainerHighest">
-            <View class="gap-3 p-4">
-              <Text>{error()}</Text>
-              <View class="flex-row gap-2">
-                <Button testID="reader-error-back" variant="text" label={readerLabel("back")} onPress={close} />
-                <Button testID="reader-error-retry" label={readerLabel("retry")} onPress={retry} />
-              </View>
-            </View>
-          </Card>
+          <Card variant="filled" containerColor="surfaceContainerHighest"><View class="gap-3 p-4">
+            <Text>{error()}</Text>
+            <View class="flex-row gap-2"><Button testID="reader-error-back" variant="text" label={readerLabel("back")} onPress={close} /><Button testID="reader-error-retry" label={readerLabel("retry")} onPress={retry} /></View>
+          </View></Card>
         </View>
       ) : null}
     </View>

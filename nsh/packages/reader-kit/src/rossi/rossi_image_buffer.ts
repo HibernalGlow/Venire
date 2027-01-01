@@ -3,19 +3,30 @@
 export type PageImage = { readonly index: number; readonly src: string };
 export type ImageSpread = { readonly items: readonly PageImage[] };
 
+export interface PageTurn {
+  begin(delta: number): void;
+  enter(): Promise<unknown> | undefined;
+  reset(): void;
+}
+
 export function createImageBuffer(
   mount: (layers: readonly ImageSpread[]) => void,
   presented: () => void,
   failed: () => void,
+  turn?: PageTurn,
 ) {
   let front: ImageSpread | undefined;
   let pending: ImageSpread | undefined;
   let generation = 0;
+  let frontPosition = 0, targetPosition = 0;
+  let retiring = false;
   const waiting = new Set<PageImage>();
 
   function discard() {
     waiting.clear();
-    if (!pending) return;
+    turn?.reset();
+    if (!pending && !retiring) return;
+    retiring = false;
     pending = undefined;
     mount(front ? [front] : []);
   }
@@ -24,19 +35,24 @@ export function createImageBuffer(
     reset() {
       ++generation;
       front = pending = undefined;
+      turn?.reset();
+      retiring = false;
       waiting.clear();
       mount([]);
     },
 
-    async request(indices: readonly number[], resolve: (index: number) => Promise<string>, owns: () => boolean) {
+    async request(indices: readonly number[], resolve: (index: number) => Promise<string>, owns: () => boolean, position = indices[0]) {
       const ticket = ++generation;
       discard();
       if (!indices.length) return;
       if (front && front.items.length === indices.length &&
           front.items.every((item, i) => item.index === indices[i])) {
+        frontPosition = position;
         presented();
         return;
       }
+      targetPosition = position;
+      if (front) turn?.begin(position - frontPosition);
       let items: PageImage[];
       try {
         items = await Promise.all(indices.map(async index => {
@@ -45,7 +61,7 @@ export function createImageBuffer(
           return {index, src: path.startsWith("/") ? "file://" + path : path};
         }));
       } catch {
-        if (ticket === generation && owns()) failed();
+        if (ticket === generation && owns()) { discard(); failed(); }
         return;
       }
       if (ticket !== generation || !owns()) return;
@@ -62,9 +78,23 @@ export function createImageBuffer(
         discard();
         failed();
       } else if (!waiting.size) {
+        const ticket = generation;
+        const animation = front && turn?.enter();
         front = pending;
+        frontPosition = targetPosition;
         pending = undefined;
-        mount([front]);
+        // Commit immediately. Keep the departing nodes only for the slide,
+        // and retire them synchronously if another turn interrupts it.
+        if (animation) {
+          retiring = true;
+          const finish = () => {
+            if (generation === ticket && retiring) discard();
+          };
+          void animation.then(finish, finish);
+        } else {
+          turn?.reset();
+          mount([front]);
+        }
         presented();
       }
     },

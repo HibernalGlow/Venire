@@ -106,3 +106,64 @@ test("1000 rapid turns keep at most two spreads, never removing the front betwee
   expect(f.commits).toBe(201);
   expect(f.layers).toHaveLength(1);
 });
+
+test("turn starts before resolution, commits before animation finishes and never queues a third spread", async () => {
+  const direction: number[] = [];
+  const ends: (() => void)[] = [];
+  let layers: readonly ImageSpread[] = [], commits = 0;
+  const buffer = createImageBuffer(next => {
+    expect(next.length).toBeLessThanOrEqual(2);
+    layers = next;
+  }, () => commits++, () => { throw Error("unexpected error"); }, {
+    begin: delta => direction.push(delta),
+    enter: () => new Promise<void>(done => ends.push(done)),
+    reset: () => {},
+  });
+  const turn = (src: number, position: number) => buffer.request([src], resolve, () => true, position);
+  const finish = () => buffer.settled(layers.at(-1)!.items[0], true);
+  await turn(9, 0);
+  finish();
+  expect(direction).toEqual([]);
+  const next = turn(2, 1);
+  expect(direction).toEqual([1]);
+  await next;
+  finish();
+  expect(commits).toBe(2);
+  expect(layers.map(l => l.items[0].index)).toEqual([9, 2]);
+  await turn(9, 0);
+  expect(direction).toEqual([1, -1]);
+  ends[0]();
+  await Promise.resolve();
+  expect(layers.map(l => l.items[0].index)).toEqual([2, 9]);
+  finish();
+  ends[1]();
+  await Promise.resolve();
+  expect(layers.map(l => l.items[0].index)).toEqual([9]);
+  await turn(6, 2);
+  finish();
+  buffer.reset();
+  ends[2]();
+  await Promise.resolve();
+  expect(layers).toHaveLength(0);
+});
+
+test("failed, disabled and double-page turns preserve a complete front spread", async () => {
+  let layers: readonly ImageSpread[] = [], enters = 0, resets = 0, failed = 0;
+  const buffer = createImageBuffer(l => { layers = l; }, () => {}, () => failed++, {
+    begin: () => {}, reset: () => resets++, enter: () => { enters++; return undefined; },
+  });
+  await buffer.request([0], resolve, () => true);
+  buffer.settled(layers[0].items[0], true);
+  const start = resets;
+  await buffer.request([1], async () => "", () => true);
+  expect(failed).toBe(1);
+  expect(resets).toBeGreaterThan(start);
+  expect(layers[0].items[0].index).toBe(0);
+  await buffer.request([2, 1], resolve, () => true);
+  const next = layers[1];
+  buffer.settled(next.items[0], true);
+  expect(enters).toBe(0);
+  buffer.settled(next.items[1], true);
+  expect(enters).toBe(1);
+  expect(layers).toEqual([next]);
+});

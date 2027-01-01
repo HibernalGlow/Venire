@@ -16,10 +16,10 @@ import { CLOSE, PAUSE, PLAY_ARROW, TRANSLATE } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
 import {
+  ROSSI_EDGE_PROGRESS_BAR_DURATION_MS,
   ROSSI_EDGE_PROGRESS_BAR_HEIGHT,
   clampRossiPageIndex,
-  computeRossiProgressRatio,
-  resolveRossiProgressDirection,
+  computeRossiEdgeProgressRatio,
 } from "./rossi_reader_contract";
 
 export const ROSSI_SLIDESHOW_PROGRESS_GAP = 6;
@@ -29,50 +29,65 @@ export interface RossiReaderEdgeProgressBarProps {
   readonly totalPages: number;
   readonly rtl: boolean;
   readonly visible?: boolean;
+  readonly glow?: boolean;
+  readonly noAnimation?: boolean;
 }
 
 /**
- * Persistent 3px edge progress bar pinned to the bottom of the reader viewport.
- * Mirrors fill origin with reading direction (`flex-end` in RTL / 左开, `flex-start` in LTR / 右开).
+ * Persistent 3px edge progress bar pinned to the very bottom of the reader viewport
+ * (`overlay/reader_progress_bar.dart`).
+ *
+ * - Keeps physical `direction: "ltr"` and aligns fill via `justifyContent` (`flex-end`
+ *   in RTL / 左开, `flex-start` in LTR / 右开) so RTL never double-inverts.
+ * - Uses reactive `<If>` instead of a top-level early return so async local book
+ *   page counts, chrome hide/reveal, and settings toggles update live in NSH.
+ * - Matches original 1-based progress (`displayPage / totalPages`), 300ms ease-out
+ *   width transition, and optional primary glow shadow.
  */
 export function RossiReaderEdgeProgressBar(props: RossiReaderEdgeProgressBarProps) {
   const theme = useVenireExpressiveTheme();
-  const show = () => props.visible !== false && props.totalPages > 1;
-  const ratio = () => computeRossiProgressRatio(props.currentPage, props.totalPages);
-  const widthPercent = (): `${number}%` => `${Math.round(ratio() * 1000) / 10}%`;
-
-  if (!show()) return null;
+  const show = () => props.visible !== false && props.totalPages > 0;
+  const ratio = () => computeRossiEdgeProgressRatio(props.currentPage, props.totalPages);
+  const widthPercent = (): `${number}%` => `${Math.round(ratio() * 10000) / 100}%`;
+  const glowEnabled = () => props.glow !== false;
 
   return (
-    <View
-      testID="rossi-edge-progress-bar"
-      class="absolute bottom-0 inset-x-0 flex-row"
-      style={{
-        height: ROSSI_EDGE_PROGRESS_BAR_HEIGHT,
-        justifyContent: props.rtl ? "flex-end" : "flex-start",
-        direction: resolveRossiProgressDirection(props.rtl),
-        pointerEvents: "none",
-      }}
-    >
-      {/* Subtle neutral full-width rail */}
+    <If when={show()}>
       <View
-        class="absolute inset-0"
+        testID="rossi-edge-progress-bar"
+        class="absolute bottom-0 inset-x-0 flex-row"
         style={{
-          backgroundColor: theme().colors.outlineVariant,
-          opacity: 0.28,
-        }}
-      />
-      {/* Active progress fill aligned with reading direction */}
-      <View
-        testID="rossi-edge-progress-fill"
-        style={{
-          width: widthPercent(),
           height: ROSSI_EDGE_PROGRESS_BAR_HEIGHT,
-          backgroundColor: theme().colors.primary,
-          borderRadius: 999,
+          direction: "ltr",
+          justifyContent: props.rtl ? "flex-end" : "flex-start",
+          pointerEvents: "none",
         }}
-      />
-    </View>
+      >
+        {/* Subtle neutral full-width rail (15% alpha over manga content) */}
+        <View
+          class="absolute inset-0"
+          style={{
+            backgroundColor: theme().colors.onSurface,
+            opacity: 0.15,
+          }}
+        />
+        {/* Active progress fill aligned with reading direction */}
+        <View
+          testID="rossi-edge-progress-fill"
+          style={{
+            width: widthPercent(),
+            height: ROSSI_EDGE_PROGRESS_BAR_HEIGHT,
+            backgroundColor: theme().colors.primary,
+            boxShadow: glowEnabled()
+              ? [{ x: 0, y: 0, blur: 8, color: theme().colors.primary }]
+              : "none",
+            transitionProperty: "width",
+            transitionDuration: props.noAnimation ? 0 : ROSSI_EDGE_PROGRESS_BAR_DURATION_MS,
+            transitionTimingFunction: "ease-out",
+          }}
+        />
+      </View>
+    </If>
   );
 }
 
@@ -93,43 +108,44 @@ export function RossiReaderPageInfoBadge(props: RossiReaderPageInfoBadgeProps) {
   registerReaderLabels();
   const theme = useVenireExpressiveTheme();
 
-  if (!props.visible || props.totalPages <= 0) return null;
-
+  const show = () => props.visible && props.totalPages > 0;
   const pageNumber = () => clampRossiPageIndex(props.currentPage, props.totalPages) + 1;
   const directionTag = () =>
     props.vertical ? null : props.rtl ? readerLabel("rtlDir") : readerLabel("ltrDir");
 
   return (
-    <View
-      testID="rossi-page-info-badge"
-      class="absolute flex-row items-center gap-[5px] px-[10px] py-[4px]"
-      style={{
-        bottom: Math.max(10, (props.safeAreaBottom ?? 0) + 6),
-        left: props.rtl ? 12 : undefined,
-        right: props.rtl ? undefined : 12,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: theme().colors.outlineVariant,
-        backgroundColor: theme().colors.surfaceContainerHighest,
-        opacity: 0.88,
-        pointerEvents: "none",
-      }}
-    >
-      <Text
-        class="text-[11px] font-semibold"
-        style={{ color: theme().colors.onSurface }}
+    <If when={show()}>
+      <View
+        testID="rossi-page-info-badge"
+        class="absolute flex-row items-center gap-[5px] px-[10px] py-[4px]"
+        style={{
+          bottom: Math.max(10, (props.safeAreaBottom ?? 0) + 6),
+          left: props.rtl ? 12 : undefined,
+          right: props.rtl ? undefined : 12,
+          borderRadius: 999,
+          borderWidth: 1,
+          borderColor: theme().colors.outlineVariant,
+          backgroundColor: theme().colors.surfaceContainerHighest,
+          opacity: 0.88,
+          pointerEvents: "none",
+        }}
       >
-        {`${pageNumber()} / ${props.totalPages}`}
-      </Text>
-      {directionTag() ? (
         <Text
-          class="text-[10px] font-medium"
-          style={{ color: theme().colors.onSurfaceVariant }}
+          class="text-[11px] font-semibold"
+          style={{ color: theme().colors.onSurface }}
         >
-          {directionTag()}
+          {`${pageNumber()} / ${props.totalPages}`}
         </Text>
-      ) : null}
-    </View>
+        {directionTag() ? (
+          <Text
+            class="text-[10px] font-medium"
+            style={{ color: theme().colors.onSurfaceVariant }}
+          >
+            {directionTag()}
+          </Text>
+        ) : null}
+      </View>
+    </If>
   );
 }
 

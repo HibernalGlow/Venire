@@ -500,6 +500,7 @@ export function buildReaderDetailImagePayload(
 
 export const ROSSI_SLIDER_DISCRETE_TICK_MAX = 36;
 export const ROSSI_EDGE_PROGRESS_BAR_HEIGHT = 3;
+export const ROSSI_EDGE_PROGRESS_BAR_DURATION_MS = 300;
 export const ROSSI_JUMP_HISTORY_MAX_DEPTH = 20;
 
 export interface RossiJumpHistoryState {
@@ -540,8 +541,8 @@ export function sliderValueToPageIndex(sliderValue: number, totalPages: number):
 }
 
 /**
- * Normalized `[0, 1]` reading progress ratio used by the bottom edge progress
- * bar and floating drag preview.
+ * Normalized `[0, 1]` reading progress ratio used by the horizontal slider
+ * track and floating drag preview (`0` at first page, `1` at last page).
  */
 export function computeRossiProgressRatio(pageIndex: number, totalPages: number): number {
   if (!Number.isFinite(totalPages) || totalPages <= 0) return 0;
@@ -549,6 +550,18 @@ export function computeRossiProgressRatio(pageIndex: number, totalPages: number)
   if (total <= 1) return 1;
   const clamped = clampRossiPageIndex(pageIndex, total);
   return clamped / (total - 1);
+}
+
+/**
+ * Exact 1-based reading progress ratio for the bottom edge progress bar,
+ * matching original Rossi `overlay/reader_progress_bar.dart` (`displayPage / totalPages`).
+ * First page starts at `1 / totalPages` (always visible), last page reaches `1`.
+ */
+export function computeRossiEdgeProgressRatio(pageIndex: number, totalPages: number): number {
+  if (!Number.isFinite(totalPages) || totalPages <= 0) return 0;
+  const total = Math.floor(totalPages);
+  const displayPage = clampRossiPageIndex(pageIndex, total) + 1;
+  return Math.max(0, Math.min(1, displayPage / total));
 }
 
 /**

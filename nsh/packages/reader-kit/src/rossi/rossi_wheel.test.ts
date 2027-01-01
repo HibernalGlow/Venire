@@ -86,3 +86,52 @@ test("updated binding preferences reach a live wheel dispatcher without remounti
     publishActiveBindings(saved, previous);
   }
 });
+
+test("wheel paging falls back to JS gate when native acceptWheelPage is absent", () => {
+  const actions: string[] = [];
+  const handlers = () => ({
+    onNextPage() { actions.push("next"); }, onPrevPage() { actions.push("prev"); },
+    onZoomIn() { actions.push("zoom"); }, onZoomOut() {}, onResetView() {}, onToggleControls() {},
+  });
+  // Both camelCase and snake_case bridges without acceptWheelPage / accept_wheel_page
+  const legacyBridge = resolveOperationBindingBridge({
+    resolve_input(_: string, descriptor: string) {
+      const input = JSON.parse(descriptor);
+      const match = input.direction === "down"
+        ? { matched: true, action: "reader.next-page", pageTurn: "next" }
+        : input.direction === "up"
+        ? { matched: true, action: "reader.previous-page", pageTurn: "previous" }
+        : { matched: false };
+      return JSON.stringify({ ok: true, data: match });
+    },
+  });
+  expect(legacyBridge?.acceptWheelPage).toBeUndefined();
+
+  let now = 1000;
+  const dispatch = createWheelDispatcher(() => now);
+  const wheelEntries: readonly OperationBindingEntry[] = [
+    { id: "down", action: "reader.next-page", context: "global", enabled: true, input: { device: "wheel", direction: "down" } },
+    { id: "up", action: "reader.previous-page", context: "global", enabled: true, input: { device: "wheel", direction: "up" } },
+  ];
+
+  // Lines mode turns immediately, then respects interval cooldown
+  expect(dispatch({ delta: { y: 1 }, deltaMode: "lines" }, 1, legacyBridge, wheelEntries, ["global"], "ltr", false, undefined, handlers)).toBe(true);
+  now += 50;
+  expect(dispatch({ delta: { y: 1 }, deltaMode: "lines" }, 1, legacyBridge, wheelEntries, ["global"], "ltr", false, undefined, handlers)).toBe(false);
+  now += 300;
+  // Points mode accumulates within gesture gap until threshold (24) is reached
+  expect(dispatch({ delta: { y: 15 }, deltaMode: "points" }, 1, legacyBridge, wheelEntries, ["global"], "ltr", false, undefined, handlers)).toBe(false);
+  now += 20;
+  expect(dispatch({ delta: { y: 15 }, deltaMode: "points" }, 1, legacyBridge, wheelEntries, ["global"], "ltr", false, undefined, handlers)).toBe(true);
+  expect(actions).toEqual(["next", "next"]);
+});
+
+test("NSH Modifiers control/platform map to ctrl/meta for wheel shortcuts", () => {
+  const f = fixture();
+  const dispatched = f.dispatch(
+    { delta: { x: -1 }, modifiers: { control: true }, deltaMode: "lines" },
+    8, f.bridge, entries, ["reader"], "ltr", false, undefined, f.handlers,
+  );
+  expect(dispatched).toBe(true);
+  expect(f.actions).toEqual(["zoom"]);
+});

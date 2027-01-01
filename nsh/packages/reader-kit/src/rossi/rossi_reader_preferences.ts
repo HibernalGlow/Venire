@@ -1,16 +1,81 @@
 import type { ReaderSettings, ReaderSort, RossiReaderPreferences } from "./rossi_native_session";
 
+export type ReaderBackgroundMode =
+  | "auto"
+  | "black"
+  | "white"
+  | "grey"
+  | "adaptive"
+  | "adaptiveEdge";
+
+export type ReaderImageDecodeMode = "smart" | "screenFit" | "original";
+export type ReaderTapPageTurnMode = "fullScreen" | "leftHand" | "rightHand";
+export type ReaderInfoVerticalPosition = "top" | "bottom";
+export type ReaderInfoHorizontalPosition = "left" | "center" | "right";
+
 export interface ReaderPreferencePatch {
   readonly readMode?: number;
   readonly doublePageMode?: boolean;
+  readonly doublePageSeamless?: boolean;
+  readonly doublePageLeadingBlank?: boolean;
+  readonly readingDirectionToggle?: boolean;
+  readonly swipePreviewEnabled?: boolean;
+  readonly readWhileDownloading?: boolean;
+  readonly pageTurnBoundarySwitchChapter?: boolean;
+  readonly confirmChapterJump?: boolean;
+  readonly readerBackgroundMode?: ReaderBackgroundMode;
+  readonly readerAmbientDimPercent?: number;
+  readonly autoScroll?: boolean;
+  readonly autoScrollHidePauseButton?: boolean;
+  readonly autoScrollSmooth?: boolean;
+  readonly autoScrollColumnDistancePercent?: number;
+  readonly autoScrollColumnIntervalMs?: number;
+  readonly autoScrollPageIntervalMs?: number;
+  readonly preloadImageCount?: number;
+  readonly preloadChapterCount?: number;
+  readonly imageDecodeMode?: ReaderImageDecodeMode;
+  readonly noAnimation?: boolean;
+  readonly autoTrimPageMargins?: boolean;
+  readonly readFilterEnabled?: boolean;
+  readonly readFilterOpacityPercent?: number;
+  readonly einkOptimization?: boolean;
+  readonly einkDelayMs?: number;
+  readonly sidePaddingEnabled?: boolean;
+  readonly sidePaddingPercent?: number;
+  readonly tapPageTurnMode?: ReaderTapPageTurnMode;
+  readonly reverseHorizontalPageTurn?: boolean;
+  readonly tapPageTurnInWebtoon?: boolean;
+  readonly doubleTapZoom?: boolean;
+  readonly doubleTapOpenMenu?: boolean;
+  readonly centerTapToggleBars?: boolean;
+  readonly zoomedContinuousScroll?: boolean;
   readonly readerFitMode?: ReaderSettings["fit"];
   readonly readerPageOrderMode?: ReaderSort;
   readonly topBarPinned?: boolean;
   readonly bottomBarPinned?: boolean;
   readonly showThumbnailStrip?: boolean;
+  readonly thumbnailStripOriginalAspectRatio?: boolean;
+  readonly transparentTopBar?: boolean;
+  readonly topBarScrimOpacityPercent?: number;
   readonly showBottomProgressBar?: boolean;
+  readonly bottomProgressBarGlow?: boolean;
   readonly pageInfoShowPage?: boolean;
+  readonly pageInfoShowNetwork?: boolean;
+  readonly pageInfoShowBattery?: boolean;
+  readonly pageInfoShowTime?: boolean;
+  readonly pageInfoVerticalPosition?: ReaderInfoVerticalPosition;
+  readonly pageInfoHorizontalPosition?: ReaderInfoHorizontalPosition;
+  readonly pageInfoEdgePadding?: number;
+  readonly pageInfoTopInStatusBar?: boolean;
+  readonly pageInfoOpacityPercent?: number;
+  readonly pageInfoFontSize?: number;
   readonly hoverRevealEnabled?: boolean;
+  readonly hoverRevealTop?: boolean;
+  readonly hoverRevealBottom?: boolean;
+  readonly hoverTriggerAreaTop?: number;
+  readonly hoverTriggerAreaBottom?: number;
+  readonly hoverHideDelayMs?: number;
+  readonly hoverShowVisualIndicator?: boolean;
   readonly magnifierEnabled?: boolean;
   readonly slideshowIntervalMs?: number;
   readonly upscaleAutoEnabled?: boolean;

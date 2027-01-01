@@ -3,7 +3,7 @@
 // M3 Switches, and quick-action rows. Zero hardcoded hex colors.
 
 import { Scroll, Text, View } from "nsh";
-import { Card, Icon, IconButton, Switch } from "nsh-m3";
+import { Card, Icon, IconButton, Slider, Switch, type SliderValue } from "nsh-m3";
 import {
   CLOSE,
   DASHBOARD,
@@ -13,25 +13,46 @@ import {
   TUNE,
 } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import {
+  ROSSI_HOVER_HIDE_DELAY_DEFAULT_MS,
+  ROSSI_HOVER_HIDE_DELAY_MAX_MS,
+  ROSSI_HOVER_HIDE_DELAY_MIN_MS,
+  ROSSI_HOVER_TRIGGER_HEIGHT,
+  ROSSI_HOVER_TRIGGER_HEIGHT_MAX,
+  ROSSI_HOVER_TRIGGER_HEIGHT_MIN,
+} from "./rossi_hover_reveal";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
+
+const sliderNumber = (value: SliderValue): number =>
+  Array.isArray(value) ? value[0] : value;
 
 export interface RossiReaderSettingsPopoverProps {
   readonly topPinned: boolean;
   readonly bottomPinned: boolean;
+  readonly forceHideChrome?: boolean;
   readonly showThumbnails: boolean;
   readonly showEdgeProgress: boolean;
+  readonly edgeProgressGlow?: boolean;
   readonly showPageBadge: boolean;
   readonly hoverRevealEnabled: boolean;
   readonly showHoverReveal: boolean;
+  readonly hoverTriggerAreaTop?: number;
+  readonly hoverTriggerAreaBottom?: number;
+  readonly hoverHideDelayMs?: number;
   readonly loupeEnabled: boolean;
   readonly nineGridPreview: boolean;
   readonly radialOpen: boolean;
   readonly onToggleTopPin: () => void;
   readonly onToggleBottomPin: () => void;
+  readonly onToggleForceHideChrome?: () => void;
   readonly onToggleThumbnails: () => void;
   readonly onToggleEdgeProgress: () => void;
+  readonly onToggleEdgeProgressGlow?: () => void;
   readonly onTogglePageBadge: () => void;
   readonly onToggleHoverReveal: () => void;
+  readonly onChangeHoverTriggerAreaTop?: (px: number) => void;
+  readonly onChangeHoverTriggerAreaBottom?: (px: number) => void;
+  readonly onChangeHoverHideDelayMs?: (ms: number) => void;
   readonly onToggleLoupe: () => void;
   readonly onOpenNineGrid: () => void;
   readonly onOpenRadialMenu: () => void;
@@ -48,26 +69,66 @@ function SettingSwitchRow(props: {
   return (
     <View
       testID={props.testID}
-      role="button"
-      accessibilityLabel={props.label}
-      onPress={props.onToggle}
       class="flex-row items-center justify-between gap-[10px] py-[2px]"
     >
-      <Text
-        class="truncate"
-        style={{
-          fontSize: 12,
-          fontWeight: "600",
-          color: theme().colors.onSurface,
-        }}
+      <View
+        role="button"
+        accessibilityLabel={props.label}
+        onPress={props.onToggle}
+        class="flex-1 py-[2px]"
       >
-        {props.label}
-      </Text>
+        <Text
+          class="truncate"
+          style={{
+            fontSize: 12,
+            fontWeight: "600",
+            color: theme().colors.onSurface,
+          }}
+        >
+          {props.label}
+        </Text>
+      </View>
       <Switch
         checked={props.checked}
         icons
         accessibilityLabel={props.label}
-        onChange={props.onToggle}
+        onChange={(e) => {
+          if (e.checked !== props.checked) props.onToggle();
+        }}
+      />
+    </View>
+  );
+}
+
+function SettingSliderRow(props: {
+  readonly testID?: string;
+  readonly label: string;
+  readonly valueText: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly onChange: (value: number) => void;
+}) {
+  const theme = useVenireExpressiveTheme();
+  return (
+    <View testID={props.testID} class="flex-col gap-[2px] pt-[2px]">
+      <View class="flex-row items-center justify-between gap-[8px]">
+        <Text style={{ fontSize: 11, fontWeight: "500", color: theme().colors.onSurfaceVariant }}>
+          {props.label}
+        </Text>
+        <Text style={{ fontSize: 11, fontWeight: "700", color: theme().colors.primary }}>
+          {props.valueText}
+        </Text>
+      </View>
+      <Slider
+        value={props.value}
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        size="small"
+        accessibilityLabel={props.label}
+        onChange={(e) => props.onChange(sliderNumber(e.value))}
       />
     </View>
   );
@@ -194,6 +255,14 @@ export function RossiReaderSettingsPopover(props: RossiReaderSettingsPopoverProp
                 checked={props.bottomPinned}
                 onToggle={props.onToggleBottomPin}
               />
+              {props.onToggleForceHideChrome ? (
+                <SettingSwitchRow
+                  testID="rossi-force-hide-chrome"
+                  label={readerLabel("forceHideChrome")}
+                  checked={Boolean(props.forceHideChrome)}
+                  onToggle={props.onToggleForceHideChrome}
+                />
+              ) : null}
             </View>
 
             {/* Group 2: Display & Chrome */}
@@ -222,6 +291,14 @@ export function RossiReaderSettingsPopover(props: RossiReaderSettingsPopoverProp
                 checked={props.showEdgeProgress}
                 onToggle={props.onToggleEdgeProgress}
               />
+              {props.showEdgeProgress && props.onToggleEdgeProgressGlow ? (
+                <SettingSwitchRow
+                  testID="rossi-toggle-edge-progress-glow"
+                  label={readerLabel("edgeProgressBarGlow")}
+                  checked={props.edgeProgressGlow !== false}
+                  onToggle={props.onToggleEdgeProgressGlow}
+                />
+              ) : null}
               <SettingSwitchRow
                 testID="rossi-toggle-page-badge"
                 label={readerLabel("pageInfoBadge")}
@@ -235,6 +312,46 @@ export function RossiReaderSettingsPopover(props: RossiReaderSettingsPopoverProp
                   checked={props.hoverRevealEnabled}
                   onToggle={props.onToggleHoverReveal}
                 />
+              ) : null}
+              {props.showHoverReveal && props.hoverRevealEnabled ? (
+                <View class="flex-col gap-[4px]" style={{ paddingTop: 2 }}>
+                  {props.onChangeHoverTriggerAreaTop ? (
+                    <SettingSliderRow
+                      testID="rossi-hover-trigger-top-slider"
+                      label={readerLabel("hoverTriggerTop")}
+                      valueText={`${Math.round(props.hoverTriggerAreaTop ?? ROSSI_HOVER_TRIGGER_HEIGHT)} px`}
+                      value={props.hoverTriggerAreaTop ?? ROSSI_HOVER_TRIGGER_HEIGHT}
+                      min={ROSSI_HOVER_TRIGGER_HEIGHT_MIN}
+                      max={ROSSI_HOVER_TRIGGER_HEIGHT_MAX}
+                      step={2}
+                      onChange={props.onChangeHoverTriggerAreaTop}
+                    />
+                  ) : null}
+                  {props.onChangeHoverTriggerAreaBottom ? (
+                    <SettingSliderRow
+                      testID="rossi-hover-trigger-bottom-slider"
+                      label={readerLabel("hoverTriggerBottom")}
+                      valueText={`${Math.round(props.hoverTriggerAreaBottom ?? ROSSI_HOVER_TRIGGER_HEIGHT)} px`}
+                      value={props.hoverTriggerAreaBottom ?? ROSSI_HOVER_TRIGGER_HEIGHT}
+                      min={ROSSI_HOVER_TRIGGER_HEIGHT_MIN}
+                      max={ROSSI_HOVER_TRIGGER_HEIGHT_MAX}
+                      step={2}
+                      onChange={props.onChangeHoverTriggerAreaBottom}
+                    />
+                  ) : null}
+                  {props.onChangeHoverHideDelayMs ? (
+                    <SettingSliderRow
+                      testID="rossi-hover-hide-delay-slider"
+                      label={readerLabel("hoverHideDelay")}
+                      valueText={`${Math.round(props.hoverHideDelayMs ?? ROSSI_HOVER_HIDE_DELAY_DEFAULT_MS)} ms`}
+                      value={props.hoverHideDelayMs ?? ROSSI_HOVER_HIDE_DELAY_DEFAULT_MS}
+                      min={ROSSI_HOVER_HIDE_DELAY_MIN_MS}
+                      max={ROSSI_HOVER_HIDE_DELAY_MAX_MS}
+                      step={50}
+                      onChange={props.onChangeHoverHideDelayMs}
+                    />
+                  ) : null}
+                </View>
               ) : null}
             </View>
 

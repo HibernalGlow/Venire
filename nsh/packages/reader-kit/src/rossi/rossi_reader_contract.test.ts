@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  ROSSI_EDGE_PROGRESS_BAR_DURATION_MS,
   ROSSI_EDGE_PROGRESS_BAR_HEIGHT,
   ROSSI_JUMP_HISTORY_MAX_DEPTH,
   ROSSI_PREFETCH_BACKWARD_WINDOW,
@@ -11,6 +12,7 @@ import {
   clampRossiZoom,
   collectRossiJumpHistoryMarks,
   computePrefetchWindow,
+  computeRossiEdgeProgressRatio,
   computeRossiProgressRatio,
   computeRossiTrackPositionPercent,
   computeVirtualizedViewport,
@@ -243,6 +245,14 @@ describe("Rossi original progress bar RTL mirroring, 1-based slider & jump histo
     expect(computeRossiTrackPositionPercent(10, 11, true)).toBe(0);
     expect(computeRossiProgressRatio(0, 1)).toBe(1);
     expect(computeRossiProgressRatio(0, 0)).toBe(0);
+
+    // 1-based edge progress bar matches original Rossi `displayPage / totalPages`
+    expect(ROSSI_EDGE_PROGRESS_BAR_DURATION_MS).toBe(300);
+    expect(computeRossiEdgeProgressRatio(0, 10)).toBeCloseTo(0.1, 5);
+    expect(computeRossiEdgeProgressRatio(4, 10)).toBeCloseTo(0.5, 5);
+    expect(computeRossiEdgeProgressRatio(9, 10)).toBe(1);
+    expect(computeRossiEdgeProgressRatio(0, 1)).toBe(1);
+    expect(computeRossiEdgeProgressRatio(0, 0)).toBe(0);
   });
 
   test("converts 0-based page index to 1-based slider value and ticks threshold", () => {

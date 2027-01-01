@@ -174,10 +174,27 @@ export function resolveOperationBindingBridge(
   }
   if (typeof mod.resolve_input === "function") {
     const m = mod as Record<string, (...args: unknown[]) => string>;
+    const acceptWheelPage =
+      typeof mod.accept_wheel_page === "function"
+        ? (
+            session: number,
+            delta: number,
+            lines: boolean,
+            threshold: number,
+            interval: number,
+            reverse: number,
+          ) =>
+            (mod.accept_wheel_page as (...args: unknown[]) => unknown)(
+              session,
+              delta,
+              lines,
+              threshold,
+              interval,
+              reverse,
+            ) === true
+        : undefined;
     return {
-      acceptWheelPage: (session, delta, lines, threshold, interval, reverse) =>
-        typeof mod.accept_wheel_page === "function" &&
-        mod.accept_wheel_page(session, delta, lines, threshold, interval, reverse) === true,
+      ...(acceptWheelPage ? { acceptWheelPage } : {}),
       actionCatalog: () => m.action_catalog(),
       defaultConfig: () => m.default_config(),
       presetBindings: (presetId) => m.preset_bindings(presetId),
@@ -211,9 +228,11 @@ export function keyEventToInputDescriptor(event: {
   readonly code?: string;
   readonly modifiers?: {
     readonly ctrl?: boolean;
+    readonly control?: boolean;
     readonly alt?: boolean;
     readonly shift?: boolean;
     readonly meta?: boolean;
+    readonly platform?: boolean;
   };
 }): InputDescriptor | null {
   const raw = (event.code || event.key || "").trim();
@@ -229,10 +248,10 @@ export function keyEventToInputDescriptor(event: {
   return {
     device: "keyboard",
     code,
-    ctrl: Boolean(event.modifiers?.ctrl),
+    ctrl: Boolean(event.modifiers?.ctrl ?? event.modifiers?.control),
     alt: Boolean(event.modifiers?.alt),
     shift: Boolean(event.modifiers?.shift),
-    meta: Boolean(event.modifiers?.meta),
+    meta: Boolean(event.modifiers?.meta ?? event.modifiers?.platform),
   };
 }
 
@@ -240,9 +259,11 @@ export function wheelEventToInputDescriptor(event: {
   readonly delta?: { readonly x?: number; readonly y?: number };
   readonly modifiers?: {
     readonly ctrl?: boolean;
+    readonly control?: boolean;
     readonly alt?: boolean;
     readonly shift?: boolean;
     readonly meta?: boolean;
+    readonly platform?: boolean;
   };
 }, invert = false): InputDescriptor | null {
   const dx = (event.delta?.x ?? 0) * (invert ? -1 : 1);
@@ -253,10 +274,10 @@ export function wheelEventToInputDescriptor(event: {
   return {
     device: "wheel",
     direction,
-    ctrl: Boolean(event.modifiers?.ctrl),
+    ctrl: Boolean(event.modifiers?.ctrl ?? event.modifiers?.control),
     alt: Boolean(event.modifiers?.alt),
     shift: Boolean(event.modifiers?.shift),
-    meta: Boolean(event.modifiers?.meta),
+    meta: Boolean(event.modifiers?.meta ?? event.modifiers?.platform),
   };
 }
 

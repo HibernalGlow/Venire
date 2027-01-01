@@ -47,6 +47,11 @@ export function RossiPageOverview(props: OverviewProps) {
   const jump = signal("");
   const matches = signal<readonly number[] | null>(null);
   const list = signal<ListRef | null>(null);
+  const chapterList = signal<ListRef | null>(null);
+  let scrollY = 0;
+  let maxScrollY = -1;
+  let chapterScrollY = 0;
+  let chapterMaxScrollY = -1;
   const compact = () => props.width < 600;
   const motion = useVenireMotionRole(props.mobile ? "overlaySheet" : "overlayDialog");
   const entered = signal(false);
@@ -61,6 +66,34 @@ export function RossiPageOverview(props: OverviewProps) {
   const valid = () => /^\d+$/.test(jump().trim()) && Number(jump()) > 0 && Number(jump()) <= props.total;
   const submit = () => { if (valid()) props.select(Number(jump()) - 1); };
   const close = () => chapters() ? chapters.set(false) : props.close();
+  const wheelStepY = (e: { delta?: { y?: number }; deltaMode?: string }) => {
+    const raw = e.delta?.y ?? 0;
+    if (Math.abs(raw) < 0.01) return 0;
+    if (e.deltaMode === "lines") return raw * 40;
+    if (e.deltaMode === "pages") return raw * Math.max(120, height() * 0.85);
+    return raw;
+  };
+  const handleListWheel = (e: { delta?: { y?: number }; deltaMode?: string }) => {
+    const step = wheelStepY(e);
+    if (!step) return;
+    const estRows = Math.ceil(rows().length / Math.max(1, columns()));
+    const estMax = Math.max(0, estRows * (rowHeight() + (columns() > 1 ? 8 : 4)) + 16 - Math.max(120, height() - 180));
+    const limit = maxScrollY >= 0 ? maxScrollY : estMax;
+    const next = Math.max(0, Math.min(limit, scrollY + step));
+    if (next === scrollY) return;
+    scrollY = next;
+    list()?.scrollToOffset({ offset: next, animated: false });
+  };
+  const handleChapterWheel = (e: { delta?: { y?: number }; deltaMode?: string }) => {
+    const step = wheelStepY(e);
+    if (!step) return;
+    const estMax = Math.max(0, (props.chapters?.items.length ?? 0) * 44 - Math.max(120, height() - 120));
+    const limit = chapterMaxScrollY >= 0 ? chapterMaxScrollY : estMax;
+    const next = Math.max(0, Math.min(limit, chapterScrollY + step));
+    if (next === chapterScrollY) return;
+    chapterScrollY = next;
+    chapterList()?.scrollToOffset({ offset: next, animated: false });
+  };
 
   effect(() => {
     const text = query().trim();
@@ -95,6 +128,7 @@ export function RossiPageOverview(props: OverviewProps) {
     columns();
     mode();
     if (filtering() && !matches()?.[1]) return;
+    maxScrollY = -1;
     list()?.scrollToIndex({index: filtering() ? 0 : props.page, viewPosition: 0.5, animated: false});
   });
 
@@ -103,6 +137,11 @@ export function RossiPageOverview(props: OverviewProps) {
       each={rows()} keyExtractor={row => String(row.source)}
       initialScrollIndex={filtering() ? 0 : props.page}
       numColumns={columns()} estimatedItemSize={rowHeight() + (columns() > 1 ? 8 : 4)}
+      onScroll={e => {
+        scrollY = e.offset.y ?? 0;
+        if (e.contentSize && e.size) maxScrollY = Math.max(0, e.contentSize.height - e.size.height);
+      }}
+      onWheel={handleListWheel}
       contentClass={columns() > 1 ? "p-[8px] gap-[8px]" : "p-[6px] gap-[4px]"}>
       {row => {
         const pos = () => row().position;
@@ -202,7 +241,12 @@ export function RossiPageOverview(props: OverviewProps) {
                 onPress={props.close} accessibilityLabel={readerLabel("closePanel")}><Icon source={CLOSE} color="onPrimaryContainer" size={19} /></IconButton>
             </View>
             {chapters() && props.chapters ? (
-              <List class="flex-1" each={props.chapters.items} keyExtractor={ch => ch.chapterId} estimatedItemSize={44}>
+              <List ref={ref => chapterList.set(ref)} class="flex-1" each={props.chapters.items} keyExtractor={ch => ch.chapterId} estimatedItemSize={44}
+                onScroll={e => {
+                  chapterScrollY = e.offset.y ?? 0;
+                  if (e.contentSize && e.size) chapterMaxScrollY = Math.max(0, e.contentSize.height - e.size.height);
+                }}
+                onWheel={handleChapterWheel}>
                 {(ch, i) => <Button variant={ch().chapterId === props.chapters?.current ? "tonal" : "text"}
                   label={ch().title} onPress={() => { props.close(); props.chapters?.select(i()); }} />}
               </List>

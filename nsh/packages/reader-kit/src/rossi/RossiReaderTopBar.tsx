@@ -20,6 +20,8 @@ import {
   CHEVRON_RIGHT,
   CLOSE,
   DASHBOARD,
+  DOWNLOAD,
+  DOWNLOAD_DONE,
   LAYERS,
   MORE_VERT,
   PLAY_ARROW,
@@ -123,6 +125,8 @@ export interface RossiReaderTopBarProps {
   readonly onStartChapterPreTranslate?: () => void;
   readonly onPauseChapterPreTranslate?: () => void;
   readonly onStopChapterPreTranslate?: () => void;
+  readonly downloaded?: boolean;
+  readonly onDownload?: () => void;
   readonly onTogglePinTop?: () => void;
   readonly onOpenMore?: () => void;
   readonly onOpenSettings?: () => void;
@@ -330,7 +334,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
               accessibilityLabel={item.label}
               onPress={() => togglePanel(item.id)}
               selected={selected}
-              radius={superellipseConnectedCorners(idx, arr.length, {
+              radius={superellipseConnectedCorners(idx, items.length, {
                 outerRadius: 22,
                 innerRadius: 6,
                 selected,
@@ -586,24 +590,45 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
     );
   };
 
-  // Rossi `_buildWindowConnectedGroup`: Pin Top Bar tonal button
+  // Rossi `_buildWindowConnectedGroup`: Download + Pin Top Bar tonal buttons
   const windowGroup = () =>
-    props.onTogglePinTop ? (
-      <VenireSuperellipseButton
-        testID="rossi-tool-pin-top-btn"
-        accessibilityLabel={readerLabel("pinTop")}
-        onPress={props.onTogglePinTop}
-        selected={Boolean(props.topPinned)}
-        radius={props.topPinned ? 14 : 22}
-        fillColor={props.topPinned ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
-        style={{ width: ctrlHeight(), height: ctrlHeight() }}
-      >
-        <Icon
-          source={PUSH_PIN}
-          size={18}
-          color={props.topPinned ? "onSecondaryContainer" : "onSurfaceVariant"}
-        />
-      </VenireSuperellipseButton>
+    props.onDownload || props.onTogglePinTop ? (
+      <View class="flex-row items-center gap-[4px]">
+        {props.onDownload ? (
+          <VenireSuperellipseButton
+            testID="rossi-tool-download-btn"
+            accessibilityLabel={readerLabel(props.downloaded ? "downloaded" : "download")}
+            onPress={props.onDownload}
+            selected={Boolean(props.downloaded)}
+            radius={props.downloaded ? 14 : 22}
+            fillColor={props.downloaded ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
+            style={{ width: ctrlHeight(), height: ctrlHeight() }}
+          >
+            <Icon
+              source={props.downloaded ? DOWNLOAD_DONE : DOWNLOAD}
+              size={18}
+              color={props.downloaded ? "onSecondaryContainer" : "onSurfaceVariant"}
+            />
+          </VenireSuperellipseButton>
+        ) : null}
+        {props.onTogglePinTop ? (
+          <VenireSuperellipseButton
+            testID="rossi-tool-pin-top-btn"
+            accessibilityLabel={readerLabel("pinTop")}
+            onPress={props.onTogglePinTop}
+            selected={Boolean(props.topPinned)}
+            radius={props.topPinned ? 14 : 22}
+            fillColor={props.topPinned ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
+            style={{ width: ctrlHeight(), height: ctrlHeight() }}
+          >
+            <Icon
+              source={PUSH_PIN}
+              size={18}
+              color={props.topPinned ? "onSecondaryContainer" : "onSurfaceVariant"}
+            />
+          </VenireSuperellipseButton>
+        ) : null}
+      </View>
     ) : null;
 
   const groupDivider = () => (

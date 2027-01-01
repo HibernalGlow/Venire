@@ -44,3 +44,27 @@ export function readerImageBox(
     width: w, height: h,
   };
 }
+
+// GPUI chooses the decoded texture from the Image frame before ancestor
+// transforms. Request the settled zoom here and undo it around the same
+// center so the parent still owns all visible pan, rotation and zoom.
+const MAX_GPUI_IMAGE_SIDE = 8192;
+
+export function enhancedImageBox(request: ReaderImageRequest, source?: PixelSize) {
+  const box = readerImageBox(request, source);
+  const zoom = request.zoom * request.pinch;
+  const side = Math.max(box.width, box.height) * request.density;
+  if (!(zoom > 1 && side > 0 && side < MAX_GPUI_IMAGE_SIDE)) return {...box, scale: 1};
+
+  // The decoder also clamps to the actual file size (including denoise-only
+  // pages). No need to wait for onLoad or change the source to request more.
+  const factor = Math.min(zoom, MAX_GPUI_IMAGE_SIDE / side);
+  const width = box.width * factor;
+  const height = box.height * factor;
+  return {
+    position: box.position,
+    left: box.left + (box.width - width) / 2,
+    top: box.top + (box.height - height) / 2,
+    width, height, scale: 1 / factor,
+  };
+}
