@@ -8,7 +8,8 @@ import { tr } from "../../i18n/nsh_i18n";
 import type { WorkspaceBubbleItem } from "./types";
 import { VenireWorkspaceBubbleAvatar } from "./VenireWorkspaceBubbleAvatar";
 
-type Edge = "left" | "up" | "down";
+type Edge = "left" | "right" | "up" | "down";
+type DragActions = Pick<BubbleDragPort, "dismiss" | "cycle">;
 type Feedback = "idle" | "dragging" | "overDropZone" | "previous" | "next";
 interface Preview {
   item: WorkspaceBubbleItem;
@@ -28,7 +29,7 @@ export interface BubbleDragPort {
 export function createBubbleDrag(port: BubbleDragPort) {
   const preview = signal<Preview | null>(null);
   const dragging = computed(() => preview()?.item.workspaceId);
-  let pointer: { event: GestureResponderEvent; item: WorkspaceBubbleItem; edge: Edge } | null = null;
+  let pointer: { event: GestureResponderEvent; item: WorkspaceBubbleItem; edge: Edge; actions: DragActions } | null = null;
   let exitTimer: ReturnType<typeof setTimeout> | undefined;
   const cancel = () => {
     if (exitTimer !== undefined) clearTimeout(exitTimer);
@@ -40,22 +41,22 @@ export function createBubbleDrag(port: BubbleDragPort) {
   let lastDrag: string | undefined;
   const canPress = (id: string) => lastDrag !== id;
   const dismissDuration = signal(0);
-  const start = (item: WorkspaceBubbleItem, edge: Edge, e: GestureResponderEvent) => {
+  const start = (item: WorkspaceBubbleItem, edge: Edge, e: GestureResponderEvent, actions: DragActions = port) => {
     cancel();
     claimed = false;
     lastDrag = undefined;
     if (e.touches.length > 1) return;
-    pointer = { item, edge, event: e };
+    pointer = { item, edge, event: e, actions };
   };
   function move(e: GestureResponderEvent, release: boolean) {
     if (!pointer || pointer.event.identifier !== e.identifier) return;
-    const { event, edge, item } = pointer;
+    const { event, edge, item, actions } = pointer;
     const dx = e.pageX - event.pageX, dy = e.pageY - event.pageY;
     const width = Math.min(184, Math.max(0, port.width() - 24));
     const clamp = (v: number, max: number) => Math.max(12, Math.min(max - 12, v));
     const zone = {
       width, height: 52,
-      left: clamp(event.pageX - (edge === "left" ? width + 20 : width / 2), port.width() - width),
+      left: clamp(event.pageX - (edge === "left" ? width + 20 : edge === "right" ? -20 : width / 2), port.width() - width),
       top: clamp(event.pageY + (edge === "up" ? -72 : edge === "down" ? 20 : -26), port.height() - 52),
     };
     const inDropZone = e.pageX >= zone.left - 24 && e.pageX < zone.left + width + 24 &&
@@ -75,12 +76,12 @@ export function createBubbleDrag(port: BubbleDragPort) {
           preview.set({ item, zone, x: e.pageX - 22, y: e.pageY - 22, hot, dismissing: true });
           exitTimer = setTimeout(cancel, dismissDuration());
         } else cancel();
-        port.dismiss(item.workspaceId);
+        actions.dismiss(item.workspaceId);
         Haptics.impact("medium");
         return;
       }
       cancel();
-      if (feedback === "next" || feedback === "previous") port.cycle(feedback === "next" ? 1 : -1);
+      if (feedback === "next" || feedback === "previous") actions.cycle(feedback === "next" ? 1 : -1);
     } else if (feedback === "dragging" || hot) {
       preview.set({ item, zone, x: e.pageX - 22, y: e.pageY - 22, hot });
     }
@@ -89,12 +90,12 @@ export function createBubbleDrag(port: BubbleDragPort) {
 }
 export const BubbleDragScope = context<ReturnType<typeof createBubbleDrag> | null>(null);
 
-export function BubbleDragTarget(props: { item: WorkspaceBubbleItem; edge: Edge; children?: JSX.Element }) {
+export function BubbleDragTarget(props: { item: WorkspaceBubbleItem; edge: Edge; actions?: DragActions; children?: JSX.Element }) {
   const drag = BubbleDragScope();
   if (!drag) return props.children;
   return <View testID={"bubble-drag-" + props.item.workspaceId}
     style={{ opacity: drag.dragging() === props.item.workspaceId ? 0.24 : 1 }}
-    onTouchStartCapture={e => drag.start(props.item, props.edge, e)}
+    onTouchStartCapture={e => drag.start(props.item, props.edge, e, props.actions)}
     onMoveShouldSetResponderCapture={drag.claimed}
     onResponderGrant={() => true}
     onResponderTerminationRequest={() => false}

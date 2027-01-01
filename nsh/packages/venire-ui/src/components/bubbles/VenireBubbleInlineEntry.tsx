@@ -175,7 +175,7 @@ export function VenireBubbleInlineEntry(props: VenireBubbleInlineEntryProps) {
               props.onNavigate?.(1);
             }
           }}
-          class="flex-row items-center pl-[8px] pr-[4px]"
+          class="flex-row items-center px-[8px]"
           style={{
             height: selT() >= 0.5 ? 62 : 60,
             opacity: surfaceState().contentOpacity,

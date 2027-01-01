@@ -183,6 +183,8 @@ export function CompactBentoCard(props: {
     >
       <VenireWorkspaceEmblem
         id={props.item.id}
+        siteKey={props.item.siteKey}
+        glyph={props.item.glyph}
         index={props.index}
         iconText={props.item.iconText}
         accentColor={accent}
@@ -267,6 +269,8 @@ export function GroupedWorkspaceRow(props: {
     >
       <VenireWorkspaceEmblem
         id={props.item.id}
+        siteKey={props.item.siteKey}
+        glyph={props.item.glyph}
         index={props.index}
         iconText={props.item.iconText}
         accentColor={accent}

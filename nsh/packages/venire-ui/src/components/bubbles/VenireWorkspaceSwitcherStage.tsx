@@ -101,6 +101,8 @@ function HeroWorkspaceCard(props: {
         <View class="flex-row items-center justify-between">
           <VenireWorkspaceEmblem
             id={props.item.id}
+            siteKey={props.item.siteKey}
+            glyph={props.item.glyph}
             index={props.index}
             iconText={props.item.iconText}
             accentColor={accent}
@@ -211,6 +213,8 @@ function FeaturedCompanionCard(props: {
         <View class="flex-row items-center flex-1 min-w-0">
           <VenireWorkspaceEmblem
             id={props.item.id}
+            siteKey={props.item.siteKey}
+            glyph={props.item.glyph}
             index={props.index}
             iconText={props.item.iconText}
             accentColor={accent}
@@ -267,6 +271,8 @@ function FeaturedCompanionCard(props: {
           <View class="flex-row items-center justify-between">
             <VenireWorkspaceEmblem
               id={props.item.id}
+              siteKey={props.item.siteKey}
+              glyph={props.item.glyph}
               index={props.index}
               iconText={props.item.iconText}
               accentColor={accent}

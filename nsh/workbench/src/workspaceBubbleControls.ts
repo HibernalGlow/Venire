@@ -74,6 +74,7 @@ export function workspaceBubbleControls(app:AppBubblesController, source:RossiBu
     }))):app.resolvePlacement(topBarCollapsed),
     island:(owner,sample)=>{
       if(!rossi())return app.island(owner,sample);
+      if (!sample) pages.flushScroll(owner);
       const feedback=JSON.parse(StateFacade.rossiPages(JSON.stringify({op:"island",owner,sample})));
       if(feedback.changed)pages.send({op:"view"});
       if(feedback.error){pages.error.set(feedback.error);return {claimed:false,progress:0};}

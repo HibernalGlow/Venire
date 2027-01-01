@@ -59,6 +59,8 @@ export interface WorkspaceBubbleItem {
   readonly subtitleOverride?: string;
 }
 
+import type { Glyph } from "../icons/glyph";
+
 export interface VenireSwitcherWorkspaceItem {
   readonly id: string;
   readonly name: string;
@@ -67,6 +69,8 @@ export interface VenireSwitcherWorkspaceItem {
   readonly accentColor: string;
   readonly badgeText?: string;
   readonly pinned?: boolean;
+  readonly siteKey?: string;
+  readonly glyph?: Glyph;
 }
 
 /**

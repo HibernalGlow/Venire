@@ -387,6 +387,8 @@ function SwitcherPanelContent(props: VenireWorkspaceSwitcherPopoverProps) {
             >
               <VenireWorkspaceEmblem
                 id={ws.id}
+                siteKey={ws.siteKey}
+                glyph={ws.glyph}
                 index={index}
                 iconText={ws.iconText}
                 accentColor={ws.accentColor}
