@@ -38,6 +38,7 @@ pub mod rossi_reader_session;
 pub mod rossi_shelf;
 pub mod rossi_sync_config;
 pub mod rossi_video_page;
+pub mod skwir_archive_isolation;
 pub mod skwir_open;
 pub mod skwir_session;
 pub mod skwir_settings_sync;
