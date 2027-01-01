@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::revision::StateError;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ArtistWorkspaceTab {
@@ -14,6 +15,7 @@ pub enum ArtistWorkspaceTab {
     Bookmarks,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ArtistWorkspaceEvent {
@@ -36,6 +38,7 @@ pub enum ArtistWorkspaceEvent {
     CloseArtist,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActiveArtistSummary {
     pub source_id: String,
@@ -46,6 +49,7 @@ pub struct ActiveArtistSummary {
     pub is_following: bool,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ArtistWorkspaceView {
     pub active: Option<ActiveArtistSummary>,

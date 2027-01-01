@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::revision::StateError;
 
 /// Synchronization lifecycle for the active account / workspace.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SyncStatus {
@@ -22,6 +23,7 @@ pub enum SyncStatus {
 }
 
 /// Lightweight account descriptor stored in domain state (no secrets/tokens).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountProfile {
     pub account_id: String,
@@ -36,6 +38,7 @@ pub struct AccountSyncState {
     pub sync_status: SyncStatus,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct AccountSyncView {
     pub active_account_id: Option<String>,
@@ -43,6 +46,7 @@ pub struct AccountSyncView {
     pub sync_status: SyncStatus,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AccountSyncEvent {

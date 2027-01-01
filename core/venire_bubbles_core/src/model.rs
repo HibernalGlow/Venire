@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 
 /// 气泡工作区类型：涵盖 Ptilo（artist/novel/novelSeries/specialPanel）、
 /// Rossi（manga）以及任意第三方项目扩展（custom + custom_kind）。
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkspaceBubbleKind {
@@ -15,6 +16,7 @@ pub enum WorkspaceBubbleKind {
 }
 
 /// 1:1 对齐 Android 17 AOSP BubbleBarView 与 Ptilo `BubbleBarVisualState`。
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum BubbleBarVisualState {
@@ -25,6 +27,7 @@ pub enum BubbleBarVisualState {
 }
 
 /// 1:1 对齐 Ptilo `WorkspaceWindowMode`。
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkspaceWindowMode {
@@ -35,6 +38,7 @@ pub enum WorkspaceWindowMode {
 }
 
 /// 1:1 对齐 Ptilo `SpecialPanelKind`。
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SpecialPanelKind {
@@ -68,6 +72,7 @@ impl SpecialPanelKind {
 }
 
 /// 单个工作区气泡的领域无关模型（1:1 对齐 Ptilo `ArtistWorkspace` 核心字段 + Rossi/通用扩展）。
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceBubbleItem {

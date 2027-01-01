@@ -189,7 +189,7 @@ impl ReaderBindingsState {
         Revisioned::new(self.revision, data)
     }
 
-    fn active_radial_menu_id(&self) -> String {
+    pub(super) fn active_radial_menu_id(&self) -> String {
         let preferred = self.radial_config["activeMenuId"]
             .as_str()
             .unwrap_or_default();
@@ -208,14 +208,14 @@ impl ReaderBindingsState {
             .to_string()
     }
 
-    fn find_radial_menu_mut(&mut self, menu_id: &str) -> Option<&mut Value> {
+    pub(super) fn find_radial_menu_mut(&mut self, menu_id: &str) -> Option<&mut Value> {
         self.radial_config["menus"]
             .as_array_mut()?
             .iter_mut()
             .find(|m| m["id"].as_str() == Some(menu_id))
     }
 
-    fn find_radial_item(&self, menu_id: &str, item_id: &str) -> Option<&Value> {
+    pub(super) fn find_radial_item(&self, menu_id: &str, item_id: &str) -> Option<&Value> {
         let menu = self.radial_config["menus"]
             .as_array()?
             .iter()
@@ -231,7 +231,7 @@ impl ReaderBindingsState {
         None
     }
 
-    fn find_radial_item_mut(&mut self, menu_id: &str, item_id: &str) -> Option<&mut Value> {
+    pub(super) fn find_radial_item_mut(&mut self, menu_id: &str, item_id: &str) -> Option<&mut Value> {
         let menu = self.find_radial_menu_mut(menu_id)?;
         for layer in menu["layers"].as_array_mut()? {
             if let Some(found) = layer

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::revision::StateError;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum NovelProgressEvent {
@@ -25,6 +26,7 @@ pub enum NovelProgressEvent {
     },
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NovelProgressEntry {
     pub novel_id: String,
@@ -35,6 +37,7 @@ pub struct NovelProgressEntry {
     pub finished: bool,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct NovelProgressView {
     pub last_read_novel_id: Option<String>,

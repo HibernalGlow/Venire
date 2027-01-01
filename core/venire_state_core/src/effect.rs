@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 /// Declarative side-effects requested by the pure Crux state machine and
 /// executed inside the Rust process (via `Buffer` or async `ResolveSink`),
 /// never crossing the Flutter/Kotlin FFI boundary.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum HostOperation {
@@ -180,6 +181,7 @@ pub enum HostOperation {
 }
 
 /// Acknowledgement returned by the Rust host handler (`Buffer` or async worker).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum HostAck {
@@ -221,6 +223,7 @@ pub enum ShellBridgeOperation {
     },
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum ShellBridgeAck {

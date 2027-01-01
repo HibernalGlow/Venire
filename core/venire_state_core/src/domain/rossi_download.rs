@@ -82,6 +82,7 @@ pub struct RossiDownloadJob {
     pub error: Option<String>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct DownloadStorageSummary {
     pub total_bytes: u64,
@@ -89,6 +90,7 @@ pub struct DownloadStorageSummary {
     pub chapter_count: u32,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RossiDownloadEvent {
@@ -172,6 +174,7 @@ impl Default for RossiDownloadState {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RossiDownloadView {
     pub active_count: usize,

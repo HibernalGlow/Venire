@@ -196,6 +196,7 @@ pub fn resolve_page_image(
     local(data["path"].as_str().ok_or("Missing Ptilo cache path")?)
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum ReaderProgressEvent {
@@ -240,6 +241,7 @@ pub struct ReaderProgress {
     active: String,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReaderProgressView {
     pub key: String,

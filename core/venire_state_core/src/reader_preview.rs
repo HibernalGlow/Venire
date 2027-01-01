@@ -46,6 +46,7 @@ pub fn detail_start(
 
 /// A click belongs to one inspector at one instant. Do not read the active
 /// inspector again after the chapter or saved progress has loaded.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DetailPreviewSelection {
     pub slot: u32,

@@ -125,6 +125,10 @@ fn parked_route_handles_non_serializable_opaque_handles() {
         runtime.view().data.active_opaque_surface_handle,
         Some(0xCAFE_BABE)
     );
+    assert_eq!(
+        runtime.delta_since(0).data.active_opaque_surface_handle,
+        Some(Some(0xCAFE_BABE))
+    );
 }
 
 #[test]
@@ -163,5 +167,9 @@ fn serialized_route_roundtrips_events_effects_and_views_for_future_flutter_bridg
     assert_eq!(
         decoded_view.data.last_shell_ack,
         Some(ShellBridgeAck::Delivered)
+    );
+    assert_eq!(
+        runtime.delta_since(0).data.last_shell_ack,
+        Some(Some(ShellBridgeAck::Delivered))
     );
 }

@@ -20,6 +20,7 @@ pub use types::*;
 // Hydration Payload, Events, State, ViewModel
 // ---------------------------------------------------------------------------
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct FeedDensityHydration {
     #[serde(default)]
@@ -70,6 +71,7 @@ pub struct FeedDensityHydration {
     pub timelines: Option<BTreeMap<String, TimelineConfig>>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum FeedDensityEvent {
@@ -229,6 +231,7 @@ impl Default for FeedDensityState {
 }
 
 /// Lightweight serializable projection for UI shells (ADR-0028).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedDensityView {
     pub layout_mode: FeedLayoutMode,

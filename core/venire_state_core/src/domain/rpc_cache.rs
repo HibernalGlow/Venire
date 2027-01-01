@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::revision::StateError;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum RpcCacheStatus {
@@ -12,6 +13,7 @@ pub enum RpcCacheStatus {
     Unavailable,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RpcCacheStatsPayload {
     #[serde(default)]
@@ -40,6 +42,7 @@ pub struct RpcCacheStatsPayload {
     pub snapshot_at_ms: Option<i64>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RpcCacheEvent {
@@ -93,6 +96,7 @@ pub struct RpcCacheState {
     pub last_error: Option<String>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RpcCacheView {
     pub status: RpcCacheStatus,

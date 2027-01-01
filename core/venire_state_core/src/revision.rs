@@ -6,6 +6,7 @@ use thiserror::Error;
 /// `revision` starts at `0` and strictly increments by `1` whenever a domain
 /// mutation actually changes state. No-op or rejected events never increment
 /// `revision`, allowing Flutter / CMP / CLI shells to deduplicate renders in O(1).
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Revisioned<T> {
     pub revision: u64,

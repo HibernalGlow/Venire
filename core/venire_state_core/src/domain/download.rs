@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::revision::StateError;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DownloadStatus {
@@ -30,6 +31,7 @@ impl DownloadStatus {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DownloadTask {
     pub task_id: String,
@@ -44,6 +46,7 @@ pub struct DownloadTask {
     pub attempt: u32,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct DownloadSummary {
     pub total: usize,
@@ -56,12 +59,14 @@ pub struct DownloadSummary {
     pub overall_progress: f32,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct DownloadQueueView {
     pub summary: DownloadSummary,
     pub tasks: Vec<DownloadTask>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum DownloadEvent {

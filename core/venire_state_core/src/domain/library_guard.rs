@@ -37,6 +37,7 @@ pub struct ArtworkMuteQuery<'a> {
 
 /// Per-account Keep / Bookmark / Mute collections.
 /// Uses `BTreeSet` for deterministic ordering across serialization and snapshots.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AccountLibraryState {
     pub kept_keys: BTreeSet<String>,
@@ -93,6 +94,7 @@ pub struct LibraryGuardState {
 }
 
 /// Read-only projection for the currently active account.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LibraryGuardView {
     pub account_id: Option<String>,
@@ -107,6 +109,7 @@ pub struct LibraryGuardView {
     pub muted_external_keys: Vec<String>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum LibraryGuardEvent {

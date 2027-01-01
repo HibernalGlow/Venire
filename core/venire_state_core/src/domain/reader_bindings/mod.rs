@@ -4,12 +4,10 @@
 //! monotonically increasing `revision: u64`, error atomicity).
 //! Ported from `vendor/rossi/lib/page/setting/operation_binding/`.
 
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
 
 use crate::domain::reader_wheel::WheelPaging;
-use crate::revision::{Revisioned, StateError};
+use crate::revision::StateError;
 
 pub const BACK: &str = "reader.back";
 pub const MAX_FOLLOW_UP_ACTIONS: usize = 7;
@@ -25,6 +23,14 @@ pub const NINE_GRID_AREAS: [&str; 9] = [
     "bottom-center",
     "bottom-right",
 ];
+
+fn clamp_wheel_paging(p: WheelPaging) -> WheelPaging {
+    WheelPaging {
+        threshold: p.threshold.clamp(WheelPaging::MIN.threshold, WheelPaging::MAX.threshold),
+        interval_ms: p.interval_ms.clamp(WheelPaging::MIN.interval_ms, WheelPaging::MAX.interval_ms),
+        reverse_ms: p.reverse_ms.clamp(WheelPaging::MIN.reverse_ms, WheelPaging::MAX.reverse_ms),
+    }
+}
 
 pub fn reader_defaults(rows: &mut Value) {
     let Some(rows) = rows.as_array_mut() else {
@@ -145,10 +151,8 @@ impl ReaderBindingsState {
         match event {
             ReaderBindingsEvent::MarkSaved => {
                 if !self.conflicts.is_empty() {
-                    return Err(StateError::InvalidTransition {
-                        domain: "reader_bindings".into(),
-                        from: format!("conflicts({})", self.conflicts.len()),
-                        to: "saved".into(),
+                    return Err(StateError::InvalidArgument {
+                        message: format!("invalid transition: conflicts({}) -> saved", self.conflicts.len()),
                     });
                 }
                 Ok(())
@@ -189,20 +193,16 @@ impl ReaderBindingsState {
                     })?;
                 let current_len = row["followUpActions"].as_array().map_or(0, Vec::len);
                 if current_len >= MAX_FOLLOW_UP_ACTIONS {
-                    return Err(StateError::InvalidTransition {
-                        domain: "reader_bindings".into(),
-                        from: format!("follow_ups({current_len})"),
-                        to: format!("follow_ups({})", current_len + 1),
+                    return Err(StateError::InvalidArgument {
+                        message: format!("invalid transition: follow_ups({current_len}) -> follow_ups({})", current_len + 1),
                     });
                 }
                 Ok(())
             }
             ReaderBindingsEvent::SetRadialLayerCount { layer_count } => {
                 if !(1..=3).contains(layer_count) {
-                    return Err(StateError::InvalidTransition {
-                        domain: "reader_bindings".into(),
-                        from: "radial_layers".into(),
-                        to: format!("{layer_count}"),
+                    return Err(StateError::InvalidArgument {
+                        message: format!("invalid transition: radial_layers -> {layer_count}"),
                     });
                 }
                 Ok(())
@@ -215,29 +215,23 @@ impl ReaderBindingsState {
                 if let Some(r) = radius
                     && !(*r >= 60.0 && *r <= 300.0)
                 {
-                    return Err(StateError::InvalidTransition {
-                        domain: "reader_bindings".into(),
-                        from: "radial_radius".into(),
-                        to: format!("{r}"),
+                    return Err(StateError::InvalidArgument {
+                        message: format!("invalid transition: radial_radius -> {r}"),
                     });
                 }
                 if let Some(a) = start_angle
                     && !(*a >= -180.0 && *a <= 180.0)
                 {
-                    return Err(StateError::InvalidTransition {
-                        domain: "reader_bindings".into(),
-                        from: "radial_start_angle".into(),
-                        to: format!("{a}"),
+                    return Err(StateError::InvalidArgument {
+                        message: format!("invalid transition: radial_start_angle -> {a}"),
                     });
                 }
                 if let Some(v) = variant
                     && v != "slice"
                     && v != "bubble"
                 {
-                    return Err(StateError::InvalidTransition {
-                        domain: "reader_bindings".into(),
-                        from: "radial_variant".into(),
-                        to: v.clone(),
+                    return Err(StateError::InvalidArgument {
+                        message: format!("invalid transition: radial_variant -> {v}"),
                     });
                 }
                 Ok(())
@@ -245,10 +239,8 @@ impl ReaderBindingsState {
             ReaderBindingsEvent::DeleteRadialMenu { .. } => {
                 let count = self.radial_config["menus"].as_array().map_or(0, Vec::len);
                 if count <= 1 {
-                    return Err(StateError::InvalidTransition {
-                        domain: "reader_bindings".into(),
-                        from: "radial_menus(1)".into(),
-                        to: "radial_menus(0)".into(),
+                    return Err(StateError::InvalidArgument {
+                        message: "invalid transition: radial_menus(1) -> radial_menus(0)".into(),
                     });
                 }
                 Ok(())
@@ -300,7 +292,7 @@ impl ReaderBindingsState {
                 self.persisted_runtime = bindings_runtime;
                 self.invert_wheel_direction = invert_wheel_direction;
                 self.persisted_invert_wheel = invert_wheel_direction;
-                self.wheel_paging = wheel_paging.clamp();
+                self.wheel_paging = clamp_wheel_paging(wheel_paging);
                 self.persisted_wheel_paging = self.wheel_paging;
                 self.conflicts = conflicts;
                 self.dirty = false;
@@ -321,7 +313,7 @@ impl ReaderBindingsState {
                 self.dirty = true;
             }
             ReaderBindingsEvent::SetWheelPaging { paging } => {
-                self.wheel_paging = paging.clamp();
+                self.wheel_paging = clamp_wheel_paging(paging);
                 self.dirty = true;
                 self.status_message = None;
             }

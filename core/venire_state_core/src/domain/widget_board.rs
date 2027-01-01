@@ -8,6 +8,7 @@ const LIMIT: usize = 40;
 pub const STAGE: &str = "__venire_preview_stage__";
 type Items = Vec<Placement>;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Placement {
@@ -63,6 +64,7 @@ impl Placement {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BoardEvent {
     pub key: String,
@@ -70,6 +72,7 @@ pub struct BoardEvent {
     pub action: Edit,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Edit {
@@ -134,6 +137,7 @@ struct Board {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Boards(BTreeMap<String, Board>);
 pub type BoardViews = BTreeMap<String, BoardView>;
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BoardView {
     pub items: Items,

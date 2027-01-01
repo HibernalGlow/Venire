@@ -11,6 +11,7 @@ pub const DEFAULT_CRITICAL_MEMORY_RATIO: f64 = 0.90;
 pub const DEFAULT_CRITICAL_MEMORY_LIVE_COUNT: usize = 1;
 pub const LRU_ACTIVE_LIMIT: usize = 6;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceMemorySnapshot {
@@ -46,6 +47,7 @@ impl Default for WorkspaceResourceUsage {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceRetentionConfig {

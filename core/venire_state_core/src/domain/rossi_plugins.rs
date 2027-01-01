@@ -93,6 +93,7 @@ pub fn compare_version(left_raw: &str, right_raw: &str) -> Ordering {
 
 // ── SearchSubscriptionDetection (exact port of search_subscription_detection.dart) ─
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchSubscriptionRecord {
     pub unique_key: String,
@@ -111,6 +112,7 @@ pub struct SearchSubscriptionRecord {
     pub updated_at_ms: i64,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubscriptionFirstComic {
     pub id: String,
@@ -231,6 +233,7 @@ pub fn resolve_search_subscription_read(
 
 // ── Plugin Registry, Cloud Updates & Filter Schema ──────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginRegistryEntry {
     pub uuid: String,
@@ -247,6 +250,7 @@ pub struct PluginRegistryEntry {
     pub available_update_version: Option<String>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudPluginCatalogItem {
     pub uuid: String,
@@ -254,6 +258,7 @@ pub struct CloudPluginCatalogItem {
     pub channel: String,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DynamicFilterField {
     pub key: String,
@@ -263,6 +268,7 @@ pub struct DynamicFilterField {
     pub value: Value,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum WebLoginStatus {
@@ -283,6 +289,7 @@ pub enum WebLoginStatus {
 
 // ── Crux Domain State / Events / ViewModel ──────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RossiPluginsEvent {
@@ -341,6 +348,7 @@ pub struct RossiPluginsState {
     pub web_login: WebLoginStatus,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RossiPluginsView {
     pub plugins: Vec<PluginRegistryEntry>,

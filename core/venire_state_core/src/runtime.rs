@@ -76,18 +76,59 @@ impl Default for RuntimeConfig {
     }
 }
 
+/// Crux owns the only writable model. The runtime retains a private read handle
+/// for preflight validation and lazy projections, including serialized callbacks.
+#[derive(Default, Clone)]
+pub struct RuntimeModel(Arc<std::sync::RwLock<VenireModel>>);
+
+impl RuntimeModel {
+    fn read(&self) -> std::sync::RwLockReadGuard<'_, VenireModel> {
+        self.0.read().expect("state model lock poisoned")
+    }
+}
+
+#[derive(Default)]
+pub struct RuntimeApp;
+
+impl App for RuntimeApp {
+    type Event = VenireEvent;
+    type Model = RuntimeModel;
+    type ViewModel = Revisioned<VenireViewModel>;
+    type Effect = VenireEffect;
+
+    fn update(
+        &self,
+        event: VenireEvent,
+        model: &mut RuntimeModel,
+    ) -> crux_core::Command<VenireEffect, VenireEvent> {
+        VenireApp.update(
+            event,
+            &mut model.0.write().expect("state model lock poisoned"),
+        )
+    }
+
+    fn view(&self, model: &RuntimeModel) -> Self::ViewModel {
+        VenireApp.view(&model.read())
+    }
+}
+
 /// Crux 0.20 `EffectRouter` route set for Venire:
 /// - `host_buffer` (`Buffer`): in-process Rust host effect collection (zero FFI)
 /// - `parked_opaque` (`Parked`): non-serializable opaque handles (`ParkedEffectId`)
 /// - `serialized` (`Serialized`): reserved FFI serialization lane for Flutter/CMP/Web
-pub struct VenireRoutes<Format: FfiFormat = JsonFfiFormat> {
-    router: Weak<EffectRouter<VenireApp, Self>>,
+pub struct VenireRoutes<
+    Format: FfiFormat = JsonFfiFormat,
+    A: App<Model: Send + Sync> + Send + Sync + 'static = VenireApp,
+> {
+    router: Weak<EffectRouter<A, Self>>,
     pub host_buffer: Arc<Buffer<HostOperation>>,
-    pub parked_opaque: Arc<Parked<VenireApp, Self, OpaqueShellOperation>>,
-    pub serialized: Arc<Serialized<VenireApp, Self, Format>>,
+    pub parked_opaque: Arc<Parked<A, Self, OpaqueShellOperation>>,
+    pub serialized: Arc<Serialized<A, Self, Format>>,
 }
 
-impl<Format: FfiFormat> Clone for VenireRoutes<Format> {
+impl<Format: FfiFormat, A: App<Model: Send + Sync> + Send + Sync + 'static> Clone
+    for VenireRoutes<Format, A>
+{
     fn clone(&self) -> Self {
         Self {
             router: self.router.clone(),
@@ -98,8 +139,10 @@ impl<Format: FfiFormat> Clone for VenireRoutes<Format> {
     }
 }
 
-impl<Format: FfiFormat> Routes<VenireApp> for VenireRoutes<Format> {
-    fn new(router: Weak<EffectRouter<VenireApp, Self>>) -> Self {
+impl<Format: FfiFormat, A: App<Model: Send + Sync> + Send + Sync + 'static> Routes<A>
+    for VenireRoutes<Format, A>
+{
+    fn new(router: Weak<EffectRouter<A, Self>>) -> Self {
         Self {
             router: router.clone(),
             host_buffer: Arc::new(Buffer::default()),
@@ -116,8 +159,6 @@ pub struct ParkedOpaqueEffect {
 }
 
 struct RuntimeCoordinator {
-    /// Mirror used for atomic pre-flight validation before invoking `EffectRouter::update`.
-    validator_model: VenireModel,
     last_render_published_at: Option<Instant>,
     has_deferred_render: bool,
     throttlable_context: bool,
@@ -128,7 +169,6 @@ struct RuntimeCoordinator {
 impl RuntimeCoordinator {
     fn new() -> Self {
         Self {
-            validator_model: VenireModel::default(),
             last_render_published_at: None,
             has_deferred_render: false,
             throttlable_context: false,
@@ -146,7 +186,12 @@ impl RuntimeCoordinator {
 /// - **Serialized lane**: reserves standard Crux FFI byte-bridge for future
 ///   official Crux Flutter support or custom CMP/Web shells.
 pub struct VenireStateRuntime<Format: FfiFormat = JsonFfiFormat> {
-    router: Arc<EffectRouter<VenireApp, VenireRoutes<Format>>>,
+    router: Arc<EffectRouter<RuntimeApp, VenireRoutes<Format, RuntimeApp>>>,
+
+    model: RuntimeModel,
+    // Serialize validation and dispatch across cloned runtimes. The effect
+    // callback never acquires this lock synchronously.
+    dispatch_gate: Arc<Mutex<()>>,
     coordinator: Arc<Mutex<RuntimeCoordinator>>,
     tx: watch::Sender<Revisioned<VenireViewModel>>,
 }
@@ -155,6 +200,9 @@ impl<Format: FfiFormat> Clone for VenireStateRuntime<Format> {
     fn clone(&self) -> Self {
         Self {
             router: self.router.clone(),
+
+            model: self.model.clone(),
+            dispatch_gate: self.dispatch_gate.clone(),
             coordinator: self.coordinator.clone(),
             tx: self.tx.clone(),
         }
@@ -183,7 +231,10 @@ impl VenireStateRuntime<JsonFfiFormat> {
 
 impl<Format: FfiFormat> VenireStateRuntime<Format> {
     pub fn with_format(handler: Arc<dyn HostEffectHandler>, config: RuntimeConfig) -> Self {
-        let core = Core::<VenireApp>::new();
+        let model = RuntimeModel::default();
+        let core = Core::new_with(RuntimeApp, model.clone());
+        let dispatch_gate = Arc::new(Mutex::new(()));
+        let gate_for_router = dispatch_gate.clone();
         let initial_view = core.view();
         let (tx, _rx) = watch::channel(initial_view);
         let coordinator = Arc::new(Mutex::new(RuntimeCoordinator::new()));
@@ -191,11 +242,12 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         let coord_for_router = coordinator.clone();
         let tx_for_router = tx.clone();
 
-        let router = EffectRouter::new(core, move |routes: VenireRoutes<Format>| {
+        let router = EffectRouter::new(core, move |routes: VenireRoutes<Format, RuntimeApp>| {
             let routes_ref = routes.clone();
             let handler = handler.clone();
             let coord = coord_for_router.clone();
             let tx = tx_for_router.clone();
+            let gate = gate_for_router.clone();
             let throttle = config.progress_throttle;
             let host_mode = config.host_mode;
 
@@ -216,7 +268,11 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
                         } else {
                             guard.has_deferred_render = false;
                             guard.last_render_published_at = Some(now);
-                            routes_ref.router.upgrade().map(|r| r.view())
+                            if tx.receiver_count() == 0 {
+                                None
+                            } else {
+                                routes_ref.router.upgrade().map(|r| r.view())
+                            }
                         }
                     };
                     if let Some(view) = snapshot {
@@ -231,21 +287,11 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
                     HostDispatchMode::AsyncWorker => {
                         let op = req.operation.clone();
                         let handler = handler.clone();
-                        let coord = coord.clone();
+                        let gate = gate.clone();
                         let weak_router = routes_ref.router.clone();
                         tokio::spawn(async move {
-                            let ack = handler.handle(op.clone()).await;
-                            {
-                                let mut guard = coord.lock().expect("coordinator lock poisoned");
-                                guard.throttlable_context = false;
-                                let _ = VenireApp.update(
-                                    VenireEvent::HostAck {
-                                        operation: op,
-                                        ack: ack.clone(),
-                                    },
-                                    &mut guard.validator_model,
-                                );
-                            }
+                            let ack = handler.handle(op).await;
+                            let _gate = gate.lock().expect("dispatch gate poisoned");
                             if let Some(router) = weak_router.upgrade() {
                                 let _ = router.resolve_request(&mut req, ack);
                             }
@@ -277,18 +323,24 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
 
         Self {
             router,
+            model,
+            dispatch_gate,
             coordinator,
             tx,
         }
     }
 
     /// Exposes the underlying Crux `EffectRouter`.
-    pub fn router(&self) -> &Arc<EffectRouter<VenireApp, VenireRoutes<Format>>> {
+    pub fn router(&self) -> &Arc<EffectRouter<RuntimeApp, VenireRoutes<Format, RuntimeApp>>> {
         &self.router
     }
 
     /// Returns a `tokio::sync::watch::Receiver` streaming `Revisioned<VenireViewModel>`.
     pub fn subscribe(&self) -> watch::Receiver<Revisioned<VenireViewModel>> {
+        let _gate = self.dispatch_gate.lock().expect("dispatch gate poisoned");
+        if self.tx.receiver_count() == 0 {
+            self.tx.send_replace(self.view());
+        }
         self.tx.subscribe()
     }
 
@@ -297,11 +349,24 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         self.router.view()
     }
 
+    pub fn revision(&self) -> u64 {
+        self.model.read().revision()
+    }
+
+    /// Project only domains touched after this global cursor under one read lock.
+    pub fn delta_since(&self, since: u64) -> Revisioned<crate::app::ViewDelta> {
+        self.model.read().delta_since(since)
+    }
+
+    /// Read a single projection by its stable snapshot key, including revision zero.
+    pub fn view_domain(&self, key: &str) -> Revisioned<crate::app::ViewDelta> {
+        self.model.read().project_where(|field, _| field == key)
+    }
+
     /// Read a single launch descriptor on mount. Never include plugin action
     /// payloads in global snapshots or send gallery data with focus changes.
     pub fn rossi_page_route(&self, id: &str) -> Option<crate::domain::rossi_pages::Destination> {
-        self.coordinator.lock().expect("coordinator lock poisoned")
-            .validator_model.rossi_pages.route(id).cloned()
+        self.model.read().rossi_pages.route(id).cloned()
     }
 
     /// Read the reaction + rating + Keep state for one artwork or artist without
@@ -311,10 +376,8 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         subject: crate::domain::reactions::ReactionSubject,
         subject_key: &str,
     ) -> crate::domain::reactions::SubjectReactionState {
-        self.coordinator
-            .lock()
-            .expect("coordinator lock poisoned")
-            .validator_model
+        self.model
+            .read()
             .reactions
             .subject_state(subject, subject_key)
     }
@@ -325,12 +388,12 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
     ///   leaving `Model` and `revision` completely untouched.
     /// - Returns `Ok(revision)` with the current monotonic revision on success.
     pub fn dispatch(&self, event: VenireEvent) -> Result<u64, StateError> {
-        {
-            let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
-            VenireApp::validate_event(&guard.validator_model, &event)?;
-            guard.throttlable_context = event.is_throttlable_progress();
-            let _ = VenireApp.update(event.clone(), &mut guard.validator_model);
-        }
+        let _gate = self.dispatch_gate.lock().expect("dispatch gate poisoned");
+        VenireApp::validate_event(&self.model.read(), &event)?;
+        self.coordinator
+            .lock()
+            .expect("coordinator lock poisoned")
+            .throttlable_context = event.is_throttlable_progress();
 
         self.router.update(event);
 
@@ -339,11 +402,12 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
             guard.throttlable_context = false;
         }
 
-        Ok(self.router.view().revision)
+        Ok(self.revision())
     }
 
     /// Forces publishing any pending throttled `Render` snapshot immediately.
     pub fn flush_deferred_render(&self) -> bool {
+        let _gate = self.dispatch_gate.lock().expect("dispatch gate poisoned");
         let snapshot = {
             let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
             if !guard.has_deferred_render {
@@ -368,17 +432,7 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         request: &mut Request<HostOperation>,
         ack: HostAck,
     ) -> Result<(), ResolveError> {
-        {
-            let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
-            guard.throttlable_context = false;
-            let _ = VenireApp.update(
-                VenireEvent::HostAck {
-                    operation: request.operation.clone(),
-                    ack: ack.clone(),
-                },
-                &mut guard.validator_model,
-            );
-        }
+        let _gate = self.dispatch_gate.lock().expect("dispatch gate poisoned");
         self.router.resolve_request(request, ack)
     }
 
@@ -397,20 +451,10 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
     pub fn resolve_parked(
         &self,
         id: ParkedEffectId<Option<OpaqueHandleRef>>,
-        surface_key: String,
+        _surface_key: String,
         handle: Option<OpaqueHandleRef>,
     ) -> Result<(), ResolveError> {
-        {
-            let mut guard = self.coordinator.lock().expect("coordinator lock poisoned");
-            guard.throttlable_context = false;
-            let _ = VenireApp.update(
-                VenireEvent::OpaqueSurfaceResolved {
-                    surface_key,
-                    handle_id: handle.map(|h| h.0),
-                },
-                &mut guard.validator_model,
-            );
-        }
+        let _gate = self.dispatch_gate.lock().expect("dispatch gate poisoned");
         self.router.routes.parked_opaque.resolve(id, handle)
     }
 
@@ -430,6 +474,7 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
     where
         VenireEvent: serde::Deserialize<'a>,
     {
+        let _gate = self.dispatch_gate.lock().expect("dispatch gate poisoned");
         self.router.routes.serialized.update(event_bytes)
     }
 
@@ -439,6 +484,7 @@ impl<Format: FfiFormat> VenireStateRuntime<Format> {
         id: EffectId,
         response_bytes: &[u8],
     ) -> Result<(), BridgeError<Format>> {
+        let _gate = self.dispatch_gate.lock().expect("dispatch gate poisoned");
         self.router.routes.serialized.resolve(id, response_bytes)
     }
 

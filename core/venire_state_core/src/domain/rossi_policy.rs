@@ -248,6 +248,7 @@ pub fn match_chinese_translation(
 
 // ── ComicCardBadgePolicy ────────────────────────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComicCardBadgePolicy {
     pub download_badge_enabled: bool,
@@ -430,6 +431,7 @@ pub struct CardBadgeProjection {
 
 // ── Crux Domain State / Events / ViewModel ──────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RossiPolicyEvent {
@@ -484,6 +486,7 @@ impl Default for RossiPolicyState {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RossiPolicyView {
     pub badge_policy: ComicCardBadgePolicy,

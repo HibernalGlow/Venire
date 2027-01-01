@@ -171,6 +171,7 @@ pub fn merge_plugin_sync_lists(
 
 // ── Crux Domain State / Events / ViewModel (strictly secret-redacted) ───────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum CloudSyncProviderKind {
@@ -180,6 +181,7 @@ pub enum CloudSyncProviderKind {
     S3,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum CloudSyncRunPhase {
@@ -191,6 +193,7 @@ pub enum CloudSyncRunPhase {
     Failed,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum BackupPhase {
@@ -202,6 +205,7 @@ pub enum BackupPhase {
     Failed,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RossiSyncConfigEvent {
@@ -251,6 +255,7 @@ pub struct RossiSyncConfigState {
 
 /// Strictly redacted ViewModel — never contains WebDAV passwords, S3 secret keys,
 /// or proxy credentials.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RossiSyncConfigView {
     pub provider: CloudSyncProviderKind,

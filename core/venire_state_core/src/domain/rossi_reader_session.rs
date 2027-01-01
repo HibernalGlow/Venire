@@ -9,6 +9,7 @@ use crate::revision::StateError;
 
 // ── Per-book read preference with global fallback ───────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GlobalReadPreference {
     pub read_mode: u8,
@@ -40,16 +41,19 @@ impl Default for GlobalReadPreference {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ComicReadPreferenceOverride {
     pub read_mode: Option<u8>,
     pub double_page_mode: Option<bool>,
     pub double_page_offset: Option<bool>,
     pub auto_trim_enabled: Option<bool>,
+    pub trim_threshold: Option<u8>,
     pub sr_enabled: Option<bool>,
     pub sr_model: Option<String>,
     pub colorize_enabled: Option<bool>,
     pub ocr_enabled: Option<bool>,
+    pub ocr_display_mode: Option<String>,
 }
 
 impl GlobalReadPreference {
@@ -62,12 +66,15 @@ impl GlobalReadPreference {
             double_page_mode: o.double_page_mode.unwrap_or(self.double_page_mode),
             double_page_offset: o.double_page_offset.unwrap_or(self.double_page_offset),
             auto_trim_enabled: o.auto_trim_enabled.unwrap_or(self.auto_trim_enabled),
-            trim_threshold: self.trim_threshold,
+            trim_threshold: o.trim_threshold.unwrap_or(self.trim_threshold),
             sr_enabled: o.sr_enabled.unwrap_or(self.sr_enabled),
             sr_model: o.sr_model.clone().unwrap_or_else(|| self.sr_model.clone()),
             colorize_enabled: o.colorize_enabled.unwrap_or(self.colorize_enabled),
             ocr_enabled: o.ocr_enabled.unwrap_or(self.ocr_enabled),
-            ocr_display_mode: self.ocr_display_mode.clone(),
+            ocr_display_mode: o
+                .ocr_display_mode
+                .clone()
+                .unwrap_or_else(|| self.ocr_display_mode.clone()),
         }
     }
 }
@@ -164,6 +171,7 @@ pub fn resolve_quick_read(
 
 // ── OCR Translation & Video Page Session States ─────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum PageProcessingStatus {
@@ -175,6 +183,7 @@ pub enum PageProcessingStatus {
     Failed,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct VideoPageSessionState {
     pub active: bool,
@@ -189,6 +198,7 @@ pub struct VideoPageSessionState {
 
 // ── Crux Domain State / Events / ViewModel ──────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RossiReaderSessionEvent {
@@ -242,6 +252,7 @@ pub struct RossiReaderSessionState {
     pub video: VideoPageSessionState,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct RossiReaderSessionView {
     pub session_epoch: u64,
