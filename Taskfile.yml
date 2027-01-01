@@ -270,11 +270,11 @@ tasks:
       - bash tools/nsh/target.sh local
 
   target:prune:
-    desc: 清理 incremental/build 中重复的旧 hash 缓存（默认每个 crate 保留最新 1 份；INCLUDE_BUILD=1 含 build，KEEP_BUILD=1 控制份数，DRY_RUN=1 预览）
+    desc: 清理旧缓存：incremental 按 crate 保留最新 KEEP 份；INCLUDE_BUILD=1 时顺带清理超过 BUILD_DAYS 天未修改的 build hash（DRY_RUN=1 预览）
     silent: true
     vars:
       KEEP: '1'
-      KEEP_BUILD: '1'
+      BUILD_DAYS: '14'
       INCLUDE_BUILD: '0'
       DRY_RUN: '0'
     cmds:
@@ -282,7 +282,7 @@ tasks:
         . "{{.ROOT_DIR}}/tools/nsh/target.sh"
         flags="--keep {{.KEEP}}"
         if [ "{{.INCLUDE_BUILD}}" = "1" ]; then
-          flags="$flags --include-build --keep-build {{.KEEP_BUILD}}"
+          flags="$flags --include-build --build-max-age-days {{.BUILD_DAYS}}"
         fi
         if [ "{{.DRY_RUN}}" = "1" ]; then
           flags="$flags --dry-run"

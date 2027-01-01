@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Prune old duplicate Rust build and incremental caches.
+"""Prune old duplicate Rust incremental and build caches.
 
 Supports both Cargo layouts:
 1. `<target>/<profile>/incremental/<crate>-<hash>[-main|-lto]/`
+   -> Keeps only the N most recently modified directories per crate (`--keep`).
 2. `<target>/<profile>/build/<crate>/<16-hex-hash>/` (new Cargo build-dir layout)
-
-Groups entries by crate and keeps only the N most recently modified directories
-per crate.
+   -> Removes only hash directories whose latest mtime is older than
+      `--build-max-age-days`, because a single build often requires multiple
+      active hashes per crate (host proc-macro/build-script, features, etc.).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import os
 import re
 import shutil
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -23,19 +25,31 @@ INC_HASH_RE = re.compile(r"^(.+)-[0-9a-z]{10,}(?:-(?:main|lto))?$")
 BUILD_HASH_RE = re.compile(r"^[0-9a-f]{16}$")
 
 
-def latest_mtime(path: Path) -> float:
+def latest_mtime(path: Path, recursive: bool = False) -> float:
     mtime = path.stat().st_mtime
-    try:
-        with os.scandir(path) as it:
-            for child in it:
-                try:
-                    ct = child.stat(follow_symlinks=False).st_mtime
-                    if ct > mtime:
-                        mtime = ct
-                except OSError:
-                    continue
-    except OSError:
-        pass
+    if not recursive:
+        try:
+            with os.scandir(path) as it:
+                for child in it:
+                    try:
+                        ct = child.stat(follow_symlinks=False).st_mtime
+                        if ct > mtime:
+                            mtime = ct
+                    except OSError:
+                        continue
+        except OSError:
+            pass
+        return mtime
+
+    for root, dirs, files in os.walk(path, followlinks=False):
+        for name in dirs + files:
+            fpath = os.path.join(root, name)
+            try:
+                ct = os.lstat(fpath).st_mtime
+                if ct > mtime:
+                    mtime = ct
+            except OSError:
+                continue
     return mtime
 
 
@@ -93,8 +107,9 @@ def prune_incremental_dir(inc_dir: Path, keep: int, dry_run: bool) -> tuple[int,
     return kept, deleted, freed_bytes
 
 
-def prune_build_dir(build_dir: Path, keep: int, dry_run: bool) -> tuple[int, int, int]:
-    """Prune `<build_dir>/<crate>/<16-hex-hash>/` keeping N newest hashes per crate."""
+def prune_build_dir(build_dir: Path, max_age_days: float, dry_run: bool) -> tuple[int, int, int]:
+    """Prune `<build_dir>/<crate>/<16-hex-hash>/` entries older than max_age_days."""
+    cutoff = time.time() - max_age_days * 86400.0
     kept = 0
     deleted = 0
     freed_bytes = 0
@@ -103,31 +118,27 @@ def prune_build_dir(build_dir: Path, keep: int, dry_run: bool) -> tuple[int, int
         for crate_entry in it:
             if not crate_entry.is_dir(follow_symlinks=False):
                 continue
-            hash_dirs: list[tuple[float, Path]] = []
             try:
                 with os.scandir(crate_entry.path) as sub_it:
                     for sub in sub_it:
-                        if sub.is_dir(follow_symlinks=False) and BUILD_HASH_RE.match(sub.name):
-                            sub_path = Path(sub.path)
-                            hash_dirs.append((latest_mtime(sub_path), sub_path))
+                        if not (sub.is_dir(follow_symlinks=False) and BUILD_HASH_RE.match(sub.name)):
+                            continue
+                        sub_path = Path(sub.path)
+                        mtime = latest_mtime(sub_path, recursive=True)
+                        if mtime < cutoff:
+                            size = dir_size_bytes(sub_path)
+                            if not dry_run:
+                                shutil.rmtree(sub_path)
+                            deleted += 1
+                            freed_bytes += size
+                        else:
+                            kept += 1
             except OSError:
                 continue
 
-            if not hash_dirs:
-                continue
-
-            hash_dirs.sort(key=lambda pair: pair[0], reverse=True)
-            kept += min(keep, len(hash_dirs))
-            for _mtime, path in hash_dirs[keep:]:
-                size = dir_size_bytes(path)
-                if not dry_run:
-                    shutil.rmtree(path)
-                deleted += 1
-                freed_bytes += size
-
     mode = "DRY-RUN" if dry_run else "DONE"
     print(
-        f"[prune:{mode}] {build_dir}: kept {kept}, "
+        f"[prune:{mode}] {build_dir} (>{max_age_days:g}d): kept {kept}, "
         f"{'would delete' if dry_run else 'deleted'} {deleted} ({format_bytes(freed_bytes)} logical)"
     )
     return kept, deleted, freed_bytes
@@ -154,13 +165,13 @@ def main() -> int:
     parser.add_argument(
         "--include-build",
         action="store_true",
-        help="Also prune <profile>/build/<crate>/<16-hex-hash>/ directories",
+        help="Also prune <profile>/build/<crate>/<16-hex-hash>/ directories older than --build-max-age-days",
     )
     parser.add_argument(
-        "--keep-build",
-        type=int,
-        default=1,
-        help="Number of most recently modified build hash dirs to keep per crate when --include-build is set (default: 1)",
+        "--build-max-age-days",
+        type=float,
+        default=14.0,
+        help="Remove build hash dirs not modified within this many days when --include-build is set (default: 14)",
     )
     parser.add_argument(
         "--dry-run",
@@ -169,8 +180,11 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if args.keep < 0 or args.keep_build < 0:
-        print("Error: --keep and --keep-build must be >= 0", file=sys.stderr)
+    if args.keep < 0:
+        print("Error: --keep must be >= 0", file=sys.stderr)
+        return 2
+    if args.build_max_age_days <= 0:
+        print("Error: --build-max-age-days must be > 0", file=sys.stderr)
         return 2
 
     target_dir = Path(args.target_dir)
@@ -196,7 +210,7 @@ def main() -> int:
             build_dir = target_dir / profile / "build"
             if build_dir.is_dir():
                 found_any = True
-                k, d, f = prune_build_dir(build_dir, args.keep_build, args.dry_run)
+                k, d, f = prune_build_dir(build_dir, args.build_max_age_days, args.dry_run)
                 total_kept += k
                 total_deleted += d
                 total_freed += f
