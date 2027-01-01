@@ -1,4 +1,4 @@
-import { computed, effect, Image, List, Scroll, signal, Text, View, type ImageAsset, type ListRef, type WheelEvent } from "nsh";
+import { computed, effect, Image, List, Scroll, signal, Text, View, type JSX, type ImageAsset, type ListRef, type WheelEvent } from "nsh";
 import { ContextMenu, MenuItem, MenuSeparator } from "nsh/base";
 import { Icon, IconButton } from "nsh-m3";
 import {
@@ -59,10 +59,10 @@ export interface VenireBubbleTabRailProps {
   readonly onCycleTabs?: (step: number) => void;
   readonly tabTestID?: (id: string) => string;
   readonly tabCloseTestID?: (id: string) => string;
-  readonly header?: () => unknown;
-  readonly leading?: () => unknown;
-  readonly trailing?: () => unknown;
-  readonly shortTools?: () => unknown;
+  readonly header?: () => JSX.Element;
+  readonly leading?: () => JSX.Element;
+  readonly trailing?: () => JSX.Element;
+  readonly shortTools?: () => JSX.Element;
 }
 
 export function VenireBubbleTabAction(props: {
