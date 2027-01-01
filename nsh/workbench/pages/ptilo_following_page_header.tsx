@@ -143,7 +143,7 @@ export function FollowingHeaderBar(props: {
     if (props.topBarBubble) {
       actions.push({
         id: "bubble",
-        label: "工作区气泡",
+        label: tr("board.workspace_bubble"),
         defaultPlacement: "visible",
         renderIcon: () => null,
         renderSlot: () => props.topBarBubble?.() ?? null,

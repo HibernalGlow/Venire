@@ -18,8 +18,6 @@ import {
 import type { AppWorkspacePagesProps } from "./AppWorkspacePages";
 import type { AppBubblesController } from "./appBubblesController";
 import {
-  batchDownloadWorksRpc,
-  batchKeepWorksRpc,
   deriveArtistTagFacets,
   deriveMangaSeriesGroups,
   fetchArtistBookmarks,
@@ -29,12 +27,13 @@ import {
   fetchArtistWorkspaceBundle,
   fetchRelatedArtists,
   parsePixivUserId,
-  toggleArtistFollowRpc,
   toggleArtistMuteRpc,
 } from "./ptiloArtistClient";
-import { hydrateArtworkCoverUrls, resolveCachedImageUrl, type LivePtiloArtwork } from "./ptiloBackend";
+import { detailActions } from "./ptilo/detailActions";
+import { downloadArtwork, hydrateArtworkCoverUrls, resolveCachedImageUrl, type LivePtiloArtwork } from "./ptiloBackend";
 
 export interface PtiloArtistBubbleHostProps {
+  readonly isArtistFollowed?: (art: Pick<LivePtiloArtwork,"authorId">) => boolean;
   readonly item: WorkspaceBubbleItem;
   readonly bubbles: AppBubblesController;
   readonly pages: Omit<AppWorkspacePagesProps, "compact">;
@@ -43,7 +42,7 @@ export interface PtiloArtistBubbleHostProps {
 
 export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
   const { item, bubbles: b, pages } = props;
-  const userId = parsePixivUserId(item.contentId ?? item.workspaceId);
+  const userId = parsePixivUserId(item.contentId ?? item.artistId ?? item.workspaceId);
 
   const activeTab = signal<ArtistWorkspaceTabId>("all");
   const manualTabPicked = signal(false);
@@ -55,7 +54,12 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
   const profile = signal<PtiloArtistProfileData | null>(null);
   const avatarUrl = signal<string | undefined>(undefined);
   const backgroundUrl = signal<string | undefined>(undefined);
-  const isFollowing = signal(false);
+  const followed = (authorId: number) => props.isArtistFollowed?.({authorId}) ?? false;
+  const artist = (authorId: number, artistName: string, authorFollowed?: boolean) =>
+    ({id: `artist:${authorId}`, authorId, artistName, authorFollowed});
+  function toggleFollow(id: number, name: string) {
+    void detailActions.run("follow", artist(id, name), followed(id));
+  }
   const isMuted = signal(false);
 
   const illusts = signal<readonly LivePtiloArtwork[]>([]);
@@ -109,6 +113,7 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
       return;
     }
     const seq = ++generation;
+    const scope = detailActions.currentScope();
     loading.set(true);
     failed.set(false);
     try {
@@ -117,9 +122,9 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
         fetchArtistManga(userId).catch(() => ({ items: [], nextCursor: null })),
         fetchArtistNovels(userId).catch(() => ({ novels: [], series: [] })),
       ]);
-      if (seq !== generation) return;
+      if (seq !== generation || scope !== detailActions.currentScope()) return;
       profile.set(bundle.profile);
-      const rawAvatar = bundle.avatarUrl ?? item.thumbnailUrl ?? undefined;
+      const rawAvatar = bundle.avatarUrl ?? item.avatarUrl ?? undefined;
       if (rawAvatar) {
         void resolveCachedImageUrl(rawAvatar, "pixiv").then((cached) => {
           if (seq === generation && cached) avatarUrl.set(cached);
@@ -132,7 +137,8 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
           },
         );
       }
-      isFollowing.set(bundle.isFollowed);
+      detailActions.hints([...bundle.illusts, ...mangaPage.items,
+        artist(userId, bundle.profile?.name ?? item.displayTitle, bundle.isFollowed)]);
       illusts.set(bundle.illusts);
       nextIllustCursor.set(bundle.nextIllustCursor ?? null);
       manga.set(mangaPage.items);
@@ -195,17 +201,35 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
   async function loadRelated(force = false) {
     if (!userId) return;
     if (!force && relatedArtists().length > 0) return;
+    const seq = generation;
+    const scope = detailActions.currentScope();
     relatedLoading.set(true);
     try {
       const list = await fetchRelatedArtists(userId);
+      if (seq !== generation || scope !== detailActions.currentScope()) return;
+      detailActions.hints(list.flatMap(u => {
+        const id = parsePixivUserId(u.artistId);
+        return id ? [artist(id,u.name,u.isFollowed)] : [];
+      }));
       relatedArtists.set(list);
+    } catch {
+      if (seq === generation) relatedArtists.set([]);
     } finally {
-      relatedLoading.set(false);
+      if (seq === generation) relatedLoading.set(false);
     }
   }
 
   effect(() => {
-    untracked(() => void loadAll(false));
+    pages.activeAccountId();
+    untracked(() => {
+      relatedArtists.set([]);
+      relatedOpen.set(false);
+      relatedLoading.set(false);
+      bookmarks.set([]);
+      selectedIds.set([]);
+      loadingMore.set(false);
+      void loadAll(false);
+    });
   });
 
   effect(() => {
@@ -240,7 +264,7 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
     const list = rawTabWorks();
     if (!tag) return list;
     return list.filter((w) =>
-      (w.tags ?? []).some((t) => t.toLowerCase() === tag),
+      (w.tags ?? []).some((t) => t.name.toLowerCase() === tag),
     );
   });
 
@@ -292,22 +316,19 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
     }
   };
 
-  const handleBatchBookmark = () => {
-    const picked = filteredWorks().filter((w) => selectedIds().includes(w.id));
-    for (const art of picked) {
-      pages.onToggleBookmark(art.id, art);
+  async function applySelected(action: "bookmark" | "keep" | "download") {
+    const scope = detailActions.currentScope();
+    const picked = new Set(selectedIds());
+    for (const art of filteredWorks()) {
+      if (scope !== detailActions.currentScope()) return;
+      if (!picked.has(art.id)) continue;
+      if (action === "download") await detailActions.run(action,art,false,downloadArtwork);
+      else {
+        const selected = (action === "keep" ? pages.keptIds() : pages.bookmarkedIds()).includes(art.id);
+        await detailActions.run(action,art,selected,undefined,true);
+      }
     }
-  };
-
-  const handleBatchKeep = () => {
-    const picked = filteredWorks().filter((w) => selectedIds().includes(w.id));
-    void batchKeepWorksRpc(picked);
-  };
-
-  const handleBatchDownload = () => {
-    const picked = filteredWorks().filter((w) => selectedIds().includes(w.id));
-    void batchDownloadWorksRpc(picked);
-  };
+  }
 
   const cycleLayout = () => {
     const cur = layoutMode();
@@ -375,12 +396,12 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
       }}
     >
       <PtiloArtistWorkspace
-        artistId={item.contentId ?? item.workspaceId}
+        artistId={String(userId ?? item.workspaceId)}
         artistName={item.displayTitle}
         profile={profile()}
         avatar={avatarUrl()}
         backgroundImage={backgroundUrl()}
-        isFollowing={isFollowing()}
+        isFollowing={userId !== null && followed(userId)}
         isMuted={isMuted()}
         activeTab={activeTab()}
         layoutMode={layoutMode()}
@@ -403,7 +424,10 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
         }
         loadingMoreWorks={loadingMore()}
         relatedSheetOpen={relatedOpen()}
-        relatedArtists={relatedArtists()}
+        relatedArtists={relatedArtists().map(u => {
+          const id = parsePixivUserId(u.artistId);
+          return id ? {...u, isFollowed:followed(id)} : u;
+        })}
         relatedLoading={relatedLoading()}
         onSelectTab={(tab) => {
           manualTabPicked.set(true);
@@ -411,12 +435,7 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
           activeTag.set(null);
         }}
         onToggleFollow={() => {
-          if (!userId) return;
-          const prev = isFollowing();
-          isFollowing.set(!prev);
-          void toggleArtistFollowRpc(userId, prev).catch(() =>
-            isFollowing.set(prev),
-          );
+          if (userId) toggleFollow(userId, profile()?.name ?? item.displayTitle);
         }}
         onToggleMute={(next) => {
           if (!userId) return;
@@ -453,15 +472,8 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
         onToggleRelatedFollow={(aid) => {
           const targetId = parsePixivUserId(aid);
           if (!targetId) return;
-          const currentList = relatedArtists();
-          const target = currentList.find((u) => u.artistId === aid);
-          const prev = Boolean(target?.isFollowed);
-          relatedArtists.set(
-            currentList.map((u) =>
-              u.artistId === aid ? { ...u, isFollowed: !prev } : u,
-            ),
-          );
-          void toggleArtistFollowRpc(targetId, prev);
+          const target = relatedArtists().find(u => u.artistId === aid);
+          if (target) toggleFollow(targetId, target.name);
         }}
         onOpenNovel={(novel) => {
           b.openNovel(`novel:${novel.id}`, novel.title, novel.coverUrl);
@@ -478,11 +490,11 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
         onRefresh={() => void loadAll(true)}
         onRetry={() => void loadAll(true)}
         onBack={b.navigateBackInWorkspace}
-        onClose={() => b.close(item.workspaceId)}
+        onClose={() => b.dismiss(item.workspaceId)}
         onSelectAll={handleSelectAll}
-        onBatchBookmark={handleBatchBookmark}
-        onBatchKeep={handleBatchKeep}
-        onBatchDownload={handleBatchDownload}
+        onBatchBookmark={() => void applySelected("bookmark")}
+        onBatchKeep={() => void applySelected("keep")}
+        onBatchDownload={() => void applySelected("download")}
         onExitSelection={() => {
           selecting.set(false);
           selectedIds.set([]);

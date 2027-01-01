@@ -54,7 +54,7 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
   const id = item.workspaceId;
   if (item.customKind === "imageDetail") return null;
   if (item.kind === "artist") {
-    return <PtiloArtistBubbleHost item={item} bubbles={b} pages={pages} onOpenDetail={props.open} />;
+    return <PtiloArtistBubbleHost isArtistFollowed={props.detail.isArtistFollowed} item={item} bubbles={b} pages={pages} onOpenDetail={props.open} />;
   }
   if (item.route === "search" || item.route === "settings" || item.route === "quickReview") {
     return <AppWorkspacePages {...pages} selectedNav={() => item.route!} compact={props.compact()}

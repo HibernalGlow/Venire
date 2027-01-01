@@ -3,12 +3,12 @@
  * Mirrors `vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace.dart` RPC calls 1:1.
  */
 
+import type { ArtistMangaSeriesGroup } from "../../packages/venire-ui/src/components/detail/ptilo_artist_manga_series_section";
+import type { PtiloArtistTagFacet } from "../../packages/venire-ui/src/components/detail/ptilo_artist_related_sheet";
 import type {
-  ArtistMangaSeriesGroup,
   ArtistNovelItem,
   ArtistNovelSeriesGroup,
   PtiloArtistProfileData,
-  PtiloArtistTagFacet,
   RelatedArtistSummary,
 } from "../../packages/venire-ui/src/components/detail";
 import { dispatchRpc, getImageUrlCache, type LivePtiloArtwork } from "./ptiloBackend";
@@ -18,7 +18,7 @@ export interface ArtistBundleResult {
   readonly profile: PtiloArtistProfileData | null;
   readonly avatarUrl?: string;
   readonly backgroundImageUrl?: string;
-  readonly isFollowed: boolean;
+  readonly isFollowed?: boolean;
   readonly illusts: readonly LivePtiloArtwork[];
   readonly nextIllustCursor?: string | null;
 }
@@ -81,8 +81,8 @@ interface RawRelatedArtist {
 
 export function parsePixivUserId(raw: string | number): number | null {
   const clean = String(raw).replace(/^artist:/, "").replace(/^pixiv:/, "").trim();
-  const n = Number.parseInt(clean, 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const n = /^[0-9]+$/.test(clean) ? Number(clean) : 0;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
 function mapRawWork(raw: RawIllustSummary): LivePtiloArtwork {
@@ -124,7 +124,7 @@ export async function fetchArtistWorkspaceBundle(
     avatarUrl: rawProfile?.profileImageUrl ?? rawProfile?.avatarUrl,
     backgroundImageUrl:
       rawProfile?.backgroundImageUrl ?? rawProfile?.background_image_url,
-    isFollowed: Boolean(rawProfile?.isFollowed ?? rawProfile?.is_followed),
+    isFollowed: rawProfile?.isFollowed ?? rawProfile?.is_followed,
     illusts: illustItems,
     nextIllustCursor: res?.illusts?.nextCursor ?? null,
   };
@@ -237,23 +237,11 @@ export async function fetchRelatedArtists(
       name: u.name?.trim() || `画师 ${id}`,
       account: u.account,
       avatarUrl: u.avatarUrl ?? u.profileImageUrl,
-      isFollowed: Boolean(u.isFollowed),
+      isFollowed: u.isFollowed,
       sharedTags: u.sharedTags,
       sampleUrls,
     };
   });
-}
-
-export async function toggleArtistFollowRpc(
-  userId: number,
-  currentlyFollowed: boolean,
-): Promise<boolean> {
-  if (currentlyFollowed) {
-    await dispatchRpc("user.unfollow", { userId });
-    return false;
-  }
-  await dispatchRpc("user.follow", { userId, restrict: "public" });
-  return true;
 }
 
 export async function toggleArtistMuteRpc(
@@ -267,27 +255,6 @@ export async function toggleArtistMuteRpc(
   }
   await dispatchRpc("mute.user.remove", { userId });
   return false;
-}
-
-export async function batchKeepWorksRpc(
-  artworks: readonly LivePtiloArtwork[],
-): Promise<void> {
-  for (const art of artworks) {
-    await dispatchRpc("keep.toggle", {
-      illustId: Number.parseInt(art.id, 10) || art.id,
-      title: art.title,
-    });
-  }
-}
-
-export async function batchDownloadWorksRpc(
-  artworks: readonly LivePtiloArtwork[],
-): Promise<void> {
-  for (const art of artworks) {
-    await dispatchRpc("download.artwork", {
-      illustId: Number.parseInt(art.id, 10) || art.id,
-    });
-  }
 }
 
 export function deriveMangaSeriesGroups(
@@ -327,7 +294,7 @@ export function deriveArtistTagFacets(
   const counts = new Map<string, number>();
   for (const w of works) {
     for (const tag of w.tags ?? []) {
-      const clean = tag.trim();
+      const clean = tag.name.trim();
       if (!clean) continue;
       counts.set(clean, (counts.get(clean) ?? 0) + 1);
     }
