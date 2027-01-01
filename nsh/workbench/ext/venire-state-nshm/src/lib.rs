@@ -119,6 +119,14 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
+    pub fn system_material(request_json: String) -> String {
+        use venire_state_core::domain::system_material::resolve;
+        match serde_json::from_str(&request_json) {
+            Ok(request) => serde_json::to_string(&resolve(request)).unwrap(),
+            Err(_) => r#"{"error":"invalid_material_request"}"#.into(),
+        }
+    }
+
     /// Resolve detail edits and deliver only the current Crux operation.
     pub fn detail_panel(request_json: String) -> String {
         detail_panel::request(&request_json)
@@ -928,25 +936,8 @@ mod tests {
     }
 }
 
-
-#[test]
-fn image_detail_facade_round_trip() {
-    let call = |raw: &str| -> serde_json::Value {
-        serde_json::from_str(&StateFacade::image_detail(raw.to_string())).unwrap()
-    };
-    assert_eq!(call(r#"{"op":"open","id":"pixiv:7","count":3}"#)["count"], 3);
-    assert_eq!(call(r#"{"op":"select","index":5}"#)["page"], 2);
-    assert!(call(r#"{"op":"select"}"#)["error"].is_string());
-    assert_eq!(call(r#"{"op":"close"}"#)["id"], "");
-    call(r#"{"op":"open","id":"breeze:demo:7","count":1}"#);
-    let start = call(r#"{"op":"preview_start","limit":200}"#);
-    assert_eq!(start["preview"]["request"], 1);
-    let first = call(r#"{"op":"preview_batch","request":1,"page":1,"pages":2,"ended":false,"keys":["a","b","a"]}"#);
-    assert_eq!(first["preview"]["added"], serde_json::json!([0, 1]));
-    assert_eq!(first["count"], 3);
-    assert_eq!(call(r#"{"op":"select","index":2}"#)["preview"]["request"], 2);
-    assert!(call(r#"{"op":"close"}"#).get("preview").is_none());
-}
+#[cfg(test)]
+mod facade_tests;
 
 #[test]
 fn rossi_domains_and_query_facade_round_trip() {
