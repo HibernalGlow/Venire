@@ -6,3 +6,4 @@ export * from "./PtiloTopBar";
 export * from "./ConnectedButtonGroup";
 export * from "./ConnectedSettingsToolbar";
 export * from "./VenireFloatingBackButton";
+export * from "./navigation_dock_parity";

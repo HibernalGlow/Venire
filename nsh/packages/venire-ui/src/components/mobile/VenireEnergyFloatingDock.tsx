@@ -31,6 +31,8 @@ import {
   type VenireTransitionStyle,
 } from "../expressive/expressive_motion";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
+import { ENERGY_FAMILIES } from "../sidebar/VenireSidebarNavItem";
+import { VenireNavigationMark, type VenireNavigationLayersSpec } from "../sidebar/VenireNavigationMark";
 
 export type MobileDockMotionTarget = "tab" | "workspaceOrb";
 
@@ -92,6 +94,7 @@ export interface VenireMobileDockDestination {
   readonly label: string;
   readonly glyph: VenireGlyphName;
   readonly family: MobileDockFamily;
+  readonly layers?: VenireNavigationLayersSpec;
 }
 
 export interface VenireEnergyFloatingDockProps {
@@ -99,6 +102,7 @@ export interface VenireEnergyFloatingDockProps {
   readonly activeId: () => string;
   readonly onSelect: (id: string) => void;
   readonly isDark: () => boolean;
+  readonly layeredIcons?: () => boolean;
   /** Optional workspace switcher orb shown beside the floating pill dock. */
   readonly bubbleSlot?: () => import("nsh").JSX.Element;
   readonly workspaceShort?: () => string;
@@ -233,7 +237,18 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
                 ...resolveMobileDockIndicatorStyle(tabMotionSpec()),
               }}
             >
-              <VenireGlyph name={dest.glyph} size={20} color={fg} />
+              {props.layeredIcons?.() && dest.layers ? (
+                <VenireNavigationMark
+                  layers={dest.layers}
+                  family={ENERGY_FAMILIES[dest.family]}
+                  glyph={dest.glyph}
+                  selected={active}
+                  isDark={props.isDark}
+                  size={22}
+                />
+              ) : (
+                <VenireGlyph name={dest.glyph} size={20} color={fg} filled={active} />
+              )}
               {active() ? (
                 <Text
                   class="text-[12px] leading-[16px] font-bold truncate"

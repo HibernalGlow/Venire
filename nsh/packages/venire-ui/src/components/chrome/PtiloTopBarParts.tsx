@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   ButtonGroup,
+  ButtonGroupItem,
   Chip,
   Icon,
   IconButton,
@@ -266,12 +267,41 @@ export function PtiloConnectedActionGroup(props: {
     );
   };
 
+  const renderConnectedItem = (entry: ResolvedActionEntry) => {
+    const act = entry.item;
+    const isSel = () => (act.selected ? act.selected() : false);
+    const hasLabel = showLabels && Boolean(act.label);
+    const glyphColor = () =>
+      isSel() ? palette().onPrimary : palette().onSurfaceVariant;
+    const actionA11yLabel = () => {
+      const base = act.label ?? act.id;
+      return isSel() ? `${base}，已选中` : base;
+    };
+    return (
+      <ButtonGroupItem
+        label={hasLabel ? act.label! : ""}
+        accessibilityLabel={actionA11yLabel()}
+        selected={isSel()}
+        style={hasLabel ? undefined : { width: height, paddingHorizontal: 0 }}
+        leadingIcon={
+          <ChromeGlyphSlot
+            glyph={act.glyph}
+            size={16}
+            color={glyphColor}
+            filled={isSel}
+          />
+        }
+        onPress={act.onPress}
+      />
+    );
+  };
+
   return (
     <View class="flex-row items-center" style={{ gap: 2 }}>
       {partitionActionRuns(props.entries).map((run) =>
         run.connected ? (
           <ButtonGroup variant="connected" size={height} spacing={2}>
-            {run.entries.map((entry) => renderActionControl(entry))}
+            {run.entries.map((entry) => renderConnectedItem(entry))}
           </ButtonGroup>
         ) : (
           renderActionControl(run.entries[0])

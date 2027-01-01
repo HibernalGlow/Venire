@@ -2,16 +2,39 @@
  * 1:1 Flutter -> NSH parity port (part 4: navigation customization dialog):
  * - `venire_navigation_customization_dialog.dart` (`VenireNavigationCustomizationLabels`,
  *   `showVenireNavigationCustomizationDialog`, `VenireNavigationCustomizationDialog`)
+ * - `venire_navigation_layer_picker.dart` (`_entryMark`, `_NavigationLayerPicker`)
  */
 
-import { Scroll, signal, Text, View, type JSX } from "nsh";
-import { Button, Chip, Divider, Icon, Switch, type MaterialShape } from "nsh-m3";
+import { Canvas, Scroll, signal, Text, View, type JSX } from "nsh";
+import {
+  Button,
+  ButtonGroup,
+  ButtonGroupItem,
+  Chip,
+  Divider,
+  Icon,
+  IconButton,
+  Switch,
+  type MaterialShape,
+} from "nsh-m3";
+import {
+  ARROW_DOWNWARD,
+  ARROW_UPWARD,
+  CHECK,
+  CLOSE,
+  SHUFFLE,
+} from "nsh-m3/icons/rounded";
+import { VenireGlyph } from "../icons/VenireGlyph";
 import {
   VENIRE_EXPRESSIVE_SHAPES,
   labelForExpressiveShape,
 } from "../expressive/expressive_shapes";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { VenireNavigationLayers, VenireNavigationMark } from "./navigation_dock_parity_part2";
+import {
+  VenireNavigationLayers,
+  VenireNavigationMark,
+  traceMaterialShapeUnitPath,
+} from "./navigation_dock_parity_part2";
 import {
   VenireNavigationEntrySpec,
   VenireNavigationLayoutDraft,
@@ -110,7 +133,7 @@ export class VenireNavigationCustomizationLabels {
   static defaults(): VenireNavigationCustomizationLabels {
     return new VenireNavigationCustomizationLabels({
       title: "Customize Navigation",
-      hint: "Reorder entries, or hide and move quick actions.",
+      hint: "Drag to reorder, or hide and move quick actions.",
       desktopTab: "Desktop Sidebar",
       mobileTab: "Mobile Dock",
       mainSection: "Main Navigation",
@@ -148,8 +171,29 @@ export interface VenireNavigationCustomizationDialogProps {
   ) => Promise<boolean> | boolean;
   readonly onDismiss?: () => void;
   readonly labels?: VenireNavigationCustomizationLabels;
+  readonly initialTab?: "desktop" | "mobile";
   readonly orderOnly?: boolean;
   readonly footer?: JSX.Element;
+}
+
+function ShapeSwatchCanvas(props: {
+  readonly shape: MaterialShape;
+  readonly size: number;
+  readonly color: string;
+}) {
+  return (
+    <Canvas
+      style={{ width: props.size, height: props.size }}
+      draw={(ctx: any, sz: { width: number; height: number }) => {
+        ctx.save();
+        ctx.scale(sz.width, sz.height);
+        traceMaterialShapeUnitPath(ctx, props.shape);
+        ctx.fillStyle = props.color;
+        ctx.fill();
+        ctx.restore();
+      }}
+    />
+  );
 }
 
 export function VenireNavigationCustomizationDialog(
@@ -168,7 +212,9 @@ export function VenireNavigationCustomizationDialog(
   const setDesktop = desktop.set;
   const mobile = signal<VenireNavigationLayoutDraft | null>(props.mobile ?? null);
   const setMobile = mobile.set;
-  const activeTab = signal<"desktop" | "mobile">("desktop");
+  const activeTab = signal<"desktop" | "mobile">(
+    props.initialTab && props.mobile ? props.initialTab : "desktop",
+  );
   const setActiveTab = activeTab.set;
   const saving = signal(false);
   const setSaving = saving.set;
@@ -205,6 +251,12 @@ export function VenireNavigationCustomizationDialog(
     }
   };
 
+  const renderEntryIcon = (spec: VenireNavigationEntrySpec | undefined, size: number, color?: string) => {
+    if (!spec) return null;
+    if (spec.glyph) return <Icon source={spec.glyph} size={size} color={color ?? theme().colors.onSurfaceVariant} />;
+    return spec.icon;
+  };
+
   const renderSection = (section: "main" | "actions", ids: readonly string[]) => {
     const isDesktop = activeTab() === "desktop";
     const inMain = section === "main";
@@ -220,8 +272,12 @@ export function VenireNavigationCustomizationDialog(
                 minPages: minMainPages,
               })
             : true;
+          const entryLayers = spec?.defaultLayers
+            ? (currentDraft().layers[id] ?? spec.defaultLayers)
+            : null;
           return (
             <View
+              testID={`nav-row-${section}-${id}`}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
@@ -232,93 +288,173 @@ export function VenireNavigationCustomizationDialog(
                 backgroundColor: theme().colors.surfaceContainerHighest,
               }}
             >
-              {spec?.defaultLayers ? (
+              {/* Leading icon / layered shape mark */}
+              {spec?.defaultLayers && entryLayers ? (
                 <View
                   role="button"
-                  accessibilityLabel={`编辑${spec.label}背景形状`}
+                  testID={`nav-layers-${id}`}
+                  accessibilityLabel={`${spec.label} · ${labels.editLayers}`}
                   onPress={() => {
                     setEditingEntryId(spec.id);
                     setEditingFront(false);
-                    setPickerLayers(currentDraft().layers[id] ?? spec.defaultLayers!);
+                    setPickerLayers(entryLayers);
+                  }}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
                   }}
                 >
-                  <VenireNavigationMark
-                    layers={currentDraft().layers[id] ?? spec.defaultLayers}
-                    family={spec.energyFamily ?? "blue"}
-                    selected
-                    size={23}
-                    iconBuilder={(side, color) =>
-                      spec.glyph ? <Icon source={spec.glyph} size={side} color={color} /> : spec.icon
-                    }
-                  />
+                  {desktop().layeredIcons ? (
+                    <VenireNavigationMark
+                      layers={entryLayers}
+                      family={spec.energyFamily ?? "blue"}
+                      selected
+                      size={23}
+                      iconBuilder={(side, color) =>
+                        spec.glyph ? <Icon source={spec.glyph} size={side} color={color} /> : spec.icon
+                      }
+                    />
+                  ) : (
+                    renderEntryIcon(spec, 20)
+                  )}
                 </View>
-              ) : spec?.glyph ? (
-                <Icon source={spec.glyph} size={18} color={theme().colors.onSurfaceVariant} />
-              ) : spec?.icon ?? null}
-              <Text style={{ flex: 1, fontSize: 14, color: theme().colors.onSurface }}>
+              ) : (
+                <View style={{ width: 28, height: 28, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  {renderEntryIcon(spec, 20)}
+                </View>
+              )}
+
+              {/* Entry title */}
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 14,
+                  fontWeight: "500",
+                  color: theme().colors.onSurface,
+                }}
+              >
                 {spec?.label ?? id}
               </Text>
-              {spec?.isAction && hasActionEntries ? (
-                <Button
+
+              {/* Trailing controls matching Flutter _LayoutTab._row */}
+              <View style={{ flexDirection: "row", alignItems: "center", columnGap: 2, flexShrink: 0 }}>
+                {spec?.isAction ? (
+                  <View
+                    style={{
+                      marginRight: 4,
+                      paddingHorizontal: 6,
+                      paddingVertical: 2,
+                      borderRadius: 6,
+                      backgroundColor: theme().colors.secondaryContainer,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "600",
+                        color: theme().colors.onSecondaryContainer,
+                      }}
+                    >
+                      {labels.actionTag}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {spec?.isAction && hasActionEntries ? (
+                  <IconButton
+                    size="extraSmall"
+                    variant="text"
+                    testID={`nav-move-${id}`}
+                    accessibilityLabel={inMain ? labels.moveToActions : labels.moveToMain}
+                    tooltip={inMain ? labels.moveToActions : labels.moveToMain}
+                    onPress={() =>
+                      applyDraft(
+                        isDesktop,
+                        moveVenireActionBetweenSections({
+                          draft: currentDraft(),
+                          id,
+                          fromMain: inMain,
+                        }),
+                      )
+                    }
+                  >
+                    <Icon
+                      source={inMain ? ARROW_DOWNWARD : ARROW_UPWARD}
+                      size={16}
+                      color={theme().colors.onSurfaceVariant}
+                    />
+                  </IconButton>
+                ) : null}
+
+                <IconButton
+                  size="extraSmall"
                   variant="text"
-                  label={inMain ? "下移区" : "上移区"}
-                  onPress={() =>
+                  testID={"nav-up-" + id}
+                  accessibilityLabel={`上移 ${spec?.label ?? id}`}
+                  disabled={index === 0}
+                  onPress={() => {
+                    const next = reorderVenireEntries(ids, index, index - 1);
                     applyDraft(
                       isDesktop,
-                      moveVenireActionBetweenSections({
-                        draft: currentDraft(),
-                        id,
-                        fromMain: inMain,
-                      }),
-                    )
-                  }
-                />
-              ) : null}
-              <Button
-                variant="text"
-                testID={"nav-up-" + id}
-                label="上"
-                disabled={index === 0}
-                onPress={() => {
-                  const next = reorderVenireEntries(ids, index, index - 1);
-                  applyDraft(
-                    isDesktop,
-                    inMain ? currentDraft().copyWith({ main: next }) : currentDraft().copyWith({ actions: next }),
-                  );
-                }}
-              />
-              <Button
-                variant="text"
-                testID={"nav-down-" + id}
-                label="下"
-                disabled={index >= ids.length - 1}
-                onPress={() => {
-                  const next = reorderVenireEntries(ids, index, index + 1);
-                  applyDraft(
-                    isDesktop,
-                    inMain ? currentDraft().copyWith({ main: next }) : currentDraft().copyWith({ actions: next }),
-                  );
-                }}
-              />
-              {props.orderOnly ? null : <Button
-                variant="text"
-                label={labels.hide}
-                disabled={!canRemove}
-                onPress={() => {
-                  const draft = currentDraft();
-                  if (inMain) {
-                    const next = toggleVenireMainEntry({
-                      current: draft.main,
-                      id,
-                      entriesById,
-                      minPages: minMainPages,
-                    });
-                    if (next) applyDraft(isDesktop, draft.copyWith({ main: next }));
-                  } else {
-                    applyDraft(isDesktop, draft.copyWith({ actions: toggleVenireActionEntry(draft.actions, id) }));
-                  }
-                }}
-              />}
+                      inMain ? currentDraft().copyWith({ main: next }) : currentDraft().copyWith({ actions: next }),
+                    );
+                  }}
+                >
+                  <Icon source={ARROW_UPWARD} size={16} color={theme().colors.onSurfaceVariant} />
+                </IconButton>
+
+                <IconButton
+                  size="extraSmall"
+                  variant="text"
+                  testID={"nav-down-" + id}
+                  accessibilityLabel={`下移 ${spec?.label ?? id}`}
+                  disabled={index >= ids.length - 1}
+                  onPress={() => {
+                    const next = reorderVenireEntries(ids, index, index + 1);
+                    applyDraft(
+                      isDesktop,
+                      inMain ? currentDraft().copyWith({ main: next }) : currentDraft().copyWith({ actions: next }),
+                    );
+                  }}
+                >
+                  <Icon source={ARROW_DOWNWARD} size={16} color={theme().colors.onSurfaceVariant} />
+                </IconButton>
+
+                {props.orderOnly ? null : (
+                  <IconButton
+                    size="extraSmall"
+                    variant="text"
+                    testID={"nav-hide-" + id}
+                    accessibilityLabel={labels.hide}
+                    tooltip={labels.hide}
+                    disabled={!canRemove}
+                    onPress={() => {
+                      const draft = currentDraft();
+                      if (inMain) {
+                        const next = toggleVenireMainEntry({
+                          current: draft.main,
+                          id,
+                          entriesById,
+                          minPages: minMainPages,
+                        });
+                        if (next) applyDraft(isDesktop, draft.copyWith({ main: next }));
+                      } else {
+                        applyDraft(isDesktop, draft.copyWith({ actions: toggleVenireActionEntry(draft.actions, id) }));
+                      }
+                    }}
+                  >
+                    <Icon source={CLOSE} size={16} color={theme().colors.onSurfaceVariant} />
+                  </IconButton>
+                )}
+
+                <View style={{ paddingHorizontal: 2, opacity: 0.6 }}>
+                  <VenireGlyph name="dragHandle" size={16} color={() => theme().colors.onSurfaceVariant} />
+                </View>
+              </View>
             </View>
           );
         })}
@@ -330,26 +466,239 @@ export function VenireNavigationCustomizationDialog(
   const pool = () => props.availableEntries.filter((spec) => !placedIds().has(spec.id));
   const editingSpec = () => (editingEntryId() ? entriesById[editingEntryId()!] : undefined);
 
-  return (
+  // Layer picker sub-dialog replicating `_NavigationLayerPicker` (`venire_navigation_layer_picker.dart`)
+  const renderLayerPicker = () => {
+    const spec = editingSpec()!;
+    const currentLayers = pickerLayers()!;
+    const activeShape = (): MaterialShape => (editingFront() ? currentLayers.front : currentLayers.back);
+    return (
+      <View
+        testID="nav-layer-picker-dialog"
+        style={{
+          width: 400,
+          maxWidth: "100%",
+          maxHeight: "100%",
+          padding: 20,
+          rowGap: 12,
+          borderRadius: 28,
+          backgroundColor: theme().colors.surfaceContainerHigh,
+          borderWidth: 1,
+          borderColor: theme().colors.outlineVariant,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
+          <Text style={{ flex: 1, fontSize: 18, fontWeight: "700", color: theme().colors.onSurface }}>
+            {spec.label}
+          </Text>
+          <Button
+            testID="layers-shuffle"
+            variant="tonal"
+            size="small"
+            label={labels.shuffle}
+            onPress={() => setPickerLayers(currentLayers.shuffled(spec.id))}
+          />
+        </View>
+
+        {/* Live floating pill preview */}
+        <View
+          style={{
+            alignItems: "center",
+            justifyContent: "center",
+            paddingVertical: 12,
+            borderRadius: 18,
+            backgroundColor: theme().colors.surfaceContainer,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              columnGap: 10,
+              paddingHorizontal: 18,
+              paddingVertical: 10,
+              borderRadius: 999,
+              backgroundColor: theme().colors.secondaryContainer,
+            }}
+          >
+            <VenireNavigationMark
+              layers={currentLayers}
+              family={spec.energyFamily ?? "blue"}
+              selected
+              size={24}
+              iconBuilder={(side, color) =>
+                spec.glyph ? <Icon source={spec.glyph} size={side} color={color} /> : spec.icon
+              }
+            />
+            <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSecondaryContainer }}>
+              {spec.label}
+            </Text>
+          </View>
+        </View>
+
+        {/* Single / Overlap connected toggle */}
+        <ButtonGroup variant="connected" size="small" spacing={2}>
+          <ButtonGroupItem
+            testID="layers-single"
+            label={labels.single}
+            selected={!currentLayers.overlap}
+            onPress={() => {
+              setEditingFront(false);
+              setPickerLayers(currentLayers.copyWith({ overlap: false }));
+            }}
+          />
+          <ButtonGroupItem
+            testID="layers-double"
+            label={labels.doubleShape}
+            selected={currentLayers.overlap}
+            onPress={() => setPickerLayers(currentLayers.copyWith({ overlap: true }))}
+          />
+        </ButtonGroup>
+
+        {/* Randomize on selection switch */}
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 }}>
+          <Text style={{ fontSize: 14, color: theme().colors.onSurface }}>{labels.randomOnSelect}</Text>
+          <Switch
+            testID="layers-random-on-select"
+            checked={currentLayers.randomOnSelect}
+            onChange={({ checked: value }) => {
+              const next = currentLayers.copyWith({ randomOnSelect: value });
+              setPickerLayers(value ? next.shuffled(spec.id) : next);
+            }}
+          />
+        </View>
+
+        {/* Back / Front selector when overlap is active */}
+        {currentLayers.overlap ? (
+          <ButtonGroup variant="connected" size="small" spacing={2}>
+            <ButtonGroupItem
+              testID="layers-back"
+              label={labels.back}
+              selected={!editingFront()}
+              onPress={() => setEditingFront(false)}
+            />
+            <ButtonGroupItem
+              testID="layers-front"
+              label={labels.front}
+              selected={editingFront()}
+              onPress={() => setEditingFront(true)}
+            />
+          </ButtonGroup>
+        ) : null}
+
+        {/* Visual shape swatch grid */}
+        <Scroll style={{ maxHeight: 220 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
+            {VENIRE_EXPRESSIVE_SHAPES.map((entry) => {
+              const selected = () => entry.shape === activeShape();
+              return (
+                <View
+                  role="button"
+                  testID={`layers-shape-${entry.shape}`}
+                  accessibilityLabel={labelForExpressiveShape(entry.shape)}
+                  onPress={() =>
+                    setPickerLayers(
+                      editingFront()
+                        ? currentLayers.copyWith({ front: entry.shape, randomOnSelect: false })
+                        : currentLayers.copyWith({ back: entry.shape, randomOnSelect: false }),
+                    )
+                  }
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: selected() ? theme().colors.secondaryContainer : "transparent",
+                    position: "relative",
+                  }}
+                >
+                  <ShapeSwatchCanvas
+                    shape={entry.shape}
+                    size={26}
+                    color={selected() ? theme().colors.primary : theme().colors.onSurfaceVariant}
+                  />
+                  {selected() ? (
+                    <View style={{ position: "absolute", alignItems: "center", justifyContent: "center" }}>
+                      <Icon source={CHECK} size={14} color={theme().colors.onPrimary} />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        </Scroll>
+
+        <View style={{ flexDirection: "row", justifyContent: "flex-end", columnGap: 8 }}>
+          <Button
+            testID="layers-reset"
+            variant="text"
+            size="small"
+            label={labels.reset}
+            onPress={() => {
+              setEditingFront(false);
+              if (spec.defaultLayers) setPickerLayers(spec.defaultLayers);
+            }}
+          />
+          <Button
+            testID="layers-cancel"
+            variant="text"
+            size="small"
+            label={labels.cancel}
+            onPress={() => setEditingEntryId(null)}
+          />
+          <Button
+            testID="layers-done"
+            variant="filled"
+            size="small"
+            label={labels.done}
+            onPress={() => {
+              const nextMap = { ...desktop().layers };
+              if (currentLayers.equals(spec.defaultLayers)) delete nextMap[spec.id];
+              else nextMap[spec.id] = currentLayers;
+              setDesktop(desktop().copyWith({ layers: nextMap }));
+              if (mobile()) setMobile(mobile()!.copyWith({ layers: nextMap }));
+              props.onChanged?.(desktop(), mobile());
+              setEditingEntryId(null);
+            }}
+          />
+        </View>
+      </View>
+    );
+  };
+
+  const renderMainDialog = () => (
     <View
+      testID="venire-navigation-customization-dialog"
       style={{
         width: 440,
         maxHeight: "100%",
         maxWidth: "100%",
-        padding: 20,
-        rowGap: 12,
+        padding: 22,
+        rowGap: 10,
         borderRadius: 28,
         backgroundColor: theme().colors.surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: theme().colors.outlineVariant,
       }}
     >
-      <Text style={{ fontSize: 18, fontWeight: "700", color: theme().colors.onSurface }}>
+      {/* Title */}
+      <Text style={{ fontSize: 20, fontWeight: "600", color: theme().colors.onSurface }}>
         {labels.title}
       </Text>
-      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>{labels.hint}</Text>
+
+      {/* Layered icons switch (matches Flutter VenireSwitchListTile above TabBar) */}
       {hasLayers ? (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingVertical: 2,
+          }}
+        >
           <Text style={{ fontSize: 14, color: theme().colors.onSurface }}>{labels.layeredIcons}</Text>
           <Switch
+            testID="nav-layered-icons-switch"
             checked={desktop().layeredIcons}
             disabled={saving()}
             onChange={({ checked: value }) => {
@@ -360,151 +709,142 @@ export function VenireNavigationCustomizationDialog(
           />
         </View>
       ) : null}
+
+      {/* Hint text */}
+      <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>{labels.hint}</Text>
+
+      {/* Material 3 TabBar for Desktop Sidebar / Mobile Dock */}
       {mobile() ? (
-        <View style={{ flexDirection: "row", columnGap: 8 }}>
-          <Chip
-            label={labels.desktopTab}
-            selected={activeTab() === "desktop"}
-            onPress={() => setActiveTab("desktop")}
-          />
-          <Chip
-            label={labels.mobileTab}
-            selected={activeTab() === "mobile"}
-            onPress={() => setActiveTab("mobile")}
-          />
-        </View>
-      ) : null}
-      <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.primary }}>
-        {labels.mainSection}
-      </Text>
-      {props.orderOnly ? <Scroll style={{ flexShrink: 1, minHeight: 0 }}>
-        {renderSection("main", currentDraft().main)}
-      </Scroll> : renderSection("main", currentDraft().main)}
-      {hasActionEntries ? (
-        <>
-          <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.primary }}>
-            {labels.actionsSection}
-          </Text>
-          <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>{labels.actionsHint}</Text>
-          {renderSection("actions", currentDraft().actions)}
-        </>
-      ) : null}
-      {pool().length > 0 ? (
-        <>
-          <Divider />
-          <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>{labels.available}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 6 }}>
-            {pool().map((spec) => (
-              <Chip
-                label={spec.label}
-                onPress={() => {
-                  const isDesktop = activeTab() === "desktop";
-                  const draft = currentDraft();
-                  const toActions = spec.isAction && hasActionEntries;
-                  applyDraft(
-                    isDesktop,
-                    toActions
-                      ? draft.copyWith({ actions: [...draft.actions, spec.id] })
-                      : draft.copyWith({ main: [...draft.main, spec.id] }),
-                  );
-                }}
-              />
-            ))}
-          </View>
-        </>
-      ) : null}
-      {editingSpec() && pickerLayers() ? (
         <View
           style={{
-            padding: 12,
-            rowGap: 8,
-            borderRadius: 16,
-            backgroundColor: theme().colors.surfaceContainer,
+            flexDirection: "row",
+            borderBottomWidth: 1,
+            borderColor: theme().colors.outlineVariant,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: theme().colors.onSurface }}>
-              {`${editingSpec()!.label} · ${labels.editLayers}`}
-            </Text>
-            <Button
-              variant="tonal"
-              label={labels.shuffle}
-              onPress={() => setPickerLayers(pickerLayers()!.shuffled(editingSpec()!.id))}
-            />
-          </View>
-          <View style={{ flexDirection: "row", columnGap: 8 }}>
-            <Chip
-              label={labels.single}
-              selected={!pickerLayers()!.overlap}
-              onPress={() => {
-                setEditingFront(false);
-                setPickerLayers(pickerLayers()!.copyWith({ overlap: false }));
-              }}
-            />
-            <Chip
-              label={labels.doubleShape}
-              selected={pickerLayers()!.overlap}
-              onPress={() => setPickerLayers(pickerLayers()!.copyWith({ overlap: true }))}
-            />
-            {pickerLayers()!.overlap ? (
-              <>
-                <Chip
-                  label={labels.back}
-                  selected={!editingFront()}
-                  onPress={() => setEditingFront(false)}
-                />
-                <Chip
-                  label={labels.front}
-                  selected={editingFront()}
-                  onPress={() => setEditingFront(true)}
-                />
-              </>
-            ) : null}
-          </View>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 4, rowGap: 4 }}>
-            {VENIRE_EXPRESSIVE_SHAPES.map((entry) => {
-              const activeShape: MaterialShape = editingFront() ? pickerLayers()!.front : pickerLayers()!.back;
-              return (
-                <Chip
-                  label={labelForExpressiveShape(entry.shape)}
-                  selected={entry.shape === activeShape}
-                  onPress={() =>
-                    setPickerLayers(
-                      editingFront()
-                        ? pickerLayers()!.copyWith({ front: entry.shape, randomOnSelect: false })
-                        : pickerLayers()!.copyWith({ back: entry.shape, randomOnSelect: false }),
-                    )
-                  }
-                />
-              );
-            })}
-          </View>
-          <View style={{ flexDirection: "row", justifyContent: "flex-end", columnGap: 8 }}>
-            <Button variant="text" label={labels.cancel} onPress={() => setEditingEntryId(null)} />
-            <Button
-              variant="filled"
-              label={labels.done}
-              onPress={() => {
-                const spec = editingSpec()!;
-                const nextMap = { ...desktop().layers };
-                if (pickerLayers()!.equals(spec.defaultLayers)) delete nextMap[spec.id];
-                else nextMap[spec.id] = pickerLayers()!;
-                setDesktop(desktop().copyWith({ layers: nextMap }));
-                if (mobile()) setMobile(mobile()!.copyWith({ layers: nextMap }));
-                props.onChanged?.(desktop(), mobile());
-                setEditingEntryId(null);
-              }}
-            />
-          </View>
+          {(["desktop", "mobile"] as const).map((tabKey) => {
+            const isSelected = () => activeTab() === tabKey;
+            const tabLabel = tabKey === "desktop" ? labels.desktopTab : labels.mobileTab;
+            return (
+              <View
+                role="tab"
+                testID={`nav-tab-${tabKey}`}
+                accessibilityState={{ selected: isSelected() }}
+                onPress={() => setActiveTab(tabKey)}
+                style={{
+                  flex: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingTop: 8,
+                  paddingBottom: 10,
+                  position: "relative",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: isSelected() ? "700" : "500",
+                    color: isSelected() ? theme().colors.primary : theme().colors.onSurfaceVariant,
+                  }}
+                >
+                  {tabLabel}
+                </Text>
+                {isSelected() ? (
+                  <View
+                    style={{
+                      position: "absolute",
+                      bottom: 0,
+                      width: 64,
+                      height: 3,
+                      borderRadius: 2,
+                      backgroundColor: theme().colors.primary,
+                    }}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
         </View>
       ) : null}
+
+      {/* Scrollable Main + Actions + Available Pool */}
+      <Scroll style={{ flexShrink: 1, minHeight: 0, maxHeight: 380 }}>
+        <View style={{ rowGap: 8, paddingBottom: 6 }}>
+          <Text
+            style={{
+              fontSize: 13,
+              fontWeight: "700",
+              color: theme().colors.primary,
+              marginTop: 4,
+            }}
+          >
+            {labels.mainSection}
+          </Text>
+          {renderSection("main", currentDraft().main)}
+
+          {hasActionEntries ? (
+            <View style={{ rowGap: 4, marginTop: 8 }}>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.primary }}>
+                {labels.actionsSection}
+              </Text>
+              <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
+                {labels.actionsHint}
+              </Text>
+              {renderSection("actions", currentDraft().actions)}
+            </View>
+          ) : null}
+
+          {pool().length > 0 ? (
+            <View style={{ rowGap: 8, marginTop: 8 }}>
+              <Divider />
+              <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
+                {labels.available}
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 6 }}>
+                {pool().map((spec) => (
+                  <Chip
+                    variant="assist"
+                    testID={`nav-available-${spec.id}`}
+                    label={spec.label}
+                    onPress={() => {
+                      const isDesktop = activeTab() === "desktop";
+                      const draft = currentDraft();
+                      const toActions = spec.isAction && hasActionEntries;
+                      applyDraft(
+                        isDesktop,
+                        toActions
+                          ? draft.copyWith({ actions: [...draft.actions, spec.id] })
+                          : draft.copyWith({ main: [...draft.main, spec.id] }),
+                      );
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </Scroll>
+
+      {/* Optional Footer (e.g. macOS/Windows sidebar material + opacity slider) */}
       {props.footer ?? null}
+
       {saveFailed() ? (
         <Text style={{ fontSize: 12, color: theme().colors.error }}>{labels.saveFailed}</Text>
       ) : null}
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", columnGap: 8 }}>
+
+      {/* AlertDialog Actions */}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          columnGap: 8,
+          paddingTop: 4,
+        }}
+      >
         <Button
           variant="text"
+          size="small"
           testID="nav-order-reset"
           label={labels.reset}
           disabled={saving()}
@@ -518,18 +858,29 @@ export function VenireNavigationCustomizationDialog(
           <>
             <Button
               variant="text"
+              size="small"
+              testID="nav-order-cancel"
               label={labels.cancel}
               disabled={saving()}
               onPress={() => props.onDismiss?.()}
             />
-            <Button testID="nav-order-save" variant="filled" label={labels.save} disabled={saving()} onPress={handleSave} />
+            <Button
+              testID="nav-order-save"
+              variant="filled"
+              size="small"
+              label={labels.save}
+              disabled={saving()}
+              onPress={handleSave}
+            />
           </>
         ) : (
-          <Button variant="filled" label={labels.done} onPress={() => props.onDismiss?.()} />
+          <Button variant="filled" size="small" label={labels.done} onPress={() => props.onDismiss?.()} />
         )}
       </View>
     </View>
   );
+
+  return <>{editingSpec() && pickerLayers() ? renderLayerPicker() : renderMainDialog()}</>;
 }
 
 export interface VenireNavigationCustomizationDialogHandle {

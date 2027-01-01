@@ -75,7 +75,15 @@ export function traceMaterialShapeUnitPath(ctx: any, shape: MaterialShape): void
                     ? 8
                     : 24;
   ctx.beginPath();
-  if (shape === "circle" || shape === "oval" || shape === "pill" || shape === "pixelCircle") {
+  if (shape === "arch") {
+    ctx.moveTo(0.06, 0.5);
+    ctx.arc(0.5, 0.5, 0.44, Math.PI, 0, false);
+    ctx.lineTo(0.94, 0.86);
+    ctx.quadraticCurveTo(0.94, 0.94, 0.86, 0.94);
+    ctx.lineTo(0.14, 0.94);
+    ctx.quadraticCurveTo(0.06, 0.94, 0.06, 0.86);
+    ctx.closePath();
+  } else if (shape === "circle" || shape === "oval" || shape === "pill" || shape === "pixelCircle") {
     const rx = shape === "oval" ? 0.44 : 0.48;
     const ry = shape === "pill" ? 0.36 : 0.48;
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
