@@ -117,4 +117,25 @@ mod tests {
         assert_eq!(p.update(Expire), Close);
         assert_eq!(p.update(Expire), Keep);
     }
+    #[test]
+    fn mixed_media_sequence_and_chapter_switch_release_previous() {
+        let mut p = Playback::default();
+        // Start on detail video A, open Reader on static image (suspends detail).
+        assert_eq!(p.update(show(1, "vid-a", false)), Open(1));
+        assert_eq!(p.update(ReaderVisible(true)), Suspend);
+        // Reader flips image -> video A (transfers existing lease without reload).
+        assert_eq!(p.update(show(2, "vid-a", true)), Transfer(2));
+        // Reader flips video A -> static image (unmounts A, suspends immediately).
+        assert_eq!(p.update(Unmount(2)), Suspend);
+        // Reader flips static image -> video A before 500ms expire (transfers back).
+        assert_eq!(p.update(show(3, "vid-a", true)), Transfer(3));
+        // Reader switches to video B / next chapter (opens B, replaces owner).
+        assert_eq!(p.update(show(4, "vid-b", true)), Open(4));
+        assert_eq!(p.update(Unmount(3)), Keep);
+        // Closing Reader unmounts B and removes reader visibility.
+        assert_eq!(p.update(Unmount(4)), Open(1));
+        assert_eq!(p.update(ReaderVisible(false)), Keep);
+        assert_eq!(p.update(Unmount(1)), Suspend);
+        assert_eq!(p.update(Expire), Close);
+    }
 }
