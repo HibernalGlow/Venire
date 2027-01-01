@@ -17,9 +17,11 @@ import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
  * - NEVER introduces a second independent config store or touches old merged grid.
  */
 
-import { computed, signal, View } from "nsh";
+import { computed, signal, Text, View } from "nsh";
+import { Switch } from "nsh-m3";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
+  PTILO_MASONRY_MAX_COLUMNS,
   PtiloMasonryGrid,
   normalizePtiloFeedLayoutMode,
   resolveArtworkWeightedWallScore,
@@ -29,6 +31,7 @@ import {
   type PtiloCardInfoStyle,
   type PtiloFeedLayoutMode,
 } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import { PtiloFeedDensityPopover } from "../../packages/venire-ui/src/components/discover/PtiloFeedDensityPanel";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
 import {
   VenireExpressiveThemeProvider,
@@ -62,6 +65,12 @@ import {
   RecommendRankingStrip,
   RecommendTrendingTagsTab,
 } from "./ptilo_recommend_page_sections";
+import {
+  bindFeedDensityPanelProps,
+  createFeedDensityCruxController,
+  type FeedDensityCruxController,
+  type FeedDensityStorePort,
+} from "../src/feedDensityCruxBridge";
 
 export {
   RECOMMEND_REFRESH_THROTTLE_MS,
@@ -73,27 +82,43 @@ export {
   type RecommendMediaLens,
 };
 
-/** One set of presentation controls can drive multiple sections of the same feed. */
-export function createRecommendLayout(store: PtiloRecommendPageProps["store"]) {
-  // Freya writes update the reactive snapshot before saving. Read that snapshot
-  // directly so a later settings load or a change in another tab is visible.
-  function preference<T>(fallback: T, read?: () => T, write?: (value: T) => Promise<void>) {
-    if (!read || !write) return signal(read?.() ?? fallback);
-    return Object.assign(() => read(), {
-      set(value: T) {
-        void write(value).catch(error => console.warn("Freya card preference", error));
-      },
-    });
-  }
+const FALLBACK_DENSITY_STORE: FeedDensityStorePort = {
+  stringValue: (_key, fallback) => fallback,
+  boolValue: (_key, fallback) => fallback,
+  numberValue: (_key, fallback) => fallback,
+  setSettingValue: async () => {},
+};
+
+/** One set of presentation controls backed by Crux Rust (`feed_density`) + Freya KV. */
+export function createRecommendLayout(
+  store: PtiloRecommendPageProps["store"],
+  destination?: string,
+) {
+  const crux: FeedDensityCruxController = createFeedDensityCruxController(
+    store ?? FALLBACK_DENSITY_STORE,
+    { destination },
+  );
   return {
-    layoutMode: preference<PtiloFeedLayoutMode>("masonry", store?.cardLayoutMode, store?.setCardLayoutMode),
-    infoStyle: preference<PtiloCardInfoStyle>("overlay", store?.cardInfoStyle, store?.setCardInfoStyle),
-    aspectMode: preference<PtiloCardAspectMode>("masonry", store?.cardAspectMode, store?.setCardAspectMode),
-    densityOffset: preference(0, store?.cardDensityOffset, store?.setCardDensityOffset),
-    weightedWall: preference<boolean>(
-      false,
-      store ? () => store.boolValue("cards.masonryWeightedWall", false) : undefined,
-      store ? (value) => store.setSettingValue("cards.masonryWeightedWall", value) : undefined,
+    crux,
+    layoutMode: Object.assign(
+      (): PtiloFeedLayoutMode => (store ? store.cardLayoutMode() : crux.effectiveLayoutMode()),
+      { set(value: PtiloFeedLayoutMode) { crux.setLayoutMode(value); } },
+    ),
+    infoStyle: Object.assign(
+      (): PtiloCardInfoStyle => (store ? store.cardInfoStyle() : crux.view().info_style),
+      { set(value: PtiloCardInfoStyle) { crux.setInfoStyle(value); } },
+    ),
+    aspectMode: Object.assign(
+      (): PtiloCardAspectMode => (store ? store.cardAspectMode() : crux.view().aspect_mode),
+      { set(value: PtiloCardAspectMode) { crux.setAspectMode(value); } },
+    ),
+    densityOffset: Object.assign(
+      (): number => (store ? store.cardDensityOffset() : crux.view().density_offset),
+      { set(value: number) { crux.setDensityOffset(value); } },
+    ),
+    weightedWall: Object.assign(
+      (): boolean => (store ? store.boolValue("cards.masonryWeightedWall", false) : crux.view().masonry_weighted_wall),
+      { set(value: boolean) { crux.setMasonryWeightedWall(value); } },
     ),
   };
 }
@@ -122,7 +147,11 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
     props.store ? props.store.autoLoadMoreRecommendations() : false;
 
   const activePageTab = signal<0 | 1>(0);
-  const {layoutMode, infoStyle, aspectMode, densityOffset, weightedWall} = props.feedLayout ?? createRecommendLayout(props.store);
+  const feedLayout = props.feedLayout ?? createRecommendLayout(props.store, "recommend");
+  const {layoutMode, infoStyle, aspectMode, densityOffset, weightedWall} = feedLayout;
+  const densityCrux = "crux" in feedLayout && feedLayout.crux
+    ? feedLayout.crux
+    : createFeedDensityCruxController(props.store ?? FALLBACK_DENSITY_STORE, { destination: "recommend" });
   const mediaLens = signal<RecommendMediaLens>("all");
   const showDensityPopover = signal(false);
   const showHistoryDrawer = signal(false);
@@ -201,20 +230,23 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
         pageCount: Math.max(1, Math.ceil(sample.length / 12)),
         complete: true,
         source: props.liveWorks ? "live-store" : props.initialWorks ? "seed" : "local-history",
-        previews: sample.slice(0, 3).map((w) => w.cover),
+        previews: sample.slice(0, 4).map((w) => w.cover),
       },
     ];
   };
 
   const contentWidth = () => Math.max(0, pageWidth() - horizontalPadding * 2);
   const hasWidth = computed(() => contentWidth() > 0);
-  const resolvedColumns = () => resolvePtiloWaterfallColumns({
-    width: contentWidth(),
-    layoutMode: normalizePtiloFeedLayoutMode(layoutMode()),
-    densityOffset: densityOffset(),
-    cardMinWidthDp: cardMinWidth(),
-    spacing: gridSpacing(),
-  });
+  const resolvedColumns = () => Math.min(
+    PTILO_MASONRY_MAX_COLUMNS,
+    resolvePtiloWaterfallColumns({
+      width: contentWidth(),
+      layoutMode: normalizePtiloFeedLayoutMode(layoutMode()),
+      densityOffset: densityOffset(),
+      cardMinWidthDp: cardMinWidth(),
+      spacing: gridSpacing(),
+    }),
+  );
 
   const toggleBookmark = async (art: LivePtiloArtwork) => {
     const prev = bookmarkedIds();
@@ -318,7 +350,6 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
 
   const hasInlinePanels = () =>
     Boolean(activeError()) ||
-    showDensityPopover() ||
     showMoreMenu() ||
     showFilterChips() ||
     showHistoryDrawer();
@@ -349,6 +380,8 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
       onRefresh={handleRefresh}
       onToggleFilterChips={() => showFilterChips.update((v) => !v)}
       onOpenSearch={props.onOpenSearch}
+      onOpenSettings={props.onOpenSettings}
+      topBarBubble={props.topBarBubble}
       onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
       onToggleMoreMenu={() => showMoreMenu.update((v) => !v)}
       onToggleHistoryDrawer={() => showHistoryDrawer.update((v) => !v)}
@@ -375,6 +408,8 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
               isCompact={isCompact}
               activeError={activeError}
               showDensityPopover={showDensityPopover}
+              onSetShowDensityPopover={(open) => showDensityPopover.set(open)}
+              densityController={densityCrux}
               showMoreMenu={showMoreMenu}
               showFilterChips={showFilterChips}
               showHistoryDrawer={showHistoryDrawer}
@@ -455,6 +490,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                 />
               ) : hasWidth() ? (
                 <PtiloMasonryGrid<LivePtiloArtwork>
+                  anchorTracker={props.anchorTracker}
                   itemKey={(art) => art.id}
                   testID="recommend-masonry-grid"
                   items={filteredWorks()}
@@ -489,6 +525,11 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
                         bookmarked={() => isArtworkBookmarked(art.id)}
                         onOpenDetail={page => props.onOpenDetail?.(art, page)}
                         onOpenReader={props.onOpenReader ? index => props.onOpenReader?.(art, index) : undefined}
+                        showHoverReaderButton={
+                          typeof props.showHoverReaderButton === "function"
+                            ? props.showHoverReaderButton(item)
+                            : props.showHoverReaderButton
+                        }
                         onToggleBookmark={() =>
                           props.onToggleBookmark
                             ? props.onToggleBookmark(art.id)
@@ -514,15 +555,52 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
           )}
         </View>
   );
+  const densityOverlay = (
+    <PtiloFeedDensityPopover
+      testID="recommend-density-popover"
+      open={showDensityPopover}
+      onOpenChange={(open) => showDensityPopover.set(open)}
+      anchorTop={() => (props.embeddedFeed ? 44 : isCompact() ? 94 : 56)}
+      anchorRight={() => (props.embeddedFeed ? 4 : isCompact() ? 12 : horizontalPadding)}
+      {...bindFeedDensityPanelProps(densityCrux)}
+      showTimeline={false}
+      showDesktopOnly={!isCompact()}
+      extraMasonrySlot={
+        <View
+          testID="recommend-weighted-wall-toggle"
+          class="flex-row items-center justify-between"
+          style={{ gap: 10, paddingVertical: 2 }}
+        >
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text class="truncate" style={{ fontSize: 13, fontWeight: "500", color: palette().text }}>
+              展墙权重占比
+            </Text>
+            <Text class="truncate" style={{ fontSize: 11, color: palette().textMuted }}>
+              高赞与收藏作品自动扩大展示画幅
+            </Text>
+          </View>
+          <Switch
+            checked={weightedWall()}
+            onChange={() => weightedWall.set(!weightedWall())}
+          />
+        </View>
+      }
+    />
+  );
   if (props.embeddedFeed) {
-    return <View testID={props.testID} class="w-full" onLayout={({bounds}) => pageWidth.set(bounds.size.width)}>
+    return <View testID={props.testID} class="w-full relative" onLayout={({bounds}) => {
+      // display:none on a retained tab is not a new grid measurement.
+      if (bounds.size.width > 0) pageWidth.set(bounds.size.width);
+    }}>
       {content()}
+      {densityOverlay}
     </View>;
   }
   return (
     <View
       testID={props.testID ?? "ptilo-recommend-page"}
       accessibilityLabel={tr("recommend.page_a11y")}
+      class="relative"
       onLayout={({ bounds }) => pageWidth.set(bounds.size.width)}
       style={{
         flex: 1,
@@ -539,6 +617,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
       <SiteScroll style={{ flex: 1 }}>
         {content()}
       </SiteScroll>
+      {densityOverlay}
     </View>
   );
 }

@@ -11,6 +11,7 @@ import {
   SEARCH,
 } from "nsh-m3/icons/rounded";
 import type {
+  MasonryAnchorTracker,
   PtiloCardAspectMode,
   PtiloCardInfoStyle,
 } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
@@ -46,6 +47,7 @@ export interface PtiloRecommendBatchInfo {
 export interface PtiloRecommendPageProps {
   /** A source can supply its own scroll container, navigation and paging. */
   readonly embeddedFeed?: boolean;
+  readonly anchorTracker?: MasonryAnchorTracker;
   readonly feedLayout?: ReturnType<typeof import("./PtiloRecommendPage").createRecommendLayout>;
   readonly prepareArtwork?: (art: LivePtiloArtwork) => () => LivePtiloArtwork;
   readonly getItemWeight?: (art: LivePtiloArtwork, index: number) => number;
@@ -93,13 +95,15 @@ export interface PtiloRecommendPageProps {
   readonly showHeader?: boolean;
   /** Navigation & action callbacks. */
   readonly onOpenDetail?: (artwork: LivePtiloArtwork, page?: number) => void;
-  readonly onOpenReader?: (artwork: LivePtiloArtwork, page?: number) => void;
+  readonly onOpenReader?: (artwork: LivePtiloArtwork, page?: number) => void | Promise<void>;
+  readonly showHoverReaderButton?: boolean | ((artwork: LivePtiloArtwork) => boolean);
   readonly onOpenArtist?: (authorId: number, artistName: string) => void;
   readonly onOpenTagSearch?: (tag: string) => void;
   readonly onOpenRanking?: () => void;
   readonly onOpenQuickReview?: () => void;
   readonly onOpenSearch?: () => void;
   readonly onOpenSettings?: () => void;
+  readonly topBarBubble?: () => import("nsh").JSX.Element | null;
   readonly onOpenTopBarCustomizer?: () => void;
   readonly onOpenR18?: () => void;
   readonly onLoadMore?: () => Promise<readonly LivePtiloArtwork[] | void> | void;

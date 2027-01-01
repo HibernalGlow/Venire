@@ -9,7 +9,7 @@
  *   - `RecommendPagingFooter`
  */
 
-import { Scroll, Text, View } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import {
   Badge,
   Button,
@@ -18,19 +18,19 @@ import {
   Card,
   Chip,
   Icon,
-  IconButton,
+  Shape,
 } from "nsh-m3";
+import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
-  nextPtiloFeedLayoutMode,
   type PtiloCardAspectMode,
   type PtiloCardInfoStyle,
   type PtiloFeedLayoutMode,
 } from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import { type FeedDensityCruxController } from "../src/feedDensityCruxBridge";
 import { VenireEnergyOverlapBadge } from "../../packages/venire-ui/src/components/chrome";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { AppGlyphs, VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import {
-  ASPECT_MODE_LABELS,
   INFO_STYLE_LABELS,
   LENS_LABELS,
   M3_ICONS,
@@ -45,8 +45,13 @@ import {
   resolveTabLabelForTopBarMode,
   TopBarConfiguredActions,
   TopBarInlineSearchSlot,
+  type TopBarConfiguredActionSpec,
 } from "../src/topBarZoneAdapter";
-import { SiteTitleWorkspaceAnchor, SiteTopBarSyncButton } from "../src/MobileSiteChrome";
+import {
+  SiteChrome,
+  SiteTitleWorkspaceAnchor,
+  createSiteTopBarSyncActionSpec,
+} from "../src/MobileSiteChrome";
 
 export {
   RecommendEmptyOrLoadingFeed,
@@ -62,6 +67,7 @@ export function RecommendHeaderBar(props: {
   readonly dark: () => boolean;
   readonly isCompact: () => boolean;
   readonly zoneConfig?: () => PtiloTopBarZoneConfig | null | undefined;
+  readonly topBarBubble?: () => JSX.Element | null;
   readonly activePageTab: () => 0 | 1;
   readonly layoutMode: () => PtiloFeedLayoutMode;
   readonly showDensityPopover: () => boolean;
@@ -78,11 +84,22 @@ export function RecommendHeaderBar(props: {
   readonly onRefresh: () => void;
   readonly onToggleFilterChips: () => void;
   readonly onOpenSearch?: () => void;
+  readonly onOpenSettings?: () => void;
   readonly onOpenTopBarCustomizer?: () => void;
   readonly onToggleMoreMenu: () => void;
   readonly onToggleHistoryDrawer: () => void;
 }) {
   const { palette, isCompact } = props;
+  const chrome = SiteChrome();
+  const theme = useVenireExpressiveTheme();
+  const renderBrandBadge = (size: number) =>
+    theme().isEnergy ? (
+      <VenireEnergyOverlapBadge icon="sparkle" family="green" size={size} isDark={props.dark} />
+    ) : (
+      <Shape shape="cookie7Sided" size={size} containerColor="primary" contentColor="onPrimary">
+        <Icon source={M3_ICONS.sparkle} size={Math.round(size * 0.56)} color="onPrimary" />
+      </Shape>
+    );
   const showStatusBadge = () =>
     props.effectiveStatus() === "error" || props.effectiveStatus() === "loading";
 
@@ -123,9 +140,70 @@ export function RecommendHeaderBar(props: {
     </ButtonGroup>
   );
 
+  const renderCompactBrandTopBarActions = () => {
+    const actions: TopBarConfiguredActionSpec[] = [];
+    if (props.topBarBubble) {
+      actions.push({
+        id: "bubble",
+        label: "工作区气泡",
+        defaultPlacement: "visible",
+        renderIcon: () => null,
+        renderSlot: () => props.topBarBubble?.() ?? null,
+      });
+    }
+    const syncAct = chrome?.syncAction();
+    if (syncAct) {
+      actions.push(createSiteTopBarSyncActionSpec(syncAct, { iconSize: 17 }));
+    }
+    actions.push({
+      id: "settings",
+      testID: "recommend-top-settings-btn",
+      label: tr("me.open_settings_a11y"),
+      defaultPlacement: "visible",
+      onPress: props.onOpenSettings,
+      renderIcon: () => (
+        <VenireGlyph name="settings" size={17} color={() => palette().text} />
+      ),
+    });
+    if (props.onOpenSearch) {
+      actions.push({
+        id: "search",
+        label: tr("common.search"),
+        defaultPlacement: "hidden",
+        onPress: props.onOpenSearch,
+        renderIcon: () => <Icon source={M3_ICONS.search} size={17} color={palette().text} />,
+      });
+    }
+    actions.push({
+      id: "refresh",
+      label: tr("recommend.action_refresh_a11y"),
+      loading: props.isLoading(),
+      defaultPlacement: "hidden",
+      onPress: props.onRefresh,
+      renderIcon: () => (
+        <Icon
+          source={M3_ICONS.refresh}
+          size={17}
+          color={props.isLoading() ? palette().textMuted : palette().text}
+        />
+      ),
+    });
+    return (
+      <TopBarConfiguredActions
+        testID="recommend-compact-action-group"
+        zoneConfig={props.zoneConfig}
+        ruleSource="topBarActions"
+        size={controlSize}
+        spacing={2}
+        showCustomizeInOverflow={false}
+        actions={actions}
+      />
+    );
+  };
+
   const actionGroup = () => (
     <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
-      {props.embeddedFeed ? null : <TopBarInlineSearchSlot zoneConfig={props.zoneConfig} onOpenSearch={props.onOpenSearch} />}
+      {props.embeddedFeed || isCompact() ? null : <TopBarInlineSearchSlot zoneConfig={props.zoneConfig} onOpenSearch={props.onOpenSearch} />}
       <TopBarConfiguredActions
         testID="recommend-action-group"
         zoneConfig={props.zoneConfig}
@@ -206,11 +284,12 @@ export function RecommendHeaderBar(props: {
             id: "history",
             label: tr("recommend.batch_history"),
             accessibilityLabel: props.showMoreMenu() ? tr("recommend.collapse_more_a11y") : tr("recommend.action_more_a11y"),
+            defaultPlacement: "overflow",
             selected: props.showMoreMenu(),
             onPress: props.onToggleMoreMenu,
             renderIcon: (sel: boolean) => (
               <VenireGlyph
-                name={AppGlyphs.more}
+                name={AppGlyphs.history}
                 size={17}
                 color={() => (sel ? palette().onPrimary : palette().text)}
               />
@@ -227,7 +306,7 @@ export function RecommendHeaderBar(props: {
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, flex: 1, minWidth: 0 }}>
           <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ gap: 8, flexShrink: 1, minWidth: 0 }}>
-            <VenireEnergyOverlapBadge icon="sparkle" family="green" size={28} isDark={props.dark} />
+            {renderBrandBadge(28)}
             <Text
               accessibilityLabel={tr("recommend.pixiv_page_a11y")}
               style={{
@@ -261,29 +340,10 @@ export function RecommendHeaderBar(props: {
           ) : null}
         </View>
         <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
-          <SiteTopBarSyncButton size={controlSize()} />
-          <IconButton
-            accessibilityLabel={
-              props.showHistoryDrawer() ? tr("recommend.history_collapse_a11y") : tr("recommend.history_expand_a11y")
-            }
-            accessibilityState={{
-              expanded: props.showHistoryDrawer(),
-              selected: props.showHistoryDrawer(),
-            }}
-            variant={props.showHistoryDrawer() ? "filled" : "tonal"}
-            size={controlSize()}
-            selected={props.showHistoryDrawer()}
-            onPress={props.onToggleHistoryDrawer}
-          >
-            <VenireGlyph
-              name={AppGlyphs.history}
-              size={17}
-              color={() => (props.showHistoryDrawer() ? palette().onPrimary : palette().text)}
-            />
-          </IconButton>
+          {renderCompactBrandTopBarActions()}
         </View>
       </View>
-      <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
+      <View class="flex-row items-center justify-between" style={{ gap: 6 }}>
         {tabOptions()}
         {actionGroup()}
       </View>
@@ -295,7 +355,7 @@ export function RecommendHeaderBar(props: {
       style={{ gap: 6, paddingVertical: 0 }}
     >
       <View class="flex-row items-center" style={{ gap: 10, flexShrink: 1, minWidth: 0 }}>
-        <VenireEnergyOverlapBadge icon="sparkle" family="green" size={30} isDark={props.dark} />
+        {renderBrandBadge(30)}
         <Text
           accessibilityLabel={tr("recommend.page_short_a11y")}
           style={{
@@ -342,6 +402,8 @@ export function RecommendInlinePanels(props: {
   readonly isCompact: () => boolean;
   readonly activeError: () => string | null;
   readonly showDensityPopover: () => boolean;
+  readonly onSetShowDensityPopover?: (open: boolean) => void;
+  readonly densityController: FeedDensityCruxController;
   readonly showMoreMenu: () => boolean;
   readonly showFilterChips: () => boolean;
   readonly showHistoryDrawer: () => boolean;
@@ -400,89 +462,7 @@ export function RecommendInlinePanels(props: {
         </Card>
       ) : null}
 
-      {props.showDensityPopover() ? (
-        <Card
-          testID="recommend-density-popover"
-          variant="outlined"
-          shape="extraLarge"
-          containerColor="surfaceContainer"
-        >
-          <View style={{ padding: 10, gap: 8 }}>
-            <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-              <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
-                <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                  {tr("recommend.info_density_label")}
-                </Text>
-                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                  {(["overlay", "below", "minimal"] as const).map((style) => (
-                    <ButtonGroupItem
-                      accessibilityLabel={tr("recommend.info_density_a11y", { style: INFO_STYLE_LABELS[style] })}
-                      accessibilityState={{ selected: props.infoStyle() === style }}
-                      label={INFO_STYLE_LABELS[style]}
-                      selected={props.infoStyle() === style}
-                      onPress={() => props.onSetInfoStyle(style)}
-                    />
-                  ))}
-                </ButtonGroup>
-              </View>
 
-              <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
-                <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                  {tr("recommend.layout_label")}
-                </Text>
-                <Chip
-                  variant="assist"
-                  accessibilityLabel={tr("recommend.switch_layout_a11y", { layout: props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry") })}
-                  accessibilityState={{ selected: props.layoutMode() === "stream" }}
-                  label={props.layoutMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry")}
-                  onPress={() => props.onSetLayoutMode(nextPtiloFeedLayoutMode(props.layoutMode()))}
-                />
-                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                  {([-1, 0, 1] as const).map((off) => (
-                    <ButtonGroupItem
-                      accessibilityLabel={tr("recommend.col_density_a11y", { value: off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_density_add", { count: off }) : tr("recommend.col_density_sub", { count: Math.abs(off) }) })}
-                      accessibilityState={{ selected: props.densityOffset() === off }}
-                      label={off === 0 ? tr("recommend.density_standard") : off > 0 ? tr("recommend.col_delta_pos", { count: off }) : tr("recommend.col_delta_neg", { count: off })}
-                      selected={props.densityOffset() === off}
-                      onPress={() => props.onSetDensityOffset(off)}
-                    />
-                  ))}
-                </ButtonGroup>
-              </View>
-            </View>
-
-            <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
-              <View class="flex-row flex-wrap items-center" style={{ gap: 6 }}>
-                <Text style={{ fontSize: 12, fontWeight: "700", color: palette().textMuted }}>
-                  {tr("recommend.aspect_label")}
-                </Text>
-                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                  {(["masonry", "square", "portrait", "landscape"] as const).map((mode) => (
-                    <ButtonGroupItem
-                      accessibilityLabel={tr("recommend.aspect_a11y", { mode: ASPECT_MODE_LABELS[mode] })}
-                      accessibilityState={{ selected: props.aspectMode() === mode }}
-                      label={ASPECT_MODE_LABELS[mode]}
-                      selected={props.aspectMode() === mode}
-                      onPress={() => props.onSetAspectMode(mode)}
-                    />
-                  ))}
-                </ButtonGroup>
-              </View>
-              {props.layoutMode() !== "stream" && props.weightedWall && props.onToggleWeightedWall ? (
-                <Chip
-                  testID="recommend-weighted-wall-toggle"
-                  variant="filter"
-                  accessibilityLabel={`展墙权重占位，${props.weightedWall() ? "已开启" : "已关闭"}`}
-                  accessibilityState={{ selected: props.weightedWall() }}
-                  selected={props.weightedWall()}
-                  label="展墙权重"
-                  onPress={props.onToggleWeightedWall}
-                />
-              ) : null}
-            </View>
-          </View>
-        </Card>
-      ) : null}
 
       {props.showMoreMenu() ? (
         <Card variant="outlined" shape="large" containerColor="surfaceContainer">
@@ -584,19 +564,17 @@ export function RecommendInlinePanels(props: {
                 {tr("recommend.batch_id", { id: props.activeBatchId().slice(0, 8) })}
               </Text>
             </View>
-            <Scroll horizontal>
-              <View class="flex-row" style={{ paddingHorizontal: 12, gap: 10 }}>
-                {props.batches().map((b) => (
-                  <HistoryBatchCard
-                    batch={b}
-                    palette={palette()}
-                    compact={props.isCompact()}
-                    selected={props.activeBatchId() === b.id}
-                    onSelect={() => props.onSelectBatch(b.id)}
-                  />
-                ))}
-              </View>
-            </Scroll>
+            <View style={{ paddingHorizontal: 14, gap: 10 }}>
+              {props.batches().map((b) => (
+                <HistoryBatchCard
+                  batch={b}
+                  palette={palette()}
+                  compact={props.isCompact()}
+                  selected={props.activeBatchId() === b.id}
+                  onSelect={() => props.onSelectBatch(b.id)}
+                />
+              ))}
+            </View>
           </View>
         </Card>
       ) : null}
