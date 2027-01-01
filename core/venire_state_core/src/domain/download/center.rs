@@ -13,6 +13,7 @@ pub struct Query {
     pub tab: String,
     pub status: String,
     pub grouping: String,
+    pub oldest_first: bool,
     pub page: usize,
     pub search: String,
     pub file_status: String,
@@ -81,6 +82,29 @@ fn matches_tab(row: &Value, q: &Query) -> bool {
     }
 }
 
+fn task_time(row: &Value) -> Option<i64> {
+    ["updatedAt", "createdAt"]
+        .iter()
+        .find_map(|key| row[*key].as_i64().filter(|t| *t > 0))
+}
+
+pub fn history_count(q: &Query, history: &Value) -> usize {
+    history[match q.file_status.as_str() {
+        "exists" => "existingCount",
+        "missing" => "missingCount",
+        _ => "totalCount",
+    }]
+    .as_u64()
+    .unwrap_or_default() as usize
+}
+
+// The archive API is newest-first. Mirror the requested window, including
+// a short final page, instead of reversing each newest-first page in place.
+pub fn oldest_history_window(q: &Query, history: &Value) -> (usize, usize) {
+    let end = history_count(q, history).saturating_sub(q.page.saturating_mul(PAGE));
+    (end.saturating_sub(PAGE), end.min(PAGE))
+}
+
 pub fn project(mut rows: Vec<Value>, q: &Query, history: Value) -> Value {
     let mut seen = HashSet::new();
     rows.retain(|r| {
@@ -117,15 +141,11 @@ pub fn project(mut rows: Vec<Value>, q: &Query, history: Value) -> Value {
         "missing":history["missingCount"].as_u64().unwrap_or(0)});
     let history_mode = q.tab == "history";
     let (total, mut items) = if history_mode {
-        let n = match q.file_status.as_str() {
-            "exists" => result["existing"].as_u64().unwrap_or(0),
-            "missing" => result["missing"].as_u64().unwrap_or(0),
-            _ => history_total,
-        };
-        (
-            n as usize,
-            history["items"].as_array().cloned().unwrap_or_default(),
-        )
+        let mut items = history["items"].as_array().cloned().unwrap_or_default();
+        if q.oldest_first {
+            items.reverse();
+        }
+        (history_count(q, &history), items)
     } else {
         rows.retain(|r| matches_tab(r, q));
         rows.sort_by(|a, b| {
@@ -135,7 +155,12 @@ pub fn project(mut rows: Vec<Value>, q: &Query, history: Value) -> Value {
                     .cmp(&(field(b, "sourceId"), field(b, "nativeId"))),
                 _ => std::cmp::Ordering::Equal,
             };
-            group.then_with(|| b["updatedAt"].as_i64().cmp(&a["updatedAt"].as_i64()))
+            group
+                .then_with(|| match (task_time(a), task_time(b)) {
+                    (Some(x), Some(y)) if q.oldest_first => x.cmp(&y),
+                    (x, y) => y.cmp(&x), // undated last in either direction
+                })
+                .then_with(|| field(a, "taskId").cmp(field(b, "taskId")))
         });
         (
             rows.len(),
@@ -146,6 +171,9 @@ pub fn project(mut rows: Vec<Value>, q: &Query, history: Value) -> Value {
         )
     };
     for row in &mut items {
+        if !history_mode {
+            row["updatedAt"] = json!(task_time(row).unwrap_or_default());
+        }
         let shared_rossi = rossi_owned(row) && row["isFromRossi"] != true;
         row["canRedownload"] = json!(!shared_rossi && can_repeat(row));
         if shared_rossi {
@@ -179,9 +207,15 @@ mod tests {
         let p = project(rows, &q, Value::Null);
         assert_eq!(p["all"], 2);
         assert_eq!(p["clearable"], 0);
-        assert_eq!(p["items"][0]["sharedRossi"], true);
-        assert_eq!(p["items"][0]["canRedownload"], false);
-        assert!(p["items"][0].get("isFromRossi").is_none());
+        let shared = p["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["taskId"] == "site:2")
+            .unwrap();
+        assert_eq!(shared["sharedRossi"], true);
+        assert_eq!(shared["canRedownload"], false);
+        assert!(shared.get("isFromRossi").is_none());
     }
     #[test]
     fn mixed_sources_keep_opaque_ids_and_batch_scope() {
@@ -246,6 +280,46 @@ mod tests {
         assert_eq!(p["items"][0]["canRedownload"], true);
         assert_eq!(p["items"][0]["outputPath"], "/tmp/book.txt");
         assert!(p["items"][0].get("mediaReferer").is_none());
+    }
+    #[test]
+    fn cross_source_chronology_precedes_paging_and_keeps_undated_last() {
+        let mut rows: Vec<_> = (1..=PAGE)
+            .map(|i| json!({"taskId":format!("pixiv:{i}"),"updatedAt":i,"status":"completed"}))
+            .collect();
+        rows.push(json!({"taskId":"rossi:last","status":"completed","sourceId":"rossi","updatedAt":1798741526843_i64}));
+        rows.push(json!({"taskId":"missing","status":"completed"}));
+        rows.push(json!({"taskId":"legacy","status":"completed","createdAt":1}));
+        let mut q = Query {
+            tab: "completed".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            project(rows.clone(), &q, Value::Null)["items"][0]["taskId"],
+            "rossi:last"
+        );
+        q.oldest_first = true;
+        let first = project(rows.clone(), &q, Value::Null);
+        assert_eq!(first["items"][0]["updatedAt"], 1);
+        assert_eq!(first["items"][1]["updatedAt"], 1);
+        q.page = 1;
+        let last = project(rows, &q, Value::Null);
+        assert_eq!(last["items"][1]["taskId"], "rossi:last");
+        assert_eq!(last["items"][2]["taskId"], "missing");
+    }
+    #[test]
+    fn filtered_oldest_archive_mirrors_partial_window() {
+        let mut q = Query {
+            tab: "history".into(),
+            file_status: "exists".into(),
+            oldest_first: true,
+            ..Default::default()
+        };
+        let history =
+            json!({"totalCount":49,"existingCount":26,"items":[{"taskId":"b"},{"taskId":"a"}]});
+        assert_eq!(oldest_history_window(&q, &history), (2, 24));
+        q.page = 1;
+        assert_eq!(oldest_history_window(&q, &history), (0, 2));
+        assert_eq!(project(vec![], &q, history)["items"][0]["taskId"], "a");
     }
     #[test]
     fn bounded_page_for_large_queue() {

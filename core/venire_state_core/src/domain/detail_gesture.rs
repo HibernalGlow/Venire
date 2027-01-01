@@ -25,6 +25,7 @@ pub struct Context {
     swipe_works: bool,
     reader: bool,
     at_top: bool,
+    #[allow(dead_code)]
     mouse: bool,
 }
 
@@ -90,7 +91,6 @@ enum Axis {
     Artist,
     Reader,
     Work,
-    Page,
 }
 
 struct Drag {
@@ -143,11 +143,8 @@ impl Context {
         let canvas = self.zone == Zone::Canvas;
         if x > y * 1.15 {
             return if canvas {
-                // Native horizontal Scroll owns finger paging. Mouse drags
-                // do not scroll that control on desktop.
-                if self.multi && self.mouse {
-                    Axis::Page
-                } else if !self.multi && self.swipe_works {
+                // Multi-page carousels own horizontal dragging directly (touch and mouse).
+                if !self.multi && self.swipe_works {
                     Axis::Work
                 } else {
                     Axis::Native
@@ -283,7 +280,7 @@ impl Drag {
                     v.cue = 0.;
                 }
             }
-            Axis::Work | Axis::Page => {
+            Axis::Work => {
                 v.shift = dx.clamp(-180., 180.);
                 if end {
                     let threshold = ctx.width.clamp(180., 1200.) * 0.18;
@@ -295,11 +292,7 @@ impl Drag {
                         0
                     };
                     if step != 0 {
-                        v.action = Some(if self.axis == Axis::Work {
-                            Action::Work(step)
-                        } else {
-                            Action::Page(step)
-                        });
+                        v.action = Some(Action::Work(step));
                     }
                     v.shift = 0.;
                 }
@@ -485,9 +478,8 @@ mod tests {
                 },
                 -280.,
                 0.
-            )
-            .action,
-            Some(Action::Page(1))
+            ),
+            View::default()
         );
         assert_eq!(
             drag(
