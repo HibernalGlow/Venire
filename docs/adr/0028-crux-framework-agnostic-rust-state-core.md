@@ -17,7 +17,7 @@ Venire 当前是一个跨平台、多前端形态（Flutter `unified`、Kotlin/C
 
 | 候选方案 | 定位 | 评估结论 |
 | :--- | :--- | :--- |
-| **Crux (`crux_core 0.20+`)** | 纯 Rust TEA（Elm 架构）跨端状态核心 + `middleware` | **采纳**。严格零 UI/FFI 依赖；`Event / Model / ViewModel / Effect / Command` 纯函数状态机极易测试；0.20 原生支持 `crux_core::middleware` 在 Rust 侧消化副作用，完美契合 Venire 多前端（Flutter + CMP + CLI） |
+| **Crux (`crux_core 0.20+`)** | 纯 Rust TEA（Elm 架构）跨端状态核心 + `EffectRouter` | **采纳**。严格零 UI/FFI 依赖；`Event / Model / ViewModel / Effect / Command` 纯函数状态机极易测试；0.20 使用 `crux_core::effects::EffectRouter` 在 Rust 侧消化副作用，完美契合 Venire 多前端（Flutter + CMP + CLI） |
 | **FRB + 自研 Store** | 直接在 FRB crate 里手写 Store | 不作为状态核心底座。FRB 应严格定位为 Flutter 专属传输层（`bindings/*-frb`），而非状态框架 |
 | **Rinf** | Rust 驱动 Flutter 的消息框架 | **排除**。强绑定 Flutter 且上游已进入 Maintenance Mode（PR #703） |
 | **Oxide** | 基于 FRB 的 Rust 状态管理 | **排除直接依赖，吸收其设计**。生态尚早（约 20 stars）且绑定 FRB；但其 `revision: u64` 单调版本快照与切片更新思路值得在 `venire_state_core` 中直接采用 |
@@ -30,7 +30,7 @@ Venire 当前是一个跨平台、多前端形态（Flutter `unified`、Kotlin/C
 在 `core/venire_state_core` 建立纯 Rust 状态管理核心 crate，使用 `crux_core`（`0.20+`），并确立**硬性依赖红线**：
 
 - **禁止依赖**：`flutter_rust_bridge`、`uniffi`、`jni`、任何 GUI / 平台运行时 crate。
-- **仅允许依赖**：`crux_core`、`serde` / `serde_json`、`thiserror`、`tokio`（用于可选的异步 `VenireStateRuntime` 宿主层，纯状态机本身完全同步、无 I/O、确定性可测）。
+- **核心依赖**：框架无关的 `venire_bubbles_core`、`crux_core`、`serde` / `serde_json`、`thiserror`、`tokio`（用于可选的异步 `VenireStateRuntime` 宿主层，纯状态机本身完全同步、无 I/O、确定性可测）。仅生成契约时开启 `schema` 特性，引入可选 `schemars`。
 - **核心模型**：
   - `VenireEvent`：外部意图与内部副作用回执（账号切换、下载队列入队/暂停/恢复/取消/重试/进度更新、Keep/Bookmark/Mute 变更、同步状态更新等）。
   - `VenireModel`：权威内部领域状态，维护单调递增 `revision: u64` 与严格不变量。
@@ -72,10 +72,22 @@ Venire 当前是一个跨平台、多前端形态（Flutter `unified`、Kotlin/C
 - **Kotlin / CMP 壳**：由 `bindings/ptilo-uniffi`（Gobley + UniFFI）暴露 `dispatch_event` 与状态回调，映射为 Compose `StateFlow`。
 - **CLI**：`cli/venire-cli` 直接依赖 `core/venire_state_core`，零 FFI 序列化开销。
 
+### 6. 共享领域的组合与增量投影（NSH-124，2027-01-02）
+
+保留一个 Crux Core 和三路 `EffectRouter`。共享领域在 `core/venire_state_core/src/app.rs` 的 `compose!` 清单注册。宏装配每个 `Child<State>` 的 `App` 实现、根事件、模型、完整视图、校验分发、域版本与增量投影。子应用只持有自身切片及必要的账号上下文，在 `src/app/` 各自决定命令。根应用通过 `Command::map_event` 提升回执，负责表面句柄、壳通知及跨域协调。新增领域需保留 Serde 标签和旧快照的读取能力。
+
+`RuntimeApp` 包装纯 `VenireApp`。预校验、命令回执、按域读取及序列化事件共用同一个模型。运行时串行化派发与回执，避免预校验后被并发事件插入。异步宿主在锁外执行 I/O。完整快照的 `watch` 订阅继续支持进度节流和终态即时发布，没有订阅者时跳过逐次完整投影。直接使用 `router()` 的 Rust 调用方会看到包装后的具体 App 类型，应优先调用运行时公开方法。
+
+每个领域记录最后一次变更对应的全局 `revision`。读取增量时，只构建晚于请求游标的领域投影，无需事件历史。切换活动账号一并刷新 `library_guard`，同步失败同时刷新账号和宿主错误。缺省字段表示不变，显式 `null` 表示清空。合法的多版本跳跃直接返回所有变更域的最新值。增量粒度是整个领域，域内仍需遵守轻量投影约束。
+
+NSH 的 `subscribeDelta(cursor)` 是主动拉取接口。空游标、无效游标、越界或重置后的游标返回完整快照。其余请求返回 `delta` 或 `unchanged`。壳层透传包含运行时代次和 u64 版本的字符串，避免用 JS 数值构造新游标。单领域读取用 `getDomain(key)`。旧 `subscribe(u32)`、`getViewModel()`、事件 JSON 与完整快照保持兼容。Flutter、Kotlin 和 CLI 仍可消费原有契约。
+
+原生模块函数签名由 NSH 生成。Rust Serde 输入和输出分别导出 JSON Schema，生成只读 TS 契约和真实的初始快照。契约位置为 `nsh/workbench/src/stateContracts/`。运行 `npm --prefix tools/state-contracts run check` 可核对生成结果、真实样本、客户端合并逻辑与 TS 正反例。类型检查无法代替运行时业务校验，状态迁移仍由 Rust 决定。
+
 ## 分阶段落地路径
 
 1. **M0（基建与首期核心领域 — 本次实施）**：
-   - 落地 `core/venire_state_core`：包含 `Revisioned<T>`、Crux `VenireApp`、三大首期领域切片（`download`、`library_guard`、`account_sync`）、Rust 侧 `EffectMiddleware` + `VenireStateRuntime`（含进度节流与异步广播），以及覆盖状态迁移、边界不变量、错误原子性、并发异步与 Serde 往返的严密测试集。
+   - 落地 `core/venire_state_core`：包含 `Revisioned<T>`、Crux `VenireApp`、三大首期领域切片（`download`、`library_guard`、`account_sync`）、Rust 侧 `EffectRouter` + `VenireStateRuntime`（含进度节流与异步广播），以及覆盖状态迁移、边界不变量、错误原子性、并发异步与 Serde 往返的严密测试集。
 2. **M1（双绑定接入与影子校验）**：
    - 在 `bindings/ptilo-frb` 与 `bindings/ptilo-uniffi` 接入薄桥接适配器，在 `unified` 中以 Shadow Mode 并行对比旧 `PtiloWorkspaceController` / `PtiloBulkDownloadManager` 输出，确认零行为偏差。
 3. **M2（渐进切流与旧 Controller 瘦身）**：
@@ -87,5 +99,5 @@ Venire 当前是一个跨平台、多前端形态（Flutter `unified`、Kotlin/C
 
 1. **零框架污染门禁**：`cargo tree -p venire_state_core` 不得出现 `flutter_rust_bridge`、`uniffi`、`jni` 或任何 GUI crate。
 2. **确定性状态机测试**：覆盖全部领域事件、合法/非法状态跃迁、边界值（`NaN` / 越界进度 / 大小写标签 / 跨源 ID 碰撞 / 空操作）、错误原子性与 `revision` 单调性。
-3. **异步中间件与并发测试**：验证 `HandleEffectLayer` / `EffectMiddleware` 异步回执闭环、高频进度节流与终态即时透传、多并发派发无竞态且无死锁。
+3. **异步中间件与并发测试**：验证 `EffectRouter` 异步回执闭环、高频进度节流与终态即时透传、多并发派发无竞态且无死锁。
 4. **序列化兼容性测试**：所有 `VenireEvent` / `Revisioned<VenireViewModel>` 必须通过 JSON 往返测试，确保未来 FRB / UniFFI / CLI 协议稳定。

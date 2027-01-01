@@ -27,6 +27,27 @@
   - 既有红线优先：Ptilo 后端按 [ADR-0018](docs/adr/0018-ptilo-rustification-and-dual-bindings.md) 渐进锈化，新增能力优先落在 Rust core（见上）；`vendor/` 上游实现保持原样。确因框架强绑定或上游库约束需要例外时，必须在评审中记录理由与验证证据。
   - 验收按 [ADR-0006](docs/adr/0006-parity-and-verification-gates.md)：Rust core 单元测试 + 适配层桥接测试 + 上层 UI 测试三层都要覆盖，不得只测适配层而跳过 core。
 
+### Crux 子应用与状态契约
+
+[ADR-0028](../../../../docs/adr/0028-crux-framework-agnostic-rust-state-core.md) 和 NSH-124 约束共享状态。已有独立生命周期的局部 Crux 应用可继续保持独立。
+
+1. 先在 `core/venire_state_core/src/domain/` 定义同步、确定性的状态迁移、事件和轻量投影，给契约涉及的 Rust 类型添加 `#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]`。默认依赖树保持无 UI、FFI 和生成工具。
+2. 在 `src/app/<投影字段>.rs` 为 `Child<'_, State>` 实现 `validate`、`reduce`、`project`。参考 `artist_workspace.rs`。仅真实变更置 `self.changed.set(true)`，子应用返回 Crux 命令，由根层映射回执。模块只能修改自己的状态。
+3. 在 `src/app.rs` 注册一行，例如 `ArtistWorkspace(ArtistWorkspaceEvent) => artist_workspace: ArtistWorkspaceState => ArtistWorkspaceView,`。保留事件及字段顺序。跨域依赖须在根层协调，使用同一次变更的全局 revision 标记依赖域。测试切换账号、跨版本追赶、无变化、非法输入和回执。
+4. `StateFacade.subscribeDelta("")` 取得初始快照，后续原样传回字符串游标。补丁按顶层字段替换，缺失字段保留原引用，显式 `null` 清空。组件优先读 `bridge.domain(key)` 或现有选择器。独立适配器使用 `getDomain(key)`，旧宿主保留 `getViewModel()` 回退。
+5. `nshm` 生成函数签名。业务 JSON 由 Rust 的 `schema` 特性、`examples/state_contracts.rs` 和 `tools/state-contracts` 生成。新领域直接引用 `stateContracts/inputs` 和 `outputs`。可复用类型别名，禁止复制联合类型或用双重断言掩盖字段漂移。
+
+从仓库根目录在后台运行下列无界面命令。初次使用或锁文件变动时安装依赖，修改 Rust 契约时重新生成并复核三份产物。验收时直接运行 `check`，它不会覆盖产物。相关 PR 通过 `.github/workflows/state-contracts.yml` 运行同一校验和增量回归。
+
+```sh
+npm --prefix tools/state-contracts ci --ignore-scripts
+npm --prefix tools/state-contracts run generate
+npm --prefix tools/state-contracts run check
+cargo test --locked --manifest-path core/venire_state_core/Cargo.toml
+cargo test --locked --manifest-path nsh/workbench/ext/venire-state-nshm/Cargo.toml
+cargo tree --locked --manifest-path core/venire_state_core/Cargo.toml -e normal
+```
+
 ### Rossi/Fushi 播放器的共享包边界
 
 - Rossi 播放器属于 Venire 多应用共用能力，规范实现必须放在 `flutter/packages/` 的独立包中，例如 `flutter/packages/venire_media_player`，不得放入 `vendor/rossi`、`vendor/ptilo` 或任一业务模块。
