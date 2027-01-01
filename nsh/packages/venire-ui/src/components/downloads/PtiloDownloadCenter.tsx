@@ -22,6 +22,8 @@ import {
   ARROW_DOWNWARD,
   ARROW_UPWARD,
   CALENDAR_CLOCK,
+  CHEVRON_LEFT,
+  CHEVRON_RIGHT,
   DOWNLOAD,
   DOWNLOAD_DONE,
   ERROR,
@@ -29,23 +31,28 @@ import {
   FOLDER,
   GRID_VIEW,
   HISTORY,
+  LAYERS,
   MENU_BOOK,
   MORE_HORIZ,
   VIEW_AGENDA,
 } from "nsh-m3/icons/rounded";
 import { tr } from "../../i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../expressive/VenireSuperellipseButtons";
 import { PtiloOverlayArtworkCard } from "../cards/PtiloOverlayArtworkCard";
 import {
   PtiloDownloadHistoryControlsAdapter,
   PtiloDownloadHistoryTileAdapter,
 } from "./PtiloDownloadHistoryAdapter";
-import {
-  PtiloDownloadCompactStatsBar,
-  PtiloDownloadStatusChip,
-} from "./PtiloDownloadProgressParts";
+import { PtiloDownloadStatusChip } from "./PtiloDownloadProgressParts";
 import { PtiloDownloadTaskStatusCard } from "./PtiloDownloadProgressAndStatus";
-import { DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS } from "./ptilo_download_models";
+import {
+  DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS,
+  ptiloFormatBytes,
+} from "./ptilo_download_models";
 import {
   centerTabs,
   type CenterAction,
@@ -234,60 +241,99 @@ export function PtiloDownloadCenter(p: CenterProps) {
     </IconButton>
   );
   const tabs = () => (
-    <View class="flex-row items-center gap-[2px]" testID="downloads-tabs">
-      {centerTabs.map((tab, i) => (
-        <IconButton
-          testID={"downloads_tab_" + i}
-          accessibilityLabel={label(tab) + " (" + (page()?.[tab] ?? 0) + ")"}
-          accessibilityState={{ selected: tab === q().tab }}
-          size={width() < 355 ? 32 : 40}
-          selected={q().tab === tab}
-          radius={q().tab === tab ? 22 : 6}
-          variant="tonal"
-          onPress={() => selectTab(i)}
-        >
-          <Icon
-            source={tabIcons[i]}
-            size={18}
-            color={
-              q().tab === tab ? c().onSecondaryContainer : c().onSurfaceVariant
-            }
-          />
-        </IconButton>
-      ))}
-    </View>
+    <Scroll horizontal style={{ flexShrink: 1, minWidth: 0, flexGrow: 0 }}>
+      <ButtonGroup variant="connected" size="extraSmall" testID="downloads-tabs">
+        {centerTabs.map((tab, i) => {
+          const selected = q().tab === tab;
+          const count = page()?.[tab] ?? 0;
+          const tabLabel =
+            !narrow() || selected
+              ? `${label(tab)} ${count}`
+              : String(count);
+          const iconColor = selected
+            ? c().onSecondaryContainer
+            : tab === "failed" && count > 0
+              ? c().error
+              : tab === "active" && count > 0
+                ? c().primary
+                : c().onSurfaceVariant;
+          return (
+            <ButtonGroupItem
+              testID={"downloads_tab_" + i}
+              label={tabLabel}
+              accessibilityLabel={label(tab) + " (" + count + ")"}
+              accessibilityState={{ selected }}
+              selected={selected}
+              leadingIcon={<Icon source={tabIcons[i]} size={15} color={iconColor} />}
+              onPress={() => selectTab(i)}
+            />
+          );
+        })}
+      </ButtonGroup>
+    </Scroll>
   );
-  const actions = () => (
-    <View class="flex-row items-center gap-[2px]">
-      {q().tab !== "history"
-        ? icon(grid() ? "list" : "grid", grid() ? VIEW_AGENDA : GRID_VIEW, () =>
-            grid.update((v) => !v),
-          )
-        : null}
-      {p.canManage() ? icon("folder", FOLDER, p.onOpenFolder) : null}
-      {icon(
-        "tools",
-        MORE_HORIZ,
-        () => panel.update((v) => (v === "menu" ? "none" : "menu")),
-        panel() === "menu",
-      )}
-    </View>
-  );
+  const actions = () => {
+    const list: { key: string; source: string; press: () => void; selected?: boolean }[] = [];
+    if (q().tab !== "history") {
+      list.push({
+        key: grid() ? "list" : "grid",
+        source: grid() ? VIEW_AGENDA : GRID_VIEW,
+        press: () => grid.update((v) => !v),
+      });
+    }
+    if (p.canManage()) {
+      list.push({ key: "folder", source: FOLDER, press: p.onOpenFolder });
+    }
+    list.push({
+      key: "tools",
+      source: MORE_HORIZ,
+      press: () => panel.update((v) => (v === "menu" ? "none" : "menu")),
+      selected: panel() === "menu",
+    });
+    return (
+      <View style={{ flexShrink: 0 }}>
+        <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+          {list.map((it, idx) => (
+            <VenireSuperellipseConnectedItem
+              testID={"downloads-" + it.key}
+              index={idx}
+              count={list.length}
+              size={34}
+              outerRadius={17}
+              selected={it.selected}
+              label=""
+              accessibilityLabel={label(it.key)}
+              leadingIcon={
+                <Icon
+                  source={it.source}
+                  size={17}
+                  color={it.selected ? c().onSecondaryContainer : c().onSurfaceVariant}
+                />
+              }
+              onPress={it.press}
+            />
+          ))}
+        </VenireSuperellipseConnectedGroup>
+      </View>
+    );
+  };
   const pager = () =>
     page() && page()!.pages > 1 ? (
       <View
         testID="downloads-pagination"
-        class="flex-row items-center gap-[4px]"
+        class="flex-row items-center gap-[2px]"
         style={{ flexShrink: 0 }}
       >
-        <Button
+        <IconButton
           testID="downloads-page-prev"
+          accessibilityLabel={label("previous")}
           variant="text"
           size="extraSmall"
-          label={label("previous")}
           disabled={!q().page}
           onPress={() => p.change({ page: q().page - 1 })}
-        />
+        >
+          <Icon source={CHEVRON_LEFT} size={18} color={c().onSurfaceVariant} />
+        </IconButton>
         <Text
           style={{
             color: c().onSurfaceVariant,
@@ -296,18 +342,83 @@ export function PtiloDownloadCenter(p: CenterProps) {
             textAlign: "center",
           }}
         >
-          {q().page + 1} / {page()!.pages}
+          {q().page + 1}/{page()!.pages}
         </Text>
-        <Button
+        <IconButton
           testID="downloads-page-next"
+          accessibilityLabel={label("next")}
           variant="text"
           size="extraSmall"
-          label={label("next")}
           disabled={q().page + 1 >= page()!.pages}
           onPress={() => p.change({ page: q().page + 1 })}
-        />
+        >
+          <Icon source={CHEVRON_RIGHT} size={18} color={c().onSurfaceVariant} />
+        </IconButton>
       </View>
     ) : null;
+  const groupingLabel = () => {
+    const g = q().grouping;
+    return g === "work"
+      ? labels().groupWork
+      : g === "source"
+        ? labels().groupSource
+        : labels().groupNone;
+  };
+  const viewControls = () => (
+    <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+      <ButtonGroupItem
+        testID="downloads-sort-time"
+        leadingIcon={
+          <Icon
+            source={q().oldestFirst ? ARROW_UPWARD : ARROW_DOWNWARD}
+            size={15}
+          />
+        }
+        label={label(q().oldestFirst ? "oldest" : "newest")}
+        onPress={() =>
+          p.change({ oldestFirst: !q().oldestFirst, grouping: "none" })
+        }
+      />
+      <ButtonGroupItem
+        testID="downloads-timeline"
+        selected={timeline()}
+        leadingIcon={<Icon source={CALENDAR_CLOCK} size={15} />}
+        label={label("timeline")}
+        accessibilityState={{ selected: timeline() }}
+        onPress={() => {
+          if (!timeline() && q().grouping !== "none")
+            p.change({ grouping: "none" });
+          timeline.update((v) => !v);
+        }}
+      />
+      <ButtonGroupItem
+        testID="stats-pill-grouping"
+        selected={q().grouping !== "none"}
+        leadingIcon={<Icon source={LAYERS} size={15} />}
+        label={groupingLabel()}
+        accessibilityState={{ selected: q().grouping !== "none" }}
+        onPress={() => {
+          timeline.set(false);
+          p.change({
+            grouping:
+              q().grouping === "none"
+                ? "work"
+                : q().grouping === "work"
+                  ? "source"
+                  : "none",
+          });
+        }}
+      />
+    </ButtonGroup>
+  );
+  const metaCaption = () => {
+    const cur = page();
+    if (!cur) return "";
+    const parts: string[] = [];
+    if (cur.bytes > 0) parts.push(ptiloFormatBytes(cur.bytes));
+    if (cur.speed > 0) parts.push(`${ptiloFormatBytes(Math.round(cur.speed))}/s`);
+    return parts.join(" · ");
+  };
   const taskCard = (task: CenterTask, menu = false) => {
     const action = (op: CenterAction) => {
       focus.set(null);
@@ -485,7 +596,7 @@ export function PtiloDownloadCenter(p: CenterProps) {
   return (
     <View
       testID="ptilo_downloads_page"
-      class="w-full flex-col gap-[10px]"
+      class="w-full flex-col gap-[8px]"
       style={{ maxWidth: 1080, alignSelf: "center", minWidth: 0 }}
       onLayout={({ bounds }) => width.set(Math.floor(bounds.size.width))}
     >
@@ -506,7 +617,7 @@ export function PtiloDownloadCenter(p: CenterProps) {
         <Text
           style={{
             color: c().onSurface,
-            fontSize: 19,
+            fontSize: 18,
             fontWeight: "800",
             flexShrink: 1,
           }}
@@ -515,13 +626,13 @@ export function PtiloDownloadCenter(p: CenterProps) {
         </Text>
         {page() ? (
           <View
-            class="rounded-full px-[8px] py-[3px]"
+            class="rounded-full px-[8px] py-[2px]"
             style={{ backgroundColor: c().secondaryContainer }}
           >
             <Text
               style={{
                 color: c().onSecondaryContainer,
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: "700",
               }}
             >
@@ -531,21 +642,30 @@ export function PtiloDownloadCenter(p: CenterProps) {
             </Text>
           </View>
         ) : null}
-        {!narrow() ? tabs() : null}
+        {metaCaption() ? (
+          <Text
+            style={{
+              color: c().onSurfaceVariant,
+              fontSize: 11,
+              fontWeight: "600",
+              flexShrink: 1,
+            }}
+          >
+            {metaCaption()}
+          </Text>
+        ) : null}
         <View class="flex-1" />
-        {!narrow() ? actions() : null}
+        {actions()}
       </View>
-      {narrow() ? (
-        <View class="flex-row flex-wrap items-center justify-between gap-[4px]">
-          {tabs()}
-          {actions()}
-        </View>
-      ) : null}
       <View class="w-full flex-row items-center justify-between gap-[8px]">
+        {tabs()}
+        {!narrow() ? pager() : null}
+      </View>
+      <View class="w-full flex-row flex-wrap items-center justify-between gap-[6px]">
         <Scroll
           horizontal
           testID="downloads_site_filter_group"
-          style={{ flex: 1, minWidth: 0, flexGrow: 1 }}
+          style={{ flexShrink: 1, minWidth: 0, flexGrow: 0 }}
         >
           <ButtonGroup variant="connected" size="extraSmall">
             {p.site().id && p.site().id !== "rossi" ? (
@@ -576,67 +696,9 @@ export function PtiloDownloadCenter(p: CenterProps) {
             />
           </ButtonGroup>
         </Scroll>
-        {!narrow() ? pager() : null}
+        {narrow() ? pager() : viewControls()}
       </View>
-      {narrow() && page() && page()!.pages > 1 ? (
-        <View class="w-full flex-row items-center justify-end">{pager()}</View>
-      ) : null}
-      <PtiloDownloadCompactStatsBar
-        isDark={dark}
-        compact={narrow}
-        labels={labels()}
-        runningCount={() => page()?.active ?? 0}
-        completedCount={() => page()?.completed ?? 0}
-        failedCount={() => page()?.failed ?? 0}
-        historyCount={() => page()?.history ?? 0}
-        storageBytes={() => page()?.bytes ?? 0}
-        speedBytesPerSec={() => page()?.speed ?? 0}
-        selectedFilterIndex={() => centerTabs.indexOf(q().tab)}
-        onSelectFilterIndex={selectTab}
-        onOpenHistory={() => selectTab(4)}
-        grouping={() => q().grouping}
-        onCycleGrouping={() => {
-          timeline.set(false);
-          p.change({
-            grouping:
-              q().grouping === "none"
-                ? "work"
-                : q().grouping === "work"
-                  ? "source"
-                  : "none",
-          });
-        }}
-      />
-      <View class="flex-row flex-wrap items-center gap-[6px]">
-        <Button
-          testID="downloads-sort-time"
-          size="small"
-          variant="tonal"
-          leadingIcon={
-            <Icon
-              source={q().oldestFirst ? ARROW_UPWARD : ARROW_DOWNWARD}
-              size={16}
-            />
-          }
-          label={label(q().oldestFirst ? "oldest" : "newest")}
-          onPress={() =>
-            p.change({ oldestFirst: !q().oldestFirst, grouping: "none" })
-          }
-        />
-        <Button
-          testID="downloads-timeline"
-          size="small"
-          variant={timeline() ? "filled" : "tonal"}
-          leadingIcon={<Icon source={CALENDAR_CLOCK} size={16} />}
-          label={label("timeline")}
-          accessibilityState={{ selected: timeline() }}
-          onPress={() => {
-            if (!timeline() && q().grouping !== "none")
-              p.change({ grouping: "none" });
-            timeline.update((v) => !v);
-          }}
-        />
-      </View>
+      {narrow() ? viewControls() : null}
       {q().tab === "active" &&
       (page()?.queued || page()?.paused || q().status !== "all") ? (
         <Scroll horizontal style={{ width: "100%", flexGrow: 0 }}>
