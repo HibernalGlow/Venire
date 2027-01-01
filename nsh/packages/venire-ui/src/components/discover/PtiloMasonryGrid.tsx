@@ -11,7 +11,7 @@
  * `SliverMasonryGrid` / `MasonryGridView.count`.
  */
 
-import { computed, List, View, type JSX } from "nsh";
+import { computed, List, View, type JSX, type ViewRef } from "nsh";
 import {
   buildWeightedMasonryBands,
   computeWeightedWallScore,
@@ -50,6 +50,8 @@ export const PTILO_WATERFALL_MIN_WIDTH_DEFAULT = 210;
 export const PTILO_WATERFALL_SPACING_MIN = 4;
 export const PTILO_WATERFALL_SPACING_MAX = 24;
 export const PTILO_WATERFALL_SPACING_DEFAULT = 12;
+/** Matches Flutter `VenireMasonryGrid` / `VenireSliverMasonryGrid` `.clamp(1, 7)` render cap. */
+export const PTILO_MASONRY_MAX_COLUMNS = 7;
 
 const K_MASONRY_MIN_ASPECT_RATIO = 0.60;
 const K_MASONRY_MAX_ASPECT_RATIO = 1.25;
@@ -237,7 +239,14 @@ export function distributePtiloMasonryColumns<T>(
   return columns.map((col, column) => ({ column, cells: col.cells, height: col.height }));
 }
 
+/** Optional tracking for an outer scroll owner. Only mounted cells have refs. */
+export interface MasonryAnchorTracker {
+  cell: (key: () => string) => (ref: ViewRef) => void;
+  firstVisible: (key?: string) => void;
+}
+
 export interface PtiloMasonryGridProps<T> {
+  readonly anchorTracker?: MasonryAnchorTracker;
   readonly items: readonly T[];
   /** Explicit column count; when omitted uses `resolvePtiloWaterfallColumns`. */
   readonly columnCount?: number;
@@ -279,13 +288,14 @@ export function PtiloMasonryGrid<T>(props: PtiloMasonryGridProps<T>) {
     const spacing = resolvePtiloGridSpacing(props.spacing ?? PTILO_WATERFALL_SPACING_DEFAULT);
     const crossAxisSpacing = props.crossAxisSpacing ?? spacing;
     const mainAxisSpacing = props.mainAxisSpacing ?? spacing;
-    const columnCount = props.columnCount ?? resolvePtiloWaterfallColumns({
+    const rawColumnCount = props.columnCount ?? resolvePtiloWaterfallColumns({
       width: props.viewportWidth,
       layoutMode,
       densityOffset: props.densityOffset,
       cardMinWidthDp: props.cardMinWidthDp,
       spacing,
     });
+    const columnCount = clamp(Math.floor(rawColumnCount), 1, PTILO_MASONRY_MAX_COLUMNS);
     const columnWidth = Math.max(
       1,
       (props.viewportWidth - crossAxisSpacing * (columnCount - 1)) / columnCount,
@@ -380,13 +390,18 @@ export function PtiloMasonryGrid<T>(props: PtiloMasonryGridProps<T>) {
                 contentStyle={{ gap: layout().mainAxisSpacing }}
                 each={col().cells}
                 keyExtractor={(cell) => key(cell.item)}
+                onViewableItemsChange={props.anchorTracker && col().column === 0 ? ({viewableItems}) => {
+                  const first = viewableItems.reduce((a, b) => !a || b.index < a.index ? b : a, viewableItems[0]);
+                  props.anchorTracker?.firstVisible(first ? key(first.item.item) : undefined);
+                } : undefined}
                 estimatedItemSize={estimateCellHeight(col(), layout().mainAxisSpacing)}
               >
                 {(row) => {
                   // A page append repacks the columns. Keep unchanged mounted cards alive,
                   // while replacing their content and handlers when a row is recycled.
                   const cell = computed(() => row(), { equals: sameMasonryCell });
-                  return <View>{props.renderItem(cell().item, cell().geometry)}</View>;
+                  const ref = props.anchorTracker?.cell(() => key(cell().item));
+                  return <View ref={(node) => ref?.(node)}>{props.renderItem(cell().item, cell().geometry)}</View>;
                 }}
               </List>
             ) : (

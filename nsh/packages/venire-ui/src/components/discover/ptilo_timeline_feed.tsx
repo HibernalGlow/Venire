@@ -1,5 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/discover/ptilo_timeline_feed.dart
-import { signal, Text, View, type VNode } from "nsh";
+import { signal, Text, View, type JSX } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { Badge, Button, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -12,34 +13,37 @@ export interface PtiloTimelineSection<T = unknown> {
 export interface PtiloTimelineFeedSliverProps<T = unknown> {
   readonly sections?: readonly PtiloTimelineSection<T>[];
   readonly collapsedPreviewCount?: number;
-  readonly renderItem?: (item: T, index: number) => VNode;
+  readonly renderItem?: (item: T, index: number) => JSX.Element;
+  /** Embed the same virtualized feed used outside the timeline. */
+  readonly renderItems?: (items: readonly T[]) => JSX.Element;
   readonly onSelectSection?: (sectionKey: string) => void;
 }
 
 /**
  * Date-grouped timeline feed sliver matching `_PtiloTimelineFeedSliverState.build`.
  */
-export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
+export function PtiloTimelineFeed<T = unknown>(
   props: PtiloTimelineFeedSliverProps<T> = {},
-): VNode {
+): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
-  const sections = props.sections ?? [];
-  const totalItems = sections.reduce((sum, s) => sum + s.items.length, 0);
+  const sections = () => props.sections ?? [];
+  const totalItems = () =>
+    sections().reduce((sum, s) => sum + s.items.length, 0);
   const previewLimit = Math.max(1, props.collapsedPreviewCount ?? 4);
 
-  if (sections.length === 0) {
+  if (sections().length === 0) {
     return (
       <Card
         testID="ptilo_timeline_feed_empty"
         variant="outlined"
         shape="large"
-        containerColor={scheme().surfaceContainerLow}
-        accessibilityLabel="暂无时间线分组"
+        containerColor="surfaceContainerLow"
+        accessibilityLabel={tr("feed.timeline.empty")}
         style={{ padding: 20, alignItems: "center" }}
       >
         <Text style={{ fontSize: 13, color: scheme().onSurfaceVariant }}>
-          暂无可分组的时间线项。
+          {tr("feed.timeline.empty")}
         </Text>
       </Card>
     );
@@ -47,67 +51,121 @@ export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
 
   return (
     <View testID="ptilo_timeline_feed" style={{ width: "100%", rowGap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
-        <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
-          {`按已加载的 ${totalItems} 项分组`}
-        </Text>
-        <Badge
-          inline
-          label={`${sections.length} 组`}
-          accessibilityLabel={`共 ${sections.length} 个分组`}
-          containerColor={scheme().secondaryContainer}
-          contentColor={scheme().onSecondaryContainer}
-        />
-      </View>
+      {props.renderItems ? null : (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 8,
+          }}
+        >
+          <Text style={{ fontSize: 12, color: scheme().onSurfaceVariant }}>
+            {tr("feed.timeline.loaded", { count: totalItems() })}
+          </Text>
+          <Badge
+            inline
+            label={tr("feed.timeline.groups", { count: sections().length })}
+            accessibilityLabel={tr("feed.timeline.groups", {
+              count: sections().length,
+            })}
+            containerColor="secondaryContainer"
+            contentColor="onSecondaryContainer"
+          />
+        </View>
+      )}
 
-      {sections.map((sec) => {
+      <Each of={sections()} key={(section) => section.key}>
+        {(section) => {
           const expanded = signal(false);
           const visibleItems = () =>
-            expanded() ? sec.items : sec.items.slice(0, previewLimit);
-          const hiddenCount = () => Math.max(0, sec.items.length - previewLimit);
+            expanded()
+              ? section().items
+              : section().items.slice(0, previewLimit);
+          const hiddenCount = () =>
+            Math.max(0, section().items.length - previewLimit);
 
           return (
             <Card
-              testID={`timeline_section_${sec.key}`}
-              variant="outlined"
+              testID={`timeline_section_${section().key}`}
+              variant={props.renderItems ? "filled" : "outlined"}
               shape="large"
-              containerColor={scheme().surfaceContainerLow}
-              accessibilityLabel={`分组 ${sec.label}，${sec.items.length} 项`}
-              style={{ padding: 12, rowGap: 8 }}
+              containerColor={
+                props.renderItems ? "surface" : "surfaceContainerLow"
+              }
+              accessibilityLabel={
+                section().label +
+                " · " +
+                tr("feed.timeline.items", { count: section().items.length })
+              }
+              style={{ padding: props.renderItems ? 0 : 12, rowGap: 8 }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-                  <Text style={{ fontSize: 14, fontWeight: "700", color: scheme().onSurface }}>
-                    {sec.label}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  columnGap: 8,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    columnGap: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 14,
+                      fontWeight: "700",
+                      color: scheme().onSurface,
+                    }}
+                  >
+                    {section().label}
                   </Text>
                   <Badge
                     inline
-                    label={`${sec.items.length} 项`}
-                    accessibilityLabel={`${sec.items.length} 项`}
-                    containerColor={scheme().surfaceContainerHigh}
-                    contentColor={scheme().onSurfaceVariant}
+                    label={tr("feed.timeline.items", {
+                      count: section().items.length,
+                    })}
+                    accessibilityLabel={tr("feed.timeline.items", {
+                      count: section().items.length,
+                    })}
+                    containerColor="surfaceContainerHigh"
+                    contentColor="onSurfaceVariant"
                   />
                 </View>
                 {props.onSelectSection ? (
                   <Button
                     variant="text"
                     size="extraSmall"
-                    label="选择该分组"
-                    accessibilityLabel={`选择分组 ${sec.label}`}
-                    onPress={() => props.onSelectSection?.(sec.key)}
+                    label={tr("feed.timeline.select")}
+                    accessibilityLabel={
+                      tr("feed.timeline.select") + " " + section().label
+                    }
+                    onPress={() => props.onSelectSection?.(section().key)}
                   />
                 ) : null}
               </View>
 
               <View style={{ rowGap: 6 }}>
-                {visibleItems().map((item, idx) =>
-                    props.renderItem ? (
-                      props.renderItem(item, idx)
-                    ) : (
-                      <Text style={{ fontSize: 12.5, color: scheme().onSurfaceVariant }}>
-                        {`#${idx + 1}`}
-                      </Text>
-                    ))}
+                {props.renderItems
+                  ? props.renderItems(visibleItems())
+                  : visibleItems().map((item, idx) =>
+                      props.renderItem ? (
+                        props.renderItem(item, idx)
+                      ) : (
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            color: scheme().onSurfaceVariant,
+                          }}
+                        >
+                          {`#${idx + 1}`}
+                        </Text>
+                      ),
+                    )}
               </View>
 
               {hiddenCount() > 0 ? (
@@ -115,15 +173,27 @@ export function Tree__PtiloTimelineFeedSliverState_build<T = unknown>(
                   <Button
                     variant="text"
                     size="extraSmall"
-                    label={expanded() ? "收起" : `展开其余 ${hiddenCount()} 项`}
-                    accessibilityLabel={expanded() ? "收起该分组" : `展开其余 ${hiddenCount()} 项`}
+                    testID={`timeline_toggle_${section().key}`}
+                    label={
+                      expanded()
+                        ? tr("feed.timeline.collapse")
+                        : tr("feed.timeline.expand", { count: hiddenCount() })
+                    }
+                    accessibilityLabel={
+                      expanded()
+                        ? tr("feed.timeline.collapse")
+                        : tr("feed.timeline.expand", { count: hiddenCount() })
+                    }
                     onPress={() => expanded.set(!expanded())}
                   />
                 </View>
               ) : null}
             </Card>
           );
-        })}
+        }}
+      </Each>
     </View>
   );
 }
+
+export { PtiloTimelineFeed as Tree__PtiloTimelineFeedSliverState_build };
