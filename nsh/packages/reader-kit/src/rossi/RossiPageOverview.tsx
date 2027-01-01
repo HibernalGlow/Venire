@@ -4,6 +4,10 @@ import { CHECK_CIRCLE, CLOSE, DASHBOARD, SEARCH, VIEW_AGENDA, VIEW_LIST } from "
 import { ReaderPreview } from "venire-reader";
 import { useVenireMotionRole } from "../../../venire-ui/src/components/expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../../../venire-ui/src/components/expressive/VenireSuperellipseButtons";
 import { detailHexAlpha } from "../../../venire-ui/src/components/detail/detail_tokens";
 import { readerLabel } from "./rossi_reader_i18n";
 import { RossiPageBadge, RossiPageThumbnail } from "./RossiPageThumbnail";
@@ -229,14 +233,23 @@ export function RossiPageOverview(props: OverviewProps) {
                   leadingIcon={<Icon source={VIEW_LIST} size={15} />} onPress={() => chapters.update(v => !v)} /> :
                 <IconButton size={32} selected={chapters()} onPress={() => chapters.update(v => !v)}
                   accessibilityLabel={readerLabel("previewChapters")}><Icon source={VIEW_LIST} size={18} /></IconButton> : null}
-              {!chapters() ? <ButtonGroup variant="connected" spacing={2} size={36}>
-                {modes.map(([key, icon]) => (
-                  <ButtonGroupItem testID={`rossi-overview-${key}`} label="" selected={mode() === key}
-                    style={{width: width() < 360 ? 30 : 36, paddingHorizontal:0}}
-                    accessibilityLabel={readerLabel(key)} tooltip={readerLabel(key)} onPress={() => mode.set(key)}
-                    leadingIcon={<Icon source={icon} size={17} />} />
+              {!chapters() ? <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+                {modes.map(([key, icon], idx) => (
+                  <VenireSuperellipseConnectedItem
+                    index={idx}
+                    count={modes.length}
+                    size={36}
+                    outerRadius={18}
+                    testID={`rossi-overview-${key}`}
+                    label=""
+                    selected={mode() === key}
+                    style={{ width: width() < 360 ? 30 : 36, paddingHorizontal: 0 }}
+                    accessibilityLabel={readerLabel(key)}
+                    onPress={() => mode.set(key)}
+                    leadingIcon={<Icon source={icon} size={17} />}
+                  />
                 ))}
-              </ButtonGroup> : null}
+              </VenireSuperellipseConnectedGroup> : null}
               <IconButton testID="reader-page-overview-close" size={40} variant="tonal" style={{backgroundColor: colors().primaryContainer}}
                 onPress={props.close} accessibilityLabel={readerLabel("closePanel")}><Icon source={CLOSE} color="onPrimaryContainer" size={19} /></IconButton>
             </View>

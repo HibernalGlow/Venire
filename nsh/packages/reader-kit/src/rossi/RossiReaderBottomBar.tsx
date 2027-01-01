@@ -33,6 +33,7 @@ import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expr
 import {
   VenireSuperellipseButton,
   VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
 } from "../../../venire-ui/src/components/expressive/VenireSuperellipseButtons";
 import {
   ROSSI_BOTTOM_BAR_OUTER_MARGIN,
@@ -289,14 +290,17 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
             </VenireSuperellipseButton>
           ) : null}
 
-          {/* Icon-only tonal ConnectedButtonGroup (nsh-m3 ButtonGroup variant="connected" + superellipse contour) */}
+          {/* Icon-only tonal ConnectedButtonGroup (per-item superellipse, zero phantom gap) */}
           <VenireSuperellipseConnectedGroup
-            radius={24}
-            size={btnSize()}
+            perItemContours
             spacing={2}
           >
-            {connectedItems().map((item) => (
-              <ButtonGroupItem
+            {connectedItems().map((item, idx) => (
+              <VenireSuperellipseConnectedItem
+                index={idx}
+                count={connectedItems().length}
+                size={btnSize()}
+                outerRadius={btnSize() * 0.5}
                 testID={item.testID}
                 label=""
                 accessibilityLabel={item.label}
@@ -457,11 +461,14 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
               {hasJumpBack() || hasJumpForward() ? (
                 <VenireSuperellipseConnectedGroup
                   testID="rossi-slider-history-controls"
-                  radius={15}
-                  size={30}
+                  perItemContours
                   spacing={2}
                 >
-                  <ButtonGroupItem
+                  <VenireSuperellipseConnectedItem
+                    index={0}
+                    count={2}
+                    size={30}
+                    outerRadius={15}
                     testID="rossi-slider-history-back"
                     label=""
                     accessibilityLabel={readerLabel("historyBack")}
@@ -469,7 +476,11 @@ export function RossiReaderBottomBar(props: RossiReaderBottomBarProps) {
                     leadingIcon={<Icon source={CHEVRON_LEFT} size={16} color="onSurfaceVariant" />}
                     onPress={props.onJumpHistoryBack}
                   />
-                  <ButtonGroupItem
+                  <VenireSuperellipseConnectedItem
+                    index={1}
+                    count={2}
+                    size={30}
+                    outerRadius={15}
                     testID="rossi-slider-history-forward"
                     label=""
                     accessibilityLabel={readerLabel("historyForward")}
