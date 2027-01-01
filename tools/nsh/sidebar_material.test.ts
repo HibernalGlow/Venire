@@ -11,7 +11,7 @@ for (const name of ["react/jsx-dev-runtime", "nsh/jsx-dev-runtime", "nsh/jsx-run
 mock.module("nsh", () => ({
   platform, accentColor: () => null, colorScheme: () => "light",
   computed: (read: Function) => read,
-  context: (value: unknown) => Object.assign(() => value, { Provider: "Provider" }),
+  context: (value: unknown) => Object.assign(() => value, { Provider: "Provider", set(next: unknown) { value = next; } }),
   effect: (run: () => void) => { syncChrome = run; run(); },
   signal: (value: unknown) => Object.assign(() => value, { set() {} }),
   untracked: (read: Function) => read(),
@@ -39,6 +39,9 @@ for (const part of ["FooterRow", "GroupHeader", "NavItem", "WorkspaceHeader", "W
   mock.module(ui + "/components/sidebar/" + name, () => ({ [name]: name }));
 }
 const { VenireExpressiveThemeProvider } = await import("../../nsh/packages/venire-ui/src/components/expressive/expressive_theme");
+const { VenireWindowChromeContext, VenireWindowChromeScope } = await import(
+  "../../nsh/packages/venire-ui/src/components/chrome/venire_window_chrome_parity"
+);
 const { VenireSidebar } = await import("../../nsh/packages/venire-ui/src/components/sidebar/VenireSidebar");
 const { createSidebarMaterial } = await import("../../nsh/workbench/src/sidebarMaterial");
 const { AppShellChromeScope, createAppNotificationCenter } = await import("../../nsh/workbench/src/appShellChromeHost");
@@ -150,4 +153,27 @@ test("unsupported desktop retains its solid ground and title bar", () => {
   expect(set.mock.lastCall?.[0]).toHaveProperty("titleBar");
   expect(set.mock.lastCall?.[0]).not.toHaveProperty("transparent");
   expect(set.mock.lastCall?.[0]).not.toHaveProperty("backdrop");
+});
+
+test("the traffic-light spacer is draggable only in fused mode, with or without material", () => {
+  const previous = VenireWindowChromeContext();
+  try {
+    for (const style of ["fused", "transparent", "native"] as const) {
+      const { rail, state } = fixture();
+      const chrome = VenireWindowChromeScope({
+        style, topInset: style === "native" ? 0 : 32, trafficLightsArea: { width: 78, height: 32 },
+      }) as any;
+      (VenireWindowChromeContext as any).set(chrome.props.value);
+      for (const enabled of [false, true]) {
+        state.enabled = enabled;
+        const pane = rail(false);
+        const spacer = pane.children[0].props;
+        expect(spacer.desktop?.windowDrag).toBe(style === "fused" ? true : undefined);
+        expect(spacer.style.height).toBe(style === "fused" ? 36 : 4);
+        expect(pane.desktop?.windowDrag).toBeUndefined();
+      }
+    }
+  } finally {
+    (VenireWindowChromeContext as any).set(previous);
+  }
 });

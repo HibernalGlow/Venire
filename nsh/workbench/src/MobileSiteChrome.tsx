@@ -1,5 +1,6 @@
 import { cleanup, computed, context, linkedSignal, Scroll, signal, Text, untracked, View, type JSX, type ScrollEvent, type ScrollProps } from "nsh";
 import { IconButton } from "nsh-m3";
+import { VenireDesktopTitleRow } from "../../packages/venire-ui/src/components/chrome/venire_window_chrome_parity";
 import { StateFacade } from "venire-state-nshm";
 import {
   formatPtiloSyncSemanticsLabel,
@@ -401,7 +402,7 @@ export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID"
 /** Collapse the measured title without unmounting its controls or the feed. */
 export function SiteTitle(props: { children?: JSX.Element }) {
   const chrome = SiteChrome();
-  if (!chrome) return props.children;
+  if (!chrome) return <VenireDesktopTitleRow>{props.children}</VenireDesktopTitleRow>;
   const hidden = chrome.topHidden;
   const height = signal(0);
   const motion = useVenireMotionRole("navTab");

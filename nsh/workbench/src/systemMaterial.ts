@@ -96,6 +96,12 @@ export function createSystemMaterial(
     if (timer === undefined) timer = setTimeout(flush, 120);
     draft.set(value);
   };
+  const finishOpacity = (value: Draft, write: Write) => {
+    const v = view(value.brightness);
+    const shown = value.target === "global" ? v.global : v.effective[value.target];
+    if (value.opacity !== shown) changeOpacity(value, write);
+    flush();
+  };
   const edit = (brightness: Brightness, change: Edit, write: Write) => {
     flush();
     commit(brightness, change, write);
@@ -103,7 +109,7 @@ export function createSystemMaterial(
   // Preserve the user's editing position across settings route remounts.
   const selectedZone = signal<MaterialZone>("canvas");
   const editingBrightness = signal<Brightness | null>(null);
-  return { current, view, surfaces, windowEnabled, edit, changeOpacity, flush, selectedZone, editingBrightness };
+  return { current, view, surfaces, windowEnabled, edit, changeOpacity, finishOpacity, flush, selectedZone, editingBrightness };
 }
 
 export const MaterialPreferences = context<ReturnType<typeof createSystemMaterial> | null>(null);

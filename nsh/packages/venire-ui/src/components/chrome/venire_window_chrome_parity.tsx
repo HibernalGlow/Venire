@@ -365,6 +365,18 @@ export const VenireWindowChromeContext = context<Accessor<VenireWindowChromeScop
   () => DEFAULT_SCOPE_DATA,
 );
 
+// Put the flag on an ancestor of the hit view. NSH gives interactive
+// children priority over the title background on both desktop renderers.
+export function VenireDesktopTitleRow(props: { children?: JSX.Element }) {
+  const chrome = VenireWindowChromeContext();
+  return (
+    <View desktop={chrome().contentUnderTitleBar ? { windowDrag: true } : undefined}
+      style={{ width: "100%", flexShrink: 0 }}>
+      {props.children}
+    </View>
+  );
+}
+
 export interface VenireWindowChromeScopeProps {
   readonly style: VenireTitleBarStyle;
   readonly topInset: number;

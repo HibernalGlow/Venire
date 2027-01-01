@@ -112,6 +112,9 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
         ? (props.shelfCover ?? 96)
         : Math.min(224, (props.width ?? 168) * 1.1);
   const horizontalWidth = () => {
+    if (props.itemWidth && props.mode === "selectedOnly" && !selected()) {
+      return Math.max(48, props.itemWidth - 48);
+    }
     if (props.itemWidth) return props.itemWidth;
     if (labelOnly()) return 140;
     return compact() ? 144 : 194;

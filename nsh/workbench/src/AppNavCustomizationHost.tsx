@@ -106,6 +106,11 @@ function SidebarMaterialFooter(props: {
   const write = (key: string, value: unknown) => {
     void props.store.setSettingValue(key, value).catch(error => console.warn("[sidebar material]", error));
   };
+  const sample = (value: number | readonly number[]) => {
+    const raw = typeof value === "number" ? value : value[0];
+    const opacity = Math.max(0, Math.min(100, Math.round(raw / 5) * 5));
+    return { brightness: material.current(), target: "sidebar" as const, opacity };
+  };
   cleanup(material.flush);
 
   return (
@@ -156,12 +161,8 @@ function SidebarMaterialFooter(props: {
             step={5}
             size="extraSmall"
             value={opacity()}
-            onChange={(e) => {
-              const raw = Array.isArray(e.value) ? e.value[0] : e.value;
-              const snapped = Math.max(0, Math.min(100, Math.round(raw / 5) * 5));
-              material.changeOpacity({ brightness: material.current(), target: "sidebar", opacity: snapped }, write);
-            }}
-            onChangeEnd={material.flush}
+            onChange={e => material.changeOpacity(sample(e.value), write)}
+            onChangeEnd={e => material.finishOpacity(sample(e.value), write)}
           />
         </View>
       ) : null}

@@ -7,7 +7,7 @@
  */
 
 import { computed, effect, Scroll, signal, Text, untracked, View, type JSX } from "nsh";
-import { VenireWindowChromeScope } from "../chrome/venire_window_chrome_parity";
+import { VenireWindowChromeContext } from "../chrome/venire_window_chrome_parity";
 import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
@@ -147,6 +147,8 @@ export function VenireSidebar(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
+  const chrome = VenireWindowChromeContext();
+  const fusedInset = () => chrome().contentUnderTitleBar && chrome().topInset > 0 ? chrome().trafficLightsArea.height : 0;
   const effectiveTier = (): VenireMotionTier =>
     props.motionTier ? props.motionTier() : motion().tier;
   const isReduced = (): boolean =>
@@ -289,8 +291,8 @@ export function VenireSidebar(props: {
     >
       {/* Only a fused desktop title bar shares space with the sidebar header. */}
       <View
-        desktop={VenireWindowChromeScope.fusesIntoSidebarOf() ? { windowDrag: true } : undefined}
-        style={{ height: 4 + (props.togglePlacement === "top" ? 0 : VenireWindowChromeScope.sidebarTrafficLightsAreaOf().height), flexShrink: 0 }}
+        desktop={chrome().contentUnderTitleBar ? { windowDrag: true } : undefined}
+        style={{ height: 4 + (props.togglePlacement === "top" ? 0 : fusedInset()), flexShrink: 0 }}
       />
 
       {/* Workspace Header Card (guarded against empty workspaces) */}

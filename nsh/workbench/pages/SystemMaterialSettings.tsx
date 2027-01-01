@@ -23,6 +23,9 @@ export function SystemMaterialSettings(props: { ctx: SettingsSectionRenderCtx })
 
   const Opacity = (p: { target: SliderTarget }) => {
     const value = () => p.target === "global" ? view().global : view().effective[p.target];
+    const sample = (raw: number | readonly number[]) => ({
+      brightness: brightness(), target: p.target, opacity: percent(raw),
+    });
     return <View style={{ gap: 3 }}>
       <View class="flex-row items-center justify-between">
         <Text style={{ fontSize: 12, color: scheme().onSurface }}>{label(p.target)}</Text>
@@ -32,8 +35,8 @@ export function SystemMaterialSettings(props: { ctx: SettingsSectionRenderCtx })
       </View>
       <Slider testID={`material-slider-${p.target}`} min={0} max={100} step={1} size="extraSmall"
         accessibilityLabel={label(p.target) + " · " + label("opacity")} value={value()} valueIndicator
-        onChange={e => material.changeOpacity({ brightness: brightness(), target: p.target, opacity: percent(e.value) }, writeSetting)}
-        onChangeEnd={material.flush} />
+        onChange={e => material.changeOpacity(sample(e.value), writeSetting)}
+        onChangeEnd={e => material.finishOpacity(sample(e.value), writeSetting)} />
     </View>;
   };
 
