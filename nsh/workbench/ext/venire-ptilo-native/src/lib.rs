@@ -15,6 +15,7 @@ mod download_center;
 mod prisma_facade;
 mod rpc_cache;
 mod timeline_facade;
+mod translation;
 
 type DispatchJsonFn = unsafe extern "C" fn(*const c_char, *const c_char) -> *mut c_char;
 type FreeStringFn = unsafe extern "C" fn(*mut c_char);
@@ -349,6 +350,7 @@ impl PtiloBackend {
 
     /// Asynchronously dispatches a JSON-RPC method to `ptilo-engine` on a blocking worker thread.
     /// Automatically serves persistent L1/L2 cached responses for read-only endpoints.
+    /// Native translation methods and stored credentials bypass both cache layers.
     pub async fn dispatch_json(method: String, params_json: String) -> String {
         dispatch_async(method, params_json).await
     }
@@ -560,7 +562,10 @@ pub(crate) fn dispatch_blocking(method: &str, params_json: &str) -> String {
     dispatch_blocking_with_cache(method, params_json, false)
 }
 
-fn dispatch_blocking_with_cache(method: &str, params_json: &str, allow_bg_swr: bool) -> String {
+fn dispatch_blocking_with_cache(method: &str, params_json: &str, on_worker: bool) -> String {
+    if let Some(reply) = translation::dispatch(method, params_json, on_worker) {
+        return reply;
+    }
     if let Some(policy) = rpc_cache::policy_for_method(method) {
         let prepared = rpc_cache::prepare_rpc_params(method, params_json);
         let dir = rpc_cache::resolve_cache_dir();
@@ -570,7 +575,7 @@ fn dispatch_blocking_with_cache(method: &str, params_json: &str, allow_bg_swr: b
             match rpc_cache::lookup_in_dir(&dir, policy.scope, &prepared.cache_key, now, None) {
                 rpc_cache::CacheLookup::Fresh(rec) => return rec.payload,
                 rpc_cache::CacheLookup::Stale(rec) => {
-                    if allow_bg_swr {
+                    if on_worker {
                         let swr_key = format!("{}::{}", policy.scope, prepared.cache_key);
                         if rpc_cache::try_begin_swr(&swr_key) {
                             let method_owned = method.to_owned();
