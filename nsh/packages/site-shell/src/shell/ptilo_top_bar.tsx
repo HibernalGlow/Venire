@@ -246,6 +246,25 @@ export function PtiloCustomizableActionGroup(props: PtiloCustomizableActionGroup
       </IconButton>
     );
   };
+  const renderConnectedAction = (entry: ResolvedTopBarEntry) => {
+    const spec = entry.spec;
+    return (
+      <ButtonGroupItem
+        testID={spec.testID ?? `ptilo-topbar-action-${spec.id}`}
+        label=""
+        accessibilityLabel={spec.active ? `${spec.label}，已选中` : spec.label}
+        leadingIcon={
+          <Icon
+            source={spec.icon}
+            size={18}
+            color={spec.active ? "onPrimary" : "onSurfaceVariant"}
+          />
+        }
+        selected={spec.active === true}
+        onPress={spec.onPress}
+      />
+    );
+  };
 
   return (
     <View
@@ -255,7 +274,7 @@ export function PtiloCustomizableActionGroup(props: PtiloCustomizableActionGroup
       {partitionTopBarActionRuns(resolved().visible).map((run) =>
         run.connected ? (
           <ButtonGroup variant="connected" size={btnSize()} spacing={props.spacing ?? 2}>
-            {run.entries.map((entry) => renderAction(entry))}
+            {run.entries.map((entry) => renderConnectedAction(entry))}
           </ButtonGroup>
         ) : (
           renderAction(run.entries[0])

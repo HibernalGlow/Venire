@@ -150,6 +150,7 @@ export function rossiPageEdge(raw:unknown):RossiPageEdge | undefined {
 export interface PtiloTopBarZoneConfig {
   readonly rossiPageEdge?: RossiPageEdge;
   readonly rossiPageStyle?: RossiPageStyle;
+  readonly rossiTabCloseButton?: boolean;
   readonly showSearchBox: boolean;
   readonly mergeHeaderRows: boolean;
   readonly tabDisplayMode: PtiloTopBarTabMode;
@@ -304,6 +305,7 @@ export function sanitizeTopBarZoneConfig(
   return {
     ...(rossiPageEdge(rec.rossiPageEdge) ? {rossiPageEdge:rossiPageEdge(rec.rossiPageEdge)} : {}),
     ...(rossiPageStyle(rec.rossiPageStyle) ? {rossiPageStyle:rossiPageStyle(rec.rossiPageStyle)} : {}),
+    ...(typeof rec.rossiTabCloseButton === "boolean" ? {rossiTabCloseButton:rec.rossiTabCloseButton} : {}),
     showSearchBox:
       typeof rec.showSearchBox === "boolean"
         ? rec.showSearchBox
@@ -479,6 +481,7 @@ export function serializeTopBarCustomization(
   const serializeZone = (zone: PtiloTopBarZoneConfig) => ({
     ...(zone.rossiPageEdge ? {rossiPageEdge:zone.rossiPageEdge} : {}),
     ...(zone.rossiPageStyle ? {rossiPageStyle:zone.rossiPageStyle} : {}),
+    ...(typeof zone.rossiTabCloseButton === "boolean" ? {rossiTabCloseButton:zone.rossiTabCloseButton} : {}),
     showSearchBox: Boolean(zone.showSearchBox),
     mergeHeaderRows: Boolean(zone.mergeHeaderRows),
     tabDisplayMode: parseTopBarTabMode(zone.tabDisplayMode, "compact"),

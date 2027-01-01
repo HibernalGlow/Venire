@@ -1,31 +1,30 @@
 /**
- * Non-generated NSH port of Flutter's:
+ * Non-generated NSH 1:1 port of Flutter's:
  * - `vendor/ptilo/flutter/lib/shell/ptilo_top_bar_customizer.dart`
  * - `vendor/ptilo/flutter/lib/shell/ptilo_virtual_top_bar_settings_page.dart`
  *
- * Generic M3 controls (`Card`, `ButtonGroup`, `ButtonGroupItem`, `Chip`,
- * `Badge`, `Button`, `IconButton`, `Divider`) are migrated to `nsh-m3@0.3.3`.
- * Writes directly into the shared `freyaSharedStore` (`navigation.topBarCustomization`
- * and `navigation.mobileBubblePlacement`) — never maintains a second config store.
+ * Generic M3 controls (`Card`, `ButtonGroup`, `ButtonGroupItem`, `Badge`,
+ * `Button`, `Divider`, `Icon`) are built on `nsh-m3@0.3.3`, and the action rule
+ * editor delegates to the 5-view `VenireTopWorkspaceActionRuleEditor` kernel.
+ * Writes directly into the shared `freyaSharedStore` (`navigation.topBarCustomization`,
+ * `navigation.mobileBubblePlacement`, and `navigation.topBarEditorMode`).
  */
 
-import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
-import { tr } from "../../../venire-ui/src/i18n/nsh_i18n";
-import { signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View } from "nsh";
 import {
   Badge,
   Button,
   ButtonGroup,
   ButtonGroupItem,
   Card,
-  Chip,
   Divider,
   Icon,
-  IconButton,
 } from "nsh-m3";
-import { ARROW_DOWNWARD, ARROW_UPWARD } from "nsh-m3/icons/rounded";
+import { CHECK, AUTO_AWESOME } from "nsh-m3/icons/rounded";
+import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import { VenireGlyph } from "../../../venire-ui/src/components/icons/VenireGlyph";
+import { tr } from "../../../venire-ui/src/i18n/nsh_i18n";
 import {
-
   type ChromeGlyphName,
   type VenireThemeMode,
 } from "../../../venire-ui/src/components/chrome/chrome_tokens";
@@ -35,19 +34,18 @@ import {
 } from "../../../venire-ui/src/components/chrome/PtiloTopBar";
 import type { VenireSegmentOption } from "../../../venire-ui/src/components/chrome/VenireSegmentedBar";
 import {
-  ROSSI_PAGE_EDGES, ROSSI_PAGE_STYLES,
+  ROSSI_PAGE_EDGES,
+  ROSSI_PAGE_STYLES,
   clearTopBarPageOverride,
   DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
   hasTopBarPageOverride,
   labelOfPtiloTopBarPage,
-  moveTopBarRule,
   normalizeTopBarRules,
-  PTILO_HEADER_ITEM_PLACEMENT_LABELS,
   PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS,
+  PTILO_TOP_BAR_ACTION_IDS,
   PTILO_TOP_BAR_PAGE_IDS,
   PTILO_TOP_BAR_TAB_MODE_LABELS,
   resolveTopBarZoneForPage,
-  setTopBarRulePlacement,
   withTopBarDefault,
   withTopBarPageOverride,
   type PtiloAvailableActionDescriptor,
@@ -58,14 +56,13 @@ import {
   type PtiloTopBarTabMode,
   type PtiloTopBarZoneConfig,
 } from "./ptilo_top_bar_config";
+import {
+  VenireTopWorkspaceActionRuleEditor,
+  type VenireRuleEditorActionMeta,
+} from "./venire_top_workspace_rule_editor";
+import type { VenireActionRuleEditorMode } from "./venire_top_workspace_rule_kernel";
 
-export interface PtiloTopBarEditorActionMeta {
-  readonly id: string;
-  readonly label: string;
-  readonly glyph: ChromeGlyphName;
-  readonly defaultPlacement: PtiloHeaderItemPlacement;
-  readonly isSlotPlaceholder?: boolean;
-}
+export type PtiloTopBarEditorActionMeta = VenireRuleEditorActionMeta;
 
 export interface PtiloTopBarCustomizerPanelProps {
   readonly liveStage?: boolean;
@@ -90,10 +87,19 @@ export interface PtiloTopBarCustomizerPanelProps {
   ) => void;
   readonly initialScope?: "currentPage" | "globalDefault";
   readonly initialSection?: "layout" | "topBar" | "pageActions";
+  readonly initialEditorMode?: VenireActionRuleEditorMode;
+  readonly onEditorModeChange?: (mode: VenireActionRuleEditorMode) => void;
   readonly previewLayout?: () => "desktop" | "mobile";
 }
 
 type EditorSectionId = "layout" | "topBar" | "pageActions";
+
+const CUSTOMIZE_ACTION_META: PtiloTopBarEditorActionMeta = {
+  id: PTILO_TOP_BAR_ACTION_IDS.customize,
+  label: "自定义顶部功能区",
+  glyph: "sliders",
+  defaultPlacement: "overflow",
+};
 
 function toAvailable(
   metas: readonly PtiloTopBarEditorActionMeta[],
@@ -105,24 +111,71 @@ function toAvailable(
   }));
 }
 
+/**
+ * 1:1 port of Flutter's `PtiloCompactToggleTag`:
+ * rounded-12 capsule with leading icon, label, and single trailing check icon
+ * (avoids double checkmarks from M3 filter Chip + manual `✓`).
+ */
 function CompactToggleTag(props: {
   readonly testID?: string;
+  readonly icon: ChromeGlyphName;
   readonly label: string;
   readonly selected: () => boolean;
   readonly onPress: () => void;
 }) {
+  const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   return (
-    <Chip
+    <View
       testID={props.testID}
-      variant="filter"
-      label={props.selected() ? `${props.label} ✓` : props.label}
+      role="button"
       accessibilityLabel={props.label}
-      selected={props.selected()}
+      accessibilityState={{ selected: props.selected() }}
       onPress={props.onPress}
-    />
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        borderRadius: 12,
+        gap: 6,
+        backgroundColor: props.selected()
+          ? c().primaryContainer
+          : c().surfaceContainerHigh,
+        borderWidth: 1,
+        borderColor: props.selected() ? c().primary : c().outlineVariant,
+      }}
+    >
+      <VenireGlyph
+        name={props.icon}
+        size={14}
+        color={() =>
+          props.selected() ? c().onPrimaryContainer : c().onSurfaceVariant
+        }
+      />
+      <Text
+        style={{
+          fontSize: 12,
+          fontWeight: props.selected() ? "700" : "600",
+          color: props.selected()
+            ? c().onPrimaryContainer
+            : c().onSurfaceVariant,
+        }}
+      >
+        {props.label}
+      </Text>
+      {props.selected() ? (
+        <Icon source={CHECK} size={14} color={c().onPrimaryContainer} />
+      ) : null}
+    </View>
   );
 }
 
+/**
+ * 1:1 port of Flutter's `PtiloTopBarShapeToggleStrip`:
+ * horizontal strip of icon+label chips that morph between rounded-10 (connected
+ * shape enabled) and full pill (standalone button).
+ */
 export function PtiloTopBarShapeToggleStrip(props: {
   readonly metas: readonly PtiloTopBarEditorActionMeta[];
   readonly rules: () => readonly PtiloHeaderItemRule[];
@@ -157,6 +210,7 @@ export function PtiloTopBarShapeToggleStrip(props: {
       <View class="w-full px-[12px] py-[9px]" style={{ gap: 8 }}>
         <View class="flex-row items-center justify-between">
           <View class="flex-row items-center" style={{ gap: 6 }}>
+            <Icon source={AUTO_AWESOME} size={14} color={palette().primary} />
             <Text
               class="text-[12px] font-bold"
               style={{ color: palette().onSurface }}
@@ -179,115 +233,60 @@ export function PtiloTopBarShapeToggleStrip(props: {
           />
         </View>
 
-        <View class="w-full flex-row flex-wrap items-center" style={{ gap: 6 }}>
-          {nonSlotItems().map(({ rule, meta }) => (
-            <Chip
-              testID={`topcustom-shape-${meta.id}`}
-              variant="filter"
-              label={meta.label}
-              selected={rule.shaped}
-              onPress={() => props.onToggleShape(meta.id, !rule.shaped)}
-            />
-          ))}
-        </View>
+        <Scroll horizontal={true}>
+          <View class="flex-row items-center" style={{ gap: 6 }}>
+            {nonSlotItems().map(({ rule, meta }) => {
+              const shaped = Boolean(rule.shaped);
+              return (
+                <View
+                  testID={`topcustom-shape-${meta.id}`}
+                  role="button"
+                  accessibilityLabel={`${meta.label} ${shaped ? "使用连接形状" : "独立按钮形状"}`}
+                  accessibilityState={{ selected: shaped }}
+                  onPress={() => props.onToggleShape(meta.id, !shaped)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                    borderRadius: shaped ? 10 : 999,
+                    gap: 5,
+                    backgroundColor: shaped
+                      ? palette().primaryContainer
+                      : palette().surfaceContainerHigh,
+                    borderWidth: 1,
+                    borderColor: shaped
+                      ? palette().primary
+                      : palette().outlineVariant,
+                  }}
+                >
+                  <VenireGlyph
+                    name={meta.glyph}
+                    size={13}
+                    color={() =>
+                      shaped
+                        ? palette().onPrimaryContainer
+                        : palette().onSurfaceVariant
+                    }
+                  />
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: shaped ? "700" : "500",
+                      color: shaped
+                        ? palette().onPrimaryContainer
+                        : palette().onSurfaceVariant,
+                    }}
+                  >
+                    {meta.label}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </Scroll>
       </View>
     </Card>
-  );
-}
-
-function ActionRuleListEditor(props: {
-  readonly metas: readonly PtiloTopBarEditorActionMeta[];
-  readonly rules: () => readonly PtiloHeaderItemRule[];
-  readonly onChangeRules: (next: PtiloHeaderItemRule[]) => void;
-  readonly isDark: () => boolean;
-  readonly themeMode: () => VenireThemeMode;
-}) {
-  const theme = useVenireExpressiveTheme();
-  const palette = () => theme().colors;
-  const byId = () => new Map(props.metas.map((m) => [m.id, m]));
-  const available = () => toAvailable(props.metas);
-
-  const updateRulePlacement = (id: string, placement: PtiloHeaderItemPlacement) => {
-    props.onChangeRules(
-      setTopBarRulePlacement(props.rules(), id, placement, available()),
-    );
-  };
-
-  const moveRule = (idx: number, delta: number) => {
-    const target = idx + delta;
-    if (target < 0 || target >= props.rules().length) return;
-    props.onChangeRules(moveTopBarRule(props.rules(), idx, target));
-  };
-
-  return (
-    <View class="w-full" style={{ gap: 6 }}>
-      {props.rules().map((rule, idx) => {
-        const meta = byId().get(rule.id);
-        const label = meta?.label ?? rule.id;
-        const isSlot = Boolean(meta?.isSlotPlaceholder);
-        const placements: PtiloHeaderItemPlacement[] = isSlot
-          ? ["visible", "hidden"]
-          : ["visible", "overflow", "hidden"];
-        const isFirst = idx === 0;
-        const isLast = idx === props.rules().length - 1;
-
-        return (
-          <Card
-            variant="outlined"
-            radius={14}
-            containerColor="surfaceContainer"
-            class="w-full"
-          >
-            <View
-              class="w-full flex-row flex-wrap items-center justify-between px-[12px] py-[8px]"
-              style={{ gap: 8 }}
-            >
-              <View class="flex-row items-center" style={{ gap: 6 }}>
-                <View class="flex-row items-center" style={{ gap: 2 }}>
-                  <IconButton
-                    accessibilityLabel={`上移 ${label}`}
-                    variant="tonal"
-                    size="extraSmall"
-                    shape="square"
-                    disabled={isFirst}
-                    onPress={() => moveRule(idx, -1)}
-                  >
-                    <Icon source={ARROW_UPWARD} size={14} color={palette().onSurfaceVariant} />
-                  </IconButton>
-                  <IconButton
-                    accessibilityLabel={`下移 ${label}`}
-                    variant="tonal"
-                    size="extraSmall"
-                    shape="square"
-                    disabled={isLast}
-                    onPress={() => moveRule(idx, 1)}
-                  >
-                    <Icon source={ARROW_DOWNWARD} size={14} color={palette().onSurfaceVariant} />
-                  </IconButton>
-                </View>
-                <Text
-                  class="text-[12px] font-semibold"
-                  style={{ color: palette().onSurface }}
-                >
-                  {label}
-                </Text>
-              </View>
-
-              <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                {placements.map((p) => (
-                  <ButtonGroupItem
-                    testID={`topcustom-rule-${rule.id}-${p}`}
-                    label={PTILO_HEADER_ITEM_PLACEMENT_LABELS[p]}
-                    selected={rule.placement === p}
-                    onPress={() => updateRulePlacement(rule.id, p)}
-                  />
-                ))}
-              </ButtonGroup>
-            </View>
-          </Card>
-        );
-      })}
-    </View>
   );
 }
 
@@ -298,6 +297,9 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
     props.initialScope ?? "currentPage",
   );
   const section = signal<EditorSectionId>(props.initialSection ?? "layout");
+  const editorMode = signal<VenireActionRuleEditorMode>(
+    props.initialEditorMode ?? "chips",
+  );
   const previewTab = signal<string>(props.sampleTabs[0]?.value ?? "recommend");
   const previewOverflowOpen = signal<boolean>(false);
 
@@ -336,20 +338,49 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
     notifyDraft(next, draftBubble());
   };
 
+  const handleEditorModeChange = (next: VenireActionRuleEditorMode) => {
+    editorMode.set(next);
+    props.onEditorModeChange?.(next);
+  };
+
+  const effectiveTopBarMetas = (): readonly PtiloTopBarEditorActionMeta[] => {
+    const hasPage = (props.pageActionMetas?.length ?? 0) > 0;
+    if (
+      !hasPage &&
+      !props.topBarActionMetas.some(
+        (m) => m.id === PTILO_TOP_BAR_ACTION_IDS.customize,
+      )
+    ) {
+      return [...props.topBarActionMetas, CUSTOMIZE_ACTION_META];
+    }
+    return props.topBarActionMetas;
+  };
+
+  const effectivePageMetas = (): readonly PtiloTopBarEditorActionMeta[] => {
+    const base = props.pageActionMetas ?? [];
+    if (
+      base.length > 0 &&
+      !base.some((m) => m.id === PTILO_TOP_BAR_ACTION_IDS.customize)
+    ) {
+      return [...base, CUSTOMIZE_ACTION_META];
+    }
+    return base;
+  };
+
   const normalizedTopRules = () =>
     normalizeTopBarRules(
       activeConfig().topBarActions,
-      toAvailable(props.topBarActionMetas),
+      toAvailable(effectiveTopBarMetas()),
     );
 
   const normalizedPageRules = () =>
     normalizeTopBarRules(
       activeConfig().pageActions,
-      toAvailable(props.pageActionMetas ?? []),
+      toAvailable(effectivePageMetas()),
     );
 
   const previewActions = (): PtiloTopBarActionItem[] =>
-    props.topBarActionMetas.map((m) => ({
+    effectiveTopBarMetas().map((m) => ({
       id: m.id,
       glyph: m.glyph,
       defaultPlacement: m.defaultPlacement,
@@ -382,10 +413,16 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
   ];
 
   const hasPageActions = (props.pageActionMetas?.length ?? 0) > 0;
-  const availableSections: readonly { readonly id: EditorSectionId; readonly label: string }[] = [
-    { id: "layout", label: "布局" },
-    { id: "topBar", label: "顶栏按钮" },
-    ...(hasPageActions ? [{ id: "pageActions" as const, label: "页面按钮" }] : []),
+  const availableSections: readonly {
+    readonly id: EditorSectionId;
+    readonly label: string;
+    readonly glyph: ChromeGlyphName;
+  }[] = [
+    { id: "layout", label: "布局", glyph: "sliders" },
+    { id: "topBar", label: "顶栏按钮", glyph: "apps" },
+    ...(hasPageActions
+      ? [{ id: "pageActions" as const, label: "页面按钮", glyph: "layers" as const }]
+      : []),
   ];
 
   return (
@@ -397,13 +434,26 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
     >
       <View class="w-full px-[16px] py-[14px]" style={{ gap: 10 }}>
         {/* Header + Scope Switcher */}
-        <View class="w-full flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
-          <Text
-            class="text-[16px] font-bold truncate"
-            style={{ color: palette().onSurface,flexShrink:1 }}
+        <View
+          class="w-full flex-row flex-wrap items-center justify-between"
+          style={{ gap: 6 }}
+        >
+          <View
+            class="flex-row items-center"
+            style={{ gap: 6, flexShrink: 1, minWidth: 0 }}
           >
-            {props.stageTitle?.() || "顶部功能区"}
-          </Text>
+            <VenireGlyph
+              name="sliders"
+              size={16}
+              color={() => palette().primary}
+            />
+            <Text
+              class="text-[16px] font-bold truncate"
+              style={{ color: palette().onSurface, flexShrink: 1 }}
+            >
+              {props.stageTitle?.() || "顶部功能区"}
+            </Text>
+          </View>
           <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
             <ButtonGroupItem
               testID="topcustom-scope-page"
@@ -423,17 +473,29 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
         {/* Override Status Strip */}
         {scope() === "currentPage" ? (
           <View
-            class="w-full px-[10px] py-[5px]"
+            class="w-full flex-row items-center px-[10px] py-[5px]"
             style={{
+              gap: 6,
               borderRadius: 10,
               backgroundColor: isOverridden()
                 ? palette().secondaryContainer
                 : palette().surfaceContainerHigh,
             }}
           >
+            <VenireGlyph
+              name={isOverridden() ? "layers" : "star"}
+              size={13}
+              color={() =>
+                isOverridden()
+                  ? palette().onSecondaryContainer
+                  : palette().onSurfaceVariant
+              }
+            />
             <Text
-              class="text-[11px] font-semibold"
+              class="text-[11px] font-semibold truncate"
               style={{
+                flex: 1,
+                minWidth: 0,
                 color: isOverridden()
                   ? palette().onSecondaryContainer
                   : palette().onSurfaceVariant,
@@ -446,55 +508,78 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
           </View>
         ) : null}
 
-        {/* The app edits its mounted page. Standalone settings have no page host. */}
-        {props.liveStage ? null : <Card
-          variant="outlined"
-          radius={16}
-          containerColor="surface"
-          class="w-full"
-        >
-          <View class="w-full px-[10px] py-[8px]" style={{ gap: 6 }}>
-            <Text
-              class="text-[11px] font-semibold"
-              style={{ color: palette().primary }}
-            >
-              实时预览（可点击切换）
-            </Text>
-            <PtiloTopBar
-              title={() => pageTitle()}
-              badgeIcon={() => "sparkle"}
-              badgeFamily={() => "blue"}
-              isDark={props.isDark}
-              themeMode={mode}
-              tabs={props.sampleTabs}
-              selectedTab={previewTab}
-              onSelectTab={(v) => previewTab.set(v)}
-              actions={previewActions()}
-              zoneConfig={activeConfig}
-              bubblePlacement={draftBubble}
-              bubbleBadgeText={() => "+1"}
-              layout={props.previewLayout}
-              overflowOpen={previewOverflowOpen}
-              onToggleOverflow={() =>
-                previewOverflowOpen.set(!previewOverflowOpen())
-              }
-            />
-          </View>
-        </Card>}
+        {/* Interactive Live Preview Card */}
+        {props.liveStage && props.sampleTabs.length === 0 ? null : (
+          <Card
+            variant="outlined"
+            radius={16}
+            containerColor="surface"
+            class="w-full"
+          >
+            <View class="w-full px-[10px] py-[8px]" style={{ gap: 6 }}>
+              <View class="flex-row items-center" style={{ gap: 5 }}>
+                <VenireGlyph
+                  name="sparkle"
+                  size={12}
+                  color={() => palette().primary}
+                />
+                <Text
+                  class="text-[11px] font-semibold"
+                  style={{ color: palette().primary }}
+                >
+                  实时预览（可点击切换）
+                </Text>
+              </View>
+              <PtiloTopBar
+                title={() => pageTitle()}
+                badgeIcon={() => "sparkle"}
+                badgeFamily={() => "blue"}
+                isDark={props.isDark}
+                themeMode={mode}
+                tabs={props.sampleTabs}
+                selectedTab={previewTab}
+                onSelectTab={(v) => previewTab.set(v)}
+                actions={previewActions()}
+                zoneConfig={activeConfig}
+                bubblePlacement={draftBubble}
+                bubbleBadgeText={() => "+1"}
+                layout={props.previewLayout}
+                overflowOpen={previewOverflowOpen}
+                onToggleOverflow={() =>
+                  previewOverflowOpen.set(!previewOverflowOpen())
+                }
+              />
+            </View>
+          </Card>
+        )}
 
         {/* Section Switcher */}
         <ButtonGroup variant="connected" size="extraSmall" spacing={4}>
-          {availableSections.map((s) => (
-            <ButtonGroupItem
-              testID={`topcustom-section-${s.id}`}
-              label={s.label}
-              selected={section() === s.id}
-              onPress={() => section.set(s.id)}
-            />
-          ))}
+          {availableSections.map((s) => {
+            const selected = section() === s.id;
+            return (
+              <ButtonGroupItem
+                testID={`topcustom-section-${s.id}`}
+                label={s.label}
+                selected={selected}
+                leadingIcon={
+                  <VenireGlyph
+                    name={s.glyph}
+                    size={13}
+                    color={() =>
+                      selected
+                        ? palette().onSecondaryContainer
+                        : palette().onSurfaceVariant
+                    }
+                  />
+                }
+                onPress={() => section.set(s.id)}
+              />
+            );
+          })}
         </ButtonGroup>
 
-        {/* Section Content */}
+        {/* Section Content: Layout */}
         {section() === "layout" ? (
           <Card
             variant="filled"
@@ -506,6 +591,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
               <View class="flex-row flex-wrap items-center" style={{ gap: 8 }}>
                 <CompactToggleTag
                   testID="topcustom-toggle-search"
+                  icon="search"
                   label="顶栏嵌入搜索框"
                   selected={() => activeConfig().showSearchBox}
                   onPress={() =>
@@ -517,6 +603,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                 />
                 <CompactToggleTag
                   testID="topcustom-toggle-merge"
+                  icon="layers"
                   label="合并为单行"
                   selected={() => activeConfig().mergeHeaderRows}
                   onPress={() =>
@@ -528,27 +615,76 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                 />
               </View>
 
-              {props.pageId === "rossi:discover" ?
-                <View class="flex-row flex-wrap items-center justify-between" style={{gap:6}}>
-                  <Text class="text-[12px] font-bold" style={{color:palette().onSurface}}>{tr("rossi.tab_default")}</Text>
+              {props.pageId === "rossi:discover" ? (
+                <View
+                  class="flex-row flex-wrap items-center justify-between"
+                  style={{ gap: 6 }}
+                >
+                  <Text
+                    class="text-[12px] font-bold"
+                    style={{ color: palette().onSurface }}
+                  >
+                    {tr("rossi.tab_default")}
+                  </Text>
                   <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                    {ROSSI_PAGE_STYLES.map(style =>
-                      <ButtonGroupItem testID={"topcustom-style-" + style} label={tr("rossi.tab_" + style)}
+                    {ROSSI_PAGE_STYLES.map((style) => (
+                      <ButtonGroupItem
+                        testID={"topcustom-style-" + style}
+                        label={tr("rossi.tab_" + style)}
                         selected={(activeConfig().rossiPageStyle ?? "circle") === style}
-                        onPress={()=>updateActiveConfig(c=>({...c,rossiPageStyle:style}))} />)}
+                        onPress={() =>
+                          updateActiveConfig((c) => ({ ...c, rossiPageStyle: style }))
+                        }
+                      />
+                    ))}
                   </ButtonGroup>
-                </View> : null}
-              {props.pageId === "rossi:discover" ?
-                <View class="flex-row flex-wrap items-center justify-between" style={{gap:6}}>
-                  <Text class="text-[12px] font-bold" style={{color:palette().onSurface}}>{tr("rossi.tab_edge")}</Text>
+                </View>
+              ) : null}
+              {props.pageId === "rossi:discover" ? (
+                <View
+                  class="flex-row flex-wrap items-center justify-between"
+                  style={{ gap: 6 }}
+                >
+                  <Text
+                    class="text-[12px] font-bold"
+                    style={{ color: palette().onSurface }}
+                  >
+                    {tr("rossi.tab_edge")}
+                  </Text>
                   <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                    {ROSSI_PAGE_EDGES.map(edge =>
-                      <ButtonGroupItem testID={"topcustom-edge-" + edge} label={tr("rossi.edge_" + edge)}
+                    {ROSSI_PAGE_EDGES.map((edge) => (
+                      <ButtonGroupItem
+                        testID={"topcustom-edge-" + edge}
+                        label={tr("rossi.edge_" + edge)}
                         selected={(activeConfig().rossiPageEdge ?? "auto") === edge}
-                        onPress={()=>updateActiveConfig(c=>({...c,rossiPageEdge:edge}))} />)}
+                        onPress={() =>
+                          updateActiveConfig((c) => ({ ...c, rossiPageEdge: edge }))
+                        }
+                      />
+                    ))}
                   </ButtonGroup>
-                </View> : null}
-              <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
+                </View>
+              ) : null}
+              {props.pageId === "rossi:discover" ? (
+                <View class="flex-row flex-wrap items-center" style={{ gap: 8 }}>
+                  <CompactToggleTag
+                    testID="topcustom-toggle-rossi-close"
+                    icon="close"
+                    label={tr("rossi.tab_close_button")}
+                    selected={() => Boolean(activeConfig().rossiTabCloseButton)}
+                    onPress={() =>
+                      updateActiveConfig((c) => ({
+                        ...c,
+                        rossiTabCloseButton: !c.rossiTabCloseButton,
+                      }))
+                    }
+                  />
+                </View>
+              ) : null}
+              <View
+                class="flex-row flex-wrap items-center justify-between"
+                style={{ gap: 6 }}
+              >
                 <Text
                   class="text-[12px] font-bold"
                   style={{ color: palette().onSurface }}
@@ -567,13 +703,21 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                 </ButtonGroup>
               </View>
 
-              {props.pageId !== "rossi:discover" || activeConfig().rossiPageStyle === "cover" ? (
-                <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 6 }}>
+              {props.pageId !== "rossi:discover" ||
+              activeConfig().rossiPageStyle === "cover" ? (
+                <View
+                  class="flex-row flex-wrap items-center justify-between"
+                  style={{ gap: 6 }}
+                >
                   <Text
                     class="text-[12px] font-bold"
                     style={{ color: palette().onSurface }}
                   >
-                    {tr(props.pageId === "rossi:discover" ? "rossi.tab_density" : "rossi.tab_style")}
+                    {tr(
+                      props.pageId === "rossi:discover"
+                        ? "rossi.tab_density"
+                        : "rossi.tab_style",
+                    )}
                   </Text>
                   <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
                     {tabModes.map((tm) => (
@@ -593,10 +737,11 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
           </Card>
         ) : null}
 
+        {/* Section Content: Top Bar Actions (Shape Strip + 5-View Rule Editor) */}
         {section() === "topBar" ? (
           <View class="w-full" style={{ gap: 8 }}>
             <PtiloTopBarShapeToggleStrip
-              metas={props.topBarActionMetas}
+              metas={effectiveTopBarMetas()}
               rules={normalizedTopRules}
               onToggleShape={(id, shaped) =>
                 updateActiveConfig((c) => ({
@@ -608,7 +753,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
               }
               onSetAll={(shaped) => {
                 const slotIds = new Set(
-                  props.topBarActionMetas
+                  effectiveTopBarMetas()
                     .filter((m) => m.isSlotPlaceholder)
                     .map((m) => m.id),
                 );
@@ -622,22 +767,23 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
               isDark={props.isDark}
               themeMode={mode}
             />
-            <ActionRuleListEditor
-              metas={props.topBarActionMetas}
+            <VenireTopWorkspaceActionRuleEditor
+              metas={effectiveTopBarMetas()}
               rules={normalizedTopRules}
+              mode={editorMode}
+              onModeChange={handleEditorModeChange}
               onChangeRules={(next) =>
                 updateActiveConfig((c) => ({ ...c, topBarActions: next }))
               }
-              isDark={props.isDark}
-              themeMode={mode}
             />
           </View>
         ) : null}
 
+        {/* Section Content: Page Actions (Shape Strip + 5-View Rule Editor) */}
         {section() === "pageActions" && hasPageActions ? (
           <View class="w-full" style={{ gap: 8 }}>
             <PtiloTopBarShapeToggleStrip
-              metas={props.pageActionMetas!}
+              metas={effectivePageMetas()}
               rules={normalizedPageRules}
               onToggleShape={(id, shaped) =>
                 updateActiveConfig((c) => ({
@@ -649,7 +795,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
               }
               onSetAll={(shaped) => {
                 const slotIds = new Set(
-                  (props.pageActionMetas ?? [])
+                  effectivePageMetas()
                     .filter((m) => m.isSlotPlaceholder)
                     .map((m) => m.id),
                 );
@@ -663,14 +809,14 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
               isDark={props.isDark}
               themeMode={mode}
             />
-            <ActionRuleListEditor
-              metas={props.pageActionMetas!}
+            <VenireTopWorkspaceActionRuleEditor
+              metas={effectivePageMetas()}
               rules={normalizedPageRules}
+              mode={editorMode}
+              onModeChange={handleEditorModeChange}
               onChangeRules={(next) =>
                 updateActiveConfig((c) => ({ ...c, pageActions: next }))
               }
-              isDark={props.isDark}
-              themeMode={mode}
             />
           </View>
         ) : null}

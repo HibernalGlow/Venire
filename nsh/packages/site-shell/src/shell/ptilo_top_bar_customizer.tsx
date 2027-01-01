@@ -1,6 +1,6 @@
 // Hand-rewritten NSH TSX component from vendor/ptilo/flutter/lib/shell/ptilo_top_bar_customizer.dart (R44).
-// Preserves all 9 legacy `Tree_*` exports while reusing `ptilo_top_bar_config.ts` & `nsh-m3@0.3.3`
-// with all 4 ConnectedButtonGroup selectors (scope, section, bubblePlacement, tabDisplayMode) + rule placement.
+// Preserves all 9 legacy `Tree_*` exports while delegating action rule editing to the full
+// 5-view `VenireTopWorkspaceActionRuleEditor` (Flutter 1:1 parity) and localized action labels.
 
 import { signal, Text, View } from "nsh";
 import {
@@ -23,6 +23,7 @@ import {
   DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
   PTILO_HEADER_ITEM_PLACEMENT_LABELS,
   PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS,
+  PTILO_TOP_BAR_ACTION_IDS,
   PTILO_TOP_BAR_TAB_MODE_LABELS,
   type PtiloHeaderItemPlacement,
   type PtiloHeaderItemRule,
@@ -30,6 +31,11 @@ import {
   type PtiloTopBarTabMode,
   type PtiloTopBarZoneConfig,
 } from "./ptilo_top_bar_config";
+import {
+  VenireTopWorkspaceActionRuleEditor,
+  type VenireRuleEditorActionMeta,
+} from "./venire_top_workspace_rule_editor";
+import type { VenireActionRuleEditorMode } from "./venire_top_workspace_rule_kernel";
 
 export interface PtiloTopBarCustomizerProps {
   readonly config?: PtiloTopBarZoneConfig;
@@ -49,6 +55,41 @@ const BUBBLE_PLACEMENTS: readonly PtiloMobileBubblePlacement[] = [
   "inBottomDock",
   "floatingAboveDock",
 ];
+
+const DEFAULT_RULE_METAS: readonly VenireRuleEditorActionMeta[] = [
+  { id: PTILO_TOP_BAR_ACTION_IDS.search, label: "搜索", glyph: "search" },
+  { id: PTILO_TOP_BAR_ACTION_IDS.filter, label: "筛选", glyph: "tune" },
+  { id: PTILO_TOP_BAR_ACTION_IDS.refresh, label: "刷新", glyph: "refresh" },
+  { id: PTILO_TOP_BAR_ACTION_IDS.quickReview, label: "快速回顾", glyph: "sparkle" },
+  { id: PTILO_TOP_BAR_ACTION_IDS.viewMode, label: "视图模式", glyph: "gridView" },
+  { id: PTILO_TOP_BAR_ACTION_IDS.sort, label: "排序", glyph: "sort" },
+  { id: PTILO_TOP_BAR_ACTION_IDS.batchSelect, label: "批量选择", glyph: "checklist" },
+  { id: PTILO_TOP_BAR_ACTION_IDS.more, label: "更多", glyph: "moreVert" },
+  { id: PTILO_TOP_BAR_ACTION_IDS.customize, label: "顶部自定义", glyph: "sliders" },
+];
+
+function labelOfActionId(id: string): string {
+  return DEFAULT_RULE_METAS.find((m) => m.id === id)?.label ?? id;
+}
+
+function resolveActionMetas(
+  rules: readonly PtiloHeaderItemRule[],
+): VenireRuleEditorActionMeta[] {
+  const byId = new Map(DEFAULT_RULE_METAS.map((m) => [m.id, m]));
+  const out: VenireRuleEditorActionMeta[] = [...DEFAULT_RULE_METAS];
+  for (const r of rules) {
+    if (!byId.has(r.id)) {
+      const meta: VenireRuleEditorActionMeta = {
+        id: r.id,
+        label: r.id,
+        glyph: "sliders",
+      };
+      byId.set(r.id, meta);
+      out.push(meta);
+    }
+  }
+  return out;
+}
 
 export function PtiloCompactToggleTag(props: {
   readonly label?: string;
@@ -156,7 +197,7 @@ export function PtiloActionRuleEditor(props: {
           flexShrink: 1,
         }}
       >
-        {rule()!.id}
+        {labelOfActionId(rule()!.id)}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
         {props.onToggleShaped ? (
@@ -192,15 +233,21 @@ export function PtiloTopBarLivePreviewCard(props: {
   const theme = useVenireExpressiveTheme();
   const cfg = () => props.config ?? DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG;
   const visible = () => cfg().topBarActions.filter((i) => i.placement === "visible");
+  const overflowCount = () =>
+    cfg().topBarActions.filter((i) => i.placement === "overflow").length;
   return (
     <Card variant="outlined" style={{ padding: 12, gap: 8 }}>
       <Text style={{ fontSize: 12, fontWeight: "700", color: theme().colors.onSurfaceVariant }}>
-        {`实时预览 · ${PTILO_TOP_BAR_TAB_MODE_LABELS[cfg().tabDisplayMode]}`}
+        {`实时预览 · ${PTILO_TOP_BAR_TAB_MODE_LABELS[cfg().tabDisplayMode]} · 外露 ${visible().length} / 更多 ${overflowCount()}`}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+        {cfg().showSearchBox ? <PtiloBubbleSlotPreviewPill label="🔍 搜索框" /> : null}
         {visible().map((item) => (
-          <PtiloBubbleSlotPreviewPill label={item.id} />
+          <PtiloBubbleSlotPreviewPill label={labelOfActionId(item.id)} />
         ))}
+        {overflowCount() > 0 ? (
+          <PtiloBubbleSlotPreviewPill label={`更多 (${overflowCount()})`} />
+        ) : null}
       </View>
     </Card>
   );
@@ -263,6 +310,7 @@ export function PtiloTopBarCustomizerSheet(props: PtiloTopBarCustomizerProps) {
   );
   const scope = signal<"currentPage" | "global">("currentPage");
   const section = signal<"layout" | "topBar">("layout");
+  const editorMode = signal<VenireActionRuleEditorMode>("chips");
   const localBubble = signal<PtiloMobileBubblePlacement>(
     props.bubblePlacement ?? "floatingAboveDock",
   );
@@ -273,14 +321,6 @@ export function PtiloTopBarCustomizerSheet(props: PtiloTopBarCustomizerProps) {
     props.onChange?.(next);
   };
 
-  const moveItem = (index: number, delta: -1 | 1) => {
-    const items = [...current().topBarActions];
-    const target = index + delta;
-    if (target < 0 || target >= items.length) return;
-    [items[index], items[target]] = [items[target], items[index]];
-    commit({ ...current(), topBarActions: items });
-  };
-
   return (
     <Card
       testID={props.testID ?? "ptilo-top-bar-customizer-sheet"}
@@ -289,7 +329,7 @@ export function PtiloTopBarCustomizerSheet(props: PtiloTopBarCustomizerProps) {
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <Text style={{ fontSize: 16, fontWeight: "800", color: theme().colors.onSurface }}>
-          {props.title ?? "顶栏自定义"}
+          {props.title ?? "顶部功能区"}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
@@ -348,30 +388,15 @@ export function PtiloTopBarCustomizerSheet(props: PtiloTopBarCustomizerProps) {
           }}
         />
       ) : (
-        <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 13, fontWeight: "700", color: theme().colors.onSurface }}>
-            操作项排序与显隐
-          </Text>
-          {current().topBarActions.map((item, idx) => (
-            <PtiloActionRuleEditor
-              rule={item}
-              onMoveUp={() => moveItem(idx, -1)}
-              onMoveDown={() => moveItem(idx, 1)}
-              onPlacementChange={(placement) => {
-                const topBarActions = current().topBarActions.map((r, i) =>
-                  i === idx ? { ...r, placement } : r,
-                );
-                commit({ ...current(), topBarActions });
-              }}
-              onToggleShaped={(shaped) => {
-                const topBarActions = current().topBarActions.map((r, i) =>
-                  i === idx ? { ...r, shaped } : r,
-                );
-                commit({ ...current(), topBarActions });
-              }}
-            />
-          ))}
-        </View>
+        <VenireTopWorkspaceActionRuleEditor
+          metas={resolveActionMetas(current().topBarActions)}
+          rules={() => current().topBarActions}
+          onChangeRules={(topBarActions) => commit({ ...current(), topBarActions })}
+          mode={editorMode}
+          onModeChange={(next) => editorMode.set(next)}
+          showPresets={true}
+          customizeActionId={PTILO_TOP_BAR_ACTION_IDS.customize}
+        />
       )}
     </Card>
   );
