@@ -11,6 +11,7 @@
 //! - Projects only lightweight `Revisioned<VenireViewModel>` (never full artwork
 //!   waterfalls or UI transients like hover/popover/scroll/draft_input).
 
+mod dev_launcher;
 mod reactions;
 mod rossi;
 mod rossi_pages;
@@ -26,14 +27,15 @@ use venire_state_core::domain::scroll_chrome::ScrollChromeEvent;
 
 pub use venire_state_core::{
     AccountLibraryState, AccountProfile, AccountSyncEvent, AccountSyncView, ActiveArtistSummary,
-    ArtistWorkspaceEvent, ArtistWorkspaceTab, ArtistWorkspaceView, DownloadEvent,
-    DownloadQueueView, DownloadStatus, DownloadSummary, DownloadTask, HostAck, HostOperation,
-    LibraryGuardEvent, LibraryGuardView, NovelProgressEntry, NovelProgressEvent,
+    ArtistWorkspaceEvent, ArtistWorkspaceTab, ArtistWorkspaceView, CardAspectMode, CardInfoStyle,
+    CardTagDisplayMode, DensityTier, DownloadEvent, DownloadQueueView, DownloadStatus, DownloadSummary,
+    DownloadTask, FeedDensityEvent, FeedDensityHydration, FeedDensityView, FeedLayoutMode, HostAck,
+    HostOperation, LibraryGuardEvent, LibraryGuardView, NovelProgressEntry, NovelProgressEvent,
     NovelProgressView, Revisioned, RossiDownloadEvent, RossiDownloadView, RossiPluginsEvent,
-    RossiPluginsView, RossiPolicyEvent, RossiPolicyView, RossiReaderSessionEvent,
-    RossiReaderSessionView, RossiShelfEvent, RossiShelfView, RossiSyncConfigEvent,
-    RossiSyncConfigView, ShellBridgeAck, StateError, SyncStatus, VenireEvent, VenireStateRuntime,
-    VenireViewModel,
+    RossiPluginsView, RossiPolicyEvent, RossiPolicyView, RossiReaderSessionEvent, RossiReaderSessionView,
+    RossiShelfEvent, RossiShelfView, RossiSyncConfigEvent, RossiSyncConfigView, ShellBridgeAck,
+    SocialArrangement, StateError, SyncStatus, TimelineConfig, TimelinePreset, VenireEvent,
+    VenireStateRuntime, VenireViewModel,
 };
 
 pub type StateEvent = VenireEvent;
@@ -76,17 +78,9 @@ pub struct ExecuteResult {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum StateCommand {
     Ping,
-    PersistBookmark {
-        artwork_id: String,
-        bookmarked: bool,
-    },
-    PersistKeep {
-        key: String,
-        kept: bool,
-    },
-    SyncAccount {
-        account_id: String,
-    },
+    PersistBookmark { artwork_id: String, bookmarked: bool },
+    PersistKeep { key: String, kept: bool },
+    SyncAccount { account_id: String },
     ResetForTest,
 }
 
@@ -115,7 +109,7 @@ fn dispatch_and_resolve(
 
 #[native_module("venire-state-nshm")]
 fn native(registry: &mut Registry) {
-    registry.module::<StateFacade>();
+    registry.module::<StateFacade>().module::<dev_launcher::DevLauncher>();
 }
 
 /// Stable UI-facing state facade backed by Crux `core/venire_state_core` (`NSH-44`).
@@ -905,6 +899,7 @@ mod tests {
                 "image_detail",
                 "widget_boards",
                 "reactions",
+                "feed_density",
                 "rossi_pages",
                 "rossi_policy",
                 "rossi_shelf",

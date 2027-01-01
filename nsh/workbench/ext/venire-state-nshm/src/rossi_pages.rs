@@ -44,6 +44,15 @@ pub(super) fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<String,
     let input: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
     match input["op"].as_str() {
         Some("view") => {}
+        // A settled scroll does not invalidate the strip. Its next navigation
+        // snapshot already contains the checkpoint, including evicted pages.
+        Some("checkpoint") => {
+            let event = serde_json::from_value(input).map_err(|e| e.to_string())?;
+            let revision = runtime
+                .dispatch(VenireEvent::RossiPages(event))
+                .map_err(|e| e.to_string())?;
+            return Ok(serde_json::json!({"revision":revision}).to_string());
+        }
         Some("island") => return island(runtime, &input),
         Some("route") => {
             let id = input["id"].as_str().ok_or("missing page id")?;
@@ -216,4 +225,38 @@ fn rossi_shell_bar_island_and_history_share_one_page_owner() {
         .is_err()
     );
     assert_eq!(rt.view().revision, before);
+}
+
+#[test]
+fn feed_checkpoint_is_revisioned_and_background_scroll_cannot_erase_it() {
+    use serde_json::json;
+    let rt = VenireStateRuntime::buffered();
+    let send = |event: Value| {
+        serde_json::from_str::<Value>(&request(&rt, &event.to_string()).unwrap()).unwrap()
+    };
+    let opened =
+        send(json!({"op":"open","pluginId":"one","title":"Ranking","route":{"kind":"bundle"}}));
+    let id = &opened["data"]["active"];
+    let save = |first, y| {
+        send(json!({"op":"checkpoint","id":id,"position":{
+            "first":first,"last":4,"y":y,"height":5000,"width":800,
+            "anchor":if y>0 {json!({"key":"breeze:a:42","inset":100})} else {Value::Null}
+        }}))
+    };
+    let saved = save(3, 2300);
+    assert!(saved.get("data").is_none());
+    assert_eq!(save(3, 2300), saved);
+    let hidden = send(json!({"op":"home"}));
+    assert_eq!(save(3, 0)["revision"], hidden["revision"]);
+    let bad = json!({"op":"checkpoint","id":id,"position":{
+        "first":5,"last":4,"y":20,"height":5000,"width":800
+    }});
+    assert!(request(&rt, &bad.to_string()).is_err());
+    assert_eq!(send(json!({"op":"view"})), hidden);
+    let restored = send(json!({"op":"select","id":id}));
+    assert_eq!(restored["data"]["tabs"][0]["position"]["y"], 2300);
+    assert_eq!(
+        restored["data"]["tabs"][0]["position"]["anchor"]["key"],
+        "breeze:a:42"
+    );
 }
