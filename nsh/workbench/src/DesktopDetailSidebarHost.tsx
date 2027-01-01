@@ -68,7 +68,6 @@ import {
   resolveDesktopSidebarPresentationState,
   type DesktopSidebarPresentationState,
 } from "./DesktopDetailSidebarHostParts";
-
 export {
   DESKTOP_SIDEBAR_COMPACT_HEADER_WIDTH,
   resolveDesktopSidebarPresentationState,
@@ -76,7 +75,6 @@ export {
   resolveDesktopSidebarActiveWidth,
   type DesktopSidebarPresentationState,
 };
-
 export interface PtiloDetailViewHostProps {
   editZone?: import("../../packages/venire-ui/src/components/detail/detail_zone").EditZone;
   detailStore?: import("./freyaSharedStore").FreyaSharedStore;
@@ -141,7 +139,6 @@ export interface PtiloDetailViewHostProps {
   onToggleTag: (tag: string) => void;
   onClose: () => void;
 }
-
 export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   const launch = signal<ReaderLaunch | null>(null);
   const series = signal<number | null>(null);
@@ -161,6 +158,19 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   const translation = props.detailStore ? createDetailTranslation(props.detailStore, currentDetail,
     () => props.inspector?.detail() === "pending" || !!props.inspector?.isCommentsLoading(),
     () => props.inspector?.actionError.set(tr("detail.action_failed"))) : undefined;
+  const runCruxWork = (action: "bookmark" | "follow" | "keep" | "later", selected: boolean, invoke: () => void) => {
+    const art = props.artwork(), data = currentDetail();
+    if (!art || !data) return invoke();
+    let ticket: number | undefined;
+    try {
+      const reply = JSON.parse(StateFacade.detailPanel(JSON.stringify({op: "work", action, selected,
+        work: {id: data.id || art.id, accountId: 0, authorId: art.authorId || 0,
+          title: data.title || art.title, artistName: data.artistName || art.artistName, previewUrl: art.previewUrl || ""}})));
+      ticket = typeof reply?.output?.ticket === "number" ? reply.output.ticket : undefined;
+    } catch {}
+    try { invoke(); if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: true})); }
+    catch (error) { if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: false})); throw error; }
+  };
   let generation = 0;
   let retryOpen: (() => void) | undefined;
   const favoriteRevision = signal(0);
@@ -429,12 +439,12 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             onOpenSeries={() => series.set(data.seriesId ?? art.seriesId ?? null)}
             sessionError={() => unavailable() === art.id ? tr("detail.original_unavailable") : props.inspector?.sessionError() ?? null}
             onRetrySession={() => unavailable() === art.id ? retryOpen?.() : props.inspector?.retrySession()}
-            onToggleBookmark={() => {
+            onToggleBookmark={() => runCruxWork("bookmark", data.breezePluginId ? favorite(data) : props.bookmarkedIds().includes(art.id), () => {
               if (!data.breezePluginId) return props.onToggleBookmark(art.id,art);
               if (setBreezeFavorite(data, !favorite(data))) favoriteRevision.update(value => value + 1);
               else props.inspector?.actionError.set("漫画收藏保存失败");
-            }}
-            onToggleFollow={() => {
+            })}
+            onToggleFollow={() => runCruxWork("follow", data.breezePluginId ? favorite(data, "follows.get") : props.followedArtists().includes(art.artistName), () => {
               if (!data.breezePluginId) return props.onToggleFollow(art);
               const ok = mutateBookshelf("follows.save", {
                 uniqueKey: data.breezePluginId + ":" + data.comicId, source: data.breezePluginId, comicId: data.comicId,
@@ -444,9 +454,9 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
               });
               if (ok) favoriteRevision.update(value => value + 1);
               else props.inspector?.actionError.set("保存追更失败");
-            }}
-            onToggleKeep={() => props.onToggleKeep(art)}
-            onToggleWatchLater={props.onToggleWatchLater ? () => props.onToggleWatchLater!(art) : undefined}
+            })}
+            onToggleKeep={() => runCruxWork("keep", props.keptIds().includes(art.id) || sharedReactionsBridge.subjectState("artwork", art.id).isKept, () => props.onToggleKeep(art))}
+            onToggleWatchLater={props.onToggleWatchLater ? () => runCruxWork("later", props.watchLaterIds?.().includes(art.id) ?? false, () => props.onToggleWatchLater!(art)) : undefined}
             onToggleTranslate={translation?.toggle}
             favoriteTags={effectiveFavoriteTags()}
             mutedTags={effectiveMutedTags()}
@@ -529,7 +539,6 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     </View>
   );
 }
-
 export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostProps, "wideLayout"> {
   viewportWidth: () => number;
   viewportHeight?: () => number;
@@ -547,11 +556,9 @@ export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostP
   onSelectArtworkId?: (artworkId: string, artwork?: LivePtiloArtwork) => void;
   onSaveModuleOrderJson?: (serializedJson: string, modules: readonly PtiloDetailModuleEntry[]) => void;
 }
-
 export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
-
   const orderEditorOpen = signal(false);
   // Both customization entry points edit the same per-context presentation preferences.
   const config = linkedSignal(() => {
@@ -597,7 +604,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const userResized = signal<boolean>(false);
   const localFloatingPos = signal<FloatingPoint | undefined>(undefined);
   const currentFloatingPos = () => props.floatingPosition?.() ?? localFloatingPos();
-
   const isUsableLocalCover = (src: string | ImageAsset | undefined | null): src is string | ImageAsset => {
     if (!src) return false;
     if (typeof src !== "string") return true;
@@ -607,7 +613,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     if (clean.includes("pximg.net")) return false;
     return true;
   };
-
   // Keep the source with each visual tab so shelf items can be reopened
   // even when they no longer occur in the active feed.
   type Tab = PtiloDetailSidebarTab & { artwork: LivePtiloArtwork };
@@ -684,11 +689,9 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       thumbnail: map[t.id] ?? t.thumbnail,
     }));
   };
-
   const vpWidth = () => Math.max(360, props.viewportWidth());
   const vpHeight = () => Math.max(540, props.viewportHeight?.() ?? Math.round(vpWidth() * 0.64));
   const requestedWidth = computed(() => props.sidebarWidth?.() ?? localWidth());
-
   const mediaLayout = () => {
     const art = props.artwork();
     return computeResponsiveMediaLayout({
@@ -702,7 +705,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       autoYieldByOrientation: true,
     });
   };
-
   const activeSidebarWidth = () =>
     resolveDesktopSidebarActiveWidth({
       userResized: userResized() || props.sidebarWidth !== undefined,
@@ -710,7 +712,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       recommendedWidth: mediaLayout().recommendedSidebarWidth,
       viewportWidth: vpWidth(),
     });
-
   const policy = () =>
     resolveSidebarModePolicy({
       mode: props.mode(),
@@ -719,11 +720,9 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       sidebarWidth: activeSidebarWidth(),
       autoAdaptForNarrowWidth: activeZone().autoAdaptForNarrowWidth,
     });
-
   const effectiveMode = computed(() => policy().effectiveMode);
   const isFloating = computed(() =>
     effectiveMode() === "floatingCenter" || effectiveMode() === "fullFloating");
-
   const dome = computed(() => policy().isFallbackActive
     ? activeZone().narrowWidthFallbackStyle === "domeSheet" : activeZone().position === "domeSheet");
   const metrics = computed(() => {
@@ -734,36 +733,30 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       viewportHeight:vpHeight(),sidebarWidth:activeSidebarWidth(),floatingPosition:anchor});
     return dome() ? {...box,width:vpWidth(),height:Math.round(vpHeight()*0.9)} : box;
   });
-
   const handleSelectTab = (tabId: string) => {
     if (tabId !== activeTabId()) {
       props.onSelectArtworkId?.(tabId, tabs().find(t => t.id === tabId)?.artwork);
     }
   };
-
   const handleCloseTab = (tabId: string) => {
     const next = closeDetailTab(tabs(), activeTabId(), tabId);
     if (next.activeTabId) handleSelectTab(next.activeTabId);
     else props.onClose();
     tabAction.set({ kind: "close", id: tabId });
   };
-
   const handleCloseOtherTabs = (keepId: string) => {
     if (keepId !== activeTabId()) handleSelectTab(keepId);
     tabAction.set({ kind: "closeOthers", keepId });
   };
-
   const handleMoveTab = (fromId: string, targetId: string, after: boolean) => {
     tabAction.set({ kind: "move", fromId, targetId, after });
   };
-
   const handleResizeDelta = (deltaWidth: number) => {
     const next = clampSidebarWidth(activeSidebarWidth() + deltaWidth, vpWidth());
     userResized.set(true);
     localWidth.set(next);
     props.onChangeSidebarWidth?.(next);
   };
-
   const handleFloatingDragDelta = (dx: number, dy: number) => {
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const m = metrics();
@@ -779,14 +772,10 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     localFloatingPos.set(clamped);
     props.onChangeFloatingPosition?.(clamped);
   };
-
   const handleFloatingDragEnd = () => {
     const snap = metrics().snapHint;
     if (snap) props.onChangeMode(snap);
   };
-
-
-
   // The detail host owns launch and chapter requests. Measure the panel in
   // property bindings so resizing never replaces the owner of an open Reader.
   const PanelContent = () => {
