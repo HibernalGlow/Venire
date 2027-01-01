@@ -29,6 +29,7 @@ for (const name of [
   mock.module(name, () => ({ jsx, jsxs: jsx, jsxDEV: jsx, Fragment: "Fragment" }));
 }
 mock.module("nsh", () => ({
+  Canvas: "Canvas",
   View: "View",
   List: "List",
   computed: (fn: () => unknown) => fn,
@@ -50,7 +51,7 @@ mock.module("nsh-m3", () => ({
 }));
 mock.module("nsh-m3/icons/rounded", () =>
   Object.fromEntries(
-    "APPS ARROW_BACK ARROW_DOWNWARD ARROW_UPWARD CALENDAR_CLOCK DOWNLOAD DOWNLOAD_DONE ERROR FILTER_ALT FOLDER GRID_VIEW HISTORY MENU_BOOK MORE_HORIZ VIEW_AGENDA"
+    "APPS ARROW_BACK ARROW_DOWNWARD ARROW_UPWARD CALENDAR_CLOCK CHEVRON_LEFT CHEVRON_RIGHT DOWNLOAD DOWNLOAD_DONE ERROR FILTER_ALT FOLDER GRID_VIEW HISTORY LAYERS MENU_BOOK MORE_HORIZ VIEW_AGENDA"
       .split(" ")
       .map((s) => [s, s]),
   ),
@@ -59,6 +60,13 @@ mock.module("../../nsh/packages/venire-ui/src/i18n/nsh_i18n", () => ({ tr: (key:
 mock.module("../../nsh/packages/venire-ui/src/components/expressive/expressive_theme", () => ({
   useVenireExpressiveTheme: () => () => ({ colors: { surfaceContainerLow: "mint" } }),
 }));
+mock.module(
+  "../../nsh/packages/venire-ui/src/components/expressive/VenireSuperellipseButtons",
+  () => ({
+    VenireSuperellipseConnectedGroup: "ConnectedGroup",
+    VenireSuperellipseConnectedItem: "ConnectedItem",
+  }),
+);
 mock.module("../../nsh/packages/venire-ui/src/components/cards/PtiloOverlayArtworkCard", () => ({
   PtiloOverlayArtworkCard: "Artwork",
 }));

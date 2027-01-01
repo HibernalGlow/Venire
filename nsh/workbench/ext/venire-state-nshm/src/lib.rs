@@ -913,6 +913,7 @@ mod tests {
                 "rossi_download",
                 "rossi_reader_session",
                 "rossi_sync_config",
+                "rpc_cache",
                 "artist_workspace",
                 "last_host_error",
                 "active_opaque_surface_handle",
