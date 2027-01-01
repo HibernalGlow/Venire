@@ -282,7 +282,7 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
       : Math.max(168, Math.round(cardWidth() * 1.24));
 
   const heroCoverHeight = () => {
-    const heroInnerWidth = Math.min(720, effectiveWidth()) - 28;
+    const heroInnerWidth = Math.min(720, effectiveWidth()) - 24;
     return Math.max(188, Math.min(390, Math.round((heroInnerWidth * 9) / 16)));
   };
 
@@ -393,18 +393,18 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
           closeAllMenus();
           sortMenuOpen.set(next);
         }}
-        class="flex-1 h-[44px] px-[10px] rounded-full flex-row items-center justify-center gap-[5px]"
+        class="flex-1 h-[38px] px-[8px] rounded-full flex-row items-center justify-center gap-[5px]"
         style={{
           backgroundColor: sortMenuOpen() ? c().surfaceContainerHigh : "transparent",
           minWidth: 0,
         }}
       >
         <SortGlyph
-          size={16}
+          size={15}
           color={props.sortKey !== "bookmarks" ? c().primary : c().onSurfaceVariant}
         />
         <Text
-          class="text-[13px] font-semibold truncate"
+          class="text-[12.5px] font-semibold truncate"
           style={{
             color: props.sortKey !== "bookmarks" ? c().primary : c().onSurfaceVariant,
           }}
@@ -413,7 +413,7 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
         </Text>
         <SearchIcon
           kind="chevron"
-          size={13}
+          size={12}
           color={props.sortKey !== "bookmarks" ? c().primary : c().onSurfaceVariant}
         />
       </View>
@@ -428,18 +428,18 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
           closeAllMenus();
           timeMenuOpen.set(next);
         }}
-        class="flex-1 h-[44px] px-[10px] rounded-full flex-row items-center justify-center gap-[5px]"
+        class="flex-1 h-[38px] px-[8px] rounded-full flex-row items-center justify-center gap-[5px]"
         style={{
           backgroundColor: timeMenuOpen() ? c().surfaceContainerHigh : "transparent",
           minWidth: 0,
         }}
       >
         <CalendarGlyph
-          size={15}
+          size={14}
           color={props.timeRange !== "all" ? c().primary : c().onSurfaceVariant}
         />
         <Text
-          class="text-[13px] font-semibold truncate"
+          class="text-[12.5px] font-semibold truncate"
           style={{
             color: props.timeRange !== "all" ? c().primary : c().onSurfaceVariant,
           }}
@@ -448,7 +448,7 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
         </Text>
         <SearchIcon
           kind="chevron"
-          size={13}
+          size={12}
           color={props.timeRange !== "all" ? c().primary : c().onSurfaceVariant}
         />
       </View>
@@ -462,7 +462,7 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
           closeAllMenus();
           props.onOpenFilter();
         }}
-        class="w-[44px] h-[44px] rounded-full items-center justify-center"
+        class="w-[38px] h-[38px] rounded-full items-center justify-center"
         style={{
           backgroundColor: c().secondaryContainer,
           flexShrink: 0,
@@ -492,7 +492,7 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
   return (
     <View
       testID="ptilo_local_ranking_board_pane"
-      class="flex-col gap-[10px]"
+      class="flex-col gap-[8px]"
       onLayout={(e) => {
         if (e.bounds.size.width > 0) width.set(e.bounds.size.width);
       }}
@@ -513,26 +513,26 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
             closeAllMenus();
             presetPickerOpen.set(next);
           }}
-          class="flex-1 h-[44px] px-[14px] rounded-full flex-row items-center gap-[8px]"
+          class="flex-1 h-[38px] px-[13px] rounded-full flex-row items-center gap-[8px]"
           style={{
             backgroundColor: c().surfaceContainerHigh,
             minWidth: 0,
           }}
         >
-          <SearchIcon kind="bookmarkFilled" size={15} color={c().primary} />
+          <SearchIcon kind="bookmarkFilled" size={14} color={c().primary} />
           <Text
-            class="flex-1 text-[13.5px] font-bold truncate"
+            class="flex-1 text-[13px] font-bold truncate"
             style={{ color: c().onSurface, minWidth: 0 }}
           >
             {displayPresetName()}
           </Text>
           <Text
-            class="text-[12px] font-medium"
+            class="text-[11.5px] font-medium"
             style={{ color: c().onSurfaceVariant, flexShrink: 0 }}
           >
             {presetMetaText()}
           </Text>
-          <SearchIcon kind="chevron" size={14} color={c().onSurfaceVariant} />
+          <SearchIcon kind="chevron" size={13} color={c().onSurfaceVariant} />
         </View>
 
         {/* Primary Collect / Update CTA */}
@@ -544,14 +544,14 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
             closeAllMenus();
             props.onCollectPrimary();
           }}
-          class="h-[44px] px-[18px] rounded-full flex-row items-center justify-center gap-[6px]"
+          class="h-[38px] px-[16px] rounded-full flex-row items-center justify-center gap-[6px]"
           style={{
             backgroundColor: c().primary,
             flexShrink: 0,
           }}
         >
-          <SearchIcon kind="refresh" size={15} color={c().onPrimary} />
-          <Text class="text-[13.5px] font-bold" style={{ color: c().onPrimary }}>
+          <SearchIcon kind="refresh" size={14} color={c().onPrimary} />
+          <Text class="text-[13px] font-bold" style={{ color: c().onPrimary }}>
             {primaryCtaLabel()}
           </Text>
         </View>
@@ -566,7 +566,7 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
             closeAllMenus();
             overflowMenuOpen.set(next);
           }}
-          class="w-[44px] h-[44px] rounded-full items-center justify-center"
+          class="w-[38px] h-[38px] rounded-full items-center justify-center"
           style={{
             backgroundColor: overflowMenuOpen()
               ? c().secondaryContainer

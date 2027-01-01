@@ -9,6 +9,7 @@ import {
   PtiloOverlayArtworkCard,
   type PtiloOverlayArtworkData,
 } from "../../packages/venire-ui/src/components/cards";
+import type { PreviewResolver } from "../../packages/venire-ui/src/components/carousel/PtiloMediaCarousel";
 import {
   PTILO_MASONRY_MAX_COLUMNS,
   PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
@@ -82,6 +83,7 @@ export interface SearchResultsPaneProps {
   onOpenDetail: (id: string, page?: number) => void;
   onPreview: (id: string, page: number) => void;
   onToggleBookmark: (id: string) => void;
+  resolvePreview?: PreviewResolver;
 }
 
 export function SearchResultsPane(props: SearchResultsPaneProps) {
@@ -472,6 +474,8 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
               width={cardWidth()}
               height={cardHeight()}
               isDark={props.isDark}
+              resolvePreview={props.resolvePreview}
+              previewSource={props.source}
               bookmarked={() => props.bookmarkedIds().includes(art().id)}
               onToggleBookmark={() => props.onToggleBookmark(art().id)}
               onOpenArtist={() => {

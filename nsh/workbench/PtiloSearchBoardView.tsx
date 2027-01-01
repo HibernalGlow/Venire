@@ -1,4 +1,5 @@
 import { SiteScroll, SiteTitle } from "./src/MobileSiteChrome";
+import { downloadArtwork, hydrateArtworkCoverUrls, resolveCachedImageUrl } from "./src/ptiloBackend";
 import type { LivePtiloArtwork } from "./src/ptiloBackendCodec";
 import { PageTopBoard } from "./src/FreyaWidgetBoard";
 /**
@@ -16,6 +17,9 @@ import {
 } from "../packages/venire-ui/src/components/search_workspace/search_filter_helpers";
 import {
   clearHistoryTerms,
+  clearLocalRanking,
+  collectLocalRanking,
+  controlLocalRankingRun,
   deleteSearchPreset,
   executeArtistsSearch,
   executeLocalRankingSearch,
@@ -23,7 +27,9 @@ import {
   executeWorksSearch,
   fetchSearchAutocomplete,
   formatSearchErrorMessage,
+  getLocalRankingRunStatus,
   isBackendAvailable,
+  listLocalRankingRevisions,
   loadSearchHistory,
   loadSearchPresets,
   markSearchPresetRead,
@@ -36,6 +42,10 @@ import {
   type AutocompleteTagItem,
   type GroupMode,
   type HistoryGroup,
+  type LocalRankingRevisionItem,
+  type LocalRankingRunStatusSnapshot,
+  type LocalRankingSortKey,
+  type LocalRankingTimeRangeKey,
   type PresetGroup,
   type SearchArtistResult,
   type SearchCategoryTab,
@@ -52,17 +62,18 @@ import {
   type TimelinePaginationCursor,
   type TimelineQueryItem,
 } from "./src/ptiloTimelineClient";
+import { LocalRankingBoardPane } from "./search/LocalRankingBoardPane";
 import { SearchFilterDialog } from "./search/SearchFilterDialog";
 import { SearchResultsPane } from "./search/SearchResultsPane";
 import {
   INPUT_MODES,
   SearchBoardHeader,
   SearchBoardMainContent,
-  SearchBoardPreviewPane,
 } from "./src/PtiloSearchBoardSections";
 
 export interface PtiloSearchBoardViewProps {
   initialQuery?: string;
+  initialHeaderMode?: SearchHeaderMode;
   onInitialQueryUsed?: () => void;
   compact: boolean;
   isDark: () => boolean;
@@ -89,7 +100,7 @@ export interface PtiloSearchBoardViewProps {
 }
 
 export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
-  const headerMode = signal<SearchHeaderMode>("search");
+  const headerMode = signal<SearchHeaderMode>(props.initialHeaderMode ?? "search");
   const sourceIdx = signal(0);
   const mediaPill = signal<SearchMediaPill>("all");
   const categoryTab = signal<SearchCategoryTab>("works");
@@ -99,7 +110,13 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const historyHidden = signal(false);
   const filterOpen = signal(false);
   const customizing = signal(false);
-  const showResults = signal(false);
+  const showResults = signal(props.initialHeaderMode === "local");
+  const localSortKey = signal<LocalRankingSortKey>("bookmarks");
+  const localTimeRange = signal<LocalRankingTimeRangeKey>("all");
+  const localTotalCount = signal(0);
+  const localRunStatus = signal<LocalRankingRunStatusSnapshot | null>(null);
+  const localCollecting = signal(false);
+  const localRevisions = signal<readonly LocalRankingRevisionItem[]>([]);
 
   const queryDraft = signal("");
   const activeQuery = signal("");
@@ -158,8 +175,6 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const loadingMore = signal(false);
   const smartRouteHint = signal<{ kind: string; id: string } | null>(null);
   const autocompleteItems = signal<readonly AutocompleteTagItem[]>([]);
-  const preview = signal<{id: string; page: number} | null>(null);
-  const selectPreview = (id: string, page: number) => preview.set({id, page});
 
   let searchSeq = 0;
   let historySeq = 0;
@@ -192,7 +207,6 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
 
   const dark = () => props.isDark();
   const rootBg = () => c().surface;
-  const sidePaneBg = () => c().surfaceContainerLow;
   const pillBg = () => c().surfaceContainer;
   const pillBorder = () => c().outlineVariant;
   const activePillBg = () => c().secondaryContainer;
@@ -205,6 +219,21 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const accentGreen = () => c().primary;
   const catTeal = () => c().onTertiaryContainer;
 
+  const hydrateWorkCovers = (items: readonly PtiloOverlayArtworkData[], seq: number, sourceId: string) => {
+    hydrateArtworkCoverUrls(items, {
+      sourceId,
+      isActive: () => seq === searchSeq,
+      onBatch: (resolved) => {
+        workResults.update((prev) =>
+          prev.map((w) => {
+            const cached = resolved.get(w.id);
+            return cached && cached !== w.cover ? { ...w, cover: cached } : w;
+          }),
+        );
+      },
+    });
+  };
+
   const refreshPresets = () => {
     const seq = ++presetsSeq;
     presetsLoading.set(true);
@@ -214,11 +243,19 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         if (seq !== presetsSeq) return;
         presetGroups.set(res.groups);
         presetsError.set(res.error ?? null);
-        if (res.lastLocalRankingPresetId) {
-          activeLocalPresetId.set(res.lastLocalRankingPresetId);
-        } else {
-          const firstPreset = res.groups[0]?.items[0];
-          if (firstPreset) activeLocalPresetId.set(firstPreset.id);
+        const currentId = activeLocalPresetId();
+        const stillExists =
+          Boolean(currentId) &&
+          res.groups.some((g) => g.items.some((item) => item.id === currentId));
+        const nextId =
+          res.lastLocalRankingPresetId ??
+          res.groups[0]?.items[0]?.id ??
+          null;
+        if (!stillExists && nextId) {
+          activeLocalPresetId.set(nextId);
+        }
+        if (headerMode() === "local" && activeLocalPresetId() && workResults().length === 0 && !searching()) {
+          runSearch(queryDraft(), false);
         }
       })
       .finally(() => {
@@ -315,7 +352,6 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       searchError.set(null);
       searchNote.set(null);
       smartRouteHint.set(null);
-      preview.set(null);
       workResults.set([]);
       artistResults.set([]);
       novelResults.set([]);
@@ -355,6 +391,8 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         keyword: trimmed,
         filters: filters(),
         mediaPill: mediaPill(),
+        sortKey: localSortKey(),
+        timeRange: localTimeRange(),
         offset: append ? (nextOffset() ?? 0) : 0,
       })
         .then((res) => {
@@ -365,13 +403,31 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
             nextCursor: null,
             hasMore: res.hasMore,
           });
+          if (typeof res.totalCount === "number") {
+            localTotalCount.set(res.totalCount);
+          } else if (!append) {
+            localTotalCount.set(res.items.length);
+          }
           searchSourceMethod.set(res.sourceMethod);
+          hydrateWorkCovers(res.items, seq, "pixiv");
         })
         .catch((err) => {
           if (seq !== searchSeq) return;
           searchError.set(formatSearchErrorMessage(err));
         })
         .finally(finish);
+      void getLocalRankingRunStatus(presetId).then((st) => {
+        if (seq !== searchSeq) return;
+        localRunStatus.set(st);
+        localCollecting.set(
+          Boolean(
+            st &&
+              (st.status === "DISCOVERING" ||
+                st.status === "UPDATING" ||
+                st.status === "QUEUED"),
+          ),
+        );
+      });
       return;
     }
 
@@ -462,6 +518,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         searchSourceMethod.set(res.sourceMethod);
         searchNote.set(res.note ?? null);
         smartRouteHint.set(res.smartRoute ?? null);
+        hydrateWorkCovers(res.items, seq, sourceToProviderId(source));
         if (!append) refreshHistory(source);
       })
       .catch((err) => {
@@ -494,11 +551,6 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     const match = workResults().find(item=>item.id===id);
     const live = match && "pageUrls" in match && "sourceLabel" in match ? match as LivePtiloArtwork : undefined;
     props.onOpenDetail(id, live, page);
-  };
-  const previewArtwork = () => {
-    const id = preview()?.id;
-    if (!id) return null;
-    return workResults().find((a) => a.id === id) ?? null;
   };
 
   const selectSource = (nextIdx: number) => {
@@ -589,7 +641,171 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         <SiteScroll class="flex-1">
           <PageTopBoard page="search" hideTriggerWhenEmpty={true} />
           <View class="px-[16px] pb-[28px] gap-[14px]">
-            {showResults() || headerMode() === "local" ? (
+            {headerMode() === "local" ? (
+              <LocalRankingBoardPane
+                compact={props.compact}
+                isDark={dark}
+                presetGroups={presetGroups()}
+                activePresetId={activeLocalPresetId()}
+                totalCount={localTotalCount()}
+                queryDraft={queryDraft()}
+                sortKey={localSortKey()}
+                timeRange={localTimeRange()}
+                activeFilterCount={activeFilterCount()}
+                searching={searching()}
+                loadingMore={loadingMore()}
+                searchError={searchError()}
+                hasMore={hasMore()}
+                workResults={workResults()}
+                runStatus={localRunStatus()}
+                collecting={localCollecting()}
+                revisions={localRevisions()}
+                bookmarkedIds={props.bookmarkedIds}
+                mobileCardWidth={props.mobileCardWidth}
+                mobileCardHeight={props.mobileCardHeight}
+                cardMinWidthDp={props.sharedStore?.cardMinWidthDp()}
+                gridSpacing={props.sharedStore?.cardGridSpacingDp()}
+                densityOffset={props.sharedStore?.cardDensityOffset()}
+                onSelectPreset={(presetId) => {
+                  activeLocalPresetId.set(presetId);
+                  void markSearchPresetRead(presetId);
+                  runSearch(queryDraft(), false);
+                }}
+                onCollectPrimary={() => {
+                  const presetId = activeLocalPresetId();
+                  if (!presetId) {
+                    searchError.set("当前无可用的本地搜索预设，请先在客户端保存至少一个采集预设。");
+                    return;
+                  }
+                  const isActiveStatus = (status?: string | null) =>
+                    status === "DISCOVERING" || status === "UPDATING" || status === "QUEUED";
+                  const syncRunStatus = () =>
+                    getLocalRankingRunStatus(presetId).then((st) => {
+                      localRunStatus.set(st);
+                      localCollecting.set(Boolean(st && isActiveStatus(st.status)));
+                      return st;
+                    });
+                  searchError.set(null);
+                  if (localCollecting()) {
+                    void controlLocalRankingRun(presetId, "pause")
+                      .then(() => syncRunStatus())
+                      .catch((err) => {
+                        searchError.set(formatSearchErrorMessage(err));
+                      });
+                  } else if (localRunStatus()?.status === "PAUSED") {
+                    localCollecting.set(true);
+                    void controlLocalRankingRun(presetId, "resume")
+                      .then(() => syncRunStatus())
+                      .then(() => {
+                        refreshPresets();
+                        runSearch(queryDraft(), false);
+                      })
+                      .catch((err) => {
+                        localCollecting.set(false);
+                        searchError.set(formatSearchErrorMessage(err));
+                      });
+                  } else {
+                    localCollecting.set(true);
+                    void collectLocalRanking({ presetId, mode: "incremental" })
+                      .then(() => syncRunStatus())
+                      .then(() => {
+                        refreshPresets();
+                        runSearch(queryDraft(), false);
+                      })
+                      .catch((err) => {
+                        localCollecting.set(false);
+                        searchError.set(formatSearchErrorMessage(err));
+                      });
+                  }
+                }}
+                onCancelRun={() => {
+                  const presetId = activeLocalPresetId();
+                  if (!presetId) {
+                    searchError.set("当前无可用的本地搜索预设，请先在客户端保存至少一个采集预设。");
+                    return;
+                  }
+                  searchError.set(null);
+                  void controlLocalRankingRun(presetId, "cancel")
+                    .then(() => getLocalRankingRunStatus(presetId))
+                    .then((st) => {
+                      localRunStatus.set(st);
+                      localCollecting.set(false);
+                    })
+                    .catch((err) => {
+                      searchError.set(formatSearchErrorMessage(err));
+                    });
+                }}
+                onClearLocalRanking={() => {
+                  const presetId = activeLocalPresetId();
+                  if (!presetId) {
+                    searchError.set("当前无可用的本地搜索预设，请先在客户端保存至少一个采集预设。");
+                    return;
+                  }
+                  searchError.set(null);
+                  void clearLocalRanking(presetId)
+                    .then(() => {
+                      workResults.set([]);
+                      localTotalCount.set(0);
+                      refreshPresets();
+                    })
+                    .catch((err) => {
+                      searchError.set(formatSearchErrorMessage(err));
+                    });
+                }}
+                onLoadRevisions={() => {
+                  const presetId = activeLocalPresetId();
+                  if (!presetId) {
+                    searchError.set("当前无可用的本地搜索预设，请先在客户端保存至少一个采集预设。");
+                    return;
+                  }
+                  searchError.set(null);
+                  void listLocalRankingRevisions(presetId)
+                    .then((revs) => {
+                      localRevisions.set(revs);
+                    })
+                    .catch((err) => {
+                      searchError.set(formatSearchErrorMessage(err));
+                    });
+                }}
+                onBackToBoard={() => {
+                  showResults.set(false);
+                  headerMode.set("search");
+                }}
+                onRefresh={recheckBackendAndRefresh}
+                onDraftChange={(v) => queryDraft.set(v)}
+                onSubmit={(v) => runSearch(v, false)}
+                onClearQuery={() => {
+                  queryDraft.set("");
+                  activeQuery.set("");
+                  runSearch("", false);
+                }}
+                onSelectSort={(sort) => {
+                  localSortKey.set(sort);
+                  runSearch(queryDraft(), false);
+                }}
+                onSelectTimeRange={(range) => {
+                  localTimeRange.set(range);
+                  runSearch(queryDraft(), false);
+                }}
+                onOpenFilter={() => filterOpen.set(true)}
+                onResetFilters={() => {
+                  localTimeRange.set("all");
+                  queryDraft.set("");
+                  activeQuery.set("");
+                  resetFilters();
+                }}
+                onLoadMore={() => runSearch(activeQuery(), true)}
+                onOpenArtist={props.onOpenArtist}
+                onOpenDetail={openResult}
+                onPreview={openResult}
+                onToggleBookmark={props.onToggleBookmark}
+                onQuickDownload={(art) => {
+                  if ("pageUrls" in art && "sourceLabel" in art) {
+                    void downloadArtwork(art as LivePtiloArtwork);
+                  }
+                }}
+              />
+            ) : showResults() ? (
               <SearchResultsPane
                 compact={props.compact}
                 isDark={dark}
@@ -641,8 +857,9 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 onResetFilters={resetFilters}
                 onOpenArtist={props.onOpenArtist} onOpenNovel={props.onOpenNovel}
                 onOpenDetail={openResult}
-                onPreview={selectPreview}
+                onPreview={openResult}
                 onToggleBookmark={props.onToggleBookmark}
+                resolvePreview={resolveCachedImageUrl}
               />
             ) : (
               <SearchBoardMainContent
@@ -763,22 +980,6 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           </View>
         </SiteScroll>
       </View>
-
-      {!props.compact ? (
-        <SearchBoardPreviewPane
-          artwork={previewArtwork()}
-          activePage={preview()?.page ?? 0}
-          onPreview={selectPreview}
-          isDark={dark}
-          bookmarkedIds={props.bookmarkedIds}
-          sidePaneBg={sidePaneBg()}
-          pillBorder={pillBorder()}
-          textPrimary={textPrimary()}
-          textMuted={textMuted()}
-          onToggleBookmark={props.onToggleBookmark}
-          onOpenDetail={openResult}
-        />
-      ) : null}
 
       {filterOpen() ? (
         <SearchFilterDialog

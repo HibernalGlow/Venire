@@ -22,6 +22,10 @@ import {
   type PtiloOverlayArtworkData,
 } from "../../packages/venire-ui/src/components/cards";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../../packages/venire-ui/src/components/expressive/VenireSuperellipseButtons";
 import { DEFAULT_SEARCH_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 import {
   resolveBackendUnavailableMessage,
@@ -148,139 +152,206 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
         ruleSource="topBarActions"
         size={() => 32}
         spacing={2}
-        showCustomizeInOverflow={false}
+        showCustomizeInOverflow={Boolean(props.onOpenTopBarCustomizer)}
+        onCustomize={props.onOpenTopBarCustomizer}
         actions={actions}
       />
     );
   };
 
   const modeToggle = () => (
-    <View
-      class="flex-row items-center rounded-full p-[3px] gap-[2px]"
-      style={{ backgroundColor: c().surfaceContainerHigh }}
-    >
-      <View
-        role="button"
+    <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+      <VenireSuperellipseConnectedItem
         testID="search-mode-online"
+        index={0}
+        count={2}
+        size={32}
+        outerRadius={16}
+        selected={props.headerMode === "search"}
+        label=""
         accessibilityLabel="在线搜索"
+        leadingIcon={
+          <SearchIcon
+            kind="search"
+            size={15}
+            color={
+              props.headerMode === "search"
+                ? c().onPrimary
+                : c().onSurfaceVariant
+            }
+          />
+        }
         onPress={() => props.onSwitchHeaderMode("search")}
-        class="h-[30px] px-[14px] rounded-full flex-row items-center justify-center"
-        style={{
-          backgroundColor:
-            props.headerMode === "search" ? c().secondaryContainer : "transparent",
-        }}
-      >
-        <SearchIcon
-          kind="search"
-          size={15}
-          color={
-            props.headerMode === "search"
-              ? c().onSecondaryContainer
-              : c().onSurfaceVariant
-          }
-        />
-      </View>
-      <View
-        role="button"
+      />
+      <VenireSuperellipseConnectedItem
         testID="search-mode-local"
+        index={1}
+        count={2}
+        size={32}
+        outerRadius={16}
+        selected={props.headerMode === "local"}
+        label=""
         accessibilityLabel="本地采集"
+        leadingIcon={
+          <SearchIcon
+            kind="listLocal"
+            size={15}
+            color={
+              props.headerMode === "local"
+                ? c().onPrimary
+                : c().onSurfaceVariant
+            }
+          />
+        }
         onPress={() => props.onSwitchHeaderMode("local")}
-        class="h-[30px] px-[14px] rounded-full flex-row items-center justify-center"
-        style={{
-          backgroundColor:
-            props.headerMode === "local" ? c().secondaryContainer : "transparent",
-        }}
-      >
-        <SearchIcon
-          kind="listLocal"
-          size={15}
-          color={
-            props.headerMode === "local"
-              ? c().onSecondaryContainer
-              : c().onSurfaceVariant
-          }
-        />
-      </View>
-    </View>
+      />
+    </VenireSuperellipseConnectedGroup>
   );
 
-  const rightActions = () => (
-    <View class="flex-row items-center gap-[6px]">
-      <View
-        role="button"
-        testID="search-header-filter"
-        accessibilityLabel={`筛选 · ${props.sortLabel}`}
-        onPress={props.onToggleFilter}
-        class="h-[32px] px-[11px] rounded-full flex-row items-center gap-[5px]"
-        style={{
-          backgroundColor:
-            props.filterOpen || (props.activeFilterCount ?? 0) > 0
-              ? c().secondaryContainer
-              : c().surfaceContainerHigh,
-        }}
-      >
-        <SearchIcon
-          kind="sliders"
-          size={14}
-          color={
-            props.filterOpen || (props.activeFilterCount ?? 0) > 0
-              ? c().onSecondaryContainer
-              : c().onSurfaceVariant
-          }
-        />
-        {props.activeFilterCount && props.activeFilterCount > 0 ? (
-          <Text
-            class="text-[11.5px] font-bold"
-            style={{ color: c().onSecondaryContainer }}
-          >
-            {props.activeFilterCount}
-          </Text>
-        ) : null}
-      </View>
+  const rightActions = () => {
+    const filterActive = props.filterOpen || (props.activeFilterCount ?? 0) > 0;
+    const moreActive = moreMenuOpen() || Boolean(props.customizing);
+    if (!props.compact && props.headerMode === "local") {
+      return (
+        <View class="flex-row items-center gap-[8px]">
+          <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+            <VenireSuperellipseConnectedItem
+              testID="search-header-translate"
+              index={0}
+              count={2}
+              size={34}
+              outerRadius={17}
+              label="文A"
+              accessibilityLabel="标签翻译"
+              onPress={props.onToggleFilter}
+            />
+            <VenireSuperellipseConnectedItem
+              testID="search-header-translate-menu"
+              index={1}
+              count={2}
+              size={34}
+              outerRadius={17}
+              label=""
+              accessibilityLabel="翻译设置"
+              leadingIcon={<SearchIcon kind="chevron" size={13} color={c().onSurfaceVariant} />}
+              onPress={props.onToggleFilter}
+            />
+          </VenireSuperellipseConnectedGroup>
 
-      <View
-        role="button"
-        testID="search-header-more"
-        accessibilityLabel="更多搜索选项"
-        onPress={() => moreMenuOpen.update((v) => !v)}
-        class="w-[32px] h-[32px] rounded-full items-center justify-center"
-        style={{
-          backgroundColor: moreMenuOpen() || props.customizing
-            ? c().secondaryContainer
-            : c().surfaceContainerHigh,
-        }}
-      >
-        <SearchIcon
-          kind="moreH"
-          size={15}
-          color={moreMenuOpen() || props.customizing ? c().onSecondaryContainer : c().onSurfaceVariant}
+          <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+            <VenireSuperellipseConnectedItem
+              testID="search-header-filter"
+              index={0}
+              count={2}
+              size={34}
+              outerRadius={17}
+              selected={filterActive}
+              label=""
+              accessibilityLabel={`筛选 · ${props.sortLabel}`}
+              leadingIcon={
+                <SearchIcon
+                  kind="grid"
+                  size={15}
+                  color={filterActive ? c().onPrimary : c().onSurfaceVariant}
+                />
+              }
+              onPress={props.onToggleFilter}
+            />
+            <VenireSuperellipseConnectedItem
+              testID="search-header-more"
+              index={1}
+              count={2}
+              size={34}
+              outerRadius={17}
+              selected={moreActive}
+              label=""
+              accessibilityLabel="更多搜索选项"
+              leadingIcon={
+                <SearchIcon
+                  kind="moreH"
+                  size={15}
+                  color={moreActive ? c().onPrimary : c().onSurfaceVariant}
+                />
+              }
+              onPress={() => moreMenuOpen.update((v) => !v)}
+            />
+          </VenireSuperellipseConnectedGroup>
+        </View>
+      );
+    }
+    return (
+      <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+        <VenireSuperellipseConnectedItem
+          testID="search-header-filter"
+          index={0}
+          count={2}
+          size={32}
+          outerRadius={16}
+          selected={filterActive}
+          label={
+            props.activeFilterCount && props.activeFilterCount > 0
+              ? String(props.activeFilterCount)
+              : ""
+          }
+          accessibilityLabel={`筛选 · ${props.sortLabel}`}
+          leadingIcon={
+            <SearchIcon
+              kind="sliders"
+              size={14}
+              color={filterActive ? c().onPrimary : c().onSurfaceVariant}
+            />
+          }
+          onPress={props.onToggleFilter}
         />
-      </View>
-    </View>
-  );
+        <VenireSuperellipseConnectedItem
+          testID="search-header-more"
+          index={1}
+          count={2}
+          size={32}
+          outerRadius={16}
+          selected={moreActive}
+          label=""
+          accessibilityLabel="更多搜索选项"
+          leadingIcon={
+            <SearchIcon
+              kind="moreH"
+              size={15}
+              color={moreActive ? c().onPrimary : c().onSurfaceVariant}
+            />
+          }
+          onPress={() => moreMenuOpen.update((v) => !v)}
+        />
+      </VenireSuperellipseConnectedGroup>
+    );
+  };
 
   return (
     <View
       class={
         props.compact
           ? "px-[14px] pb-[6px] gap-[8px]"
-          : "px-[18px] pt-[10px] pb-[8px] gap-[8px]"
+          : props.headerMode === "local"
+            ? "px-[16px] pt-[8px] pb-[4px] gap-[6px]"
+            : "px-[18px] pt-[10px] pb-[8px] gap-[8px]"
       }
-      style={{ paddingTop: props.compact ? 42 : 10, backgroundColor: props.rootBg }}
+      style={{ paddingTop: props.compact ? 42 : props.headerMode === "local" ? 8 : 10, backgroundColor: props.rootBg }}
     >
       {props.compact ? (
         <>
           <View class="flex-row items-center justify-between gap-[8px]">
             <View class="flex-row items-center gap-[10px]" style={{ flex: 1, minWidth: 0 }}>
-              <View
-                role="button"
-                accessibilityLabel="返回"
-                onPress={props.onPressBack}
-                class="w-[32px] h-[32px] rounded-full items-center justify-center"
-                style={{ backgroundColor: c().surfaceContainerHigh, flexShrink: 0 }}
-              >
-                <SearchIcon kind="back" color={c().onSurface} size={15} />
-              </View>
+              <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+                <VenireSuperellipseConnectedItem
+                  index={0}
+                  count={1}
+                  size={32}
+                  outerRadius={16}
+                  label=""
+                  accessibilityLabel="返回"
+                  leadingIcon={<SearchIcon kind="back" color={c().onSurface} size={15} />}
+                  onPress={props.onPressBack}
+                />
+              </VenireSuperellipseConnectedGroup>
               <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ minWidth: 0, flexShrink: 1 }}>
                 <Text
                   class="text-[20px] leading-[24px] font-extrabold truncate"
@@ -313,7 +384,10 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
             </View>
             {modeToggle()}
           </View>
-          {rightActions()}
+          <View class="flex-row items-center gap-[8px]" style={{ flexShrink: 0 }}>
+            {rightActions()}
+            {renderCompactBrandTopBarActions()}
+          </View>
         </View>
       )}
 
@@ -373,69 +447,71 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
         </View>
       ) : null}
 
-      {/* Row 3: Single-row Source + Media Lens Strip */}
-      <Scroll horizontal={true}>
-        <View class="flex-row items-center gap-[6px]">
-          <View
-            role="button"
-            onPress={props.onOpenFilter}
-            class="h-[32px] px-[11px] rounded-full flex-row items-center gap-[5px]"
-            style={{
-              backgroundColor: c().surfaceContainerHigh,
-              borderWidth: 1,
-              borderColor: c().outlineVariant,
-            }}
-          >
-            <SearchIcon kind="sliders" size={13} color={c().onSurfaceVariant} />
-            <Text class="text-[12px] font-semibold" style={{ color: c().onSurface }}>
-              图源
-            </Text>
-          </View>
-
-          <View
-            role="button"
-            onPress={props.onCycleSource}
-            class="h-[32px] px-[12px] rounded-full flex-row items-center gap-[5px]"
-            style={{ backgroundColor: c().secondaryContainer }}
-          >
-            <Text
-              class="text-[12px] font-bold"
-              style={{ color: c().onSecondaryContainer }}
+      {/* Row 3: Single-row Source + Media Lens Strip (hidden in local collection mode to match Flutter 1:1) */}
+      {props.headerMode !== "local" ? (
+        <Scroll horizontal={true}>
+          <View class="flex-row items-center gap-[6px]">
+            <View
+              role="button"
+              onPress={props.onOpenFilter}
+              class="h-[32px] px-[11px] rounded-full flex-row items-center gap-[5px]"
+              style={{
+                backgroundColor: c().surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: c().outlineVariant,
+              }}
             >
-              {props.source}
-            </Text>
-            <SearchIcon kind="chevron" size={12} color={c().onSecondaryContainer} />
-          </View>
+              <SearchIcon kind="sliders" size={13} color={c().onSurfaceVariant} />
+              <Text class="text-[12px] font-semibold" style={{ color: c().onSurface }}>
+                图源
+              </Text>
+            </View>
 
-          {MEDIA_PILLS.map((item) => {
-            const active = props.mediaPill === item.id;
-            return (
-              <View
-                role="button"
-                onPress={() => props.onSelectMediaPill(item.id)}
-                class="h-[32px] px-[12px] rounded-full items-center justify-center"
-                style={{
-                  backgroundColor: active
-                    ? c().secondaryContainer
-                    : c().surfaceContainerLow,
-                  borderWidth: active ? 0 : 1,
-                  borderColor: c().outlineVariant,
-                }}
+            <View
+              role="button"
+              onPress={props.onCycleSource}
+              class="h-[32px] px-[12px] rounded-full flex-row items-center gap-[5px]"
+              style={{ backgroundColor: c().secondaryContainer }}
+            >
+              <Text
+                class="text-[12px] font-bold"
+                style={{ color: c().onSecondaryContainer }}
               >
-                <Text
-                  class="text-[12px]"
+                {props.source}
+              </Text>
+              <SearchIcon kind="chevron" size={12} color={c().onSecondaryContainer} />
+            </View>
+
+            {MEDIA_PILLS.map((item) => {
+              const active = props.mediaPill === item.id;
+              return (
+                <View
+                  role="button"
+                  onPress={() => props.onSelectMediaPill(item.id)}
+                  class="h-[32px] px-[12px] rounded-full items-center justify-center"
                   style={{
-                    fontWeight: active ? "700" : "500",
-                    color: active ? c().onSecondaryContainer : c().onSurfaceVariant,
+                    backgroundColor: active
+                      ? c().secondaryContainer
+                      : c().surfaceContainerLow,
+                    borderWidth: active ? 0 : 1,
+                    borderColor: c().outlineVariant,
                   }}
                 >
-                  {item.label}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      </Scroll>
+                  <Text
+                    class="text-[12px]"
+                    style={{
+                      fontWeight: active ? "700" : "500",
+                      color: active ? c().onSecondaryContainer : c().onSurfaceVariant,
+                    }}
+                  >
+                    {item.label}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </Scroll>
+      ) : null}
     </View>
   );
 }
@@ -765,7 +841,7 @@ export function SearchBoardPreviewPane(props: SearchBoardPreviewPaneProps) {
                   class="text-[11px] font-semibold"
                   style={{ color: c().onSurfaceVariant }}
                 >
-                  轻点握把收起预览
+                  拖拽边缘调宽 · 轻点握把收起
                 </Text>
               </View>
             </View>
