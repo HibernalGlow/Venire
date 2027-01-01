@@ -141,6 +141,7 @@ export type WheelOptionKey =
 export interface ReactionController {
   readonly shortcuts?: (subject:ReactionSubject) => readonly string[];
   readonly account?: () => number;
+  readonly subjectError?: (subject:ReactionSubject,key:string) => string | null;
   readonly lastError?: () => string | null;
   readonly artworkKey?: (id: string) => string;
   readonly view: () => ReactionsView;

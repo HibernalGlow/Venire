@@ -59,6 +59,7 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
     close();
   });
   const state = computed(() => props.controller.subjectState(subject, props.subjectKey));
+  const error = () => props.controller.subjectError ? props.controller.subjectError(subject,props.subjectKey) : props.controller.lastError?.();
   const catalog = () => props.controller.view().catalog;
   const catalogMap = computed(() => new Map(catalog().map((e) => [e.emojiId, e])));
   const activeEmojis = computed(() =>
@@ -235,7 +236,7 @@ export function VenireReactionInlineRow(props: VenireReactionInlineRowProps) {
         </View>
       </View>
 
-      {props.controller.lastError?.() ? <Text accessibilityLiveRegion="polite"
+      {error() ? <Text accessibilityLiveRegion="polite"
         style={{color:c().error,fontSize:12}}>{tr("detail.action_failed")}</Text> : null}
       {/* Undo Banner */}
       {lastUndo() ? (
