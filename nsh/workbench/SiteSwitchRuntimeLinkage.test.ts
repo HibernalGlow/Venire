@@ -129,3 +129,34 @@ test("freyaSharedStore resolveStartupTab falls back to target archetype default 
   expect(store.resolveStartupTab(pawchiveWs, { activeTab: "recommend" })).toBe("search");
   expect(store.resolveStartupTab(pixivWs, { activeTab: "bogus" })).toBe("recommend");
 });
+
+test("freyaSharedStore groups sidebar by archetype and resolves siteDockLayouts by canonicalKey", () => {
+  const store = createFreyaSharedStore();
+  store.applySnapshot({
+    navigation: {
+      siteDockLayouts: {
+        danbooru: {
+          dockTabOrder: ["search", "library", "settings"],
+          dockHiddenTabs: ["me"],
+        },
+      },
+    },
+  });
+
+  // Pixiv retains classic groups
+  const pixivNav = store.resolveDesktopDestinations(pixivWs, false);
+  expect(pixivNav.find((d) => d.id === "recommend")?.group).toBe("探索");
+  expect(pixivNav.find((d) => d.id === "library")?.group).toBe("个人资产");
+
+  // Pawchive (creatorArchive) groups into 站点浏览 / 全局资产
+  const archiveNav = store.resolveDesktopDestinations(pawchiveWs, false);
+  expect(archiveNav.find((d) => d.id === "following")?.group).toBe("站点浏览");
+  expect(archiveNav.find((d) => d.id === "search")?.group).toBe("站点浏览");
+  expect(archiveNav.find((d) => d.id === "library")?.group).toBe("全局资产");
+  expect(archiveNav.find((d) => d.id === "settings")?.group).toBe("全局资产");
+
+  // booru.danbooru reads siteDockLayouts["danbooru"] via canonicalKey
+  const booruNav = store.resolveDesktopDestinations(danbooruWs, false);
+  expect(booruNav.slice(0, 3).map((d) => d.id)).toEqual(["search", "library", "settings"]);
+  expect(booruNav.some((d) => d.id === "me")).toBe(false);
+});

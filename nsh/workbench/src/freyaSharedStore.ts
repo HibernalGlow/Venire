@@ -30,6 +30,7 @@ import { ptiloSiteGlyphForKey } from "../../packages/venire-ui/src";
 import { buildDirectSiteSwitcherItems, canonicalSiteKeyForWorkspace } from "./directSiteCatalog";
 import { resolveActiveSiteContext } from "./siteArchetype";
 import {
+  classifySidebarRoute,
   resolveDefaultRouteForSite,
   resolveSidebarRouteLabel,
 } from "./siteSwitchCoordinator";
@@ -144,7 +145,8 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
         : null,
     );
     if (!all) return null;
-    return decodeJsonObject(all[ws.id]);
+    const canonical = canonicalSiteKeyForWorkspace(ws);
+    return decodeJsonObject(all[canonical] ?? all[ws.id]);
   };
 
   const resolveDockProfileIds = (profileKey: string): string[] => {
@@ -472,11 +474,22 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     return orderedIds.map((id) => {
       const entry = TAB_BY_ID[id];
       const lyr = activeLayers[id] ?? defaultPtiloTabLayers(id);
+      const group = hasCustomTabOrder
+        ? ""
+        : siteCtx.archetype === "pixiv"
+          ? entry.group
+          : (() => {
+              const sec = classifySidebarRoute(siteCtx.archetype, entry.id);
+              if (sec === "browse") return "站点浏览";
+              if (sec === "spine") return "全局资产";
+              if (sec === "standalone") return "";
+              return entry.group;
+            })();
       return {
         id: entry.id,
         label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
         glyph: entry.glyph,
-        group: hasCustomTabOrder ? "" : entry.group,
+        group,
         family: entry.family,
         layers: { back: lyr.back, front: lyr.front, overlap: lyr.overlap, randomOnSelect: lyr.randomOnSelect },
       };
