@@ -45,3 +45,4 @@ pub mod detail_dynamic_color;
 pub mod pawchive_site;
 pub mod site_switch;
 pub mod native_primitives;
+pub mod titlebar_gesture;

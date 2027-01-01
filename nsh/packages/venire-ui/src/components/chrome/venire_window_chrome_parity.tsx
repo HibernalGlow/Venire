@@ -341,6 +341,28 @@ export class VenireWindowChrome {
 // 3. VenireWindowChromeScope (1:1 from `venire_window_chrome_scope.dart`)
 // ---------------------------------------------------------------------------
 
+export type TitlebarGestureRegion = "title_bar" | "tab_strip" | "content" | "control";
+export type TitlebarGestureAction = "move" | "double_click" | "keep_click" | "menu";
+
+export interface TitlebarGestureView {
+  readonly claimed_press_id: number | null;
+  readonly awaiting_second_tap: boolean;
+  readonly last_tap_time_ms: number | null;
+  readonly action: TitlebarGestureAction | null;
+  readonly action_count: number;
+}
+
+export interface TitlebarGestureSnapshot {
+  readonly revision: number;
+  readonly data: TitlebarGestureView;
+}
+
+export interface TitlebarGestureBridge {
+  create(): number;
+  dispose(handle: number): void;
+  dispatch(handle: number, requestJson: string): string;
+}
+
 export interface VenireWindowChromeScopeData {
   readonly style: VenireTitleBarStyle;
   readonly topInset: number;
@@ -350,6 +372,8 @@ export interface VenireWindowChromeScopeData {
   readonly needsTopInset: boolean;
   readonly onStyleChanged?: (style: VenireTitleBarStyle) => Promise<void> | void;
   readonly resolveWindow?: () => VenireWindowHandle | null;
+  readonly gestureBridge?: TitlebarGestureBridge;
+  readonly gestureHandle?: number;
 }
 
 const DEFAULT_SCOPE_DATA: VenireWindowChromeScopeData = {
@@ -384,6 +408,8 @@ export interface VenireWindowChromeScopeProps {
   readonly sidebarMaterialEnabled?: boolean;
   readonly onStyleChanged?: (style: VenireTitleBarStyle) => Promise<void> | void;
   readonly resolveWindow?: () => VenireWindowHandle | null;
+  readonly gestureBridge?: TitlebarGestureBridge;
+  readonly gestureHandle?: number;
   readonly children?: JSX.Element;
 }
 
@@ -397,6 +423,8 @@ function VenireWindowChromeScopeBase(props: VenireWindowChromeScopeProps) {
     needsTopInset: props.topInset > 0,
     onStyleChanged: props.onStyleChanged,
     resolveWindow: props.resolveWindow,
+    gestureBridge: props.gestureBridge,
+    gestureHandle: props.gestureHandle,
   }));
 
   return (
@@ -630,25 +658,66 @@ export function VenireWindowChromeHost(props: VenireWindowChromeHostProps) {
 
 // ---------------------------------------------------------------------------
 // 5 & 6. VenireTitleBarDragArea & VenireTrafficLightsSpacer
-// (1:1 from `venire_title_bar_drag_area.dart`)
+// (1:1 from `venire_title_bar_drag_area.dart`, state machine in Rust Core)
 // ---------------------------------------------------------------------------
-
-const DOUBLE_TAP_TIMEOUT_MS = 300;
 
 export interface VenireTitleBarDragAreaProps {
   readonly window?: VenireWindowHandle | null;
   readonly enabled?: boolean;
   readonly doubleTapEnabled?: boolean;
+  readonly region?: TitlebarGestureRegion;
   readonly platform?: VenireTargetPlatform;
+  readonly gestureBridge?: TitlebarGestureBridge;
+  readonly gestureHandle?: number;
+  readonly resolvePressId?: () => number;
   readonly onDragStart?: () => void;
   readonly onDoubleTap?: () => void;
   readonly children?: JSX.Element;
 }
 
+let nextSyntheticPressId = 1;
+
+/**
+ * Dispatch a single titlebar press through the Rust Crux `titlebar_gesture`
+ * slice. Zero duplicate state lives in TSX.
+ */
+export function dispatchTitlebarPress(args: {
+  readonly bridge: TitlebarGestureBridge;
+  readonly handle: number;
+  readonly pressId: number;
+  readonly x: number;
+  readonly y: number;
+  readonly timeMs: number;
+  readonly primary?: boolean;
+  readonly region?: TitlebarGestureRegion;
+  readonly doubleTapEnabled?: boolean;
+}): TitlebarGestureSnapshot | null {
+  const raw = args.bridge.dispatch(
+    args.handle,
+    JSON.stringify({
+      op: "direct_press",
+      press_id: args.pressId,
+      x: args.x,
+      y: args.y,
+      time_ms: args.timeMs,
+      primary: args.primary !== false,
+      region: args.region ?? "title_bar",
+      double_tap_enabled: args.doubleTapEnabled !== false,
+    }),
+  );
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as TitlebarGestureSnapshot;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Draggable title bar region for transparent/fused desktop window styles.
- * Triggers `startDragging()` on press/drag and `performTitleBarDoubleClick()`
- * on double-tap. Passes through cleanly on non-desktop platforms or when disabled.
+ * All double-tap timing, slop, and cross-region deduplication live in Rust
+ * Core (`core/venire_state_core/src/domain/titlebar_gesture.rs`).
+ * Passes through cleanly on non-desktop platforms or when disabled.
  */
 export function VenireTitleBarDragArea(props: VenireTitleBarDragAreaProps) {
   const enabled = props.enabled !== false;
@@ -659,8 +728,6 @@ export function VenireTitleBarDragArea(props: VenireTitleBarDragAreaProps) {
   if (!enabled || !supported) {
     return <View style={{ width: "100%" }}>{props.children}</View>;
   }
-
-  let lastTapMs = 0;
 
   const resolveWindow = (): VenireWindowHandle | null => {
     if (props.window) return props.window;
@@ -674,24 +741,44 @@ export function VenireTitleBarDragArea(props: VenireTitleBarDragAreaProps) {
   };
 
   const handlePress = () => {
-    if (props.onDragStart) {
-      props.onDragStart();
-    } else {
-      void resolveWindow()?.startDragging();
+    const scope = VenireWindowChromeScope.maybeOf();
+    const bridge = props.gestureBridge ?? scope?.gestureBridge;
+    const handle = props.gestureHandle ?? scope?.gestureHandle;
+    if (!bridge || handle === undefined) {
+      if (props.onDragStart) {
+        props.onDragStart();
+      } else {
+        void resolveWindow()?.startDragging();
+      }
+      return;
     }
 
-    if (!doubleTapEnabled) return;
-    const now = Date.now();
-    if (lastTapMs > 0 && now - lastTapMs <= DOUBLE_TAP_TIMEOUT_MS) {
-      lastTapMs = 0;
+    const pressId = props.resolvePressId ? props.resolvePressId() : nextSyntheticPressId++;
+    const snap = dispatchTitlebarPress({
+      bridge,
+      handle,
+      pressId,
+      x: 0,
+      y: 0,
+      timeMs: Date.now(),
+      primary: true,
+      region: props.region ?? "title_bar",
+      doubleTapEnabled,
+    });
+    const action = snap?.data.action;
+    if (action === "move") {
+      if (props.onDragStart) {
+        props.onDragStart();
+      } else {
+        void resolveWindow()?.startDragging();
+      }
+    } else if (action === "double_click") {
       if (props.onDoubleTap) {
         props.onDoubleTap();
       } else {
         void resolveWindow()?.performTitleBarDoubleClick();
       }
-      return;
     }
-    lastTapMs = now;
   };
 
   return (

@@ -19,6 +19,7 @@ mod rossi;
 mod rossi_pages;
 mod scroll_chrome;
 mod settings_core;
+mod titlebar_gesture;
 mod widget_board;
 
 use std::sync::{Mutex, OnceLock};
@@ -123,6 +124,21 @@ impl StateFacade {
             Event::Move { dx, dy, time }
         };
         detail_gesture::dispatch(handle, event)
+    }
+
+    /// Create an isolated Crux titlebar double-click deduplication session.
+    pub fn titlebar_gesture_create() -> u64 {
+        titlebar_gesture::create()
+    }
+    /// Dispose the titlebar gesture session and ignore late events for this handle.
+    pub fn titlebar_gesture_dispose(handle: u64) {
+        titlebar_gesture::dispose(handle);
+    }
+    /// Dispatch a titlebar gesture event JSON payload to the Rust Crux slice.
+    pub fn titlebar_gesture(handle: u64, request: String) -> String {
+        serde_json::from_str(&request)
+            .map(|event| titlebar_gesture::dispatch(handle, event))
+            .unwrap_or_default()
     }
 
     /// Allocate an independent navigation projection for one mounted shell.
