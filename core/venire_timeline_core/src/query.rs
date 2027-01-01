@@ -12,6 +12,7 @@ use crate::bucketer::{
     TimelineBucketer, TimelineItemInput, TimelineSection, TimelineSubGroupBucket,
 };
 use crate::config::TimelineConfig;
+use crate::search_parser::{matches_parsed_query, parse_search_query};
 
 /// Extended timeline item with optional search/filter attributes.
 ///
@@ -262,12 +263,11 @@ impl TimelineQueryEngine {
         }
 
         let exclude_set: HashSet<&str> = filter.exclude_ids.iter().map(String::as_str).collect();
-        let normalized_query = filter
+        let parsed_query = filter
             .query_text
             .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_lowercase);
+            .map(parse_search_query)
+            .filter(|q| !q.is_empty());
         let normalized_artist = filter
             .artist_key
             .as_deref()
@@ -323,8 +323,8 @@ impl TimelineQueryEngine {
                         return false;
                     }
                 }
-                if let Some(q) = normalized_query.as_deref() {
-                    if !matches_query_text(item, q) {
+                if let Some(q) = parsed_query.as_ref() {
+                    if !matches_parsed_query(item, q) {
                         return false;
                     }
                 }
@@ -458,22 +458,6 @@ fn matches_media_lens(item: &TimelineQueryItem, lens: Option<&str>) -> bool {
             .map(|k| k.eq_ignore_ascii_case(other))
             .unwrap_or(false),
     }
-}
-
-fn matches_query_text(item: &TimelineQueryItem, needle_lower: &str) -> bool {
-    if let Some(title) = item.title.as_deref() {
-        if title.to_lowercase().contains(needle_lower) {
-            return true;
-        }
-    }
-    if let Some(artist) = item.base.artist_label.as_deref() {
-        if artist.to_lowercase().contains(needle_lower) {
-            return true;
-        }
-    }
-    item.tags
-        .iter()
-        .any(|tag| tag.to_lowercase().contains(needle_lower))
 }
 
 fn compare_opt_desc(a: Option<i64>, b: Option<i64>) -> std::cmp::Ordering {
