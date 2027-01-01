@@ -572,8 +572,10 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     return detailActions.run("bookmark", art, bookmarkedIds().includes(id));
   };
 
+  const isArtistFollowed = (art: LivePtiloArtwork) =>
+    art.authorId > 0 && stateBridge.followedArtistKeys().includes(`pixiv:${art.authorId}`);
   const handleToggleFollow = (art: LivePtiloArtwork) =>
-    detailActions.run("follow", art, stateBridge.followedArtistKeys().includes(`pixiv:${art.authorId}`));
+    detailActions.run("follow", art, isArtistFollowed(art));
   const handleToggleKeep = (art: LivePtiloArtwork) =>
     detailActions.run("keep", art, keptIds().includes(art.id));
   const handleToggleWatchLater = (art: LivePtiloArtwork) =>
@@ -772,6 +774,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     openExternalDetail,
     closeDetail: inspector.close,
     handleToggleBookmark,
+    isArtistFollowed,
     handleToggleFollow,
     handleToggleKeep,
     handleToggleWatchLater,

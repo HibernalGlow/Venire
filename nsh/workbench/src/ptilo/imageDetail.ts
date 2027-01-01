@@ -1,4 +1,4 @@
-import { artworkRequest } from "../downloadClient";
+import { artworkRequest, downloadRequest } from "../downloadClient";
 import { PtiloArtworkFacade } from "venire-ptilo-native";
 import { detailActions } from "./detailActions";
 import { batch, cleanup, signal, type ImageAsset } from "nsh";
@@ -345,10 +345,11 @@ export function createImageDetail(
     }
   }
 
-  async function downloadOriginal() {
+  async function downloadOriginal(retryId?:string) {
     const work = art();
     if (!work || !client.download || !connected || !artworkRequest(work)) return;
-    await detailActions.run("download", work, false, client.download);
+    await detailActions.run("download", work, false, retryId && client === native
+      ? async () => { await downloadRequest({op:"retry",id:retryId}); } : client.download);
   }
 
   function close() {

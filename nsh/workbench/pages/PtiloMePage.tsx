@@ -407,7 +407,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
           gap: isPhone() ? 10 : 12,
         }}
       >
-        {!chrome ? title() : null}
+        {!chrome ? <SiteTitle>{title()}</SiteTitle> : null}
         <MeHeroSection
           isPhone={isPhone}
           isDark={isDark}

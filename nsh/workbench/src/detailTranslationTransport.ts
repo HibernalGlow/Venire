@@ -4,11 +4,7 @@ import type { DetailCommentItem, PtiloArtworkDetailData } from "../../packages/v
 import type { DetailEngineChoice, DetailTranslationCapabilities, TranslationCloudProvider, DetailTranslationOrigin, DetailTranslationPreferences } from "../../packages/venire-ui/src/components/detail/detail_translation";
 import type { RpcDispatcher } from "./ptiloBackendCodec";
 
-type Input = PtiloArtworkDetailData & {
-  sourceId?: string;
-  translatedTitle?: string;
-  translatedArtistName?: string;
-};
+type Input = PtiloArtworkDetailData;
 type RecordValue = Record<string, unknown>;
 type Plan = RecordValue & { dictionary?: RecordValue; apple?: RecordValue };
 type Job = { ticket: number; plans: (Plan | null)[] };
@@ -143,14 +139,18 @@ export async function sendDetailTranslation(
     automatic:intent === "sync" && settings.automatic === true && settings.display !== "originalOnly",
   };
   let job = dispatch(request) as Job | null;
-  const query = job?.plans[0]?.dictionary;
-  if (query) {
+  if (job?.plans[0]?.dictionary) {
     type Item = {tag:string; displayName?:string; card?:{preferredDisplay?:{source?:string}}};
-    const result = await rpc<{items?:Item[]}>("tags.translate_batch",query).catch(() => null);
-    if (!current()) return null;
-    request.dictionary = Array.isArray(result?.items) ? result.items.map(item => ({
-      tag:item.tag, displayName:item.displayName, source:item.card?.preferredDisplay?.source,
-    })) : [];
+    const dictionary = [];
+    for (const plan of job.plans) {
+      if (!current() || !plan?.dictionary) return null;
+      const result = await rpc<{items?:Item[]}>("tags.translate_batch",plan.dictionary).catch(() => null);
+      if (!current()) return null;
+      if (Array.isArray(result?.items)) for (const item of result.items) {
+        dictionary.push({tag:item.tag, displayName:item.displayName, source:item.card?.preferredDisplay?.source});
+      }
+    }
+    request.dictionary = dictionary;
     job = dispatch(request) as Job | null;
   }
   // Each phase consumes its own ticket. Rust keeps successful slots in the

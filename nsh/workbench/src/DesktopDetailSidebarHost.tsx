@@ -40,6 +40,8 @@ import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/component
 import type { LivePtiloArtwork } from "./ptiloBackend";
 import { dispatchRpc, fetchArtworkDetail, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
+import {beginArtworkDrag} from "./detailDrag";
+import {observeDetailDownload} from "./detailDownload";
 import { registerReactionsStateFacade, sharedReactionsBridge } from "./reactionsCruxBridge";
 registerReactionsStateFacade(
   StateFacade as unknown as { reactions(requestJson: string): string },
@@ -94,6 +96,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     ]));
     return {...data, lastReadChapterId, lastReadPageIndex, readChapterIds};
   });
+  const downloadFeedback = observeDetailDownload(props);
   const translation = props.detailStore ? createDetailTranslation(props.detailStore, currentDetail,
     () => props.inspector?.detail() === "pending" || !!props.inspector?.isCommentsLoading(),
     () => props.inspector?.actionError.set(tr("detail.action_failed"))) : undefined;
@@ -300,7 +303,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
               textLength={0}
               bookmarkCount={data.bookmarks ?? 0}
               isBookmarked={props.bookmarkedIds().includes(art.id)}
-              isFollowed={props.followedArtists().includes(art.artistName)}
+              isFollowed={props.isArtistFollowed?.(art) ?? art.authorFollowed}
               isPhone={!props.wideLayout()}
               onStartReading={() => void openReader(0)}
               onOpenArtist={
@@ -324,6 +327,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
         return (
           <PtiloImageDetailPage
             gestureBridge={StateFacade} editZone={props.editZone}
+            onArtworkDrag={beginArtworkDrag(art, () => props.inspector?.image(0))}
             onDetailScroll={props.onDetailScroll}
             artwork={data}
             rossiLayouts={data.breezePluginId ? props.rossiLayouts : undefined}
@@ -349,15 +353,20 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
               const linked = props.inspector?.linkedArtwork(item.id);
               if (linked) props.onOpenLinkedArtwork?.(linked.id, linked);
             }}
-            onDownload={props.inspector?.canDownload() ? props.inspector.downloadOriginal : undefined}
-            downloadState={props.inspector?.download}
+            onDownload={props.inspector?.canDownload() ? () => {
+              const task = downloadFeedback.task();
+              if (downloadFeedback.state() !== "pending")
+                void props.inspector?.downloadOriginal(task?.state === "failed" ? task.taskId : undefined);
+            } : undefined}
+            downloadState={downloadFeedback.state} downloadFeedback={downloadFeedback}
             activePage={props.activePage}
             isBookmarked={() => data.breezePluginId ? favorite(data) : props.bookmarkedIds().includes(art.id)}
-            isFollowed={() => data.breezePluginId ? favorite(data, "follows.get") : props.followedArtists().includes(art.artistName)}
+            isFollowed={() => data.breezePluginId ? favorite(data, "follows.get") : props.isArtistFollowed?.(art) ?? art.authorFollowed}
             reactionController={sharedReactionsBridge}
             isKept={() => props.keptIds().includes(art.id)}
             isWatchLater={props.watchLaterIds ? () => props.watchLaterIds!().includes(art.id) : undefined}
-            translation={translation} isTranslated={translation?.active}
+            translation={translation} isTranslated={translation?.active ?? (props.translatedIds
+              ? () => props.translatedIds!().includes(art.id) : undefined)}
             selectedTags={props.selectedTags}
             isDark={props.isDark}
             wideLayout={props.wideLayout()}
@@ -409,7 +418,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             }}
             onToggleKeep={() => props.onToggleKeep(art)}
             onToggleWatchLater={props.onToggleWatchLater ? () => props.onToggleWatchLater!(art) : undefined}
-            onToggleTranslate={translation?.toggle}
+            onToggleTranslate={translation?.toggle ?? (props.onToggleTranslate ? () => props.onToggleTranslate?.(art) : undefined)}
             tagProjection={tagProjection} favoriteTags={effectiveFavoriteTags()}
             mutedTags={effectiveMutedTags()}
             onInspectTagMeaning={handleInspectTag}
@@ -531,7 +540,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   });
   const effectiveConfig = () => (props.customizerConfig ? props.customizerConfig() : config());
   const activeContextId = (): PtiloDetailContextId => props.contextId?.() ?? "other";
-  const activeZone = () => resolvePtiloDetailZone(effectiveConfig(), activeContextId());
+  const activeZone = computed(() => resolvePtiloDetailZone(effectiveConfig(), activeContextId()));
   const activeTabsStyle = (): PtiloDetailTabStyle => activeZone().tabsStyle ?? "auto";
   const activeTabsShowClose = () => activeZone().tabsShowCloseButton === true;
   const activeTabsEnabled = () => activeZone().tabsMode !== "module" || !activeZone().hiddenModules.includes("tabs");
@@ -589,6 +598,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       expanded: props.expanded(),
       availableWidth: vpWidth(),
       sidebarWidth: activeSidebarWidth(),
+      sideFloating: activeZone().position === "floatingLeft" || activeZone().position === "floatingRight",
       autoAdaptForNarrowWidth: activeZone().autoAdaptForNarrowWidth,
     });
   const effectiveMode = computed(() => policy().effectiveMode);
@@ -750,6 +760,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             detailData={props.detailData}
             activePage={props.activePage}
             bookmarkedIds={props.bookmarkedIds}
+            isArtistFollowed={props.isArtistFollowed}
             followedArtists={props.followedArtists}
             keptIds={props.keptIds}
             watchLaterIds={props.watchLaterIds}

@@ -48,6 +48,7 @@ export function registerReactionsStateFacade(
 ): void {
   registeredReactionsFacade = facade;
   if (rpcDispatcher !== undefined) registeredRpcDispatcher = rpcDispatcher;
+  if (facade) sharedReactionsBridge.refreshView();
 }
 
 function resolveReactionsFacade(explicit?: ReactionsFacadePort): ReactionsFacadePort | null {
@@ -103,6 +104,11 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
   const viewSignal = signal<ReactionsView>(EMPTY_REACTIONS_VIEW);
   const revisionSignal = signal<number>(0);
   const lastError = signal<string | null>(null);
+  const failedRequest = signal<string | null>(null);
+  const subjectError = (subject:ReactionSubject,key:string) => {
+    const failed = failedRequest();
+    return failed === null || failed === "catalog" || failed === subject + ":" + key ? lastError() : null;
+  };
   const lastEffects = signal<readonly Record<string, unknown>[]>([]);
   let boundStore: FreyaSharedStore | null = null;
   let onErrorSink: ((msg: string) => void) | null = null;
@@ -140,7 +146,8 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
   let epoch = 0;
   let onKeep: ((key: string, kept: boolean) => void) | undefined;
   let onBookmark: ((key: string) => void) | undefined;
-  const report = (error: unknown) => {
+  const report = (error: unknown, key:string|null = null) => {
+    failedRequest.set(key);
     const message = String(error);
     lastError.set(message);
     onErrorSink?.(message);
@@ -154,7 +161,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     const next: Promise<void> = (queues.get(key) ?? Promise.resolve()).then(async () => {
       if (session !== epoch) return;
       try { await run(() => session === epoch && queues.get(key) === next, accountId); }
-      catch (e) { if (session === epoch) report(e); }
+      catch (e) { if (session === epoch && queues.get(key) === next) report(e,key); }
       finally { if (queues.get(key) === next) queues.delete(key); }
     });
     queues.set(key, next);
@@ -197,7 +204,15 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
         throw e;
       }
       if (toggle && eff.auto_bookmark && result.active) onBookmark?.(key);
-      if (current()) await readSubject(subject, key, accountId, current);
+      if (current()) {
+        try { await readSubject(subject, key, accountId, current); }
+        catch (error) {
+          // The write receipt is authoritative even if the follow-up GET failed.
+          if (current() && subject === "artwork" && typeof result.isKept === "boolean")
+            onKeep?.(key,result.isKept);
+          throw error;
+        }
+      }
     });
   };
   const forwardEffects = (effects: readonly Record<string, unknown>[], undo?: ReactionsView["lastUndo"]) => {
@@ -283,6 +298,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     epoch++;
     queues.clear();
     catalogRequest = undefined;
+    failedRequest.set(null);
     dispatchEvent({type:"reset_subjects"});
     account.set(id);
   };
@@ -309,8 +325,8 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     return enqueue(subject + ":" + key, (current, id) => readSubject(subject,key,id,current));
   };
 
-  // Initial sync with Rust Crux core
-  refreshView();
+  // The shared singleton is constructed before its host registers nshm.
+  if (resolveReactionsFacade(options.facade)) refreshView();
 
   const subjectState = (
     subject: ReactionSubject,
@@ -481,7 +497,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
 
   return {
     ...controller,
-    account, bindAccount, artworkKey,
+    account, bindAccount, artworkKey, subjectError,
     lastError,
     lastEffects,
     refreshView,

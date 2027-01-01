@@ -1,4 +1,4 @@
-import { computed, effect, signal, untracked, type ImageAsset } from "nsh";
+import { batch, computed, effect, signal, untracked, type ImageAsset } from "nsh";
 import { StateFacade } from "venire-state-nshm";
 import { resolveCachedImageUrl, type LivePtiloArtwork } from "./ptiloBackend";
 import type { DesktopDetailSidebarHostProps } from "./DesktopDetailSidebarHost";
@@ -12,13 +12,34 @@ type Cache = Map<string, Tab>;
 // selection and pages. This cache holds only the data needed to paint or reopen.
 const caches = new Map<string,Cache>();
 
+function scopeKey(scope:string) {
+  return JSON.stringify([sharedReactionsBridge.account(),scope]);
+}
+
+// Switch the navigation and selected work together. The sidebar must never
+// observe a new scope paired with the outgoing work, even across a side change.
+export function activateDetailRoute(
+  scope:string, navigate:()=>void,
+  host:{openDetail:(id:string,art:LivePtiloArtwork,page:number)=>void;closeDetail:()=>void},
+) {
+  const key = scopeKey(scope);
+  const response = JSON.parse(StateFacade.detailPanel(JSON.stringify({op:"tabs",scope:key,change:{kind:"resume"}})));
+  const stack = response.output as Projection | null;
+  const active = stack?.active ? caches.get(key)?.get(stack.active) : undefined;
+  batch(() => {
+    navigate();
+    if (active && stack) host.openDetail(active.id,active.artwork,stack.page);
+    else host.closeDetail();
+  });
+}
+
 function local(src?: string | ImageAsset | null) {
   if (typeof src === "string") return src.trim() && !src.includes("pximg.net") ? src : undefined;
   return src ?? undefined;
 }
 
 export function createDetailTabs(props: DesktopDetailSidebarHostProps) {
-  const scope = computed(() => JSON.stringify([sharedReactionsBridge.account(), props.tabScope?.() ?? props.contextId?.() ?? "other"]));
+  const scope = computed(() => scopeKey(props.tabScope?.() ?? props.contextId?.() ?? "other"));
   const projection = signal<Projection>({ids:[],active:null,page:0});
   const paint = signal(0);
   const cache = computed(() => {
@@ -54,7 +75,9 @@ export function createDetailTabs(props: DesktopDetailSidebarHostProps) {
     const art = current();
     const items = cache();
     if (!art) {
-      send({kind:"clear"});
+      // Null also means a host is between workspaces or hidden. Membership
+      // changes only on explicit close operations, never on a temporary unmount.
+      projection.set({ids:[],active:null,page:0});
       return;
     }
     const title = art.title || "#" + art.id;

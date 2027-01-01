@@ -139,3 +139,19 @@ test("download finishes only after completion and permits retry after failure", 
   expect(count).toBe(2);
   f.session.dispose();
 });
+
+test("same artist display name never merges follow keys or rollback targets", async () => {
+  const f = fixture();
+  const other = {...art,id:"illust:32",authorId:8};
+  f.actions.hints([{...art,authorFollowed:true},{...other,authorFollowed:false}]);
+  const selected = (key:string) => f.patches.filter(p=>p.action==="follow" && p.key===key).at(-1)?.selected;
+  expect(selected("pixiv:7")).toBe(true);
+  expect(selected("pixiv:8")).toBe(false);
+  const next = f.actions.run("follow",other,false);
+  expect(selected("pixiv:8")).toBe(true);
+  f.reply.reject(Error("offline"));
+  await next;
+  expect(selected("pixiv:7")).toBe(true);
+  expect(selected("pixiv:8")).toBe(false);
+  f.session.dispose();
+});

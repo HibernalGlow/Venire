@@ -291,7 +291,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
               gap: isCompact() ? 12 : 16,
             }}
           >
-            {!chrome ? title() : null}
+            {!chrome ? <SiteTitle>{title()}</SiteTitle> : null}
 
             {resolvedError() ? (
               <DiscoverErrorBanner

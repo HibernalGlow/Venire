@@ -253,14 +253,14 @@ test("R28 sideDrawer clamp helper & toolbar reflow boundaries across Dark/Light/
 
   const actions = PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone.toolbarActions;
   const desktopReflow = resolvePtiloDetailToolbarOverflow(actions, 1280, true);
-  expect(desktopReflow.overflow.length).toBe(0);
-  expect(desktopReflow.primary.some((a) => a.id === "customize")).toBe(true);
-  expect(desktopReflow.primary.some((a) => a.id === "close")).toBe(true);
+  expect(desktopReflow.primary.map(a => a.id)).toEqual(["pin", "bubble", "layout"]);
+  expect(desktopReflow.overflow.some((a) => a.id === "customize")).toBe(true);
+  expect(desktopReflow.overflow.some((a) => a.id === "close")).toBe(true);
 
   const mobileReflow = resolvePtiloDetailToolbarOverflow(actions, 390, false);
   expect(mobileReflow.primary.length).toBeLessThanOrEqual(3);
-  expect(mobileReflow.primary.some((a) => a.id === "customize")).toBe(true);
-  expect(mobileReflow.primary.some((a) => a.id === "close")).toBe(true);
+  expect(mobileReflow.overflow.some((a) => a.id === "customize")).toBe(true);
+  expect(mobileReflow.overflow.some((a) => a.id === "close")).toBe(true);
   expect(mobileReflow.overflow.length).toBeGreaterThan(0);
 
   // Dark / Light / Energy dynamic scheme verification

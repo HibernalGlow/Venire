@@ -104,3 +104,17 @@ test("write error rejects optimistic undo, rehydrates and exposes failure", asyn
   expect(reads.at(-1).rating).toBe(7.5);
   expect(bridge.lastError()).toContain("test offline");
 });
+
+test("confirmed Keep remains visible when readback fails and the error stays on the original work", async () => {
+  const {bridge,keep} = harness(method => {
+    if (method === "reactions.get") throw Error("could not reread");
+    return {...state,active:true};
+  });
+  bridge.toggleReaction("artwork","pixiv:42","heart");
+  await delay();
+  expect(keep).toEqual([["pixiv:42",true]]);
+  expect(bridge.subjectError("artwork","pixiv:42")).toContain("could not reread");
+  expect(bridge.subjectError("artwork","pixiv:43")).toBeNull();
+  bridge.bindAccount(17);
+  expect(bridge.subjectError("artwork","pixiv:42")).toBeNull();
+});

@@ -27,6 +27,9 @@ export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly createDate: string;
   readonly seriesTitle?: string;
   readonly seriesId?: number;
+  readonly sourceId?: string;
+  readonly translatedTitle?: string;
+  readonly translatedArtistName?: string;
   readonly sourceLabel: string;
   readonly isBookmarked: boolean;
   readonly authorFollowed: boolean;
@@ -155,10 +158,13 @@ export interface RawTagDetail {
 }
 
 export interface RawIllustSummary {
+  sourceId?: string;
   id?: number | string;
   title?: string;
   authorId?: number | string;
   authorFollowed?: boolean | null;
+  translatedTitle?: string | null;
+  translatedArtistName?: string | null;
   authorName?: string;
   authorAvatarUrl?: string;
   width?: number;
@@ -185,6 +191,8 @@ export interface RawBooruPost {
   nativeId?: string | number;
   title?: string;
   author?: string;
+  translatedTitle?: string | null;
+  translatedArtistName?: string | null;
   authorName?: string;
   artist?: string;
   originalUrl?: string;
@@ -236,11 +244,14 @@ export function isExternalRatingR18(raw: { rating?: string; isR18?: boolean }): 
 }
 
 export interface RawNovelSummary {
+  sourceId?: string;
   id?: number | string;
   title?: string;
   caption?: string;
   authorId?: number | string;
   authorFollowed?: boolean | null;
+  translatedTitle?: string | null;
+  translatedArtistName?: string | null;
   authorName?: string;
   authorAvatarUrl?: string;
   totalBookmarks?: number;
@@ -290,6 +301,7 @@ export function decodeReply<T>(method: string, raw: string): T {
   try {
     parsed = JSON.parse(raw);
   } catch {
+    if (method.startsWith("translation.")) throw new Error("Invalid translation response");
     throw new Error(`Invalid JSON from ptilo-engine (${method}): ${raw.slice(0, 160)}`);
   }
 
@@ -301,7 +313,9 @@ export function decodeReply<T>(method: string, raw: string): T {
         (typeof errObj?.message === "string" && errObj.message) ||
         (typeof rec.message === "string" && rec.message) ||
         `ptilo-engine error on ${method}`;
-      throw new Error(msg);
+      const error = new Error(msg);
+      if (typeof errObj?.code === "string") Object.assign(error, {code:errObj.code});
+      throw error;
     }
     if (rec.ok === true && "data" in rec) {
       return rec.data as T;
@@ -383,6 +397,9 @@ export function mapIllustSummary(
     totalViews: Number(raw.totalViews ?? 0),
     createDate: raw.createDate ?? "",
     seriesTitle: raw.seriesTitle ?? undefined,
+    sourceId: raw.sourceId?.trim() || "pixiv",
+    translatedTitle: raw.translatedTitle?.trim() || undefined,
+    translatedArtistName: raw.translatedArtistName?.trim() || undefined,
     sourceLabel: "Pixiv",
     isBookmarked: Boolean(raw.isBookmarked),
     authorFollowed: Boolean(raw.authorFollowed),
@@ -449,6 +466,9 @@ export function mapNovelSummary(
     height: 0,
     totalViews: Number(raw.totalViews ?? 0),
     createDate: raw.createDate ?? "",
+    sourceId: raw.sourceId?.trim() || "pixiv",
+    translatedTitle: raw.translatedTitle?.trim() || undefined,
+    translatedArtistName: raw.translatedArtistName?.trim() || undefined,
     sourceLabel: "Pixiv Novel",
     isBookmarked: Boolean(raw.isBookmarked),
     authorFollowed: Boolean(raw.authorFollowed),
@@ -496,6 +516,9 @@ export function mapBooruPost(
 
   return {
     id: canonicalBooruArtworkId(sourceKey, nativeId),
+    sourceId: sourceKey,
+    translatedTitle: raw.translatedTitle?.trim() || undefined,
+    translatedArtistName: raw.translatedArtistName?.trim() || undefined,
     illustId: Number(nativeId) || 0,
     authorId: 0,
     title: (raw.title || tags[0]?.name || `${sourceLabel} #${nativeId}`).trim(),
@@ -632,6 +655,9 @@ export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailDa
       art.width > 0 && art.height > 0 ? `${art.width}×${art.height}` : "加载中",
     publishDate: art.createDate ? art.createDate.slice(0, 10) : "—",
     sourceLabel: art.sourceLabel,
+    sourceId: art.sourceId,
+    translatedTitle: art.translatedTitle,
+    translatedArtistName: art.translatedArtistName,
     description: "",
     pageColors: ["#3E513B", "#2C4E5A", "#4A5B2A"],
     pageImages: cover ? [cover] : undefined,
@@ -640,6 +666,7 @@ export function buildBaseDetailData(art: LivePtiloArtwork): PtiloArtworkDetailDa
     ugoiraIllustId,
     tags: (art.tags ?? []).map((t) => ({
       label: t.name,
+      translatedLabel: t.label,
       tone: t.kind === "favorite" ? "favorite" : "normal",
     })),
     comments: [],
@@ -664,6 +691,9 @@ export function mapArtworkDetail(art: LivePtiloArtwork, result: ArtworkDetailRep
     : summary.tags?.map((name) => ({label: name.trim()}));
   const data: PtiloArtworkDetailData = {
     ...base,
+    sourceId: summary.sourceId?.trim() || base.sourceId,
+    translatedTitle: summary.translatedTitle?.trim() || base.translatedTitle,
+    translatedArtistName: summary.translatedArtistName?.trim() || base.translatedArtistName,
     readerSlots: slots,
     mediaItems: mediaItems.length > 0 ? mediaItems : base.mediaItems,
     isUgoira,

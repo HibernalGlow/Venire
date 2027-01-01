@@ -180,3 +180,40 @@ test("persistent settings and Crux input exclude credentials and transient host 
     return event.op==="translate" ? {ticket:1,plans:[]} : {complete:0};
   },async()=>{throw Error("no requests expected");},()=>true);
 });
+
+import {buildBaseDetailData,decodeReply,mapIllustSummary,mapArtworkDetail} from "./ptiloBackendCodec";
+
+test("official translations and the provider id survive feed and detail decoding",()=>{
+  const art=mapIllustSummary({id:42,title:"Original",authorName:"Artist",translatedArtistName:"作者",
+    translatedTitle:"标题",tagDetails:[{name:"猫",translatedName:"Cat"}]},"");
+  const base=buildBaseDetailData(art);
+  expect(base.sourceId).toBe("pixiv");
+  expect(detailTextInput(base).fields.map(f=>f.official)).toEqual(["标题","作者",undefined,"Cat"]);
+  const {data}=mapArtworkDetail(art,{summary:{id:42,translatedTitle:"更新标题",sourceId:"pixiv:illust"}});
+  expect(data.sourceId).toBe("pixiv:illust");
+  expect(data.translatedTitle).toBe("更新标题");
+  expect(data.translatedArtistName).toBe("作者");
+  expect(data.title).toBe("Original");
+});
+
+test("translation failures retain typed codes and never echo malformed native data",()=>{
+  let error:unknown;
+  try { decodeReply("translation.apple",JSON.stringify({ok:false,error:{code:"NOT_INSTALLED",message:"Unavailable"}})); }
+  catch(e){ error=e; }
+  expect(error).toMatchObject({code:"NOT_INSTALLED",message:"Unavailable"});
+  try { decodeReply("translation.credentials.set","secret"); }
+  catch(e){ error=e; }
+  expect(error).toMatchObject({message:"Invalid translation response"});
+});
+
+test("multiple offline dictionaries are relayed in plan order, engine fields stay under Rust control",async()=>{
+  const queries:string[]=[];
+  const result=await sendDetailTranslation(request,event=>{
+    if(event.op==="translated") return {complete:2};
+    if(!event.dictionary)return {ticket:1,plans:["a","b"].map(tag=>({dictionary:{tag}}))};
+    expect((event.dictionary as {tag:string}[]).map(i=>i.tag)).toEqual(["a","b"]);
+    return {ticket:2,plans:[]};
+  },(async (_method:string,query:{tag:string})=>{queries.push(query.tag);return {items:[query]};}) as RpcDispatcher,()=>true);
+  expect(queries).toEqual(["a","b"]);
+  expect(result?.complete).toBe(2);
+});

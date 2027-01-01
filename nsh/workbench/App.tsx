@@ -23,6 +23,7 @@ import {
 import {
   type PtiloDetailSidebarMode,
 } from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
+import { activateDetailRoute } from "./src/detailTabs";
 import { createDetailPresentation } from "./src/detailPanel";
 import { MobileSiteChrome } from "./src/MobileSiteChrome";
 import { VenireSidebar } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
@@ -266,7 +267,9 @@ export function App() {
     bubbleShell.collapse();
     const normalizedId = normalizeNavId(id, false);
     const isChanging = selectedNav() !== normalizedId;
-    selectedNav.set(normalizedId);
+    if (isChanging && !isCompact()) {
+      activateDetailRoute(activeWorkspaceId() + "/" + normalizedId, () => selectedNav.set(normalizedId), backend);
+    } else selectedNav.set(normalizedId);
     if (topTabs().some((t) => t.value === normalizedId)) {
       selectedTab.set(normalizedId);
     }
@@ -319,7 +322,8 @@ export function App() {
           { allowDiscoverForLegacy: true },
         );
         const normalizedTab = normalizeNavId(transition.activeRoute, false);
-        selectedNav.set(normalizedTab);
+        if (isCompact()) selectedNav.set(normalizedTab);
+        else activateDetailRoute(activeWorkspaceId() + "/" + normalizedTab, () => selectedNav.set(normalizedTab), backend);
         if (topTabs().some((t) => t.value === normalizedTab)) {
           selectedTab.set(normalizedTab);
         }
@@ -371,6 +375,7 @@ export function App() {
     detailData: backend.currentDetailData,
     activePage: backend.detailPage,
     bookmarkedIds: backend.bookmarkedIds,
+    isArtistFollowed: backend.isArtistFollowed,
     followedArtists: backend.followedArtists,
     keptIds: backend.keptIds,
     watchLaterIds: backend.watchLaterIds,
@@ -606,6 +611,11 @@ export function App() {
               }}
             >
               {surfaces.splitHeader() ? <DesktopMaterialGround color={panelBg} windowColor={bg} /> : null}
+              {/* Keep a grip in flow when a scrolling title leaves the viewport. */}
+              {desktopTitleBarStyle() === "fused" ? (
+                <View testID="desktop-fused-window-drag" desktop={{ windowDrag: true }}
+                  style={{ width: "100%", height: 8, flexShrink: 0 }} />
+              ) : null}
               <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
             </View>
 

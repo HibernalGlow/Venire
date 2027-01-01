@@ -400,7 +400,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
           }}
         >
           {/* 1. Top Header Bar */}
-          {props.showHeader !== false && (!chrome || props.embeddedFeed) ? title() : null}
+          {props.showHeader !== false && (props.embeddedFeed ? title() : !chrome ? <SiteTitle>{title()}</SiteTitle> : null)}
 
           {/* Inline Error Banner, Density Popover, More Menu, Filter Chips & History Drawer */}
           {hasInlinePanels() ? (

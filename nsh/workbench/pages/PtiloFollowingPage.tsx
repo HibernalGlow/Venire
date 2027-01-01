@@ -403,7 +403,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             gap: gap(),
           }}
         >
-          {!chrome ? title() : null}
+          {!chrome ? <SiteTitle>{title()}</SiteTitle> : null}
           <FollowingToolbarRow
             pal={pal}
             isCompact={isCompact}

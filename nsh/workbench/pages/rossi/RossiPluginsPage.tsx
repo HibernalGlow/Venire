@@ -146,7 +146,7 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
           maxWidth: 880,
         }}
       >
-        {!chrome ? title() : null}
+        {!chrome ? <SiteTitle>{title()}</SiteTitle> : null}
         {statusMsg() ? (
           <Text style={{ fontSize: 12, color: c().primary }}>{statusMsg()}</Text>
         ) : null}

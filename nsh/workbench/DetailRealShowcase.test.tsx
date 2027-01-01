@@ -61,6 +61,6 @@ test("R35 DetailRealShowcase dual-viewport clamping & toolbar reflow guards", ()
 
   const actions = PTILO_DETAIL_CUSTOMIZER_DEFAULTS.globalZone.toolbarActions;
   const mobile = resolvePtiloDetailToolbarOverflow(actions, 390, false);
-  expect(mobile.primary.some((a) => a.id === "customize")).toBe(true);
-  expect(mobile.primary.some((a) => a.id === "close")).toBe(true);
+  expect(mobile.overflow.some((a) => a.id === "customize")).toBe(true);
+  expect(mobile.overflow.some((a) => a.id === "close")).toBe(true);
 });

@@ -136,8 +136,8 @@ test("R28 DetailParityShowcase covers Dark/Light/Energy schemes & dual desktop/m
   const wide = resolvePtiloDetailToolbarOverflow(actions, 1280, true);
   const narrow = resolvePtiloDetailToolbarOverflow(actions, 390, false);
   expect(wide.primary.length).toBeGreaterThanOrEqual(narrow.primary.length);
-  expect(narrow.primary.some((r) => r.id === "close")).toBe(true);
-  expect(narrow.primary.some((r) => r.id === "customize")).toBe(true);
+  expect(narrow.overflow.some((r) => r.id === "close")).toBe(true);
+  expect(narrow.overflow.some((r) => r.id === "customize")).toBe(true);
 
   const mobilePreview = await open("./DetailCustomizerPreviewShowcase.tsx", {
     platform: "macos",

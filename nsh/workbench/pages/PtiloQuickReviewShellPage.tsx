@@ -743,7 +743,7 @@ export function PtiloQuickReviewShellPage(
         backgroundColor: material.content(scheme().surface),
       }}
     >
-      {showFeedChromeHeader() ? (
+      {!chrome || showFeedChromeHeader() ? (
         <SiteTitle>
           <View style={{ paddingHorizontal: hPad(), paddingTop: 6 }}>{renderHeader()}</View>
         </SiteTitle>

@@ -1,6 +1,7 @@
 import { SystemMaterial } from "../../../packages/venire-ui/src/components/chrome/system_material";
 import { computed, effect, openUrl, signal, Text, untracked, View, WebView } from "nsh";
 import { configureVenireLayoutSpring, useVenireMotion } from "../../../packages/venire-ui/src/components/expressive/expressive_motion";
+import { VenireWindowChromeContext } from "../../../packages/venire-ui/src/components/chrome/venire_window_chrome_parity";
 import { SiteChrome } from "../../src/MobileSiteChrome";
 import { TopBarConfiguredActions } from "../../src/topBarZoneAdapter";
 import { Button, Icon } from "nsh-m3";
@@ -54,6 +55,7 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
   // Header and content occupy independent full-width rectangles. A restored
   // panel's display mode and the title's intrinsic width cannot size the book.
   const chrome = SiteChrome();
+  const windowChrome = VenireWindowChromeContext();
   const collapsed = () => !!chrome?.topHidden();
   const headerHeight = () => collapsed() ? 0 : 44;
   return <View testID={"rossi-panel-" + id} class="absolute overflow-hidden flex-col" role="tabpanel"
@@ -62,6 +64,7 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
       backgroundColor:floating() ? material.paint("overlay", theme().colors.surface) : material.content(theme().colors.surface),pointerEvents:interactive()?"auto":"none",display:visible()?undefined:"none"}}>
     {showHeader() ?
       <View testID="rossi-panel-header" class="flex-row items-center px-[12px]"
+        desktop={windowChrome().contentUnderTitleBar ? { windowDrag: true } : undefined}
         accessibilityElementsHidden={collapsed()}
         style={{position:"absolute",top:0,left:0,right:0,height:headerHeight(),flexShrink:0,minWidth:0,
           overflow:"hidden",pointerEvents:collapsed()?"none":"auto"}}>
