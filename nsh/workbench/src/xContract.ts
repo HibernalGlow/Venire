@@ -51,6 +51,9 @@ export function buildXSidebarDestinations(options?: {
   }));
 }
 
-export function buildXMobileDockTabs(): readonly VenireSidebarDestinationSpec[] {
-  return buildXSidebarDestinations().slice(0, 4);
+export function buildXMobileDockTabs(): readonly import("../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock").VenireMobileDockDestination[] {
+  return buildXSidebarDestinations().slice(0, 4).map(tab => ({
+    ...tab, family: tab.family === "teal" ? "green" : tab.family === "amber" ? "yellow"
+      : tab.family === "cyan" ? "blue" : tab.family,
+  }));
 }

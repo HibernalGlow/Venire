@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../chrome/system_material";
 // Full NSH TSX replica of vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
 // Uses shared VenireSidebar (matching PtiloStandaloneSiteShell in ptilo_workspace_sites.dart),
 // connected ButtonGroup section switch, embedded zero-top-inset mode,
@@ -172,6 +173,7 @@ function sectionDisplayTitle(section: PtiloXSectionId): string {
 export function Tree__PtiloXPageState_build(
   props: PtiloXPageProps = {},
 ): JSX.Element {
+  const material = SystemMaterial();
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const localSection = signal<PtiloXSectionId>(props.activeSection ?? "home");
@@ -220,7 +222,7 @@ export function Tree__PtiloXPageState_build(
       style={{
         flex: 1,
         minWidth: 0,
-        backgroundColor: scheme().surface,
+        backgroundColor: material.content(scheme().surface),
       }}
     >
       {showTopBar && !collapsed ? (
@@ -560,7 +562,7 @@ export function Tree__PtiloXPageState_build(
         flex: 1,
         width: "100%",
         flexDirection: "row",
-        backgroundColor: scheme().surface,
+        backgroundColor: material.content(scheme().surface),
       }}
     >
       {props.showSidebar ? (
