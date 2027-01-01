@@ -1,4 +1,5 @@
 import type { ReaderPreferencePatch } from "../../packages/reader-kit/src/rossi/rossi_reader_preferences";
+import { invalidatePersistentCache, withPersistentCache } from "./rpcCache";
 import type { RossiReaderPreferences } from "../../packages/reader-kit/src/rossi/rossi_native_session";
 import { comicMetadata, commentFeed, previewExtern, previewFeed } from "./rossiDetail";
 import { coverSize } from "./rossiArtwork";
@@ -126,6 +127,7 @@ export function setBreezeFacadeForRuntime(facade: NativeBreezeFacade | null): vo
     storageInitialized = false;
     viewportRequests.clear();
     coverRequests = new WeakMap();
+    invalidatePersistentCache("rossi.");
   }
   facadeOverride = facade;
 }
@@ -326,18 +328,29 @@ export function normalizeComicSummary(
 }
 
 export async function fetchBreezeHomeTabs(
-  pluginId: string, cloud = false,
+  pluginId: string, cloud = false, forceRefresh = false,
 ): Promise<{ ok: true; tabs: readonly BreezeHomeTab[] } | { ok: false; error: string }> {
   const facade = getFacade();
   if (!facade) return { ok: false, error: "Breeze 原生模块未加载" };
   ensureRossiStorageInitialized();
-  const res = unwrap<Record<string, unknown>>(
-    await facade.callPlugin(
-      pluginId,
-      cloud ? "getPluginCloudFavoritePagesBundle" : "getPluginHomePagesBundle",
-      JSON.stringify({ extern: {} }),
-      `${cloud ? "cloud" : "home"}:${pluginId}`,
-    ),
+  const res = await withPersistentCache(
+    {
+      scope: "rossi.home",
+      key: `${pluginId}:${cloud ? "cloud" : "home"}`,
+      ttlMs: 15 * 60_000,
+      staleTtlMs: 7 * 24 * 60 * 60_000,
+      forceRefresh,
+      shouldCache: (reply) => reply.ok,
+    },
+    async () =>
+      unwrap<Record<string, unknown>>(
+        await facade.callPlugin(
+          pluginId,
+          cloud ? "getPluginCloudFavoritePagesBundle" : "getPluginHomePagesBundle",
+          JSON.stringify({ extern: {} }),
+          `${cloud ? "cloud" : "home"}:${pluginId}`,
+        ),
+      ),
   );
   if (!res.ok) return res;
   const data = (res.data?.data ?? {}) as Record<string, unknown>;
@@ -754,9 +767,20 @@ function requestComicInfo(summary: BreezeComicSummary): Promise<Row> {
   const {pluginId, comicId} = summary;
   const facade = getFacade();
   if (!facade || !ensureRossiStorageInitialized()) return Promise.reject(Error("Breeze unavailable"));
-  const request = facade.callPlugin(pluginId, "getComicDetail",
-    JSON.stringify({comicId, extern:object(summary.raw.extern)}), "detail:" + pluginId + ":" + comicId)
-    .then(raw => {
+  const request = withPersistentCache(
+    {
+      scope: "rossi.detail",
+      key: `${pluginId}:${comicId}`,
+      ttlMs: 30 * 60_000,
+      staleTtlMs: 14 * 24 * 60 * 60_000,
+    },
+    async () => {
+      const raw = await facade.callPlugin(
+        pluginId,
+        "getComicDetail",
+        JSON.stringify({comicId, extern:object(summary.raw.extern)}),
+        "detail:" + pluginId + ":" + comicId,
+      );
       const response = unwrap<Row>(raw);
       if (!response.ok) throw Error(response.error);
       const data = object(response.data?.data ?? response.data);
@@ -765,7 +789,8 @@ function requestComicInfo(summary: BreezeComicSummary): Promise<Row> {
         throw Error("插件没有返回漫画详情");
       }
       return normal;
-    });
+    },
+  );
   viewportRequests.set(summary, request);
   if (viewportRequests.size > MAX_CARD_DETAILS) {
     viewportRequests.delete(viewportRequests.keys().next().value!);
@@ -882,7 +907,7 @@ export async function fetchBreezeShortcut(pluginId: string, action: BreezeShortc
   throw Error("Unsupported Breeze action");
 }
 
-export async function fetchBreezeScene(pluginId: string, scene: Row, page: number) {
+export async function fetchBreezeScene(pluginId: string, scene: Row, page: number, forceRefresh = false) {
   const facade = getFacade();
   if (!facade || !ensureRossiStorageInitialized()) throw new Error("Breeze 未就绪");
   const body = object(scene.body ?? scene.list ?? scene);
@@ -890,7 +915,21 @@ export async function fetchBreezeScene(pluginId: string, scene: Row, page: numbe
   const fn = String(req.fnPath ?? req.fn_path ?? req.fn ?? req.function ?? req.functionName ?? "");
   if (!fn) throw new Error("插件未提供列表请求");
   const args = { ...object(req.core ?? req.args), page, extern: object(req.extern) };
-  const response = unwrap<Row>(await facade.callPlugin(pluginId, fn, JSON.stringify(args), "list:" + pluginId + ":" + fn));
+  const invoke = async () =>
+    unwrap<Row>(await facade.callPlugin(pluginId, fn, JSON.stringify(args), "list:" + pluginId + ":" + fn));
+  const response = page === 1
+    ? await withPersistentCache(
+        {
+          scope: "rossi.scene",
+          key: `${pluginId}:${fn}:${JSON.stringify(args)}`,
+          ttlMs: 15 * 60_000,
+          staleTtlMs: 7 * 24 * 60 * 60_000,
+          forceRefresh,
+          shouldCache: (reply) => reply.ok,
+        },
+        invoke,
+      )
+    : await invoke();
   if (!response.ok) throw new Error(response.error);
   const result = object(response.data.data ?? response.data);
   const paging = object(result.paging ?? result.pagination ?? result.page);

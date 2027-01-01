@@ -21,6 +21,7 @@ import {
   mapArtworkDetail,
   mapBooruPost,
   mapIllustSummary,
+  mapNovelSummary,
   normalizeWorkspaceRecord,
   normalizeWorkspaceRegistryPayload,
   toFileUrl,
@@ -34,6 +35,7 @@ import type {
   RawBooruPost,
   RawComment,
   RawIllustSummary,
+  RawNovelSummary,
   RawTrendingTag,
   RecommendationHistoryFeedOptions,
   RecommendationHistoryFeedResult,
@@ -121,9 +123,11 @@ export async function resolveCachedImageUrl(
 
   const task = (async () => {
     try {
+      const lowerSource = sourceId?.toLowerCase();
       const isPixiv =
-        !sourceId ||
-        sourceId.toLowerCase() === "pixiv" ||
+        !lowerSource ||
+        lowerSource === "pixiv" ||
+        lowerSource === "pixiv novel" ||
         clean.includes("pximg.net");
       const res = isPixiv
         ? decodeReply<{ path?: string }>("media.fetch_image", await PtiloArtworkFacade.mediaFetchImage(clean))
@@ -247,6 +251,51 @@ export async function fetchAuxiliaryRecommendations(
   finally { if (live) pendingFeeds.delete(key); }
 }
 
+/** Interleave following illustration and novel feeds 1:1 (mirrors Flutter `_activeFollowingList`). */
+export function mergeFollowingStreams(
+  illusts: readonly LivePtiloArtwork[],
+  novels: readonly LivePtiloArtwork[],
+): LivePtiloArtwork[] {
+  if (novels.length === 0) return [...illusts];
+  if (illusts.length === 0) return [...novels];
+  const merged: LivePtiloArtwork[] = [];
+  const maxLen = Math.max(illusts.length, novels.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (i < illusts.length) merged.push(illusts[i]);
+    if (i < novels.length) merged.push(novels[i]);
+  }
+  return merged;
+}
+
+export async function fetchFollowingNovels(
+  opts: { restrict?: string; limit?: number; cursor?: string | null; refresh?: boolean },
+  fallbackCovers: readonly (string | ImageAsset)[],
+  rpc: RpcDispatcher = dispatchRpc,
+): Promise<{
+  items: LivePtiloArtwork[];
+  nextCursor: string | null;
+  sourceMethod: string;
+}> {
+  const pickFallback = (idx: number) =>
+    fallbackCovers.length > 0 ? fallbackCovers[idx % fallbackCovers.length] : "";
+  const limit = opts.limit ?? 30;
+  const params: Record<string, unknown> = {
+    restrict: opts.restrict ?? "all",
+    limit,
+  };
+  if (opts.cursor) params.cursor = opts.cursor;
+  if (opts.refresh) params.forceRefresh = true;
+  const data = await rpc<{ items?: RawNovelSummary[]; nextCursor?: string | null }>(
+    "novel.following",
+    params,
+  );
+  const rawItems = Array.isArray(data?.items) ? data.items : [];
+  const items = rawItems
+    .slice(0, limit)
+    .map((item, idx) => mapNovelSummary(item, pickFallback(idx), imageUrlCache));
+  return { items, nextCursor: data?.nextCursor ?? null, sourceMethod: "novel.following" };
+}
+
 export async function fetchFeed(
   tab: FeedTabKey,
   fallbackCovers: readonly (string | ImageAsset)[],
@@ -255,6 +304,9 @@ export async function fetchFeed(
 ): Promise<{
   items: LivePtiloArtwork[];
   nextCursor: string | null;
+  nextNovelCursor?: string | null;
+  illustItems?: LivePtiloArtwork[];
+  novelItems?: LivePtiloArtwork[];
   sourceMethod: string;
   batchId?: string | null;
   nextOffset?: number | null;
@@ -262,10 +314,11 @@ export async function fetchFeed(
   const pickFallback = (idx: number) =>
     fallbackCovers.length > 0 ? fallbackCovers[idx % fallbackCovers.length] : "";
 
+  const forceRefresh = opts?.refresh === true;
   const runMethod = async (method: string, params: Record<string, unknown>) => {
     const data = await rpc<{ items?: RawIllustSummary[]; nextCursor?: string | null }>(
       method,
-      params,
+      forceRefresh ? { ...params, forceRefresh: true } : params,
     );
     const rawItems = Array.isArray(data?.items) ? data.items : [];
     const items = rawItems.slice(0, 24).map((item, idx) =>
@@ -286,11 +339,41 @@ export async function fetchFeed(
     return runMethod("bookmark.list", { restrict: "public", limit: 24 });
   }
   if (tab === "following") {
-    try {
-      const res = await runMethod("feed.following", { restrict: "all", limit: 24 });
-      if (res.items.length > 0) return res;
-    } catch {
-      // Fallback when unauthenticated
+    const restrict = opts?.restrict ?? "all";
+    const isLoadMore = opts?.refresh === false && (Boolean(opts?.cursor) || Boolean(opts?.novelCursor));
+    const shouldFetchIllust = !isLoadMore || Boolean(opts?.cursor);
+    const shouldFetchNovel = !isLoadMore || Boolean(opts?.novelCursor);
+    const illustParams: Record<string, unknown> = { restrict, limit: 30 };
+    if (opts?.cursor) illustParams.cursor = opts.cursor;
+    const [illustSettled, novelSettled] = await Promise.allSettled([
+      shouldFetchIllust
+        ? runMethod("feed.following", illustParams)
+        : Promise.resolve({ items: [] as LivePtiloArtwork[], nextCursor: null, sourceMethod: "feed.following" }),
+      shouldFetchNovel
+        ? fetchFollowingNovels({ restrict, limit: 30, cursor: opts?.novelCursor ?? null, refresh: forceRefresh }, fallbackCovers, rpc)
+        : Promise.resolve({ items: [] as LivePtiloArtwork[], nextCursor: null, sourceMethod: "novel.following" }),
+    ]);
+    const illustItems = illustSettled.status === "fulfilled" ? illustSettled.value.items : [];
+    const novelItems = novelSettled.status === "fulfilled" ? novelSettled.value.items : [];
+    const merged = mergeFollowingStreams(illustItems, novelItems);
+    if (merged.length > 0 || isLoadMore) {
+      const nextCursor =
+        illustSettled.status === "fulfilled" ? illustSettled.value.nextCursor : null;
+      const nextNovelCursor =
+        novelSettled.status === "fulfilled" ? novelSettled.value.nextCursor : null;
+      return {
+        items: merged,
+        illustItems,
+        novelItems,
+        nextCursor,
+        nextNovelCursor,
+        sourceMethod:
+          novelItems.length > 0
+            ? illustItems.length > 0
+              ? "feed.following+novel.following"
+              : "novel.following"
+            : "feed.following",
+      };
     }
     return runMethod("feed.walkthrough", {});
   }
@@ -336,10 +419,11 @@ export async function fetchFeed(
 
 export async function fetchTrendingTags(
   fallbackCovers: readonly (string | ImageAsset)[],
+  forceRefresh = false,
 ): Promise<LiveTrendingTag[]> {
   const data = await dispatchRpc<RawTrendingTag[] | { items?: RawTrendingTag[] }>(
     "search.trending_tags",
-    {},
+    forceRefresh ? { forceRefresh: true } : {},
   );
   const list = Array.isArray(data)
     ? data

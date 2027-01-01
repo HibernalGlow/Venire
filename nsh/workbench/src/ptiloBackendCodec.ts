@@ -14,6 +14,7 @@ import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/compon
 
 export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly illustId: number;
+  readonly novelId?: number;
   readonly authorId: number;
   readonly previewUrl: string;
   readonly pageUrls: readonly string[];
@@ -138,6 +139,9 @@ export interface FetchFeedOptions {
   readonly batchId?: string;
   readonly offset?: number;
   readonly continueHistory?: boolean;
+  readonly cursor?: string | null;
+  readonly novelCursor?: string | null;
+  readonly restrict?: string;
 }
 
 export type RpcDispatcher = <T = unknown>(
@@ -229,6 +233,30 @@ export function isExternalRatingR18(raw: { rating?: string; isR18?: boolean }): 
     normalized === "nsfw" ||
     normalized === "r18"
   );
+}
+
+export interface RawNovelSummary {
+  id?: number | string;
+  title?: string;
+  caption?: string;
+  authorId?: number | string;
+  authorFollowed?: boolean | null;
+  authorName?: string;
+  authorAvatarUrl?: string;
+  totalBookmarks?: number;
+  totalViews?: number;
+  isBookmarked?: boolean;
+  isAi?: boolean;
+  isR18?: boolean;
+  tags?: readonly (string | { name?: string; translatedName?: string | null })[];
+  tagDetails?: RawTagDetail[];
+  coverUrl?: string;
+  imageUrl?: string;
+  previewUrl?: string;
+  seriesId?: number | null;
+  seriesTitle?: string | null;
+  createDate?: string;
+  textLength?: number;
 }
 
 export interface RawTrendingTag {
@@ -358,6 +386,73 @@ export function mapIllustSummary(
     sourceLabel: "Pixiv",
     isBookmarked: Boolean(raw.isBookmarked),
     authorFollowed: Boolean(raw.authorFollowed),
+  };
+}
+
+export function mapNovelSummary(
+  raw: RawNovelSummary,
+  fallbackCover: string | ImageAsset,
+  imageCache?: ReadonlyMap<string, string>,
+): LivePtiloArtwork {
+  const numId = Number(raw.id ?? 0);
+  const authorId = Number(raw.authorId ?? 0);
+  const previewUrl = (raw.coverUrl ?? raw.imageUrl ?? raw.previewUrl ?? "").trim();
+  const cachedCover = previewUrl ? imageCache?.get(previewUrl) : undefined;
+  const tagChips =
+    Array.isArray(raw.tagDetails) && raw.tagDetails.length > 0
+      ? raw.tagDetails
+          .map((t) => {
+            const name = (t.name || t.translatedName || "").trim();
+            const translated = (t.translatedName || "").trim();
+            return name
+              ? { name, ...(translated && translated !== name ? { label: translated } : {}) }
+              : null;
+          })
+          .filter((t): t is { name: string; label?: string } => Boolean(t))
+          .slice(0, 10)
+      : (raw.tags ?? [])
+          .map((t) => {
+            if (typeof t === "string") {
+              const name = t.trim();
+              return name ? { name } : null;
+            }
+            const name = (t?.name || t?.translatedName || "").trim();
+            const translated = (t?.translatedName || "").trim();
+            return name
+              ? { name, ...(translated && translated !== name ? { label: translated } : {}) }
+              : null;
+          })
+          .filter((t): t is { name: string; label?: string } => Boolean(t))
+          .slice(0, 10);
+
+  return {
+    id: `novel:${numId}`,
+    illustId: 0,
+    novelId: numId,
+    authorId,
+    title: (raw.title || `小说 #${numId}`).trim(),
+    artistName: (raw.authorName || "未知作者").trim(),
+    artistRelation: raw.authorFollowed ? "followed" : "neutral",
+    bookmarkCount: Number(raw.totalBookmarks ?? 0),
+    cover: cachedCover ?? fallbackCover,
+    previewUrl,
+    pageUrls: previewUrl ? [previewUrl] : [],
+    pagePreviewUrls: previewUrl ? [previewUrl] : [],
+    pageCount: 1,
+    isR18: Boolean(raw.isR18),
+    isAi: Boolean(raw.isAi),
+    hasSeries: Boolean(raw.seriesId || raw.seriesTitle),
+    seriesId: raw.seriesId ?? undefined,
+    seriesTitle: raw.seriesTitle ?? undefined,
+    tags: tagChips,
+    width: 0,
+    height: 0,
+    totalViews: Number(raw.totalViews ?? 0),
+    createDate: raw.createDate ?? "",
+    sourceLabel: "Pixiv Novel",
+    isBookmarked: Boolean(raw.isBookmarked),
+    authorFollowed: Boolean(raw.authorFollowed),
+    mediaKind: "image",
   };
 }
 
