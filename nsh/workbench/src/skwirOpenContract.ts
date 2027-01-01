@@ -45,6 +45,8 @@ export type SkwirNativeEvent =
       readonly initialPageName?: string;
       readonly bookNavigationJson?: string;
       readonly mediaPaths?: readonly string[];
+      readonly matchedOnly?: boolean;
+      readonly matchedPages?: readonly string[];
     }
   | {
       readonly type: "toggleFavorite";
@@ -79,6 +81,8 @@ export interface SkwirEventHandlers {
     initialPageName?: string,
     bookNavigationJson?: string,
     mediaPaths?: readonly string[],
+    matchedOnly?: boolean,
+    matchedPages?: readonly string[],
   ) => void;
   readonly onToggleFavorite?: (
     path: string,
@@ -217,6 +221,11 @@ export function normalizeSkwirEvent(raw: unknown): SkwirNativeEvent | null {
     case "open": {
       const source = asNonEmptyString(rec.source);
       if (!source) return null;
+      const matchedPages = Array.isArray(rec.matchedPages)
+        ? rec.matchedPages.filter(
+            (v): v is string => typeof v === "string" && v.length > 0 && !v.includes("\0"),
+          )
+        : undefined;
       return {
         type: "open",
         source,
@@ -224,6 +233,8 @@ export function normalizeSkwirEvent(raw: unknown): SkwirNativeEvent | null {
         bookNavigationJson: asNonEmptyString(rec.bookNavigationJson),
         ...(Array.isArray(rec.mediaPaths) ? {mediaPaths:rec.mediaPaths.filter((v):v is string=>
           typeof v==="string" && v.startsWith("/") && !v.includes("\0"))} : {}),
+        ...(rec.matchedOnly === true ? { matchedOnly: true } : {}),
+        ...(matchedPages?.length ? { matchedPages } : {}),
       };
     }
     case "toggleFavorite": {
@@ -306,6 +317,8 @@ export function dispatchSkwirEvent(
         event.initialPageName,
         event.bookNavigationJson,
         event.mediaPaths,
+        event.matchedOnly,
+        event.matchedPages,
       );
       break;
     case "toggleFavorite":

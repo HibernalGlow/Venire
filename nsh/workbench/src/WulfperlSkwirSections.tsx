@@ -70,7 +70,7 @@ export interface WulfperlSkwirSidebarPaneProps {
 
 export function WulfperlSkwirSidebarPane(props: WulfperlSkwirSidebarPaneProps) {
   const { colors } = props;
-  const facets = props.tagIndex?.facets ?? [];
+  const facets = () => props.tagIndex?.facets ?? [];
 
   return (
     <View
@@ -191,10 +191,10 @@ export function WulfperlSkwirSidebarPane(props: WulfperlSkwirSidebarPaneProps) {
         ) : null}
 
         {props.compact ? (
-          facets.length > 0 ? (
+          facets().length > 0 ? (
             <Scroll horizontal>
               <View class="flex-row items-center gap-[6px]">
-                {facets.map((facet: SkwirTagFacet) => {
+                {facets().map((facet: SkwirTagFacet) => {
                   const active = props.selectedTag === facet.raw;
                   return (
                     <View
@@ -227,8 +227,8 @@ export function WulfperlSkwirSidebarPane(props: WulfperlSkwirSidebarPaneProps) {
         ) : (
           <Scroll class="flex-1">
             <View class="flex-row flex-wrap gap-[6px]">
-              {facets.length > 0 ? (
-                facets.map((facet: SkwirTagFacet) => {
+              {facets().length > 0 ? (
+                facets().map((facet: SkwirTagFacet) => {
                   const active = props.selectedTag === facet.raw;
                   return (
                     <View
@@ -286,7 +286,8 @@ export interface WulfperlSkwirBrowserPaneProps {
   readonly isDark: boolean;
   readonly currentDir: string;
   readonly parentDir: string | null;
-  readonly items: readonly WulfperlFileEntry[];
+  readonly active: () => boolean;
+  readonly items: () => readonly WulfperlFileEntry[];
   readonly dirLoading: boolean;
   readonly dirError: string | null;
   readonly searchQuery: string;
@@ -307,8 +308,8 @@ export interface WulfperlSkwirBrowserPaneProps {
 
 export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
   const { colors, items } = props;
-  const hasImagesInDir = items.some((i) => i.isImage);
-  const isGrid = props.viewMode === "grid";
+  const hasImagesInDir = () => items().some((i) => i.isImage);
+  const isGrid = () => props.viewMode === "grid";
   const compactCardWidth = () =>
     Math.max(140, Math.floor((Math.max(320, props.viewportWidth?.() ?? 390) - 24 - 10) / 2));
 
@@ -366,7 +367,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
               </Text>
             </View>
           ) : null}
-          {hasImagesInDir && props.currentDir ? (
+          {hasImagesInDir() && props.currentDir ? (
             <View
               role="button"
               accessibilityLabel={buildWulfperlToolbarActionA11yLabel("readCurrentDir")}
@@ -394,14 +395,14 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
           ) : null}
           <View
             role="button"
-            accessibilityLabel={buildWulfperlViewSwitchA11yLabel(isGrid)}
-            accessibilityState={{ selected: !isGrid }}
+            accessibilityLabel={buildWulfperlViewSwitchA11yLabel(isGrid())}
+            accessibilityState={{ selected: !isGrid() }}
             onPress={props.onToggleViewMode}
             class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
             style={{ backgroundColor: colors.surfaceHigh }}
           >
             <Text class="text-[12px] leading-[16px] font-bold" style={{ color: colors.textPrimary }}>
-              {getViewSwitchLabel(isGrid)}
+              {getViewSwitchLabel(isGrid())}
             </Text>
           </View>
           <View
@@ -427,19 +428,20 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
       >
         <Input
           value={props.searchQuery}
+          readonly={!props.active()}
           accessibilityLabel={buildWulfperlToolbarActionA11yLabel("searchInput")}
-          onChange={(e) => props.onSearchQueryChange(e.value)}
+          onChange={(e) => { if (props.active()) props.onSearchQueryChange(e.value); }}
           placeholder={WULFPERL_LABELS.browser.searchPlaceholder}
           class="flex-1 h-[32px] px-[10px] rounded-[9px] text-[12px]"
           style={{ backgroundColor: colors.cardBg, color: colors.textPrimary }}
         />
         <Text class="text-[11px] leading-[14px] font-semibold shrink-0" style={{ color: colors.textMuted }}>
-          {formatWulfperlDirectoryStatus(props.dirLoading, items.length)}
+          {formatWulfperlDirectoryStatus(props.dirLoading, items().length)}
         </Text>
       </View>
 
       {/* Directory entries */}
-      <SiteScroll class="flex-1">
+      <SiteScroll class="flex-1" onScroll={() => props.active()}>
         <View class={props.compact ? "p-[12px] gap-[10px]" : "p-[14px] gap-[10px]"}>
           {props.dirError ? (
             <Text
@@ -452,7 +454,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
             >
               {props.dirError}
             </Text>
-          ) : items.length === 0 && !props.dirLoading ? (
+          ) : items().length === 0 && !props.dirLoading ? (
             <View
               class="p-[20px] rounded-[14px] items-center justify-center gap-[8px]"
               style={{
@@ -468,9 +470,9 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
                 {WULFPERL_LABELS.browser.emptyHint}
               </Text>
             </View>
-          ) : isGrid ? (
+          ) : isGrid() ? (
             <View class="flex-row flex-wrap gap-[10px]">
-              {items.slice(0, 120).map((item) => {
+              {items().slice(0, 120).map((item) => {
                 const badge = getWulfperlEntryBadgeMeta(item, colors.accent);
                 const safePreviewUri = normalizeWulfperlSafeUrl(item.previewUri);
                 return (
@@ -563,7 +565,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
             </View>
           ) : (
             <View class="flex-col gap-[6px]">
-              {items.slice(0, 200).map((item) => {
+              {items().slice(0, 200).map((item) => {
                 const badge = getWulfperlEntryBadgeMeta(item, colors.accent);
                 return (
                   <View

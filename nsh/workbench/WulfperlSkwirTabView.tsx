@@ -15,7 +15,11 @@ import { isSkwirVideoPath } from "./src/skwirOpenContract";
  */
 
 import {
+  cleanup,
+  computed,
+  effect,
   nativeComponent,
+  untracked,
   platform,
   signal,
   Text,
@@ -55,6 +59,13 @@ import {
   type SkwirReaderReturnContext,
   type SkwirViewMode,
 } from "./src/skwirReaderBridge";
+import { loadRossiShelf, recordBreezeReadingProgress } from "./src/rossiBackend";
+import {
+  WULFPERL_HISTORY_PLUGIN_ID,
+  extractWulfperlProgressItems,
+  extractWulfperlTitle,
+  formatWulfperlChapterTitle,
+} from "./src/wulfperlHistorySync";
 import { WulfperlSkwirReaderPane } from "./src/WulfperlSkwirReaderPane";
 import {
   WulfperlSkwirBrowserPane,
@@ -85,7 +96,21 @@ const SkwirNativeView = nativeComponent<
   events: ["event"],
 });
 
+// The sidebar owns one lazy view. Search, selection and in-flight results
+// stay with Skwir's original browser, never copied into a second store.
+export function createSkwirMount(routes: {
+  isRossiWorkspace?: () => boolean;
+  skwirEnabled: () => boolean;
+  selectedNav: () => string;
+}) {
+  const active = computed(() => !!routes.isRossiWorkspace?.() && routes.skwirEnabled() &&
+    routes.selectedNav() === "wulfperl");
+  const mounted = computed<boolean>(previous => routes.skwirEnabled() && (previous || active()));
+  return {active, mounted};
+}
+
 export interface WulfperlSkwirTabViewProps {
+  readonly active?: () => boolean;
   readonly compact: boolean;
   readonly viewportWidth?: () => number;
   readonly switcherOpen?: () => boolean;
@@ -138,12 +163,16 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   const readerSession = new SkwirReaderSessionController();
   const activeSource = signal<WulfperlSourceInfo | null>(null);
   const launch = signal<SkwirReaderLaunchRequest | null>(null);
-  const suspended = () => !!launch() || readerLayerVisible();
+  const active = props.active ?? (() => true);
+  const suspended = () => !active() || !!launch() || readerLayerVisible();
   const newTagDraft = signal("");
   const tagEditFeedback = signal<string | null>(null);
 
   let dirSeq = 0;
+  let pendingDirectory: string | null = null;
   let booted = false;
+  let disposed = false;
+  cleanup(() => { disposed = true; dirSeq++; nativeRef = null; });
 
   const siteChrome = SiteChrome();
   const expressiveTheme = useVenireExpressiveTheme();
@@ -189,18 +218,21 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   });
 
   const loadTagIndex = (rootPath: string) => {
-    if (!status.available || !rootPath) return;
+    if (!status.available || !rootPath || suspended() || nativeMode()) return;
+    const seq = dirSeq;
     void fetchSkwirTagIndex(rootPath, "", 20)
-      .then((idx) => tagIndex.set(idx))
-      .catch(() => tagIndex.set(null));
+      .then((idx) => { if (seq === dirSeq) tagIndex.set(idx); })
+      .catch(() => { if (seq === dirSeq) tagIndex.set(null); });
   };
 
-  const openDirectory = (path: string) => {
-    if (!status.available || !path) return;
+  const openDirectory = (path: string, restore = false) => {
+    if (!status.available || !path || nativeMode()) return;
+    pendingDirectory = path;
+    if (suspended()) return;
     const seq = ++dirSeq;
     dirLoading.set(true);
     dirError.set(null);
-    selectedTag.set(null);
+    if (!restore) selectedTag.set(null);
 
     void listLocalDirectory(path, false)
       .then((res) => {
@@ -215,8 +247,61 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         dirError.set(err instanceof Error ? err.message : String(err));
       })
       .finally(() => {
-        if (seq === dirSeq) dirLoading.set(false);
+        if (seq === dirSeq) {
+          pendingDirectory = null;
+          dirLoading.set(false);
+        }
       });
+  };
+
+  const syncHistoryToSkwir = () => {
+    try {
+      const shelf = loadRossiShelf("history", "", "", 200);
+      if (shelf.failed || !shelf.rows.length) return;
+      const items = extractWulfperlProgressItems(shelf.rows);
+      if (items.length > 0) {
+        nativeRef?.command("syncReadingProgress", { items });
+      }
+    } catch {
+      // Ignore when Rossi storage is unavailable in standalone tests.
+    }
+  };
+
+  const recordSkwirProgress = (
+    request: SkwirReaderLaunchRequest,
+    pageIndex: number,
+    pageCount?: number,
+  ) => {
+    // Never overwrite the full archive's reading progress with a tag-matched subset count.
+    if (request.matchedOnly) return;
+    const resolvedCount = pageCount && pageCount > 0 ? pageCount : undefined;
+    try {
+      recordBreezeReadingProgress({
+        pluginId: WULFPERL_HISTORY_PLUGIN_ID,
+        comicId: request.source,
+        title: extractWulfperlTitle(request.source),
+        chapterId: request.initialPageName || "local",
+        chapterTitle: formatWulfperlChapterTitle(pageIndex, resolvedCount),
+        chapterOrder: 0,
+        pageIndex,
+        pageCount: resolvedCount,
+      });
+    } catch {
+      // Ignore if Breeze storage is not initialized.
+    }
+    nativeRef?.command("recordReadingProgress", {
+      path: request.source,
+      pageIndex,
+      pageCount: resolvedCount,
+    });
+    if (request.initialPageName) {
+      const entryPath = `${request.source.replace(/\/$/, "")}/${request.initialPageName}`;
+      nativeRef?.command("recordReadingProgress", {
+        path: entryPath,
+        pageIndex,
+        pageCount: resolvedCount,
+      });
+    }
   };
 
   const executeReaderLaunch = (request: SkwirReaderLaunchRequest | null) => {
@@ -227,11 +312,14 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   };
 
   // Open metadata only after the first native page event, off the launch path.
-  const reportPage = (request: SkwirReaderLaunchRequest, page: number) => {
+  const reportPage = (request: SkwirReaderLaunchRequest, page: number, pageCount?: number) => {
     if (launch()?.epoch !== request.epoch) return;
     const first = readerSession.snapshot.phase === "opening";
     readerSession.acceptNativePage(request.epoch, page);
-    if (!first || !status.available || request.mediaPaths?.length || isSkwirVideoPath(request.source)) return;
+    recordSkwirProgress(request, page, pageCount);
+    // The embedded pane reads pages directly. Only the metadata callback
+    // consumes the full page list, which would otherwise reopen the archive.
+    if (!first || !props.onOpenReader || !status.available || request.matchedOnly || request.mediaPaths?.length || isSkwirVideoPath(request.source)) return;
     void openWulfperlSource(request.source).then(src => {
       if (launch()?.epoch !== request.epoch) return;
       activeSource.set(src);
@@ -249,6 +337,8 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       readonly bookNavigation?: SkwirBookNavigation | null;
       readonly bookNavigationJson?: string;
       readonly mediaPaths?: readonly string[];
+      readonly matchedOnly?: boolean;
+      readonly matchedPages?: readonly string[];
     },
   ) => {
     const origin: SkwirReaderOrigin = opts?.origin ?? (nativeMode() ? "native" : "browser");
@@ -264,7 +354,16 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
       searchQuery: searchQuery(),
       viewMode: viewMode(),
     });
-    executeReaderLaunch(request && opts?.mediaPaths ? {...request,mediaPaths:opts.mediaPaths} : request);
+    executeReaderLaunch(
+      request
+        ? {
+            ...request,
+            ...(opts?.mediaPaths ? { mediaPaths: opts.mediaPaths } : {}),
+            ...(opts?.matchedOnly ? { matchedOnly: true } : {}),
+            ...(opts?.matchedPages?.length ? { matchedPages: opts.matchedPages } : {}),
+          }
+        : null,
+    );
   };
 
   const stepReaderBook = (delta: -1 | 1) => {
@@ -365,28 +464,60 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
     booted = true;
     if (!status.available) return;
 
+    const seq = ++dirSeq;
     void fetchAvailableRoots()
       .then((list) => {
+        if (disposed || seq !== dirSeq) return;
         roots.set(list);
+        const restore = pendingDirectory || currentDir();
+        if (restore) {
+          openDirectory(restore, restore === currentDir());
+          return;
+        }
         const preferred =
           list.find((r) => r.kind === "folder" && r.path.endsWith("/Pictures")) ??
           list.find((r) => r.kind === "folder" && r.path.endsWith("/Downloads")) ??
           list.find((r) => r.kind === "folder");
         if (preferred) {
           openDirectory(preferred.path);
-        } else if (list[0] && list[0].kind === "archive") {
+        } else if (active() && !nativeMode() && list[0]?.kind === "archive") {
           openReaderSource(list[0].path, { origin: "browser" });
         }
       })
       .catch((err) => {
-        dirError.set(err instanceof Error ? err.message : String(err));
+        if (!disposed && seq === dirSeq) dirError.set(err instanceof Error ? err.message : String(err));
       });
   };
 
-  boot();
+  // Skwir owns native navigation, including query: locations. A late
+  // fallback scan must never send it back to Pictures or Downloads.
+  effect(() => {
+    const native = nativeMode();
+    const paused = suspended();
+    const keepSiblings = !!launch() && !native;
+    if (!native) nativeRef = null;
+    untracked(() => {
+      if (native || paused) {
+        // Native RPCs already dispatched may finish. Invalidate their
+        // replies before they can repopulate a hidden list or start a scan.
+        dirSeq++;
+        dirLoading.set(false);
+        if (native) pendingDirectory = null;
+        if (!keepSiblings) {
+          entries.set([]);
+          tagIndex.set(null);
+          booted = false;
+        }
+        return;
+      }
+      if (!booted) boot();
+      else if (pendingDirectory) openDirectory(pendingDirectory, pendingDirectory === currentDir());
+      else if (currentDir() && !tagIndex()) loadTagIndex(currentDir());
+    });
+  });
 
-  const filteredEntries = (): readonly WulfperlFileEntry[] =>
-    filterWulfperlEntries(entries(), searchQuery(), selectedTag());
+  const filteredEntries = computed(() =>
+    filterWulfperlEntries(entries(), searchQuery(), selectedTag()));
 
   const renderReaderView = (request: SkwirReaderLaunchRequest) => (
     <WulfperlSkwirReaderPane
@@ -406,7 +537,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         accentSoft: accentSoft(),
       }}
       onClose={closeReader}
-      onPageChange={page => reportPage(request, page)}
+      onPageChange={(page, pageCount) => reportPage(request, page, pageCount)}
       onStepBook={stepReaderBook}
       onTagDraftChange={(val) => newTagDraft.set(val)}
       onAddTag={handleAddTag}
@@ -415,7 +546,9 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
     />
   );
 
-  const renderNativePane = () => (
+  // The native path prop issues a navigate command. Seed it once when
+  // entering from the fallback pane, never echo location events into it.
+  const renderNativePane = (initialPath?: string) => (
     <View
       class="flex-1 flex-col overflow-hidden"
       style={{ backgroundColor: bg() }}
@@ -427,10 +560,11 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         testID="wulfperl-skwir-native"
         suspended={suspended()}
         compact={props.compact}
-        path={currentDir() || undefined}
+        path={initialPath}
         theme={skwirTheme()}
         locale={props.locale}
         onEvent={(e) => {
+          if (disposed || !nativeMode()) return;
           dispatchSkwirEvent(e, {
             onReady: () => {
               nativeStatus.set("ready");
@@ -444,39 +578,44 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                   theme: skwirTheme(),
                 }),
               );
+              syncHistoryToSkwir();
             },
             onLocation: (loc) => {
               lastNativeLocation = loc;
               if (isNavigableSkwirPath(loc)) {
                 currentDir.set(loc);
-                siteChrome?.reset();
+                if (active()) siteChrome?.reset();
               }
-              props.onLocationChanged?.(loc);
+              if (active()) props.onLocationChanged?.(loc);
             },
             onScroll: ({ offsetY, contentHeight, viewportHeight }) => {
+              if (suspended()) return;
               siteChrome?.onScroll({
+                zoomScale: 1,
                 offset: { x: 0, y: offsetY },
                 size: { width: 0, height: viewportHeight },
                 contentSize: { width: 0, height: contentHeight },
               });
             },
-            onOpen: (source, initialPageName, bookNavigationJson, mediaPaths) => {
+            onOpen: (source, initialPageName, bookNavigationJson, mediaPaths, matchedOnly, matchedPages) => {
               if (suspended()) return;
               openReaderSource(source, {
                 origin: "native",
                 initialPageName,
                 bookNavigationJson,
                 mediaPaths,
+                matchedOnly,
+                matchedPages,
               });
             },
             onToggleFavorite: (path, name, isDirectory) => {
-              props.onToggleFavorite?.(path, name, isDirectory);
+              if (active()) props.onToggleFavorite?.(path, name, isDirectory);
             },
             onOptionChanged: (opts) => {
-              props.onOptionsChanged?.(opts);
+              if (active()) props.onOptionsChanged?.(opts);
             },
             onClose: () => {
-              nativeMode.set(false);
+              if (active()) nativeMode.set(false);
             },
             onFailed: (reason) => {
               nativeStatus.set("failed");
@@ -484,7 +623,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
             },
           });
         }}
-        style={nativeWorkspaceViewStyle(props.switcherOpen?.() ?? false)}
+        style={nativeWorkspaceViewStyle(!active() || !!props.switcherOpen?.())}
       />
       {nativeStatus() === "failed" ? (
         <View
@@ -524,54 +663,61 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   return (
     <View
       class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
-      style={{ backgroundColor: bg() }}
+      testID="wulfperl-workspace"
+      accessibilityElementsHidden={!active()}
+      style={{
+        backgroundColor: bg(),
+        display: active() ? undefined : "none",
+        pointerEvents: active() ? "auto" : "none",
+      }}
     >
       <View class={props.compact ? "flex-1 flex-col overflow-hidden" : "flex-1 flex-row overflow-hidden"}
         style={{pointerEvents: suspended() ? "none" : "auto"}}>
-      {nativeAvailable && nativeMode() ? (
-        renderNativePane()
-      ) : (
-        <>
-          <WulfperlSkwirSidebarPane
-            compact={props.compact}
-            nativeAvailable={nativeAvailable}
-            nativeMode={nativeMode()}
-            skwirEnabled={status.skwirEnabled}
-            roots={roots()}
-            currentDir={currentDir()}
-            activeSourcePath={activeSource()?.path ?? null}
-            tagIndex={tagIndex()}
-            selectedTag={selectedTag()}
-            colors={sectionColors()}
-            onSelectNativeMode={(native) => nativeMode.set(native)}
-            onSelectRoot={handleSelectRoot}
-            onSelectTag={(tag) => selectedTag.set(tag)}
-          />
-          <WulfperlSkwirBrowserPane
-            compact={props.compact}
-            viewportWidth={props.viewportWidth}
-            isDark={dark()}
-            currentDir={currentDir()}
-            parentDir={parentDir()}
-            items={filteredEntries()}
-            dirLoading={dirLoading()}
-            dirError={dirError()}
-            searchQuery={searchQuery()}
-            viewMode={viewMode()}
-            demoArchivePath={status.demoArchivePath ?? null}
-            colors={sectionColors()}
-            onGoParent={openDirectory}
-            onReadCurrentDir={(path) => openReaderSource(path, { origin: "browser" })}
-            onOpenDemoArchive={(path) => openReaderSource(path, { origin: "browser" })}
-            onToggleViewMode={() => viewMode.update((m) => (m === "grid" ? "list" : "grid"))}
-            onToggleTheme={props.onToggleTheme}
-            onSearchQueryChange={(val) => searchQuery.set(val)}
-            onEntryPress={handleEntryPress}
-          />
-        </>
-      )}
+        <If when={nativeAvailable && nativeMode()} else={
+          <>
+            <WulfperlSkwirSidebarPane
+              compact={props.compact}
+              nativeAvailable={nativeAvailable}
+              nativeMode={nativeMode()}
+              skwirEnabled={status.skwirEnabled}
+              roots={roots()}
+              currentDir={currentDir()}
+              activeSourcePath={activeSource()?.path ?? null}
+              tagIndex={tagIndex()}
+              selectedTag={selectedTag()}
+              colors={sectionColors()}
+              onSelectNativeMode={(native) => nativeMode.set(native)}
+              onSelectRoot={handleSelectRoot}
+              onSelectTag={(tag) => selectedTag.set(tag)}
+            />
+            <WulfperlSkwirBrowserPane
+              compact={props.compact}
+              viewportWidth={props.viewportWidth}
+              isDark={dark()}
+              currentDir={currentDir()}
+              parentDir={parentDir()}
+              active={() => !suspended()}
+              items={filteredEntries}
+              dirLoading={dirLoading()}
+              dirError={dirError()}
+              searchQuery={searchQuery()}
+              viewMode={viewMode()}
+              demoArchivePath={status.demoArchivePath ?? null}
+              colors={sectionColors()}
+              onGoParent={openDirectory}
+              onReadCurrentDir={(path) => openReaderSource(path, { origin: "browser" })}
+              onOpenDemoArchive={(path) => openReaderSource(path, { origin: "browser" })}
+              onToggleViewMode={() => viewMode.update((m) => (m === "grid" ? "list" : "grid"))}
+              onToggleTheme={props.onToggleTheme}
+              onSearchQueryChange={(val) => searchQuery.set(val)}
+              onEntryPress={handleEntryPress}
+            />
+          </>
+        }>
+          {() => renderNativePane(untracked(currentDir) || undefined)}
+        </If>
       </View>
-      {launch() ? renderReaderView(launch()!) : null}
+      {active() && launch() ? renderReaderView(launch()!) : null}
     </View>
   );
 }
