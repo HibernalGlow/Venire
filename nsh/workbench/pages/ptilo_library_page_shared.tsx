@@ -161,6 +161,12 @@ export interface PtiloLibraryPageProps {
   readonly showStandaloneShell?: boolean;
   /** Explicit fixture preview mode; defaults to false so real empty/loading/error states render. */
   readonly useFixtures?: boolean;
+  /** Enable live Rust backend queries (mirror.state, mirror.query, mirror.sync, bookmark.list, curation, history, tags). */
+  readonly liveBackend?: boolean;
+  readonly accountId?: () => number;
+  readonly backendReady?: () => boolean;
+  readonly bookmarkedIds?: () => readonly string[];
+  readonly keptIds?: () => readonly string[];
   readonly loadState?: LibraryLoadState;
   readonly errorMessage?: string | null;
   readonly onRetry?: (section: LibrarySectionId) => void;
@@ -172,6 +178,9 @@ export interface PtiloLibraryPageProps {
   readonly onToggleSidebarExpanded?: () => void;
   readonly onOpenMultiWindow?: () => void;
   readonly onOpenDetail?: (artwork: LibraryArtworkItem) => void;
+  readonly onOpenReader?: (artwork: LibraryArtworkItem, page?: number) => void;
+  readonly onOpenArtist?: (artistId: string | number, artistName: string) => void;
+  readonly onOpenTagSearch?: (tag: string) => void;
   readonly onToggleBookmark?: (artwork: LibraryArtworkItem) => void;
   readonly onToggleKeep?: (artwork: LibraryArtworkItem) => void;
   readonly onRefresh?: (section: LibrarySectionId) => void;

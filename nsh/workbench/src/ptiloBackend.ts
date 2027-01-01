@@ -10,6 +10,9 @@ import { createOriginalResolver } from "./ptilo/originalMedia";
 import { SPECIAL_WORKSPACES } from "./specialWorkspaces";
 import type { ImageAsset } from "nsh";
 import { PtiloArtworkFacade, PtiloBackend } from "venire-ptilo-native";
+import { registerNativeRpcCache } from "./rpcCache";
+
+registerNativeRpcCache(PtiloBackend as unknown as Parameters<typeof registerNativeRpcCache>[0]);
 
 export * from "./ptiloBackendAuth";
 import type { AuthStatusResult, BackendStatusInfo } from "./ptiloBackendAuth";
@@ -74,6 +77,17 @@ const imageUrlCache = new Map<string, string>();
 const MAX_IMAGE_URL_HINTS = 1024;
 const imageInflight = new Map<string, Promise<string | null>>();
 
+export function getCachedImageUrl(remoteUrl: string): string | undefined {
+  const clean = remoteUrl.trim();
+  if (!clean) return undefined;
+  if (clean.startsWith("file://") || clean.startsWith("asset:")) return clean;
+  return imageUrlCache.get(clean);
+}
+
+export function getImageUrlCache(): ReadonlyMap<string, string> {
+  return imageUrlCache;
+}
+
 export function getBackendStatus(): BackendStatusInfo {
   try {
     const raw = PtiloBackend.backendStatus();
@@ -105,6 +119,7 @@ export async function dispatchRpc<T = unknown>(
 export async function resolveCachedImageUrl(
   remoteUrl: string,
   sourceId?: string,
+  maxRetries = 1,
 ): Promise<string | null> {
   const clean = remoteUrl.trim();
   if (!clean) return null;
@@ -122,31 +137,38 @@ export async function resolveCachedImageUrl(
   if (pending) return pending;
 
   const task = (async () => {
-    try {
-      const lowerSource = sourceId?.toLowerCase();
-      const isPixiv =
-        !lowerSource ||
-        lowerSource === "pixiv" ||
-        lowerSource === "pixiv novel" ||
-        clean.includes("pximg.net");
-      const res = isPixiv
-        ? decodeReply<{ path?: string }>("media.fetch_image", await PtiloArtworkFacade.mediaFetchImage(clean))
-        : await dispatchRpc<{ path?: string }>("media.fetch_external_image", { url: clean, sourceId });
-      if (res && typeof res.path === "string" && res.path.length > 0) {
-        const fileUri = toFileUrl(res.path);
-        imageUrlCache.set(clean, fileUri);
-        if (imageUrlCache.size > MAX_IMAGE_URL_HINTS) imageUrlCache.delete(imageUrlCache.keys().next().value!);
-        return fileUri;
+    const lowerSource = sourceId?.toLowerCase();
+    const isPixiv =
+      !lowerSource ||
+      lowerSource === "pixiv" ||
+      lowerSource === "pixiv novel" ||
+      clean.includes("pximg.net");
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const res = isPixiv
+          ? decodeReply<{ path?: string }>("media.fetch_image", await PtiloArtworkFacade.mediaFetchImage(clean))
+          : await dispatchRpc<{ path?: string }>("media.fetch_external_image", { url: clean, sourceId });
+        if (res && typeof res.path === "string" && res.path.length > 0) {
+          const fileUri = toFileUrl(res.path);
+          imageUrlCache.set(clean, fileUri);
+          if (imageUrlCache.size > MAX_IMAGE_URL_HINTS) imageUrlCache.delete(imageUrlCache.keys().next().value!);
+          return fileUri;
+        }
+        return null;
+      } catch (err) {
+        if (attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+          continue;
+        }
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn(`[ptiloBackend] resolveCachedImageUrl failed for ${clean}:`, msg);
+        return null;
       }
-      return null;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.warn(`[ptiloBackend] resolveCachedImageUrl failed for ${clean}:`, msg);
-      return null;
-    } finally {
-      imageInflight.delete(clean);
     }
-  })();
+    return null;
+  })().finally(() => {
+    imageInflight.delete(clean);
+  });
 
   imageInflight.set(clean, task);
   return task;
@@ -164,6 +186,105 @@ export function prefetchRemoteImages(urls: readonly string[], maxCount = 12): vo
     const msg = err instanceof Error ? err.message : String(err);
     console.warn(`[ptiloBackend] media.prefetch_images (${unique.length} urls) failed:`, msg);
   });
+}
+
+/**
+ * Hydrates remote artwork cover URLs to local `file://` URIs with:
+ * - Rust-side batch prefetch warmup (only for Pixiv HTTP URLs)
+ * - Bounded JS concurrency to avoid IPC storms
+ * - Batched flush callback so grids re-render in small groups instead of N times
+ */
+export function hydrateArtworkCoverUrls(
+  items: readonly { readonly id: string; readonly previewUrl?: string; readonly cover?: unknown }[],
+  opts: {
+    readonly sourceId?: string;
+    readonly concurrency?: number;
+    readonly flushIntervalMs?: number;
+    readonly isActive?: () => boolean;
+    readonly onBatch: (resolvedById: ReadonlyMap<string, string>) => void;
+  },
+): void {
+  const pending: { id: string; url: string }[] = [];
+  for (const item of items) {
+    const candidate =
+      (typeof item.previewUrl === "string" && item.previewUrl.startsWith("http")
+        ? item.previewUrl
+        : typeof item.cover === "string" && item.cover.startsWith("http")
+          ? item.cover
+          : ""
+      ).trim();
+    if (!candidate) continue;
+    const hit = imageUrlCache.get(candidate);
+    if (hit) {
+      pending.push({ id: item.id, url: candidate });
+      continue;
+    }
+    pending.push({ id: item.id, url: candidate });
+  }
+  if (pending.length === 0) return;
+
+  const isPixiv =
+    !opts.sourceId ||
+    opts.sourceId.toLowerCase() === "pixiv" ||
+    opts.sourceId.toLowerCase() === "pixiv novel";
+
+  const immediate = new Map<string, string>();
+  const toFetch: { id: string; url: string }[] = [];
+  for (const entry of pending) {
+    const hit = imageUrlCache.get(entry.url);
+    if (hit) immediate.set(entry.id, hit);
+    else toFetch.push(entry);
+  }
+  if (immediate.size > 0 && (!opts.isActive || opts.isActive())) {
+    opts.onBatch(immediate);
+  }
+  if (toFetch.length === 0) return;
+
+  if (isPixiv) {
+    prefetchRemoteImages(toFetch.map((e) => e.url), Math.min(16, toFetch.length));
+  }
+
+  const concurrency = Math.max(1, Math.min(12, opts.concurrency ?? 8));
+  const flushMs = Math.max(16, opts.flushIntervalMs ?? 48);
+  let cursor = 0;
+  let buffer = new Map<string, string>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const flush = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (buffer.size === 0) return;
+    if (opts.isActive && !opts.isActive()) {
+      buffer.clear();
+      return;
+    }
+    const batch = buffer;
+    buffer = new Map<string, string>();
+    opts.onBatch(batch);
+  };
+
+  const scheduleFlush = () => {
+    if (timer) return;
+    timer = setTimeout(flush, flushMs);
+  };
+
+  const worker = async () => {
+    while (cursor < toFetch.length) {
+      if (opts.isActive && !opts.isActive()) return;
+      const entry = toFetch[cursor++];
+      const localUri = await resolveCachedImageUrl(entry.url, opts.sourceId);
+      if (opts.isActive && !opts.isActive()) return;
+      if (localUri) {
+        buffer.set(entry.id, localUri);
+        scheduleFlush();
+      }
+    }
+  };
+
+  const workers = Array.from({ length: Math.min(concurrency, toFetch.length) }, () => worker());
+  void Promise.all(workers).finally(flush);
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatusResult> {

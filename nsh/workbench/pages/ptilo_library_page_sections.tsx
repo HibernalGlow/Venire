@@ -8,26 +8,24 @@
 import { Text, View } from "nsh";
 import {
   Button,
-  ButtonGroup,
-  ButtonGroupItem,
   Card,
   Chip,
   CircularProgressIndicator,
-  Divider,
   Icon,
   IconButton,
   SearchBar,
 } from "nsh-m3";
 import {
   AUTO_AWESOME as ADD,
-  BOOKMARK as BOX,
-  CHECK as CLOUD_DONE,
   CLOSE,
-  LAYERS as CLOUD,
   LAYERS as FOLDER,
   REFRESH,
-  TUNE,
 } from "nsh-m3/icons/rounded";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../../packages/venire-ui/src/components/expressive/VenireSuperellipseButtons";
+import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import {
   resolveMeFallbackGradients,
   truncateMeLabel,
@@ -47,7 +45,6 @@ export type { LibrarySectionCtx } from "./ptilo_library_page_sections_parts";
 export { createLibrarySecondarySectionParts } from "./ptilo_library_page_sections_parts";
 
 const FOLDER_FILLED = FOLDER;
-const BOX_FILLED = BOX;
 
 export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
   const {
@@ -58,6 +55,9 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
     contentPadBottom,
     mirrorStats,
     mirrorStatusText,
+    mirrorBusy,
+    onMirrorRefresh,
+    liveCurationGroups,
     activeSection,
     useLocalMirror,
     restrictMode,
@@ -83,50 +83,80 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
   const renderMirrorControlCard = () => {
     const compact = isCompact();
     const st = mirrorStats();
+    const busy = Boolean(mirrorBusy?.() || st.status === "SYNCING");
+    const isPublic = restrictMode() === "public";
+    const handleRefresh = () => {
+      if (onMirrorRefresh) onMirrorRefresh();
+      else props.onRefresh?.(activeSection());
+    };
     return (
       <Card
-        variant="outlined"
-        radius={16}
+        variant="filled"
+        radius={18}
         containerColor="surfaceContainerLow"
-        style={{ marginHorizontal: padH(), marginBottom: compact ? 6 : 6 }}
+        style={{ marginHorizontal: padH(), marginBottom: compact ? 6 : 8 }}
       >
-        <View style={{ paddingHorizontal: compact ? 8 : 12, paddingVertical: compact ? 8 : 8, gap: compact ? 5 : 6 }}>
-          <View class="flex-row items-center justify-between" style={{ gap: compact ? 6 : 8 }}>
-            <View class="flex-row items-center" style={{ gap: compact ? 6 : 8, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
-              <ButtonGroup variant="connected" size="extraSmall">
-                <ButtonGroupItem
+        <View
+          style={{
+            paddingHorizontal: compact ? 10 : 12,
+            paddingVertical: compact ? 8 : 10,
+            gap: compact ? 6 : 8,
+          }}
+        >
+          {/* Row 1: Superellipse [公开收藏 | 私密收藏] + status + 在线列表 + 30x30 tonal refresh */}
+          <View class="flex-row items-center justify-between" style={{ gap: compact ? 6 : 10 }}>
+            <View class="flex-row items-center" style={{ gap: compact ? 8 : 10, flex: 1, minWidth: 0 }}>
+              <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+                <VenireSuperellipseConnectedItem
                   testID="lib-restrict-public"
+                  index={0}
+                  count={2}
+                  size={compact ? 30 : 32}
+                  outerRadius={16}
+                  innerRadius={6}
+                  selectedRadius={14}
+                  selected={isPublic}
                   label={compact ? tr("library.restrict_public_short") : tr("library.restrict_public")}
                   accessibilityLabel={tr("library.restrict_public")}
-                  accessibilityState={{ selected: restrictMode() === "public" }}
-                  selected={restrictMode() === "public"}
+                  fillColor={isPublic ? theme().colors.primaryContainer : theme().colors.surfaceContainerHigh}
+                  textColor={isPublic ? theme().colors.onPrimaryContainer : theme().colors.onSurfaceVariant}
                   onPress={() => {
                     restrictMode.set("public");
                     selecting.set(false);
                     selectedIds.set([]);
                   }}
                 />
-                <ButtonGroupItem
+                <VenireSuperellipseConnectedItem
                   testID="lib-restrict-private"
+                  index={1}
+                  count={2}
+                  size={compact ? 30 : 32}
+                  outerRadius={16}
+                  innerRadius={6}
+                  selectedRadius={14}
+                  selected={!isPublic}
                   label={compact ? tr("library.restrict_private_short") : tr("library.restrict_private")}
                   accessibilityLabel={tr("library.restrict_private")}
-                  accessibilityState={{ selected: restrictMode() === "private" }}
-                  selected={restrictMode() === "private"}
+                  fillColor={!isPublic ? theme().colors.primaryContainer : theme().colors.surfaceContainerHigh}
+                  textColor={!isPublic ? theme().colors.onPrimaryContainer : theme().colors.onSurfaceVariant}
                   onPress={() => {
                     restrictMode.set("private");
                     selecting.set(false);
                     selectedIds.set([]);
                   }}
                 />
-              </ButtonGroup>
+              </VenireSuperellipseConnectedGroup>
               {!compact ? (
-                <Text class="text-[12px] font-semibold" style={{ color: theme().colors.onSurfaceVariant }}>
+                <Text
+                  class="text-[12px] font-semibold truncate"
+                  style={{ color: theme().colors.onSurfaceVariant, flex: 1, minWidth: 0 }}
+                >
                   {mirrorStatusText()}
                 </Text>
               ) : null}
             </View>
 
-            <View class="flex-row items-center" style={{ gap: 4, flexShrink: 0 }}>
+            <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
               {compact ? (
                 <IconButton
                   testID="lib-toggle-local"
@@ -136,7 +166,11 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                   size="extraSmall"
                   onPress={() => useLocalMirror.set(!useLocalMirror())}
                 >
-                  <Icon source={useLocalMirror() ? CLOUD_DONE : CLOUD} size={17} />
+                  <VenireGlyph
+                    name={useLocalMirror() ? "cloudDone" : "cloud"}
+                    size={16}
+                    color={() => theme().colors.onSurfaceVariant}
+                  />
                 </IconButton>
               ) : (
                 <Button
@@ -154,27 +188,51 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                 accessibilityLabel={tr("library.refresh_a11y")}
                 variant="tonal"
                 size="extraSmall"
-                onPress={() => props.onRefresh?.(activeSection())}
+                style={{ width: 30, height: 30, borderRadius: 15 }}
+                onPress={handleRefresh}
               >
-                <Icon source={REFRESH} size={14} />
+                <VenireGlyph
+                  name="refresh"
+                  size={15}
+                  color={() => theme().colors.onSecondaryContainer}
+                />
               </IconButton>
             </View>
           </View>
 
-          <View style={{ gap: 1 }}>
+          {/* Row 2: Last synced caption + 2px progress bar when syncing */}
+          <View style={{ gap: 4 }}>
             {compact ? (
-              <Text class="text-[11.5px] font-semibold" style={{ color: theme().colors.onSurfaceVariant }}>
+              <Text class="text-[11.5px] font-semibold truncate" style={{ color: theme().colors.onSurfaceVariant }}>
                 {mirrorStatusText()}
               </Text>
             ) : null}
             <Text class="text-[10.5px]" style={{ color: theme().colors.onSurfaceVariant }}>
               {tr("library.last_synced", { time: st.lastSyncedText })}
             </Text>
+            {busy ? (
+              <View
+                style={{
+                  height: 2,
+                  borderRadius: 1,
+                  backgroundColor: theme().colors.surfaceContainerHighest,
+                  overflow: "hidden",
+                }}
+              >
+                <View
+                  style={{
+                    width: "45%",
+                    height: 2,
+                    borderRadius: 1,
+                    backgroundColor: theme().colors.primary,
+                  }}
+                />
+              </View>
+            ) : null}
           </View>
 
-          <Divider />
-
-          <View class="flex-row items-center" style={{ gap: compact ? 4 : 6 }}>
+          {/* Row 3: Search bar + Outlined sort pill + Tonal tag filter button */}
+          <View class="flex-row items-center" style={{ gap: compact ? 6 : 8 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <SearchBar
                 testID="lib-search-input"
@@ -211,7 +269,19 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                 variant={showTagFilterBar() ? "filled" : "tonal"}
                 size="extraSmall"
                 label={selectedTag() ? `#${truncateMeLabel(selectedTag()!, compact ? 8 : 12)}` : tr("common.all")}
-                leadingIcon={compact ? undefined : <Icon source={TUNE} size={14} />}
+                leadingIcon={
+                  compact ? undefined : (
+                    <VenireGlyph
+                      name="sliders"
+                      size={14}
+                      color={() =>
+                        showTagFilterBar()
+                          ? theme().colors.onPrimary
+                          : theme().colors.onSecondaryContainer
+                      }
+                    />
+                  )
+                }
                 onPress={() => showTagFilterBar.set(!showTagFilterBar())}
               />
             </View>
@@ -223,11 +293,11 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
 
   const renderBackendStateCard = (mode: "loading" | "error") => {
     const isLoading = mode === "loading";
-    const onRetry = props.onRetry ?? props.onRefresh;
+    const onRetry = props.onRetry ?? onMirrorRefresh ?? props.onRefresh;
     return (
       <Card
         testID={isLoading ? "lib-state-loading" : "lib-state-error"}
-        variant="outlined"
+        variant="filled"
         radius={20}
         containerColor="surfaceContainerLow"
         accessibilityLabel={isLoading ? tr("library.loading_a11y") : tr("library.load_error_title")}
@@ -273,7 +343,11 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
   };
 
   const renderCurationSection = () => {
-    const groups = props.curationGroups ?? (props.useFixtures === true ? DEFAULT_GROUPS : []);
+    const liveGroups = liveCurationGroups?.();
+    const groups =
+      props.curationGroups ??
+      (liveGroups && liveGroups.length > 0 ? liveGroups : null) ??
+      (props.useFixtures === true ? DEFAULT_GROUPS : []);
     const folders = filteredFolders();
     const trimmedSearch = curationSearch().trim();
     const activeGroup = selectedGroupKey();
@@ -356,8 +430,8 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
         {folders.length === 0 ? (
           <Card
             testID="lib-curation-empty-card"
-            variant="outlined"
-            radius={18}
+            variant="filled"
+            radius={24}
             containerColor="surfaceContainerLow"
             accessibilityLabel={hasCurationFilter ? tr("library.curation_empty_filtered_title") : tr("library.curation_empty_title")}
           >
@@ -369,7 +443,7 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
                 gap: isCompact() ? 10 : 8,
               }}
             >
-              <Icon source={FOLDER_FILLED} size={32} color={theme().colors.onSurfaceVariant} />
+              <VenireGlyph name="folder" size={32} color={() => theme().colors.onSurfaceVariant} />
               <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface }}>
                 {hasCurationFilter ? tr("library.curation_empty_filtered_title") : tr("library.curation_empty_title")}
               </Text>
@@ -443,45 +517,48 @@ export function createLibraryExtractedSections(ctx: LibrarySectionCtx) {
   // Section 3: Keep Vault
   const renderKeepSection = () => {
     const items = keepWorks();
+    const sortOptions: readonly { readonly id: "recent" | "oldest" | "bookmarks"; readonly label: string; readonly a11y: string }[] = [
+      { id: "recent", label: tr("library.keep_sort_recent"), a11y: tr("library.keep_sort_recent_a11y") },
+      { id: "oldest", label: tr("library.keep_sort_oldest"), a11y: tr("library.keep_sort_oldest_a11y") },
+      { id: "bookmarks", label: tr("library.keep_sort_bookmarks"), a11y: tr("library.keep_sort_bookmarks_a11y") },
+    ];
     return (
       <View style={{ gap: 10 }}>
         <Card
-          variant="outlined"
-          radius={16}
+          variant="filled"
+          radius={18}
           containerColor="surfaceContainerLow"
           style={{ marginHorizontal: padH() }}
         >
           <View style={{ padding: 12, gap: 8 }}>
             <View class="flex-row flex-wrap items-center justify-between" style={{ gap: 8 }}>
               <View class="flex-row items-center" style={{ gap: 8 }}>
-                <Icon source={BOX_FILLED} size={18} color={theme().colors.primary} />
+                <VenireGlyph name="box" size={18} color={() => theme().colors.primary} />
                 <Text class="text-[15px] font-bold" style={{ color: theme().colors.onSurface }}>
                   {tr("library.keep_title_count", { count: items.length })}
                 </Text>
               </View>
-              <ButtonGroup variant="connected" size="extraSmall">
-                <ButtonGroupItem
-                  label={tr("library.keep_sort_recent")}
-                  accessibilityLabel={tr("library.keep_sort_recent_a11y")}
-                  accessibilityState={{ selected: keepSort() === "recent" }}
-                  selected={keepSort() === "recent"}
-                  onPress={() => keepSort.set("recent")}
-                />
-                <ButtonGroupItem
-                  label={tr("library.keep_sort_oldest")}
-                  accessibilityLabel={tr("library.keep_sort_oldest_a11y")}
-                  accessibilityState={{ selected: keepSort() === "oldest" }}
-                  selected={keepSort() === "oldest"}
-                  onPress={() => keepSort.set("oldest")}
-                />
-                <ButtonGroupItem
-                  label={tr("library.keep_sort_bookmarks")}
-                  accessibilityLabel={tr("library.keep_sort_bookmarks_a11y")}
-                  accessibilityState={{ selected: keepSort() === "bookmarks" }}
-                  selected={keepSort() === "bookmarks"}
-                  onPress={() => keepSort.set("bookmarks")}
-                />
-              </ButtonGroup>
+              <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+                {sortOptions.map((opt, idx) => {
+                  const sel = keepSort() === opt.id;
+                  return (
+                    <VenireSuperellipseConnectedItem
+                      index={idx}
+                      count={sortOptions.length}
+                      size={30}
+                      outerRadius={15}
+                      innerRadius={6}
+                      selectedRadius={13}
+                      selected={sel}
+                      label={opt.label}
+                      accessibilityLabel={opt.a11y}
+                      fillColor={sel ? theme().colors.primaryContainer : theme().colors.surfaceContainerHigh}
+                      textColor={sel ? theme().colors.onPrimaryContainer : theme().colors.onSurfaceVariant}
+                      onPress={() => keepSort.set(opt.id)}
+                    />
+                  );
+                })}
+              </VenireSuperellipseConnectedGroup>
             </View>
             <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
               {tr("library.keep_description")}

@@ -11,7 +11,7 @@ import type {
   PtiloArtistTagFacet,
   RelatedArtistSummary,
 } from "../../packages/venire-ui/src/components/detail";
-import { dispatchRpc, type LivePtiloArtwork } from "./ptiloBackend";
+import { dispatchRpc, getImageUrlCache, type LivePtiloArtwork } from "./ptiloBackend";
 import { mapIllustSummary, type RawIllustSummary } from "./ptiloBackendCodec";
 
 export interface ArtistBundleResult {
@@ -86,7 +86,7 @@ export function parsePixivUserId(raw: string | number): number | null {
 }
 
 function mapRawWork(raw: RawIllustSummary): LivePtiloArtwork {
-  return mapIllustSummary(raw, raw.previewUrl ?? "");
+  return mapIllustSummary(raw, raw.previewUrl ?? "", undefined, getImageUrlCache());
 }
 
 function toProfileData(raw?: RawUserProfile | null): PtiloArtistProfileData | null {

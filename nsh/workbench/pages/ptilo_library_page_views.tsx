@@ -4,12 +4,10 @@
  * Keeps `PtiloLibraryPage.tsx` strictly < 450 lines with zero API/export changes.
  */
 
-import { computed, List, Scroll, Text, View } from "nsh";
+import { computed, List, Scroll, signal, Text, View } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   Button,
-  ButtonGroup,
-  ButtonGroupItem,
   Card,
   Chip,
   Icon,
@@ -17,18 +15,18 @@ import {
   Shape,
 } from "nsh-m3";
 import {
-  ARROW_BACK as CHEVRON_LEFT,
-  AUTO_AWESOME,
-  BOOKMARK,
-  CHECK,
-  CHEVRON_RIGHT as KEYBOARD_ARROW_DOWN,
   EXPLORE as LEFT_PANEL_OPEN,
   REFRESH,
   SETTINGS,
-  TUNE as SORT,
   TUNE,
-  TUNE as FILTER_LIST,
 } from "nsh-m3/icons/rounded";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../../packages/venire-ui/src/components/expressive/VenireSuperellipseButtons";
+import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
+import { ConfiguredArtworkCard } from "../src/ConfiguredArtworkCard";
+import type { FreyaSharedStore } from "../src/freyaSharedStore";
 import {
   TopBarConfiguredActions,
   type TopBarConfiguredActionSpec,
@@ -57,10 +55,6 @@ import {
   type LibrarySortKey,
   type PtiloLibraryPageProps,
 } from "./ptilo_library_page_shared";
-
-// `nsh-m3/icons/rounded-filled` is avoided to keep icon imports consistent
-// with `nsh-m3/icons/rounded` across all workbench pages and prevent TS2307.
-const AUTO_AWESOME_FILLED = AUTO_AWESOME;
 
 interface LibraryWritable<T> {
   (): T;
@@ -96,6 +90,10 @@ export interface LibraryPageViewsCtx {
   customFolders: () => readonly LibraryCurationFolder[];
   localKeptIds: () => readonly string[];
   localRemovedBookmarkIds: () => readonly string[];
+  hasMore?: () => boolean;
+  loadingMore?: () => boolean;
+  onLoadMore?: () => void;
+  onMirrorRefresh?: () => void;
   canOpenSettings: boolean;
   canOpenQuickSettings: boolean;
   handleOpenSettings: () => void;
@@ -142,6 +140,10 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     customFolders,
     localKeptIds,
     localRemovedBookmarkIds,
+    hasMore,
+    loadingMore,
+    onLoadMore,
+    onMirrorRefresh,
     canOpenSettings,
     canOpenQuickSettings,
     handleOpenSettings,
@@ -157,6 +159,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     handleBatchMove,
     handleBatchRemoveBookmarks,
   } = ctx;
+
+  const sectionMenuOpen = signal(false);
 
   // Standalone collapsed left rail using `nsh-m3` IconButton + Icon
   const renderLeftRail = () => (
@@ -193,46 +197,50 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     </View>
   );
 
-  // Connected 5-section switcher using `nsh-m3` ButtonGroup + ButtonGroupItem
+  // Connected 5-section switcher using superellipse perItemContours + exact AppGlyphs
   const renderSectionSwitcher = (compact: boolean) => (
-    <View
-      accessibilityLabel={tr("library.section_switcher_a11y")}
-      style={{
-        backgroundColor: theme().colors.surfaceContainerHigh,
-        borderRadius: 999,
-        padding: 2,
-        borderWidth: 1,
-        borderColor: theme().colors.outlineVariant,
-      }}
+    <VenireSuperellipseConnectedGroup
+      perItemContours
+      spacing={2}
+      testID="lib-section-switcher"
     >
-      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-        {SECTION_META.map((sec) => {
-          const isSel = activeSection() === sec.id;
-          return (
-            <ButtonGroupItem
-              testID={`lib-sec-${sec.id}`}
-              label=""
-              accessibilityLabel={tr(isSel ? "library.section_tab_selected_a11y" : "library.section_tab_a11y", { label: sec.shortLabel })}
-              accessibilityState={{ selected: isSel }}
-              selected={isSel}
-              leadingIcon={
-                <Icon
-                  source={isSel ? sec.iconFilled : sec.icon}
-                  size={compact ? 14 : 16}
-                  color={isSel ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant}
-                />
-              }
-              onPress={() => switchSection(sec.id)}
-            />
-          );
-        })}
-      </ButtonGroup>
-    </View>
+      {SECTION_META.map((sec, idx) => {
+        const isSel = activeSection() === sec.id;
+        return (
+          <VenireSuperellipseConnectedItem
+            testID={`lib-sec-${sec.id}`}
+            index={idx}
+            count={SECTION_META.length}
+            size={compact ? 32 : 34}
+            outerRadius={compact ? 16 : 17}
+            innerRadius={6}
+            selectedRadius={13}
+            selected={isSel}
+            accessibilityLabel={tr(isSel ? "library.section_tab_selected_a11y" : "library.section_tab_a11y", { label: sec.shortLabel })}
+            fillColor={isSel ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
+            leadingIcon={
+              <VenireGlyph
+                name={sec.glyph}
+                size={compact ? 15 : 16}
+                filled={isSel}
+                color={() =>
+                  isSel ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant
+                }
+              />
+            }
+            onPress={() => {
+              sectionMenuOpen.set(false);
+              switchSection(sec.id);
+            }}
+          />
+        );
+      })}
+    </VenireSuperellipseConnectedGroup>
   );
 
   // Top Header Row (Desktop single-row / Mobile 2-row)
   const chrome = SiteChrome();
-  const renderCompactBrandTopBarActions = () => {
+  const renderCompactBrandTopBarActions = (includeMultiWindow = false) => {
     const actions: TopBarConfiguredActionSpec[] = [];
     if (props.topBarBubble) {
       actions.push({
@@ -247,6 +255,22 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     if (syncAct) {
       actions.push(createSiteTopBarSyncActionSpec(syncAct, { iconSize: 16 }));
     }
+    if (includeMultiWindow) {
+      actions.push({
+        id: "multiwindow",
+        testID: "lib-header-multiwindow-btn",
+        label: "多窗口",
+        defaultPlacement: "visible",
+        onPress: props.onOpenMultiWindow,
+        renderIcon: () => (
+          <VenireGlyph
+            name="workspaces"
+            size={15}
+            color={() => theme().colors.onSurfaceVariant}
+          />
+        ),
+      });
+    }
     actions.push({
       id: "settings",
       testID: "lib-header-settings-btn",
@@ -255,12 +279,15 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
       onPress: canOpenSettings ? handleOpenSettings : undefined,
       renderIcon: () => <Icon source={SETTINGS} size={15} />,
     });
-    if (props.onRefresh) {
+    if (props.onRefresh || onMirrorRefresh) {
       actions.push({
         id: "refresh",
         label: tr("common.refresh"),
         defaultPlacement: "hidden",
-        onPress: () => props.onRefresh?.(activeSection()),
+        onPress: () => {
+          if (onMirrorRefresh) onMirrorRefresh();
+          else props.onRefresh?.(activeSection());
+        },
         renderIcon: () => <Icon source={REFRESH} size={15} />,
       });
     }
@@ -277,16 +304,84 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     );
   };
 
+  const renderSectionDropdownMenu = () => {
+    if (!sectionMenuOpen()) return null;
+    return (
+      <Card
+        testID="lib-section-dropdown"
+        variant="elevated"
+        radius={16}
+        containerColor="surfaceContainerHigh"
+        style={{
+          marginHorizontal: padH(),
+          marginBottom: 8,
+          borderWidth: 1,
+          borderColor: theme().colors.outlineVariant,
+        }}
+      >
+        <View style={{ padding: 6, gap: 2 }}>
+          {SECTION_META.map((sec) => {
+            const isSel = activeSection() === sec.id;
+            return (
+              <View
+                role="button"
+                accessibilityLabel={sec.headerTitle}
+                accessibilityState={{ selected: isSel }}
+                onPress={() => {
+                  sectionMenuOpen.set(false);
+                  switchSection(sec.id);
+                }}
+                class="flex-row items-center justify-between"
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  backgroundColor: isSel ? theme().colors.secondaryContainer : "transparent",
+                }}
+              >
+                <View class="flex-row items-center" style={{ gap: 10 }}>
+                  <VenireGlyph
+                    name={sec.glyph}
+                    size={16}
+                    filled={isSel}
+                    color={() =>
+                      isSel ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant
+                    }
+                  />
+                  <Text
+                    class="text-[13px] font-semibold"
+                    style={{
+                      color: isSel ? theme().colors.onSecondaryContainer : theme().colors.onSurface,
+                    }}
+                  >
+                    {sec.headerTitle}
+                  </Text>
+                </View>
+                {isSel ? (
+                  <VenireGlyph
+                    name="check"
+                    size={14}
+                    color={() => theme().colors.onSecondaryContainer}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </Card>
+    );
+  };
+
   const renderHeader = () => {
     const meta = activeMeta();
     if (isCompact()) {
       return (
-        <View style={{ paddingHorizontal: padH(), paddingTop: contentPadTop(), paddingBottom: 4, gap: 4 }}>
+        <View style={{ paddingHorizontal: padH(), paddingTop: contentPadTop(), paddingBottom: 4, gap: 6 }}>
           <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
             <View class="flex-row items-center" style={{ gap: 6, flex: 1, minWidth: 0 }}>
               {props.onBack ? (
                 <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="extraSmall" onPress={props.onBack}>
-                  <Icon source={CHEVRON_LEFT} size={15} />
+                  <VenireGlyph name="arrowBack" size={15} color={() => theme().colors.onSecondaryContainer} />
                 </IconButton>
               ) : null}
               <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ gap: 6, minWidth: 0, flexShrink: 1 }}>
@@ -296,50 +391,73 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
               </SiteTitleWorkspaceAnchor>
             </View>
             <View class="flex-row items-center" style={{ gap: 4, flexShrink: 0 }}>
-              {renderCompactBrandTopBarActions()}
+              {renderCompactBrandTopBarActions(true)}
             </View>
           </View>
           <View class="flex-row items-center justify-between" style={{ gap: 6 }}>
-            <View class="flex-row items-center" style={{ gap: 5, flexShrink: 1, minWidth: 0, overflow: "hidden" }}>
+            <View
+              role="button"
+              accessibilityLabel={meta.headerTitle}
+              onPress={() => sectionMenuOpen.set(!sectionMenuOpen())}
+              class="flex-row items-center"
+              style={{ gap: 6, flexShrink: 1, minWidth: 0, overflow: "hidden" }}
+            >
               <View style={{ flexShrink: 0 }}>
-                <Shape shape={meta.badgeShape} size={26} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
-                  <Icon source={meta.iconFilled} size={13} />
+                <Shape shape={meta.badgeShape} size={26} containerColor="primaryContainer" contentColor="onPrimaryContainer">
+                  <VenireGlyph name={meta.badgeGlyph} size={13} filled={true} color={() => theme().colors.onPrimaryContainer} />
                 </Shape>
               </View>
               <Text class="text-[13.5px] font-bold truncate" style={{ color: theme().colors.onSurface, flexShrink: 1, minWidth: 0 }}>{meta.headerTitle}</Text>
+              <VenireGlyph name="caretDown" size={13} color={() => theme().colors.onSurfaceVariant} />
             </View>
             <Scroll horizontal style={{ maxWidth: "68%", flexShrink: 0 }}>{renderSectionSwitcher(true)}</Scroll>
           </View>
+          {renderSectionDropdownMenu()}
         </View>
       );
     }
     return (
-      <View class="flex-row items-center justify-between" style={{ paddingHorizontal: padH(), paddingTop: 14, paddingBottom: 14, gap: 8 }}>
-        <View class="flex-row items-center" style={{ gap: 8, flexShrink: 1, minWidth: 0 }}>
-          <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="extraSmall" onPress={props.onBack}>
-            <Icon source={CHEVRON_LEFT} size={15} />
-          </IconButton>
-          <View style={{ flexShrink: 0 }}>
-            <Shape shape={meta.badgeShape} size={28} containerColor="tertiaryContainer" contentColor="onTertiaryContainer">
-              <Icon source={meta.iconFilled} size={14} />
-            </Shape>
+      <View>
+        <View class="flex-row items-center justify-between" style={{ paddingHorizontal: padH(), paddingTop: 12, paddingBottom: 10, gap: 10 }}>
+          <View class="flex-row items-center" style={{ gap: 8, flexShrink: 1, minWidth: 0 }}>
+            {props.onBack ? (
+              <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="extraSmall" onPress={props.onBack}>
+                <VenireGlyph name="arrowBack" size={15} color={() => theme().colors.onSecondaryContainer} />
+              </IconButton>
+            ) : null}
+            <View
+              role="button"
+              testID="lib-header-section-trigger"
+              accessibilityLabel={meta.headerTitle}
+              onPress={() => sectionMenuOpen.set(!sectionMenuOpen())}
+              class="flex-row items-center"
+              style={{ gap: 8, flexShrink: 1, minWidth: 0 }}
+            >
+              <View style={{ flexShrink: 0 }}>
+                <Shape shape={meta.badgeShape} size={28} containerColor="primaryContainer" contentColor="onPrimaryContainer">
+                  <VenireGlyph name={meta.badgeGlyph} size={15} filled={true} color={() => theme().colors.onPrimaryContainer} />
+                </Shape>
+              </View>
+              <Text class="text-[17px] font-bold truncate" style={{ color: theme().colors.onSurface, flexShrink: 1, minWidth: 0 }}>{meta.headerTitle}</Text>
+              <VenireGlyph name="caretDown" size={14} color={() => theme().colors.onSurfaceVariant} />
+            </View>
           </View>
-          <Text class="text-[17px] font-bold truncate" style={{ color: theme().colors.onSurface, flexShrink: 1, minWidth: 0 }}>{meta.headerTitle}</Text>
+          <View class="flex-row items-center" style={{ gap: 8, flexShrink: 0 }}>
+            {renderSectionSwitcher(false)}
+            {renderCompactBrandTopBarActions(false)}
+          </View>
         </View>
-        <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
-          <Icon source={KEYBOARD_ARROW_DOWN} size={15} color={theme().colors.onSurfaceVariant} />
-          {renderSectionSwitcher(false)}
-        </View>
+        {renderSectionDropdownMenu()}
       </View>
     );
   };
 
-  // Filter & Organize Chip Strip (`nsh-m3` Chip + Button)
+  // Filter & Organize Chip Strip (1:1 Flutter icons via VenireGlyph)
   const renderFilterChipStrip = () => {
     const compact = isCompact();
     const selCount = selectedIds().length;
     return (
-      <View class="flex-row flex-wrap items-center" style={{ paddingHorizontal: padH(), marginTop: compact ? 2 : 4, marginBottom: compact ? 8 : 16, gap: compact ? 6 : 8 }}>
+      <View class="flex-row flex-wrap items-center" style={{ paddingHorizontal: padH(), marginTop: compact ? 2 : 4, marginBottom: compact ? 8 : 12, gap: compact ? 6 : 8 }}>
         <Chip
           testID="lib-site-lock-pill"
           variant="filter"
@@ -347,7 +465,15 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           accessibilityLabel={tr(lockToActiveSite() ? "library.only_site_locked_a11y" : "library.only_site_toggle_a11y", { site: siteName() })}
           accessibilityState={{ selected: lockToActiveSite() }}
           selected={lockToActiveSite()}
-          leadingIcon={<Icon source={FILTER_LIST} size={14} />}
+          leadingIcon={
+            <VenireGlyph
+              name="filter"
+              size={14}
+              color={() =>
+                lockToActiveSite() ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant
+              }
+            />
+          }
           onPress={() => lockToActiveSite.set(!lockToActiveSite())}
         />
         <Chip
@@ -357,7 +483,15 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           accessibilityLabel={tr(showTagFilterBar() ? "library.tag_filter_collapse_a11y" : "library.tag_filter_expand_a11y")}
           accessibilityState={{ selected: showTagFilterBar(), expanded: showTagFilterBar() }}
           selected={showTagFilterBar()}
-          leadingIcon={<Icon source={TUNE} size={14} />}
+          leadingIcon={
+            <VenireGlyph
+              name="sliders"
+              size={14}
+              color={() =>
+                showTagFilterBar() ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant
+              }
+            />
+          }
           onPress={() => showTagFilterBar.set(!showTagFilterBar())}
         />
         <Chip
@@ -365,8 +499,12 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           variant="assist"
           label={tr("library.sort")}
           accessibilityLabel={tr("library.sort_toggle_a11y", { sort: SORT_LABELS[sortKey()] })}
-          leadingIcon={<Icon source={SORT} size={14} />}
-          trailingIcon={<Icon source={KEYBOARD_ARROW_DOWN} size={14} />}
+          leadingIcon={
+            <VenireGlyph name="sort" size={14} color={() => theme().colors.onSurfaceVariant} />
+          }
+          trailingIcon={
+            <VenireGlyph name="chevronDown" size={14} color={() => theme().colors.onSurfaceVariant} />
+          }
           onPress={cycleSort}
         />
         <Chip
@@ -376,7 +514,15 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           accessibilityLabel={selecting() ? tr("library.multi_select_exit_a11y", { count: selCount }) : tr("library.multi_select_enter_a11y")}
           accessibilityState={{ selected: selecting() }}
           selected={selecting()}
-          leadingIcon={<Icon source={CHECK} size={14} />}
+          leadingIcon={
+            <VenireGlyph
+              name="checklist"
+              size={14}
+              color={() =>
+                selecting() ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant
+              }
+            />
+          }
           onPress={() => { selecting.set(!selecting()); selectedIds.set([]); }}
         />
         <Button
@@ -386,7 +532,9 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
           label={tr("library.organize_bookmarks_tags")}
           accessibilityLabel={tr(showOrganizeDrawer() ? "library.organize_collapse_a11y" : "library.organize_expand_a11y")}
           accessibilityState={{ selected: showOrganizeDrawer(), expanded: showOrganizeDrawer() }}
-          leadingIcon={<Icon source={AUTO_AWESOME_FILLED} size={14} />}
+          leadingIcon={
+            <VenireGlyph name="wand" size={14} color={() => theme().colors.onSecondaryContainer} />
+          }
           onPress={() => { showOrganizeDrawer.set(!showOrganizeDrawer()); props.onBatchOrganize?.(selectedIds()); }}
         />
       </View>
@@ -400,11 +548,11 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
     return (
       <Card
         testID="lib-tag-filter-bar"
-        variant="outlined"
+        variant="filled"
         radius={16}
         containerColor="surfaceContainerLow"
         accessibilityLabel={tr("library.filter_by_tag_a11y", { count: tags.length })}
-        style={{ marginHorizontal: padH(), marginBottom: 8, borderColor: theme().colors.outlineVariant }}
+        style={{ marginHorizontal: padH(), marginBottom: 8 }}
       >
         <View style={{ padding: 12, gap: 8 }}>
           <View class="flex-row items-center justify-between">
@@ -457,8 +605,6 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         style={{
           marginHorizontal: padH(),
           marginBottom: 8,
-          borderWidth: 1,
-          borderColor: theme().colors.outlineVariant,
         }}
       >
         <View class="flex-row flex-wrap items-center justify-between" style={{ paddingHorizontal: 12, paddingVertical: 8, gap: 8 }}>
@@ -514,8 +660,11 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
   const selectedSet = computed(() => new Set(selectedIds()));
   const keptSet = computed(() => new Set(localKeptIds()));
   const removedSet = computed(() => new Set(localRemovedBookmarkIds()));
+  const sharedBookmarkedSet = computed(() =>
+    props.bookmarkedIds ? new Set(props.bookmarkedIds()) : null,
+  );
 
-  // Multi-column masonry grid builder (domain layout preserved — nsh-m3 has no Masonry container)
+  // Multi-column masonry grid builder
   const renderMasonryGrid = (
     items: readonly LibraryArtworkItem[],
     emptyTitle: string,
@@ -523,36 +672,67 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
   ) => {
     if (items.length === 0) {
       const hasFilter = searchQuery().trim().length > 0 || selectedTag() !== null;
+      const handleRefresh = onMirrorRefresh ?? (props.onRefresh ? () => props.onRefresh?.(activeSection()) : undefined);
       return (
-        <Card
-          testID="lib-bookmarks-empty-card"
-          variant="outlined"
-          radius={20}
-          containerColor="surfaceContainerLow"
-          accessibilityLabel={tr(hasFilter ? "library.empty_filtered_a11y" : "library.empty_no_data_a11y", { title: emptyTitle })}
+        <View
+          class="items-center justify-center"
           style={{
-            marginHorizontal: padH(),
-            marginBottom: contentPadBottom(),
-            borderColor: theme().colors.outlineVariant,
+            paddingHorizontal: padH(),
+            paddingTop: isCompact() ? 24 : 44,
+            paddingBottom: contentPadBottom(),
           }}
         >
-          <View class="items-center justify-center" style={{ paddingHorizontal: isCompact() ? 16 : 24, paddingVertical: isCompact() ? 48 : 64, gap: isCompact() ? 10 : 8 }}>
-            <Shape shape="circle" size={56} containerColor="surfaceContainerHigh" contentColor="onSurfaceVariant">
-              <Icon source={BOOKMARK} size={28} color={theme().colors.onSurfaceVariant} />
-            </Shape>
-            <Text class="text-[14px] font-semibold" style={{ color: theme().colors.onSurface, textAlign: "center" }}>{emptyTitle}</Text>
-            <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant, textAlign: "center" }}>{tr(hasFilter ? "library.empty_filtered_hint" : "library.empty_no_data_hint")}</Text>
-            {hasFilter ? (
-              <View style={{ marginTop: 4, flexShrink: 0 }}>
-                <Button testID="lib-empty-reset-btn" variant="tonal" size="extraSmall" label={tr("library.curation_clear_filters")} accessibilityLabel={tr("library.clear_search_tag_a11y")} onPress={() => { searchQuery.set(""); selectedTag.set(null); }} />
-              </View>
-            ) : props.onRefresh ? (
-              <View style={{ marginTop: 4, flexShrink: 0 }}>
-                <Button testID="lib-empty-refresh-btn" variant="outlined" size="extraSmall" label={tr("common.refresh")} accessibilityLabel={tr("library.refresh_section_a11y")} onPress={() => props.onRefresh?.(activeSection())} />
-              </View>
-            ) : null}
-          </View>
-        </Card>
+          <Card
+            testID="lib-bookmarks-empty-card"
+            variant="filled"
+            radius={24}
+            containerColor="surfaceContainerLow"
+            accessibilityLabel={tr(hasFilter ? "library.empty_filtered_a11y" : "library.empty_no_data_a11y", { title: emptyTitle })}
+            style={{ width: "100%", maxWidth: 340 }}
+          >
+            <View
+              class="items-center justify-center"
+              style={{
+                paddingHorizontal: 24,
+                paddingVertical: 32,
+                gap: 10,
+              }}
+            >
+              <Shape shape="clover4Leaf" size={48} containerColor="primaryContainer" contentColor="onPrimaryContainer">
+                <VenireGlyph name="bookmark" size={22} color={() => theme().colors.onPrimaryContainer} />
+              </Shape>
+              <Text class="text-[15px] font-bold" style={{ color: theme().colors.onSurface, textAlign: "center" }}>
+                {emptyTitle}
+              </Text>
+              <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant, textAlign: "center" }}>
+                {tr(hasFilter ? "library.empty_filtered_hint" : "library.empty_no_data_hint")}
+              </Text>
+              {hasFilter ? (
+                <View style={{ marginTop: 4, flexShrink: 0 }}>
+                  <Button
+                    testID="lib-empty-reset-btn"
+                    variant="filled"
+                    size="small"
+                    label={tr("library.curation_clear_filters")}
+                    accessibilityLabel={tr("library.clear_search_tag_a11y")}
+                    onPress={() => { searchQuery.set(""); selectedTag.set(null); }}
+                  />
+                </View>
+              ) : handleRefresh ? (
+                <View style={{ marginTop: 4, flexShrink: 0 }}>
+                  <Button
+                    testID="lib-empty-refresh-btn"
+                    variant="filled"
+                    size="small"
+                    label={tr("common.refresh")}
+                    accessibilityLabel={tr("library.refresh_section_a11y")}
+                    onPress={handleRefresh}
+                  />
+                </View>
+              ) : null}
+            </View>
+          </Card>
+        </View>
       );
     }
 
@@ -565,10 +745,10 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         art.width > 0 && art.height > 0
           ? Math.max(0.62, Math.min(0.88, art.width / art.height))
           : 0.72;
-      const computed = Math.round(baseWidth / ratio);
+      const computedH = Math.round(baseWidth / ratio);
       const minH = isCompact() ? 148 : 188;
       const maxH = isCompact() ? 320 : 340;
-      return Math.max(minH, Math.min(maxH, computed));
+      return Math.max(minH, Math.min(maxH, computedH));
     });
     const crossAxisExtent =
       metrics && metrics.cellWidth > 0
@@ -599,46 +779,122 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
       });
     }
     for (const col of columns) col.sort((a, b) => a.offset - b.offset);
-    const renderCard = ({ art, index, height }: typeof columns[number][number]) => (
-      <LibraryArtworkCard
-        artwork={art}
-        index={index}
-        radius={cardRadius()}
-        heightOverride={height}
-        isSelected={selectedSet().has(art.id)}
-        isHighlighted={highlightedId() === art.id && !selecting()}
-        selecting={selecting()}
-        isKept={keptSet().has(art.id)}
-        isBookmarked={!removedSet().has(art.id)}
-        isCompact={isCompact()}
-        onPress={() => {
-          if (selecting()) toggleSelectId(art.id);
-          else {
-            highlightedId.set(art.id);
-            props.onOpenDetail?.(art);
-          }
-        }}
-        onToggleBookmark={() => toggleBookmarkItem(art)}
-        onRemoveKeep={opts?.allowRemoveKeep ? () => toggleKeepItem(art) : undefined}
-      />
+
+    const storeForCard = props.sharedStore as FreyaSharedStore | undefined;
+    const canUseConfiguredCard = Boolean(
+      storeForCard &&
+        typeof (storeForCard as Partial<FreyaSharedStore>).boolValue === "function" &&
+        !selecting() &&
+        !opts?.allowRemoveKeep,
     );
 
+    const renderCard = ({ art, index, height }: typeof columns[number][number]) => {
+      const bookmarkedNow = sharedBookmarkedSet()
+        ? sharedBookmarkedSet()!.has(art.id) || (art.isBookmarked && !removedSet().has(art.id))
+        : !removedSet().has(art.id);
+      if (canUseConfiguredCard && storeForCard) {
+        return (
+          <View testID={`lib-card-${art.id}`}>
+            <ConfiguredArtworkCard
+              store={storeForCard}
+              artwork={{
+                id: art.id,
+                illustId: art.illustId,
+                title: art.title,
+                artistName: art.artistName,
+                authorId: art.authorId,
+                artistRelation: art.artistRelation === "followed" || art.authorFollowed ? "followed" : "neutral",
+                bookmarkCount: art.bookmarkCount,
+                cover: art.cover,
+                previewUrl: art.previewUrl,
+                pageCount: art.pageCount,
+                hasSeries: art.hasSeries,
+                isR18: art.isR18,
+                isAi: art.isAi,
+                tags: art.tags,
+                width: art.width,
+                height: art.height,
+                sourceLabel: art.sourceLabel,
+              }}
+              width={baseWidth}
+              height={height}
+              bookmarked={() =>
+                sharedBookmarkedSet()
+                  ? sharedBookmarkedSet()!.has(art.id) || (art.isBookmarked && !removedSet().has(art.id))
+                  : !removedSet().has(art.id)
+              }
+              onToggleBookmark={() => toggleBookmarkItem(art)}
+              onOpenDetail={() => {
+                highlightedId.set(art.id);
+                props.onOpenDetail?.(art);
+              }}
+              onOpenReader={props.onOpenReader ? (page) => props.onOpenReader?.(art, page) : undefined}
+              showHoverReaderButton={Boolean(props.onOpenReader)}
+              onOpenArtist={
+                props.onOpenArtist
+                  ? () => props.onOpenArtist?.(art.authorId, art.artistName)
+                  : undefined
+              }
+              onTagPress={props.onOpenTagSearch}
+            />
+          </View>
+        );
+      }
+      return (
+        <LibraryArtworkCard
+          artwork={art}
+          index={index}
+          radius={cardRadius()}
+          heightOverride={height}
+          isSelected={selectedSet().has(art.id)}
+          isHighlighted={highlightedId() === art.id && !selecting()}
+          selecting={selecting()}
+          isKept={keptSet().has(art.id)}
+          isBookmarked={bookmarkedNow}
+          isCompact={isCompact()}
+          onPress={() => {
+            if (selecting()) toggleSelectId(art.id);
+            else {
+              highlightedId.set(art.id);
+              props.onOpenDetail?.(art);
+            }
+          }}
+          onToggleBookmark={() => toggleBookmarkItem(art)}
+          onRemoveKeep={opts?.allowRemoveKeep ? () => toggleKeepItem(art) : undefined}
+        />
+      );
+    };
+
     return (
-      <View class="flex-row items-start" style={{ paddingHorizontal: padH(), paddingBottom: contentPadBottom(), gap }}>
-        {columns.map((colItems) => (
-          <List
-            viewport="parent"
-            each={colItems}
-            keyExtractor={(slot) => slot.art.id}
-            estimatedItemSize={colItems.length
-              ? Math.round(colItems.reduce((sum, slot) => sum + slot.height, 0) / colItems.length)
-              : baseWidth}
-            style={{ flex: 1, minWidth: 0 }}
-            contentStyle={{ gap }}
-          >
-            {(slot) => <View>{renderCard(slot())}</View>}
-          </List>
-        ))}
+      <View style={{ paddingHorizontal: padH(), paddingBottom: contentPadBottom(), gap: 12 }}>
+        <View class="flex-row items-start" style={{ gap }}>
+          {columns.map((colItems) => (
+            <List
+              viewport="parent"
+              each={colItems}
+              keyExtractor={(slot) => slot.art.id}
+              estimatedItemSize={colItems.length
+                ? Math.round(colItems.reduce((sum, slot) => sum + slot.height, 0) / colItems.length)
+                : baseWidth}
+              style={{ flex: 1, minWidth: 0 }}
+              contentStyle={{ gap }}
+            >
+              {(slot) => <View>{renderCard(slot())}</View>}
+            </List>
+          ))}
+        </View>
+        {hasMore?.() && onLoadMore ? (
+          <View class="items-center" style={{ paddingTop: 4 }}>
+            <Button
+              testID="ptilo_mirror_more"
+              variant="tonal"
+              size="small"
+              label={loadingMore?.() ? "加载中..." : "加载更多"}
+              disabled={Boolean(loadingMore?.())}
+              onPress={onLoadMore}
+            />
+          </View>
+        ) : null}
       </View>
     );
   };

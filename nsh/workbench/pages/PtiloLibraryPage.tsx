@@ -3,24 +3,11 @@ import { PageTopBoard } from "../src/FreyaWidgetBoard";
 /**
  * PtiloLibraryPage — standalone NSH 0.11 page component for Ptilo's
  * 「收藏 / 书库（library）」tab, migrated onto `nsh-m3@0.3.3` Material 3
- * Expressive primitives per `nsh-m3-flutter-design-system-ast-mapping.md`.
- *
- * Domain sources (`vendor/ptilo/flutter/lib/features/library/`):
- * - `ptilo_library_sections.dart`
- * - `ptilo_library_bookmarks.dart`
- * - `ptilo_library_filter_and_grid.dart`
- * - `ptilo_curation_folders_view.dart`
- * - `ptilo_keep_view.dart` / `ptilo_library_keep_section.dart`
- * - `ptilo_library_history_filter.dart`
- * - `ptilo_site_tag_panel.dart`
- *
- * Shared types, constants, and pure helpers live in `./ptilo_library_page_shared.tsx`.
- * Fixtures, secondary sections, and chrome/bookmark view builders live in
- * `./ptilo_library_page_fixtures.tsx`, `./ptilo_library_page_sections.tsx`,
- * and `./ptilo_library_page_views.tsx` ([V29-R178-HEL-SPLIT-PG-LIB]).
+ * Expressive primitives + Venire Superellipse + `VenireGlyph` + live Rust
+ * `mirror.*` / `bookmark.list` / `curation.*` / `history.list` / `tags.*` RPCs.
  */
 
-import { signal, Text, View } from "nsh";
+import { cleanup, effect, signal, Text, untracked, View } from "nsh";
 import { Card } from "nsh-m3";
 import {
   VenireExpressiveThemeProvider,
@@ -40,6 +27,18 @@ import {
   WorkspaceCardMetrics,
   WorkspaceGridBand,
 } from "../src/flutter_parity/venire_widget_grid/grid_and_metrics";
+import {
+  fetchLibraryCuration,
+  fetchLibraryHistory,
+  fetchLibrarySiteTags,
+  fetchMirrorState,
+  fetchOnlineBookmarks,
+  formatMirrorLastSynced,
+  hydrateLibraryArtworkCovers,
+  normalizeMirrorStatus,
+  queryMirrorBookmarks,
+  syncMirrorBookmarks,
+} from "../src/ptiloLibraryClient";
 // Fixture-only defaults: gated strictly by props.useFixtures === true; production falls back to empty state.
 import {
   DEFAULT_BOOKMARKS,
@@ -73,7 +72,9 @@ import {
   type HistoryViewMode,
   type LibraryArtworkItem,
   type LibraryCurationFolder,
+  type LibraryCurationGroup,
   type LibraryHistoryItem,
+  type LibraryMirrorStats,
   type LibrarySectionId,
   type LibrarySortKey,
   type LibraryTagEntry,
@@ -92,9 +93,9 @@ export type {
   LibraryLoadState,
   LibraryMirrorStats,
   LibrarySectionId,
-  LibrarySharedStoreLike,
   LibrarySortKey,
   LibraryTagEntry,
+  LibrarySharedStoreLike,
   PtiloLibraryPageProps,
   SiteTagPanelMode,
 } from "./ptilo_library_page_shared";
@@ -123,10 +124,8 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     props.sharedStore?.cardMinWidthDp?.() ?? PTILO_WATERFALL_MIN_WIDTH_DEFAULT;
   const densityOffset = () => props.sharedStore?.cardDensityOffset?.() ?? 0;
   const siteName = () => props.activeSiteName ?? "Pixiv";
-  // 合法空态兜底开关：默认 false（生产不静默注入 DEFAULT_BOOKMARKS 等样例数据），仅测试/Harness 显式启用
   const useFixtures = () => props.useFixtures === true;
-  const mirrorStats = () =>
-    props.mirrorStats ?? (useFixtures() ? DEFAULT_MIRROR_STATS : EMPTY_MIRROR_STATS);
+  const liveEnabled = () => props.liveBackend === true;
 
   // Domain state signals
   const activeSection = signal<LibrarySectionId>(props.initialSection ?? "bookmarks");
@@ -141,13 +140,27 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   const selecting = signal<boolean>(false);
   const selectedIds = signal<string[]>([]);
   const highlightedId = signal<string | null>(
-    props.initialHighlightedId ?? (useFixtures() ? DEFAULT_BOOKMARKS[3].id : null), // 默认 null
+    props.initialHighlightedId ?? (useFixtures() ? DEFAULT_BOOKMARKS[3].id : null),
   );
   const localRemovedBookmarkIds = signal<string[]>([]);
   const localKeptIds = signal<string[]>(
     useFixtures() ? [...DEFAULT_LOCAL_KEPT_FIXTURE_IDS] : [],
   );
   const statusBanner = signal<string>("");
+
+  // Live Rust backend state (only populated when props.liveBackend === true)
+  const livePublicBookmarks = signal<LibraryArtworkItem[]>([]);
+  const livePrivateBookmarks = signal<LibraryArtworkItem[]>([]);
+  const liveOnlineBookmarks = signal<LibraryArtworkItem[]>([]);
+  const liveMirrorStats = signal<LibraryMirrorStats>(EMPTY_MIRROR_STATS);
+  const liveMirrorBusy = signal<boolean>(false);
+  const liveLoadingInitial = signal<boolean>(false);
+  const liveLoadingMore = signal<boolean>(false);
+  const liveHasMore = signal<boolean>(false);
+  const liveOffset = signal<number>(0);
+  const liveNextBookmarkId = signal<number | null>(null);
+  const liveCurationGroups = signal<LibraryCurationGroup[]>([]);
+  const liveCoverMap = signal<Record<string, string>>({});
 
   // Curation / Keep / History / Cache state
   const selectedGroupKey = signal<string | null>(null);
@@ -170,23 +183,313 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     ...(props.siteTags ?? (useFixtures() ? DEFAULT_SITE_TAGS : [])),
   ]);
 
-  // Derived collections (delegated to pure helpers)
+  // Live backend loader & sync controller (1:1 port of Flutter PtiloLibraryBookmarks)
+  let queryEpoch = 0;
+  let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let syncPollTimer: ReturnType<typeof setInterval> | null = null;
+  let autoSyncedKeys = new Set<string>();
+  let mounted = true;
+
+  const stopSyncPolling = () => {
+    if (syncPollTimer !== null) {
+      clearInterval(syncPollTimer);
+      syncPollTimer = null;
+    }
+  };
+  cleanup(() => {
+    mounted = false;
+    queryEpoch++;
+    if (searchDebounceTimer !== null) clearTimeout(searchDebounceTimer);
+    stopSyncPolling();
+  });
+
+  const hydrateCovers = (items: readonly LibraryArtworkItem[], epoch: number) => {
+    hydrateLibraryArtworkCovers(
+      items,
+      (id, localUri) => {
+        if (!mounted || epoch !== queryEpoch) return;
+        const cur = untracked(liveCoverMap);
+        if (cur[id] === localUri) return;
+        liveCoverMap.set({ ...cur, [id]: localUri });
+      },
+      () => mounted && epoch === queryEpoch,
+    );
+  };
+
+  const applyMirrorState = (
+    raw: Awaited<ReturnType<typeof fetchMirrorState>>,
+    syncing: boolean,
+    failed: boolean,
+  ) => {
+    const prev = untracked(liveMirrorStats);
+    const totalCount =
+      typeof raw.totalCount === "number" ? raw.totalCount : prev.totalCount;
+    liveMirrorStats.set({
+      ...prev,
+      status: normalizeMirrorStatus(raw.status, raw.firstCompletedAt, syncing, failed),
+      totalCount,
+      lastSyncedText: formatMirrorLastSynced(raw.lastSyncedAt),
+    });
+  };
+
+  const runLiveMirrorSync = async (automatic: boolean) => {
+    if (!liveEnabled() || (props.backendReady && !props.backendReady())) return;
+    if (untracked(liveMirrorBusy)) return;
+    const accId = props.accountId ? props.accountId() : 0;
+    const restrict = untracked(restrictMode);
+    liveMirrorBusy.set(true);
+    liveMirrorStats.set({ ...untracked(liveMirrorStats), status: "SYNCING" });
+
+    stopSyncPolling();
+    syncPollTimer = setInterval(() => {
+      if (!mounted) {
+        stopSyncPolling();
+        return;
+      }
+      void fetchMirrorState(accId, restrict)
+        .then((st) => {
+          if (mounted) applyMirrorState(st, true, false);
+        })
+        .catch(() => {});
+    }, 500);
+
+    try {
+      const res = await syncMirrorBookmarks({ accountId: accId, restrict, automatic });
+      if (!mounted) return;
+      stopSyncPolling();
+      liveMirrorBusy.set(false);
+      const st = await fetchMirrorState(accId, restrict).catch(() => ({}));
+      if (!mounted) return;
+      applyMirrorState(st, false, res.failed);
+      if (!res.failed) {
+        await loadLiveBookmarks({ reset: true, skipAutoSync: true });
+      }
+    } catch {
+      if (!mounted) return;
+      stopSyncPolling();
+      liveMirrorBusy.set(false);
+      liveMirrorStats.set({ ...untracked(liveMirrorStats), status: "ERROR" });
+    }
+  };
+
+  const loadLiveBookmarks = async (opts?: { reset?: boolean; skipAutoSync?: boolean }) => {
+    if (!liveEnabled()) return;
+    if (props.backendReady && !props.backendReady()) return;
+    const reset = opts?.reset !== false;
+    const accId = props.accountId ? props.accountId() : 0;
+    const restrict = untracked(restrictMode);
+    const local = untracked(useLocalMirror);
+    const keyword = untracked(searchQuery).trim();
+    const sort = untracked(sortKey);
+    const epoch = reset ? ++queryEpoch : queryEpoch;
+
+    if (reset) {
+      const existing = local
+        ? restrict === "public"
+          ? untracked(livePublicBookmarks)
+          : untracked(livePrivateBookmarks)
+        : untracked(liveOnlineBookmarks);
+      if (existing.length === 0) liveLoadingInitial.set(true);
+      liveOffset.set(0);
+      liveNextBookmarkId.set(null);
+    } else {
+      if (untracked(liveLoadingMore) || !untracked(liveHasMore)) return;
+      liveLoadingMore.set(true);
+    }
+
+    try {
+      if (local) {
+        const offset = reset ? 0 : untracked(liveOffset);
+        const [stRes, qRes] = await Promise.all([
+          fetchMirrorState(accId, restrict).catch(() => ({})),
+          queryMirrorBookmarks({
+            accountId: accId,
+            restrict,
+            keyword,
+            sort,
+            offset,
+            limit: 120,
+          }),
+        ]);
+        if (!mounted || epoch !== queryEpoch) return;
+        applyMirrorState(stRes, untracked(liveMirrorBusy), false);
+        const targetSig = restrict === "public" ? livePublicBookmarks : livePrivateBookmarks;
+        const merged = reset
+          ? qRes.items
+          : [...untracked(targetSig), ...qRes.items.filter((x) => !untracked(targetSig).some((p) => p.id === x.id))];
+        targetSig.set(merged);
+        const nextOffset = offset + qRes.rawRowCount;
+        liveOffset.set(nextOffset);
+        liveHasMore.set(qRes.rawRowCount > 0 && nextOffset < qRes.totalCount);
+        hydrateCovers(qRes.items, epoch);
+
+        // First-visit auto-sync when local mirror is empty (matching Flutter auto-sync)
+        const syncKey = `${accId}:${restrict}`;
+        if (
+          reset &&
+          !opts?.skipAutoSync &&
+          !keyword &&
+          merged.length === 0 &&
+          !autoSyncedKeys.has(syncKey)
+        ) {
+          autoSyncedKeys.add(syncKey);
+          void runLiveMirrorSync(true);
+        }
+      } else {
+        const cursor = reset ? null : untracked(liveNextBookmarkId);
+        const res = await fetchOnlineBookmarks({
+          accountId: accId,
+          restrict,
+          maxBookmarkId: cursor,
+        });
+        if (!mounted || epoch !== queryEpoch) return;
+        const merged = reset
+          ? res.items
+          : [...untracked(liveOnlineBookmarks), ...res.items.filter((x) => !untracked(liveOnlineBookmarks).some((p) => p.id === x.id))];
+        liveOnlineBookmarks.set(merged);
+        liveNextBookmarkId.set(res.nextBookmarkId);
+        liveHasMore.set(res.nextBookmarkId !== null && res.rawRowCount > 0);
+        liveMirrorStats.set({
+          ...untracked(liveMirrorStats),
+          onlineCount: merged.length,
+        });
+        hydrateCovers(res.items, epoch);
+      }
+    } catch (err) {
+      if (!mounted || epoch !== queryEpoch) return;
+      const msg = err instanceof Error ? err.message : String(err);
+      statusBanner.set(`加载收藏失败：${msg}`);
+    } finally {
+      if (mounted && epoch === queryEpoch) {
+        liveLoadingInitial.set(false);
+        liveLoadingMore.set(false);
+      }
+    }
+  };
+
+  const loadLiveSecondarySection = async (sec: LibrarySectionId) => {
+    if (!liveEnabled()) return;
+    if (props.backendReady && !props.backendReady()) return;
+    try {
+      if (sec === "curation") {
+        const { groups, folders } = await fetchLibraryCuration();
+        if (!mounted) return;
+        liveCurationGroups.set(groups);
+        if (!props.curationFolders) customFolders.set(folders);
+      } else if (sec === "history") {
+        const items = await fetchLibraryHistory(200);
+        if (!mounted) return;
+        if (!props.historyItems) localHistory.set(items);
+      } else if (sec === "cache") {
+        const tags = await fetchLibrarySiteTags();
+        if (!mounted) return;
+        if (!props.siteTags) localSiteTags.set(tags);
+      }
+    } catch {
+      // Secondary sections degrade gracefully to empty states if backend RPC unavailable.
+    }
+  };
+
+  // Reactive live-backend reload triggers (no-op when props.liveBackend !== true)
+  effect(() => {
+    if (!liveEnabled()) return;
+    const ready = props.backendReady ? props.backendReady() : true;
+    const _acc = props.accountId ? props.accountId() : 0;
+    const _restrict = restrictMode();
+    const _local = useLocalMirror();
+    const _sort = sortKey();
+    void _acc;
+    void _restrict;
+    void _local;
+    void _sort;
+    if (!ready) return;
+    untracked(() => {
+      void loadLiveBookmarks({ reset: true });
+    });
+  });
+
+  // Debounced live mirror keyword query (200ms, matching Flutter)
+  effect(() => {
+    if (!liveEnabled()) return;
+    const q = searchQuery();
+    const local = useLocalMirror();
+    const ready = props.backendReady ? props.backendReady() : true;
+    if (!ready || !local) return;
+    if (searchDebounceTimer !== null) clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      if (!mounted) return;
+      void loadLiveBookmarks({ reset: true, skipAutoSync: true });
+    }, q.trim() ? 200 : 0);
+  });
+
+  effect(() => {
+    if (!liveEnabled()) return;
+    const ready = props.backendReady ? props.backendReady() : true;
+    const sec = activeSection();
+    if (!ready) return;
+    if (sec === "curation" || sec === "history" || sec === "cache") {
+      untracked(() => {
+        void loadLiveSecondarySection(sec);
+      });
+    }
+  });
+
+  const handleMirrorRefresh = () => {
+    const sec = activeSection();
+    props.onRefresh?.(sec);
+    if (!liveEnabled()) return;
+    if (sec === "bookmarks") {
+      if (useLocalMirror()) void runLiveMirrorSync(false);
+      else void loadLiveBookmarks({ reset: true, skipAutoSync: true });
+    } else {
+      void loadLiveSecondarySection(sec);
+    }
+  };
+
+  const mirrorStats = () =>
+    props.mirrorStats ??
+    (liveEnabled() ? liveMirrorStats() : useFixtures() ? DEFAULT_MIRROR_STATS : EMPTY_MIRROR_STATS);
+
+  // Derived collections (with hydrated local cover URIs when liveBackend is active)
+  const applyHydratedCovers = (items: readonly LibraryArtworkItem[]): LibraryArtworkItem[] => {
+    const covers = liveCoverMap();
+    if (Object.keys(covers).length === 0) return items as LibraryArtworkItem[];
+    return items.map((item) => {
+      const localUri = covers[item.id];
+      return localUri && item.cover !== localUri ? { ...item, cover: localUri } : item;
+    });
+  };
+
   const sourceBookmarks = () => {
     const removed = new Set(localRemovedBookmarkIds());
     const base =
       restrictMode() === "public"
-        ? (props.bookmarks ?? (useFixtures() ? DEFAULT_BOOKMARKS : [])) // 合法空态兜底：默认 []
-        : (props.privateBookmarks ?? (useFixtures() ? DEFAULT_PRIVATE_BOOKMARKS : []));
-    return base.filter((a) => !removed.has(a.id));
+        ? (props.bookmarks ??
+          (liveEnabled()
+            ? useLocalMirror()
+              ? livePublicBookmarks()
+              : liveOnlineBookmarks()
+            : useFixtures()
+              ? DEFAULT_BOOKMARKS
+              : []))
+        : (props.privateBookmarks ??
+          (liveEnabled()
+            ? useLocalMirror()
+              ? livePrivateBookmarks()
+              : liveOnlineBookmarks()
+            : useFixtures()
+              ? DEFAULT_PRIVATE_BOOKMARKS
+              : []));
+    return applyHydratedCovers(base.filter((a) => !removed.has(a.id)));
   };
   const allTags = () => collectLibraryTags(sourceBookmarks());
   const filteredBookmarks = () =>
     filterAndSortLibraryBookmarks(sourceBookmarks(), searchQuery(), selectedTag(), sortKey());
   const keepWorks = () => {
-    const keptSet = new Set(localKeptIds());
+    const keptSet = new Set(props.keptIds ? props.keptIds() : localKeptIds());
     const base =
       props.keepItems ??
-      (props.bookmarks ?? (useFixtures() ? DEFAULT_BOOKMARKS : [])).filter((a) => keptSet.has(a.id)); // 合法空态兜底：默认 []
+      sourceBookmarks().filter((a) => keptSet.has(a.id));
     return filterAndSortLibraryKeepWorks(base, searchQuery(), keepSort());
   };
   const filteredFolders = () =>
@@ -313,6 +616,10 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     showTagFilterBar, showOrganizeDrawer, selecting, selectedIds, highlightedId,
     searchQuery, selectedTag, sortKey, allTags, sourceBookmarks,
     filteredBookmarks, customFolders, localKeptIds, localRemovedBookmarkIds,
+    hasMore: liveEnabled() ? () => liveHasMore() : undefined,
+    loadingMore: liveEnabled() ? () => liveLoadingMore() : undefined,
+    onLoadMore: liveEnabled() ? () => { void loadLiveBookmarks({ reset: false }); } : undefined,
+    onMirrorRefresh: handleMirrorRefresh,
     canOpenSettings, canOpenQuickSettings, handleOpenSettings, handleQuickSettings,
     switchSection, cycleSort, clearSelection, toggleSelectId, toggleSelectAll,
     toggleBookmarkItem, toggleKeepItem, handleBatchKeep, handleBatchMove,
@@ -328,7 +635,11 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     renderCacheSection,
   } = createLibraryExtractedSections({
     props, theme, isDark, isCompact, padH, contentPadBottom, cardRadius,
-    mirrorStats, mirrorStatusText, siteName, activeSection, useLocalMirror,
+    mirrorStats, mirrorStatusText,
+    mirrorBusy: liveEnabled() ? () => liveMirrorBusy() : undefined,
+    onMirrorRefresh: handleMirrorRefresh,
+    liveCurationGroups: liveEnabled() ? () => liveCurationGroups() : undefined,
+    siteName, activeSection, useLocalMirror,
     restrictMode, sortKey, selectedTag, showTagFilterBar, selecting,
     selectedIds, searchQuery, curationSearch, selectedGroupKey, customFolders,
     keepSort, historySearch, historyTimeFilter, historyViewMode, localHistory, tagPanelMode,
@@ -337,7 +648,9 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
     handleRemoveTag, renderMasonryGrid,
   });
 
-  const backendState = () => props.loadState;
+  const backendState = () =>
+    props.loadState ?? (liveEnabled() && liveLoadingInitial() ? "loading" : undefined);
+
   return (
     <WorkspaceCardMetrics
       unitHeight={boardMetrics().cellHeight}
@@ -366,8 +679,6 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
               style={{
                 marginHorizontal: padH(),
                 marginBottom: 8,
-                borderWidth: 1,
-                borderColor: theme().colors.outlineVariant,
               }}
             >
               <View style={{ paddingHorizontal: 12, paddingVertical: 7 }}>
@@ -376,7 +687,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
             </Card>
           ) : null}
           <SiteScroll style={{ flex: 1 }}>
-          <PageTopBoard page="library" hideTriggerWhenEmpty={true} />
+            <PageTopBoard page="library" hideTriggerWhenEmpty={true} />
             {backendState() === "loading" ? renderBackendStateCard("loading") : backendState() === "error" ? renderBackendStateCard("error") : (
               <>
                 {activeSection() === "bookmarks" ? (

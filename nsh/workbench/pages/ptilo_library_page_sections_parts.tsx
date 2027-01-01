@@ -58,6 +58,9 @@ export interface LibrarySectionCtx {
   cardRadius: () => number;
   mirrorStats: () => LibraryMirrorStats;
   mirrorStatusText: () => string;
+  mirrorBusy?: () => boolean;
+  onMirrorRefresh?: () => void;
+  liveCurationGroups?: () => readonly import("./PtiloLibraryPage").LibraryCurationGroup[];
   siteName: () => string;
   activeSection: Sig<LibrarySectionId>;
   useLocalMirror: Sig<boolean>;

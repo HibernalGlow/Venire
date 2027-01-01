@@ -39,20 +39,24 @@ const FAVORITE_FILLED = FAVORITE;
 const FOLDER_FILLED = FOLDER;
 const HISTORY_FILLED = HISTORY;
 
+import type { AppGlyphKey } from "../../packages/venire-ui/src/components/icons/app_glyphs";
+
 export const SECTION_META: readonly {
   readonly id: LibrarySectionId;
   readonly label: string;
   readonly shortLabel: string;
   readonly headerTitle: string;
+  readonly glyph: AppGlyphKey;
+  readonly badgeGlyph: AppGlyphKey;
   readonly icon: string;
   readonly iconFilled: string;
   readonly badgeShape: MaterialShape;
 }[] = [
-  { id: "bookmarks", label: "收藏镜像", shortLabel: "收藏", headerTitle: "收藏镜像", icon: BOOKMARK, iconFilled: BOOKMARK_FILLED, badgeShape: "cookie6Sided" },
-  { id: "curation", label: "策展夹", shortLabel: "策展", headerTitle: "策展画单", icon: FOLDER, iconFilled: FOLDER_FILLED, badgeShape: "cookie7Sided" },
-  { id: "keep", label: "Keep 暂存", shortLabel: "Keep", headerTitle: "本地留存 Keep", icon: BOX, iconFilled: BOX_FILLED, badgeShape: "flower" },
-  { id: "history", label: "历史记录", shortLabel: "历史", headerTitle: "浏览历史", icon: HISTORY, iconFilled: HISTORY_FILLED, badgeShape: "cookie6Sided" },
-  { id: "cache", label: "本地缓存", shortLabel: "缓存", headerTitle: "镜像与标签库", icon: CLOUD_DONE, iconFilled: CLOUD_DONE_FILLED, badgeShape: "softBurst" },
+  { id: "bookmarks", label: "收藏镜像", shortLabel: "收藏", headerTitle: "收藏镜像", glyph: "bookmark", badgeGlyph: "heart", icon: BOOKMARK, iconFilled: BOOKMARK_FILLED, badgeShape: "flower" },
+  { id: "curation", label: "策展夹", shortLabel: "策展", headerTitle: "策展画单", glyph: "folder", badgeGlyph: "folder", icon: FOLDER, iconFilled: FOLDER_FILLED, badgeShape: "cookie7Sided" },
+  { id: "keep", label: "Keep 暂存", shortLabel: "Keep", headerTitle: "本地留存 Keep", glyph: "box", badgeGlyph: "box", icon: BOX, iconFilled: BOX_FILLED, badgeShape: "cookie4Sided" },
+  { id: "history", label: "历史记录", shortLabel: "历史", headerTitle: "浏览历史", glyph: "history", badgeGlyph: "history", icon: HISTORY, iconFilled: HISTORY_FILLED, badgeShape: "cookie9Sided" },
+  { id: "cache", label: "本地缓存", shortLabel: "缓存", headerTitle: "镜像与标签库", glyph: "cloudDone", badgeGlyph: "cloudDone", icon: CLOUD_DONE, iconFilled: CLOUD_DONE_FILLED, badgeShape: "softBurst" },
 ];
 
 export const SORT_LABELS: Readonly<Record<LibrarySortKey, string>> = {
