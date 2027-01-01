@@ -78,9 +78,13 @@ function mirrorDownloadToCrux(payload: Record<string, unknown>) {
   const action = String(payload.action ?? "enqueue");
   if (action === "pause" && taskId) {
     dispatchRossiDomainEvent("rossi_download", { op: "pause_task", task_id: taskId });
-  } else if ((action === "resume" || action === "retry") && taskId) {
+  } else if (action === "resume" && taskId) {
     dispatchRossiDomainEvent("rossi_download", { op: "resume_task", task_id: taskId });
-  } else if ((action === "cancel" || action === "delete") && source && comicId) {
+  } else if (action === "retry" && taskId) {
+    dispatchRossiDomainEvent("rossi_download", { op: "retry_task", task_id: taskId });
+  } else if (action === "cancel" && taskId) {
+    dispatchRossiDomainEvent("rossi_download", { op: "cancel_task", task_id: taskId });
+  } else if (action === "delete" && source && comicId) {
     dispatchRossiDomainEvent("rossi_download", { op: "delete_downloaded_comic", source, comic_id: comicId });
   } else if (taskId && source && comicId) {
     dispatchRossiDomainEvent("rossi_download", {

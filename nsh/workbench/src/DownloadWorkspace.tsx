@@ -1,4 +1,4 @@
-import { cleanup, Clipboard, effect, signal, untracked, View } from "nsh";
+import { cleanup, Clipboard, effect, signal, Text, untracked, View } from "nsh";
 import { moveToTrash, openPath, revealPath } from "nsh/desktop";
 import { platform } from "os";
 import { downloadTimeline } from "./downloadTimeline";
@@ -41,6 +41,8 @@ import {
   normalizeComicSummary,
 } from "./rossiBackend";
 import { asArtwork } from "./rossiArtwork";
+import { findDownloadChapterViaCrux } from "./rossiCruxBridge";
+import { pauseAllRossiDownloads, resumeAllRossiDownloads, rossiDownloadCruxView } from "./rossiDownloads";
 import { SharedDownloadSiteRegistry } from "../../packages/venire-ui/src/components/downloads/shared_download_parity";
 
 export function DownloadWorkspace(props: {
@@ -189,7 +191,14 @@ export function DownloadWorkspace(props: {
             ...item,
             order: item.order ?? i,
           }));
-          const chapter = chapters.find((item) => item.chapterId === row.chapterId);
+          const matched = findDownloadChapterViaCrux(
+            chapters.map((item) => ({ id: item.chapterId, request_id: item.chapterId, order: item.order })),
+            row.chapterId,
+            false,
+          );
+          const chapter = matched
+            ? chapters.find((item) => item.chapterId === matched.id)
+            : chapters.find((item) => item.chapterId === row.chapterId);
           if (!chapter) throw Error(tr("ingest.dl_status_missing"));
           const res = await fetchBreezeChapterPages({
             pluginId: row.plugin,
@@ -309,6 +318,9 @@ export function DownloadWorkspace(props: {
     ]).catch(fail);
   };
   const showAutomation = () => Boolean(host.isRossiWorkspace?.() || query().source === "rossi");
+  const cruxView = () => rossiDownloadCruxView();
+  const formatBytes = (bytes: number) =>
+    bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
   return (
     <SiteScroll style={{ flex: 1, width: "100%", height: "100%" }}>
       <View
@@ -319,6 +331,63 @@ export function DownloadWorkspace(props: {
           rowGap: 12,
         }}
       >
+        {showAutomation() && cruxView() ? (
+          <View
+            testID="rossi_download_crux_queue_bar"
+            style={{
+              width: "100%",
+              maxWidth: 1080,
+              alignSelf: "center",
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              borderRadius: 14,
+              backgroundColor: theme().colors.surfaceContainerLow,
+              borderWidth: 1,
+              borderColor: theme().colors.outlineVariant,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
+            <Text style={{ fontSize: 12, color: theme().colors.onSurfaceVariant }}>
+              {`Crux · 活跃 ${cruxView()!.active_count} · 排队 ${cruxView()!.queued_count} · 让路 ${cruxView()!.yielded_count ?? 0} · 暂停 ${cruxView()!.paused_count} · 失败 ${cruxView()!.failed_count} · 取消 ${cruxView()!.cancelled_count ?? 0} · 并发 ${cruxView()!.effective_concurrency}${cruxView()!.reader_active ? "（阅读让路中）" : ""}${cruxView()!.storage_summary ? ` · ${formatBytes(cruxView()!.storage_summary!.total_bytes)}` : ""}`}
+            </Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View
+                testID="rossi_download_pause_all_btn"
+                onPress={() => {
+                  pauseAllRossiDownloads();
+                  refresh();
+                }}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                  backgroundColor: theme().colors.secondaryContainer,
+                }}
+              >
+                <Text style={{ fontSize: 12, color: theme().colors.onSecondaryContainer }}>全部暂停</Text>
+              </View>
+              <View
+                testID="rossi_download_resume_all_btn"
+                onPress={() => {
+                  resumeAllRossiDownloads();
+                  refresh();
+                }}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                  backgroundColor: theme().colors.primaryContainer,
+                }}
+              >
+                <Text style={{ fontSize: 12, color: theme().colors.onPrimaryContainer }}>全部恢复</Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
         {showAutomation() ? (
           <View
             testID="rossi_download_automation_card"

@@ -287,43 +287,13 @@ export function hydrateRossiShelfFolders(
 
 // ── 3. Reader Preferences & Session (`rossi_reader_session`) ─────────────────
 
-export interface RossiGlobalReadPreference {
-  readonly read_mode: number;
-  readonly double_page_mode: boolean;
-  readonly double_page_offset: boolean;
-  readonly auto_trim_enabled: boolean;
-  readonly trim_threshold: number;
-  readonly sr_enabled: boolean;
-  readonly sr_model: string;
-  readonly colorize_enabled: boolean;
-  readonly ocr_enabled: boolean;
-  readonly ocr_display_mode: string;
-}
+import type * as StateInputs from "./stateContracts/inputs";
+import type * as StateOutputs from "./stateContracts/outputs";
 
-export type RossiPageProcessingStatus = "idle" | "queued" | "running" | "ready" | "failed";
-
-export interface RossiVideoPageSessionState {
-  readonly active: boolean;
-  readonly page_index: number;
-  readonly position_ms: number;
-  readonly duration_ms: number;
-  readonly paused: boolean;
-  readonly muted: boolean;
-  readonly subtitle_track?: string | null;
-}
-
-export interface RossiComicReadPreferenceOverride {
-  readonly read_mode?: number | null;
-  readonly double_page_mode?: boolean | null;
-  readonly double_page_offset?: boolean | null;
-  readonly auto_trim_enabled?: boolean | null;
-  readonly trim_threshold?: number | null;
-  readonly sr_enabled?: boolean | null;
-  readonly sr_model?: string | null;
-  readonly colorize_enabled?: boolean | null;
-  readonly ocr_enabled?: boolean | null;
-  readonly ocr_display_mode?: string | null;
-}
+export type RossiGlobalReadPreference = StateInputs.GlobalReadPreference;
+export type RossiPageProcessingStatus = StateOutputs.PageProcessingStatus;
+export type RossiVideoPageSessionState = StateInputs.VideoPageSessionState;
+export type RossiComicReadPreferenceOverride = StateInputs.ComicReadPreferenceOverride;
 
 export interface RossiSuperResolutionConditionInput {
   readonly source_width: number;
@@ -348,19 +318,10 @@ export interface RossiQuickReadDecision {
   readonly use_offline: boolean;
 }
 
-export interface RossiReaderSessionView {
-  readonly session_epoch: number;
-  readonly active_book_key?: string | null;
-  readonly active_chapter_id?: string | null;
-  readonly current_page_index: number;
-  readonly prev_book_key?: string | null;
-  readonly next_book_key?: string | null;
-  readonly effective_preference: RossiGlobalReadPreference;
-  readonly current_page_ocr_status?: RossiPageProcessingStatus;
-  readonly current_page_enhancement_status?: RossiPageProcessingStatus;
-  readonly original_compare: boolean;
-  readonly video?: RossiVideoPageSessionState;
-}
+// Older hosts omitted these fields from their snapshots.
+type LegacyOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+export type RossiReaderSessionView = LegacyOptional<StateOutputs.RossiReaderSessionView,
+  "current_page_ocr_status" | "current_page_enhancement_status" | "video">;
 
 export function buildGlobalReadPreference(prefs: RossiPreferences): RossiGlobalReadPreference {
   const extra = prefs as unknown as Record<string, unknown>;
@@ -552,16 +513,28 @@ export function mergeRossiReaderPreferences(
 
 // ── 4. Download Center Queue & ReaderActivityGate (`rossi_download`) ─────────
 
-export interface RossiDownloadQueueView {
-  readonly active_count: number;
-  readonly queued_count: number;
-  readonly paused_count: number;
-  readonly completed_count: number;
-  readonly failed_count: number;
-  readonly effective_concurrency: number;
-  readonly reader_active: boolean;
-  readonly bytes_per_sec: number;
-  readonly ordered_task_ids: readonly string[];
+export type RossiDownloadStorageSummary = StateOutputs.DownloadStorageSummary;
+export type RossiDownloadQueueView = LegacyOptional<StateOutputs.RossiDownloadView,
+  "yielded_count" | "cancelled_count" | "storage_summary">;
+
+export interface RossiDownloadChapterRef {
+  readonly id: string;
+  readonly request_id: string;
+  readonly order: number;
+}
+
+export function findDownloadChapterViaCrux(
+  chapters: readonly RossiDownloadChapterRef[],
+  target: string,
+  fallbackToFirst = false,
+): RossiDownloadChapterRef | null {
+  const res = runRossiQuery<{ chapter: RossiDownloadChapterRef | null }>({
+    op: "find_download_chapter",
+    chapters,
+    target,
+    fallback_to_first: fallbackToFirst,
+  });
+  return res ? (res.chapter ?? null) : null;
 }
 
 export function setRossiDownloadReaderActive(active: boolean) {
@@ -590,4 +563,146 @@ export function sortByCruxTaskOrder<T extends { readonly taskId: string }>(
     const rb = rank.get(b.taskId) ?? Number.MAX_SAFE_INTEGER;
     return ra - rb;
   });
+}
+
+// ── 5. Plugins, Cloud Updates, Bytecode Cache, Subscriptions & Web Login ────
+
+export type RossiPluginRegistryEntryInput = LegacyOptional<StateInputs.PluginRegistryEntry, "declared_restricted">;
+export type RossiCloudPluginCatalogItem = StateInputs.CloudPluginCatalogItem;
+
+export interface RossiSearchSubscriptionInput {
+  readonly unique_key: string;
+  readonly plugin_id: string;
+  readonly keyword: string;
+  readonly last_first_comic_id?: string;
+  readonly last_first_comic_title?: string;
+  readonly last_first_chapter_count?: number;
+  readonly detected_first_comic_id?: string;
+  readonly detected_first_comic_title?: string;
+  readonly detected_first_chapter_count?: number;
+  readonly has_update?: boolean;
+  readonly last_check_failed?: boolean;
+  readonly deleted?: boolean;
+  readonly update_time_ms?: number;
+  readonly updated_at_ms?: number;
+}
+
+export type RossiPluginsView = Omit<StateOutputs.RossiPluginsView, "plugins"> & {
+  readonly plugins: readonly RossiPluginRegistryEntryInput[];
+};
+
+export function compareRossiPluginVersions(left: string, right: string): -1 | 0 | 1 | null {
+  const res = runRossiQuery<{ ordering?: number }>({
+    op: "compare_version",
+    left,
+    right,
+  });
+  if (res && (res.ordering === -1 || res.ordering === 0 || res.ordering === 1)) {
+    return res.ordering;
+  }
+  return null;
+}
+
+export function hydrateRossiPluginRegistry(plugins: readonly RossiPluginRegistryEntryInput[]) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "hydrate_registry",
+    plugins: plugins.map((p) => ({
+      uuid: p.uuid,
+      name: p.name,
+      version: p.version,
+      enabled: p.enabled,
+      sort_order: p.sort_order,
+      declared_restricted: Boolean(p.declared_restricted),
+      repo: p.repo ?? "",
+      bytecode_hash: p.bytecode_hash ?? null,
+      available_update_version: p.available_update_version ?? null,
+    })),
+  });
+}
+
+export function applyRossiCloudCatalog(items: readonly RossiCloudPluginCatalogItem[]) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "apply_cloud_catalog",
+    items,
+  });
+}
+
+export function setRossiPluginEnabledCrux(uuid: string, enabled: boolean) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "set_plugin_enabled",
+    uuid,
+    enabled,
+  });
+}
+
+export function reorderRossiPluginsCrux(uuids: readonly string[]) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "reorder_plugins",
+    uuids: [...uuids],
+  });
+}
+
+export function invalidateRossiPluginBytecodeCrux(uuid: string) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "invalidate_bytecode_cache",
+    uuid,
+  });
+}
+
+export function hydrateRossiSubscriptions(subscriptions: readonly RossiSearchSubscriptionInput[]) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "hydrate_subscriptions",
+    subscriptions: subscriptions.map((s) => ({
+      unique_key: s.unique_key,
+      plugin_id: s.plugin_id,
+      keyword: s.keyword,
+      last_first_comic_id: s.last_first_comic_id ?? "",
+      last_first_comic_title: s.last_first_comic_title ?? "",
+      last_first_chapter_count: s.last_first_chapter_count ?? 0,
+      detected_first_comic_id: s.detected_first_comic_id ?? "",
+      detected_first_comic_title: s.detected_first_comic_title ?? "",
+      detected_first_chapter_count: s.detected_first_chapter_count ?? 0,
+      has_update: Boolean(s.has_update),
+      last_check_failed: Boolean(s.last_check_failed),
+      deleted: Boolean(s.deleted),
+      update_time_ms: s.update_time_ms ?? 0,
+      updated_at_ms: s.updated_at_ms ?? 0,
+    })),
+  });
+}
+
+export function markRossiSubscriptionReadCrux(uniqueKey: string, nowMs = Date.now()) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "mark_subscription_read",
+    unique_key: uniqueKey,
+    now_ms: Math.floor(nowMs),
+  });
+}
+
+export function requestRossiWebLoginCrux(pluginId: string, loginUrl: string) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "request_web_login",
+    plugin_id: pluginId,
+    login_url: loginUrl,
+  });
+}
+
+export function completeRossiWebLoginCrux(pluginId: string, cookiesJson: string) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "complete_web_login",
+    plugin_id: pluginId,
+    cookies_json: cookiesJson,
+  });
+}
+
+export function failRossiWebLoginCrux(pluginId: string, message: string) {
+  return dispatchRossiDomainEvent("rossi_plugins", {
+    op: "fail_web_login",
+    plugin_id: pluginId,
+    message,
+  });
+}
+
+export function getRossiPluginsView(): RossiPluginsView | null {
+  return readViewModelSection<RossiPluginsView>("rossi_plugins");
 }
