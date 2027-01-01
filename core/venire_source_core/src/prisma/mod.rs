@@ -36,13 +36,20 @@ pub use dialect::{
 /// `ptilo-engine::external_sites`.
 pub fn normalize_source_key(raw: &str) -> String {
     let lowered = raw.trim().to_ascii_lowercase();
-    match lowered.as_str() {
+    let lowered = lowered.strip_prefix("site:").unwrap_or(&lowered);
+    match lowered {
         "yande.re" | "yandere" | "booru.yandere" => "yandere".to_string(),
         "konachan.net" | "konachan" | "booru.konachan" => "konachan".to_string(),
         "konachan.com" | "konachan_com" | "booru.konachan_com" => "konachan_com".to_string(),
-        "e-shuushuu" | "e_shuushuu" | "booru.eshuushuu" => "eshuushuu".to_string(),
-        "are.na" | "are_na" | "booru.arena" | "prisma.arena" => "arena".to_string(),
+        "e-shuushuu" | "e_shuushuu" | "eshuushuu" | "booru.eshuushuu" => "eshuushuu".to_string(),
+        "are.na" | "are_na" | "arena" | "booru.arena" | "prisma.arena" => "arena".to_string(),
         "pawarchive" | "pawchive" | "prisma.pawchive" => "pawchive".to_string(),
+        "anime-pictures" | "anime_pictures" | "booru.anime_pictures" => "anime_pictures".to_string(),
+        "derpibooru" | "philomena" | "booru.derpibooru" | "booru.philomena" => "philomena".to_string(),
+        "rule34_us" | "rule34us" | "booru.rule34_us" | "booru.rule34us" => "rule34us".to_string(),
+        "rule34_paheal" | "paheal" | "booru.rule34_paheal" | "booru.paheal" => "paheal".to_string(),
+        "shimmie" | "shimmie2" | "booru.shimmie2" => "shimmie2".to_string(),
+        "e926" | "e621" | "booru.e621" => "e621".to_string(),
         other => other
             .strip_prefix("booru.")
             .or_else(|| other.strip_prefix("prisma."))
@@ -245,6 +252,24 @@ pub fn default_site_catalog() -> Vec<PrismaSiteCatalogEntry> {
         entry("kemono", "Kemono", PrismaApiDialect::CreatorArchiveRest, "creator_archive", true, false, true, true, "ptilo_rust"),
         entry("coomer", "Coomer", PrismaApiDialect::CreatorArchiveRest, "creator_archive", true, false, true, true, "ptilo_rust"),
         entry("wallhaven", "Wallhaven", PrismaApiDialect::DanbooruV2, "wallhaven", false, false, true, true, "ptilo_rust"),
+        entry("aibooru", "AIBooru", PrismaApiDialect::DanbooruV2, "danbooru", false, false, true, true, "ptilo_rust"),
+        entry("rule34", "Rule34", PrismaApiDialect::GelbooruV02, "gelbooru", false, false, true, true, "ptilo_rust"),
+        entry("realbooru", "Realbooru", PrismaApiDialect::GelbooruV02, "gelbooru", false, false, true, true, "ptilo_rust"),
+        entry("tbib", "TBIB", PrismaApiDialect::GelbooruV02, "gelbooru", false, false, true, true, "ptilo_rust"),
+        entry("anime_pictures", "Anime-Pictures", PrismaApiDialect::DanbooruV2, "anime_pictures", false, false, true, true, "ptilo_rust"),
+        entry("zerochan", "Zerochan", PrismaApiDialect::DanbooruV2, "zerochan", false, false, false, true, "ptilo_rust"),
+        entry("sankaku", "Sankaku", PrismaApiDialect::DanbooruV2, "sankaku", false, false, true, true, "ptilo_rust"),
+        entry("philomena", "Derpibooru", PrismaApiDialect::DanbooruV2, "philomena", false, false, true, true, "ptilo_rust"),
+        entry("szurubooru", "Szurubooru", PrismaApiDialect::DanbooruV2, "szurubooru", true, true, true, true, "ptilo_rust"),
+        entry("hydrus", "Hydrus", PrismaApiDialect::DanbooruV2, "hydrus", false, true, true, true, "ptilo_rust"),
+        entry("shimmie2", "Shimmie2", PrismaApiDialect::GelbooruV02, "shimmie2", false, false, true, true, "ptilo_rust"),
+        entry("eshuushuu", "E-Shuushuu", PrismaApiDialect::DanbooruV2, "eshuushuu", false, false, false, true, "ptilo_rust"),
+        entry("nozomi", "Nozomi", PrismaApiDialect::DanbooruV2, "nozomi", false, false, true, true, "ptilo_rust"),
+        entry("hybooru", "Hybooru", PrismaApiDialect::DanbooruV2, "hybooru", false, false, true, true, "ptilo_rust"),
+        entry("rule34us", "Rule34.us", PrismaApiDialect::GelbooruV02, "rule34us", false, false, true, true, "ptilo_rust"),
+        entry("paheal", "Paheal", PrismaApiDialect::GelbooruV02, "paheal", false, false, true, true, "ptilo_rust"),
+        entry("arena", "Are.na", PrismaApiDialect::CreatorArchiveRest, "arena", false, false, false, true, "ptilo_rust"),
+        entry("fapello", "Fapello", PrismaApiDialect::CreatorArchiveRest, "fapello", false, false, true, true, "ptilo_rust"),
         entry("mangadex", "MangaDex", PrismaApiDialect::MangaDexV5, "mangadex", false, false, true, false, "pending_manga_routing"),
         entry("mangalib", "MangaLib", PrismaApiDialect::LibMeApi, "lib_me", false, false, true, false, "pending_manga_routing"),
         entry("ranobelib", "RanobeLib", PrismaApiDialect::LibMeApi, "lib_me", false, false, true, false, "pending_novel_routing"),

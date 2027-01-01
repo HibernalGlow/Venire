@@ -34,8 +34,8 @@ fn canonical_source_keys_and_r18_predicates_match_ptilo_engine() {
     assert!(!is_rating_r18("s", None));
 
     let catalog = default_site_catalog();
-    assert_eq!(catalog.len(), 13);
-    assert_eq!(catalog.iter().filter(|e| e.rust_engine_backed).count(), 10);
+    assert_eq!(catalog.len(), 31);
+    assert_eq!(catalog.iter().filter(|e| e.rust_engine_backed).count(), 28);
     assert_eq!(catalog.iter().filter(|e| !e.rust_engine_backed).count(), 3);
 }
 
