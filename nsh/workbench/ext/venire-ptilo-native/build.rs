@@ -8,6 +8,7 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/translation/Platform.swift");
+    println!("cargo:rerun-if-changed=src/ArtworkDrag.swift");
     println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
     println!("cargo:rerun-if-env-changed=DEVELOPER_DIR");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
@@ -40,6 +41,7 @@ fn main() {
             "-module-name",
             "VenirePtiloTranslation",
             "src/translation/Platform.swift",
+            "src/ArtworkDrag.swift",
             "-o",
         ])
         .arg(out.join("libVenirePtiloTranslation.a"))

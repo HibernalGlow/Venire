@@ -10,6 +10,8 @@ use std::sync::{OnceLock, RwLock};
 
 use nsh_core::prelude::*;
 
+#[cfg(target_os = "macos")]
+mod artwork_drag;
 mod facades;
 mod download_center;
 mod prisma_facade;
@@ -357,6 +359,10 @@ impl PtiloBackend {
 
     /// Synchronously dispatches a JSON-RPC method to `ptilo-engine` (prefer `dispatch_json` for I/O).
     pub fn dispatch_json_sync(method: String, params_json: String) -> String {
+        #[cfg(target_os = "macos")]
+        if method == "detail.drag" {
+            return serde_json::json!({"ok":true,"data":artwork_drag::begin(&params_json)}).to_string();
+        }
         dispatch_blocking(&method, &params_json)
     }
 

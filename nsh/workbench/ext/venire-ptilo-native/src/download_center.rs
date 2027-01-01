@@ -358,6 +358,11 @@ fn handle(mut args: Value) -> Reply {
         "novelPage" | "exportNovels" => return novels(&args, op == "exportNovels"),
         "chapters" => return breeze("offline.enqueue", args),
         "control" => return breeze("offline.control", args),
+        "artworkStatus" => {
+            return Ok(venire_state_core::domain::detail_panel::download::project(
+                &tasks()?, field(&args, "sourceId"), field(&args, "nativeId"),
+            ));
+        }
         "submit" => return submit(&args),
         "pause" | "cancel" | "delete" | "deleteHistory" => return command(&op, &id),
         "retry" | "resume" | "redownload" => {
