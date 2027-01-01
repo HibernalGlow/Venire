@@ -7,8 +7,7 @@ import {
   withPersistentCache,
   writePersistentCache,
 } from "./rpcCache";
-import { discoverWidgetSources } from "./discoverWidgetSources";
-import { fetchStartupCache, saveStartupCache } from "./appStartupCache";
+import { shaftRankSources } from "./shaftRankSources";
 
 function createFakeNativeCache() {
   const store = new Map<
@@ -136,63 +135,39 @@ test("withPersistentCache serves fresh hits, deduplicates inflight, handles SWR 
   }
 });
 
-test("discoverWidgetSources propagates forceRefresh only on explicit refresh", async () => {
+test("shaftRankSources propagates forceRefresh only on explicit refresh", async () => {
   const seen: Array<{ method: string; params?: Record<string, unknown> }> = [];
   const rpc = async <T,>(method: string, params?: Record<string, unknown>): Promise<T> => {
     seen.push({ method, params });
     return { items: [] } as T;
   };
-  const api = discoverWidgetSources(rpc, async () => null);
-  await api.ranking("day", false);
-  await api.ranking("day", true);
-  await api.articles(true);
+  const api = shaftRankSources(rpc, async () => "");
+  await api.facets("era", false);
   await api.facets("era", true);
+  await api.series(true);
+  await api.works("wallpaper", undefined, true);
 
-  expect(seen[0].method).toBe("ranking.feed");
+  expect(seen[0].method).toBe("shaft_discover.years");
   expect(seen[0].params?.forceRefresh).toBeUndefined();
   expect(seen[1].params?.forceRefresh).toBe(true);
-  expect(seen[2].method).toBe("spotlight.articles");
+  expect(seen[2].method).toBe("shaft_discover.series");
   expect(seen[2].params?.forceRefresh).toBe(true);
-  expect(seen[3].method).toBe("shaft_discover.years");
+  expect(seen[3].method).toBe("shaft_discover.works");
   expect(seen[3].params?.forceRefresh).toBe(true);
 });
 
-test("appStartupCache persists per-tab snapshots to isolated rpcCache", async () => {
-  const fake = createFakeNativeCache();
-  setNativeCacheForTests(fake.mock);
+test("memory fallback serves persistent cache cleanly when native module is absent", async () => {
+  setNativeCacheForTests(null);
   try {
-    const sample = {
-      id: "illust:101",
-      illustId: 101,
-      title: "Sample",
-      artistName: "Artist",
-      authorId: 7,
-      cover: "file:///tmp/101.jpg",
-      previewUrl: "file:///tmp/101.jpg",
-      pageUrls: [],
-      pagePreviewUrls: [],
-      bookmarkCount: 10,
-      pageCount: 1,
-      sourceLabel: "Pixiv",
-      isBookmarked: false,
-      authorFollowed: false,
-    };
-    await saveStartupCache({
-      artworks: [sample],
-      artworksByTab: { following: [sample], discover: [sample] },
-      trendingTags: [],
-      bookmarkedIds: ["illust:101"],
-      followedArtists: ["Artist"],
-      feedSourceBadge: "feed.following · 1 项",
-      recommendBatchId: "batch-1",
-    });
-
-    const restored = await fetchStartupCache();
-    expect(restored).not.toBeNull();
-    expect(restored?.version).toBe(2);
-    expect(restored?.artworksByTab?.following?.length).toBe(1);
-    expect(restored?.artworksByTab?.discover?.length).toBe(1);
-    expect(restored?.artworks[0].id).toBe("illust:101");
+    expect(writePersistentCache("startup", "shell.v2", { version: 2, tabs: ["discover", "following"] })).toBe(true);
+    const hit = readPersistentCache<{ version: number; tabs: string[] }>("startup", "shell.v2");
+    expect(hit.hit).toBe(true);
+    if (hit.hit) {
+      expect(hit.stale).toBe(false);
+      expect(hit.value.tabs).toEqual(["discover", "following"]);
+    }
+    invalidatePersistentCache("startup");
+    expect(readPersistentCache("startup", "shell.v2").hit).toBe(false);
   } finally {
     setNativeCacheForTests(undefined);
   }

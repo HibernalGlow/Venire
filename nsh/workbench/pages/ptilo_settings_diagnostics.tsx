@@ -11,6 +11,7 @@ import {
   VenirePerformanceMonitor, VenireRustEngineMetrics,
 } from "../src/flutter_parity/venire_diagnostics_core";
 import type { PtiloSettingsPageProps } from "./ptilo_settings_page_shared";
+import { SettingsRpcCacheCard } from "./ptilo_settings_rpc_cache";
 
 interface RustLogs {
   entries: { seq: number; timestampMs: number; message: string; level: string; target: string; durationMs?: number }[];
@@ -100,12 +101,15 @@ export function SettingsDiagnostics(props: {
           <Button testID="diag-open-network" variant="outlined" label={tr("settings.open_network")}
             onPress={() => direct.set(true)} />
         </View>}
-        performanceExtra={<PerformanceSettings
-          targetHz={store.numberValue("performance.targetHz", 60)}
-          reducedMotion={store.boolValue("appearance.reducedMotion", false)}
-          hardwareDecode={store.boolValue("media.hardwareDecode", true)}
-          onChangeTargetHz={hz => props.write("performance.targetHz", hz)}
-          onChangeReducedMotion={enabled => props.write("appearance.reducedMotion", enabled)}
-          onChangeHardwareDecode={enabled => props.write("media.hardwareDecode", enabled)} />} />}
+        performanceExtra={<View class="gap-[4px]">
+          <PerformanceSettings
+            targetHz={store.numberValue("performance.targetHz", 60)}
+            reducedMotion={store.boolValue("appearance.reducedMotion", false)}
+            hardwareDecode={store.boolValue("media.hardwareDecode", true)}
+            onChangeTargetHz={hz => props.write("performance.targetHz", hz)}
+            onChangeReducedMotion={enabled => props.write("appearance.reducedMotion", enabled)}
+            onChangeHardwareDecode={enabled => props.write("media.hardwareDecode", enabled)} />
+          <SettingsRpcCacheCard />
+        </View>} />}
   </View>;
 }

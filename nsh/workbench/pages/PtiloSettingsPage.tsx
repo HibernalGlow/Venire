@@ -403,14 +403,23 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
               </View>
             </View>
             {supportsPreview ? <View class="flex-row flex-wrap gap-[8px] items-center justify-end" style={{ paddingTop: 12 }}>
-            {scene && vm !== "canvas" && !scene.editing() ? (
-              <Button variant="outlined" size="extraSmall" label={tr("board.edit")}
-                testID="settings-header-customize-layout" onPress={() => scene.editing.set(true)}
-                leadingIcon={<VenireGlyph name="sliders" size={14} color={() => sc.onSurfaceVariant} />} />
+            {scene && !scene.editing() ? (
+              <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel={tr("board.edit")}>
+                {vm !== "canvas" ? (
+                  <ButtonGroupItem
+                    testID="settings-header-customize-layout"
+                    label={tr("board.edit")}
+                    leadingIcon={<VenireGlyph name="sliders" size={14} color={() => sc.onSurfaceVariant} />}
+                    onPress={() => scene.editing.set(true)}
+                  />
+                ) : null}
+                <ButtonGroupItem
+                  testID="settings-header-shape-morph"
+                  label={tr("settings.shuffle")}
+                  onPress={() => scene.shapeSeed.update(seed => seed + 1)}
+                />
+              </ButtonGroup>
             ) : null}
-            {scene && !scene.editing() ? <Button variant="outlined" size="extraSmall"
-              testID="settings-header-shape-morph" label={tr("settings.shuffle")}
-              onPress={() => scene.shapeSeed.update(seed => seed + 1)} /> : null}
             <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel={tr("board.detail")}>
               {SETTINGS_STAGE_VIEW_MODE_ORDER.map((m) => {
                 const modeSelected = vm === m;

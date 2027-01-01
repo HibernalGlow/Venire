@@ -15,9 +15,16 @@ import { signal } from "nsh";
 import { StateFacade } from "venire-state-nshm";
 import { registerRossiStateFacade } from "./rossiCruxBridge";
 import { registerFeedDensityStateFacade } from "./feedDensityCruxBridge";
+import {
+  registerRpcCacheSessionClearer,
+  registerRpcCacheStateFacade,
+} from "./rpcCacheCruxBridge";
+import { clearDiscoverWidgetSessionCache } from "./discoverWidgetSources";
 
 registerRossiStateFacade(StateFacade as unknown as StateFacadePort);
 registerFeedDensityStateFacade(StateFacade as unknown as StateFacadePort);
+registerRpcCacheStateFacade(StateFacade as unknown as StateFacadePort);
+registerRpcCacheSessionClearer(clearDiscoverWidgetSessionCache);
 
 export interface StateFacadePort {
   dispatch(eventJson: string): string;
@@ -196,6 +203,10 @@ export type VenireStateEvent =
     }
   | {
       readonly domain: "feed_density";
+      readonly payload: Record<string, unknown>;
+    }
+  | {
+      readonly domain: "rpc_cache";
       readonly payload: Record<string, unknown>;
     }
   | {

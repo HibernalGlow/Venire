@@ -8,7 +8,9 @@
  * native extension is mocked or absent.
  */
 
-import { PtiloBackend } from "venire-ptilo-native";
+// Native backend is registered by `ptiloBackend.ts` on linked native targets
+// so headless `nsh test` suites importing `rossiBackend.ts` or `rpcCache.ts`
+// never fail due to unlinked native modules.
 
 export interface PersistentCacheHit<T> {
   readonly hit: true;
@@ -62,7 +64,12 @@ const memoryFallback = new Map<string, MemoryCacheEntry>();
 const inflightRequests = new Map<string, Promise<unknown>>();
 const inflightSwr = new Set<string>();
 
+let registeredNative: NativeCacheMethods | null = null;
 let nativeOverride: NativeCacheMethods | null | undefined;
+
+export function registerNativeRpcCache(backend: NativeCacheMethods | null): void {
+  registeredNative = backend;
+}
 
 export function setNativeCacheForTests(mock: NativeCacheMethods | null | undefined): void {
   nativeOverride = mock;
@@ -73,7 +80,11 @@ export function setNativeCacheForTests(mock: NativeCacheMethods | null | undefin
 
 function getNativeCache(): NativeCacheMethods | null {
   if (nativeOverride !== undefined) return nativeOverride;
-  const backend = PtiloBackend as unknown as NativeCacheMethods | undefined;
+  const backend =
+    registeredNative ??
+    ((globalThis as Record<string, unknown>).__VENIRE_PTILO_CACHE__ as
+      | NativeCacheMethods
+      | undefined);
   if (backend && typeof backend.cacheGet === "function" && typeof backend.cachePut === "function") {
     return backend;
   }
