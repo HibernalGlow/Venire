@@ -110,7 +110,6 @@ export function Badge(props: {
   accessibilityLabel?: string;
   children?: JSX.Element;
 }) {
-  const txt = props.label ?? (props.count != null ? String(props.count) : "");
   return (
     <View
       testID={props.testID}
@@ -123,7 +122,7 @@ export function Badge(props: {
         alignSelf: "flex-start",
       }}
     >
-      {txt ? (
+      {(props.label ?? (props.count != null ? String(props.count) : "")) ? (
         <Text
           style={{
             fontSize: 10,
@@ -131,7 +130,7 @@ export function Badge(props: {
             color: resolveRole(props.contentColor, DARK_COLORS.onSurface),
           }}
         >
-          {txt}
+          {props.label ?? (props.count != null ? String(props.count) : "")}
         </Text>
       ) : null}
       {props.children}

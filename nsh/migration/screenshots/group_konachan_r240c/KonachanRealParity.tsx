@@ -397,14 +397,14 @@ function KonachanParityBody(props: {
                     />
                   ) : null}
 
-                  {effectiveState === "error" ? (
+                  {effectiveState() === "error" ? (
                     <KonachanErrorState
                       scheme={scheme}
                       message="Konachan API 暂时不可达（模拟 HTTP 503），请稍后重试。"
                       onRetry={() => feedState.set("ready")}
                       onDismiss={() => feedState.set("ready")}
                     />
-                  ) : effectiveState === "empty" ? (
+                  ) : effectiveState() === "empty" ? (
                     <KonachanEmptyState
                       scheme={scheme}
                       query={searchQuery()}
@@ -554,7 +554,7 @@ function KonachanParityBody(props: {
                       }); })()}
                     </View>
                   )}
-                  {effectiveState === "ready" ? (() => {
+                  {effectiveState() === "ready" ? (() => {
                     const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
                     const safePage = Math.min(currentPage(), totalPages);
                     return (
