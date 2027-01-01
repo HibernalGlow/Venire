@@ -430,7 +430,9 @@ mod macos {
         fn set_prop(&mut self, name: &str, value: Option<&JsonValue>) {
             match name {
                 "suspended" => {
-                    self.view.setHidden(value.and_then(JsonValue::as_bool).unwrap_or(false));
+                    let suspended = value.and_then(JsonValue::as_bool).unwrap_or(false);
+                    self.view.setHidden(suspended);
+                    self.run_command("setSuspended", &json!({"suspended": suspended}));
                 }
                 "compact" => {
                     let compact = value.and_then(JsonValue::as_bool).unwrap_or(false);

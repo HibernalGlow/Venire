@@ -246,6 +246,38 @@ fn dir_is_direct_image_set(dir: &Path) -> bool {
     saw_image
 }
 
+fn option_changed_payload(
+    penetration_enabled: Option<bool>,
+    open_folder_in_new_tab: Option<bool>,
+) -> Option<JsonValue> {
+    if penetration_enabled.is_none() && open_folder_in_new_tab.is_none() {
+        return None;
+    }
+    let mut payload = json!({ "type": "optionChanged" });
+    if let Some(pen) = penetration_enabled {
+        payload["penetrationEnabled"] = JsonValue::Bool(pen);
+    }
+    if let Some(new_tab) = open_folder_in_new_tab {
+        payload["openFolderInNewTab"] = JsonValue::Bool(new_tab);
+    }
+    Some(payload)
+}
+
+fn should_open_folder_in_new_tab(
+    path: &Path,
+    kind: &OpenEntryKind,
+    penetration: bool,
+    open_folder_in_new_tab: bool,
+) -> bool {
+    if !open_folder_in_new_tab || !path.is_dir() {
+        return false;
+    }
+    let OpenEntryKind::Default { force_enter, .. } = kind else {
+        return false;
+    };
+    *force_enter || !penetration || !dir_is_direct_image_set(path)
+}
+
 struct EmbeddedSkwirComponent {
     ctx: ComponentContext,
     handle: Option<EmbeddedHandle>,
@@ -322,14 +354,68 @@ impl EmbeddedSkwirComponent {
 
         let open_ctx = self.ctx.clone();
         let pen_flag = Rc::clone(&self.penetration_enabled);
+        let new_tab_flag = Rc::clone(&self.open_folder_in_new_tab);
+        let app_for_open = std::sync::Arc::clone(&app);
         let on_open_entry: skwir_ui::embed::OpenEntryCallback =
             Rc::new(move |location, kind, listing, _window, _cx| {
                 let Some(path) = location.path() else {
                     return OpenEntryOutcome::PassThrough;
                 };
+                if matches!(kind, OpenEntryKind::Custom(cmd) if cmd == "pool.open_matched") {
+                    let matched_pages: Vec<String> = app_for_open
+                        .dispatch(&skwir_core::command::Invocation::with_args(
+                            "pool.matched_hits",
+                            &json!({ "path": path.to_string_lossy() }),
+                        ))
+                        .ok()
+                        .and_then(|outcome| match outcome {
+                            skwir_core::command::Outcome::Value(val) => val
+                                .get("pages")
+                                .and_then(JsonValue::as_array)
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(JsonValue::as_str)
+                                        .map(str::to_owned)
+                                        .collect()
+                                }),
+                            _ => None,
+                        })
+                        .unwrap_or_default();
+                    if !matched_pages.is_empty() {
+                        let _ = app_for_open.dispatch(&skwir_core::command::Invocation::with_args(
+                            "pool.record_opened",
+                            &json!({ "path": path.to_string_lossy() }),
+                        ));
+                        app_for_open.record_read_progress(&path, 0, None);
+                        let first = matched_pages[0].clone();
+                        open_ctx.emit(
+                            "event",
+                            json!({
+                                "type": "open",
+                                "source": path.to_string_lossy(),
+                                "isArchive": has_ext(&path, ARCHIVE_EXTS),
+                                "isVideo": false,
+                                "initialPageName": first,
+                                "matchedOnly": true,
+                                "matchedPages": matched_pages,
+                            }),
+                        );
+                        return OpenEntryOutcome::Consumed;
+                    }
+                }
                 if let Some((source, initial_page)) =
                     should_open_in_reader(&path, kind, pen_flag.get())
                 {
+                    // Record last opened file & current sort for active search preset (if any).
+                    let _ = app_for_open.dispatch(&skwir_core::command::Invocation::with_args(
+                        "pool.record_opened",
+                        &json!({ "path": path.to_string_lossy() }),
+                    ));
+                    // Immediately mark opened file(s) as read in Skwir views.
+                    app_for_open.record_read_progress(&path, 0, None);
+                    if source != path {
+                        app_for_open.record_read_progress(&source, 0, None);
+                    }
                     let mut payload = json!({
                         "type": "open",
                         "source": source.to_string_lossy(),
@@ -350,6 +436,13 @@ impl EmbeddedSkwirComponent {
                     }
                     open_ctx.emit("event", payload);
                     OpenEntryOutcome::Consumed
+                } else if should_open_folder_in_new_tab(
+                    &path,
+                    kind,
+                    pen_flag.get(),
+                    new_tab_flag.get(),
+                ) {
+                    OpenEntryOutcome::OpenInNewTab(location.clone())
                 } else {
                     OpenEntryOutcome::PassThrough
                 }
@@ -373,6 +466,11 @@ impl EmbeddedSkwirComponent {
             cx,
         );
 
+        // An explicit command may create the component after the host
+        // has already sent the initial suspended prop.
+        if self.suspended {
+            handle.set_suspended(true, window, cx);
+        }
         self.last_location = initial_str.clone();
         self.ctx.emit(
             "event",
@@ -382,6 +480,7 @@ impl EmbeddedSkwirComponent {
                 "native": COMPONENT_NAME,
             }),
         );
+        self.pending_path = None;
         self.handle = Some(handle);
         if self.compact {
             self.sync_compact_panels(cx);
@@ -458,8 +557,11 @@ impl EmbeddedSkwirComponent {
         if trimmed.is_empty() {
             return;
         }
-        self.pending_path = Some(trimmed.to_owned());
-        let Some(handle) = self.ensure_mounted(window, cx).cloned() else {
+        let Some(handle) = self.handle.as_ref().filter(|_| !self.suspended) else {
+            self.pending_path = Some(trimmed.to_owned());
+            if !self.suspended {
+                self.ensure_mounted(window, cx);
+            }
             return;
         };
         let loc = resolve_location(&handle.app, trimmed);
@@ -491,7 +593,7 @@ impl NativeComponent for EmbeddedSkwirComponent {
                 let ctx = ctx.clone();
                 let offset_y = Rc::clone(&offset_y);
                 let last_sent_y = Rc::clone(&last_sent_y);
-                window.on_mouse_event(move |event: &gpui::ScrollWheelEvent, phase, window, _cx| {
+                window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, window, _cx| {
                     if phase != DispatchPhase::Capture || !bounds.contains(&event.position) {
                         return;
                     }
@@ -543,7 +645,17 @@ impl NativeComponent for EmbeddedSkwirComponent {
     ) {
         match name {
             "suspended" => {
-                self.suspended = value.and_then(JsonValue::as_bool).unwrap_or(false);
+                let suspended = value.and_then(JsonValue::as_bool).unwrap_or(false);
+                if self.suspended == suspended {
+                    return;
+                }
+                self.suspended = suspended;
+                if let Some(handle) = &self.handle {
+                    handle.set_suspended(suspended, window, cx);
+                }
+                if !suspended && let Some(path) = self.pending_path.take() {
+                    self.navigate_raw(&path, window, cx);
+                }
                 window.refresh();
             }
             "compact" => {
@@ -595,11 +707,16 @@ impl NativeComponent for EmbeddedSkwirComponent {
                 }
             }
             "setOptions" => {
-                if let Some(pen) = args.get("penetrationEnabled").and_then(JsonValue::as_bool) {
-                    self.penetration_enabled.set(pen);
-                }
-                if let Some(new_tab) = args.get("openFolderInNewTab").and_then(JsonValue::as_bool) {
-                    self.open_folder_in_new_tab.set(new_tab);
+                let changed_pen = args
+                    .get("penetrationEnabled")
+                    .and_then(JsonValue::as_bool)
+                    .filter(|&pen| self.penetration_enabled.replace(pen) != pen);
+                let changed_new_tab = args
+                    .get("openFolderInNewTab")
+                    .and_then(JsonValue::as_bool)
+                    .filter(|&new_tab| self.open_folder_in_new_tab.replace(new_tab) != new_tab);
+                if let Some(payload) = option_changed_payload(changed_pen, changed_new_tab) {
+                    self.ctx.emit("event", payload);
                 }
                 if let Some(compact) = args.get("compact").and_then(JsonValue::as_bool) {
                     self.apply_compact(compact, cx);
@@ -628,6 +745,55 @@ impl NativeComponent for EmbeddedSkwirComponent {
                     self.last_location = loc.clone();
                     self.ctx
                         .emit("event", json!({ "type": "location", "location": loc }));
+                }
+            }
+            "recordReadingProgress" => {
+                if let Some(path) = args.get("path").and_then(JsonValue::as_str)
+                    && !path.is_empty()
+                    && let Some(handle) = &self.handle
+                {
+                    let page_index = args
+                        .get("pageIndex")
+                        .and_then(JsonValue::as_u64)
+                        .and_then(|v| u32::try_from(v).ok())
+                        .unwrap_or(0);
+                    let page_count = args
+                        .get("pageCount")
+                        .and_then(JsonValue::as_u64)
+                        .and_then(|v| u32::try_from(v).ok())
+                        .filter(|&n| n > 0);
+                    handle
+                        .app
+                        .record_read_progress(Path::new(path), page_index, page_count);
+                    cx.notify(handle.shell.entity_id());
+                }
+            }
+            "syncReadingProgress" => {
+                if let Some(items) = args.get("items").and_then(JsonValue::as_array)
+                    && let Some(handle) = &self.handle
+                {
+                    let parsed: Vec<(PathBuf, u32, Option<u32>)> = items
+                        .iter()
+                        .filter_map(|item| {
+                            let path = item.get("path").and_then(JsonValue::as_str)?;
+                            if path.is_empty() {
+                                return None;
+                            }
+                            let page_index = item
+                                .get("pageIndex")
+                                .and_then(JsonValue::as_u64)
+                                .and_then(|v| u32::try_from(v).ok())
+                                .unwrap_or(0);
+                            let page_count = item
+                                .get("pageCount")
+                                .and_then(JsonValue::as_u64)
+                                .and_then(|v| u32::try_from(v).ok())
+                                .filter(|&n| n > 0);
+                            Some((PathBuf::from(path), page_index, page_count))
+                        })
+                        .collect();
+                    handle.app.sync_read_progress(parsed);
+                    cx.notify(handle.shell.entity_id());
                 }
             }
             _ => {}
@@ -684,5 +850,54 @@ mod tests {
         assert!(parse_host_palette(&json!("light")).is_some_and(|p| !p.dark));
         assert!(parse_rgb_hsla(Some(&json!("#XYZ"))).is_none());
         assert!(parse_rgb_hsla(Some(&json!("#123"))).is_none());
+    }
+
+    #[test]
+    fn builds_option_changed_payload_for_flutter_contract() {
+        assert!(option_changed_payload(None, None).is_none());
+        assert_eq!(
+            option_changed_payload(Some(false), None),
+            Some(json!({
+                "type": "optionChanged",
+                "penetrationEnabled": false,
+            }))
+        );
+        assert_eq!(
+            option_changed_payload(None, Some(true)),
+            Some(json!({
+                "type": "optionChanged",
+                "openFolderInNewTab": true,
+            }))
+        );
+        assert_eq!(
+            option_changed_payload(Some(true), Some(false)),
+            Some(json!({
+                "type": "optionChanged",
+                "penetrationEnabled": true,
+                "openFolderInNewTab": false,
+            }))
+        );
+    }
+
+    #[test]
+    fn opens_folder_in_new_tab_when_enabled() {
+        let dir = std::env::temp_dir();
+        let default = OpenEntryKind::Default {
+            force_enter: false,
+            single_click: false,
+        };
+        let force_enter = OpenEntryKind::Default {
+            force_enter: true,
+            single_click: false,
+        };
+        assert!(!should_open_folder_in_new_tab(&dir, &default, true, false));
+        assert!(should_open_folder_in_new_tab(&dir, &force_enter, true, true));
+        assert!(should_open_folder_in_new_tab(&dir, &default, false, true));
+        assert!(!should_open_folder_in_new_tab(
+            &dir,
+            &OpenEntryKind::Custom("rossi.open_in_reader".into()),
+            false,
+            true,
+        ));
     }
 }
