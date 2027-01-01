@@ -8,7 +8,7 @@
  * `./PtiloMeContentWidgetsParts` and are re-exported here.
  */
 
-import { signal, Text, View } from "nsh";
+import { Image, signal, Text, View } from "nsh";
 import { Button } from "nsh-m3";
 import { getMeScheme, meHexAlpha, type MeThemePalette } from "./me_tokens";
 import {
@@ -220,6 +220,13 @@ export function MeLibraryWidget(
                     backgroundColor: item.top,
                   }}
                 >
+                  {item.coverUrl ? (
+                    <Image
+                      src={item.coverUrl}
+                      class="absolute inset-0 w-full h-full"
+                      style={{ objectFit: "cover" }}
+                    />
+                  ) : null}
                   <View
                     class="absolute left-0 right-0 bottom-0 px-[6px] py-[4px]"
                     style={{

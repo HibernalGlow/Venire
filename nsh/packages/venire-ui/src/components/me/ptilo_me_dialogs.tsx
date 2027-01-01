@@ -1,6 +1,6 @@
 // Rewritten from vendor/ptilo/flutter/lib/features/me/ptilo_me_dialogs.dart
 import { signal, Text, View } from "nsh";
-import { Button, Divider, Icon, IconButton } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Divider, Icon, IconButton } from "nsh-m3";
 import { CLOSE, SETTINGS } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -14,6 +14,8 @@ export interface PtiloAuthCredentialItem {
 export interface PtiloAuthManageDialogProps {
   readonly open?: () => boolean;
   readonly items?: () => readonly PtiloAuthCredentialItem[];
+  readonly loginTab?: number;
+  readonly onChangeLoginTab?: (tab: number) => void;
   readonly onConfigure?: (siteId: string) => void;
   readonly onClear?: (siteId: string) => void;
   readonly onClose?: () => void;
@@ -29,6 +31,12 @@ export function Tree__PtiloAuthManageDialogState_build(props: PtiloAuthManageDia
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
   const selectedSiteId = signal<string | null>(null);
+  const localLoginTab = signal<number>(props.loginTab ?? 0);
+  const loginTab = () => props.loginTab ?? localLoginTab();
+  const selectLoginTab = (next: number) => {
+    localLoginTab.set(next);
+    props.onChangeLoginTab?.(next);
+  };
   const items = () => (props.items ? props.items() : []);
 
   return (
@@ -74,6 +82,27 @@ export function Tree__PtiloAuthManageDialogState_build(props: PtiloAuthManageDia
 
       <View class="my-[12px]">
         <Divider orientation="horizontal" thickness={1} />
+      </View>
+
+      <View class="mb-[12px]">
+        <ButtonGroup
+          testID="ptilo_auth_login_tab_group"
+          variant="connected"
+          spacing={2}
+        >
+          <ButtonGroupItem
+            testID="ptilo_auth_login_tab_pkce"
+            selected={loginTab() === 0}
+            label="PKCE 授权登录"
+            onPress={() => selectLoginTab(0)}
+          />
+          <ButtonGroupItem
+            testID="ptilo_auth_login_tab_token"
+            selected={loginTab() === 1}
+            label="Token 登录"
+            onPress={() => selectLoginTab(1)}
+          />
+        </ButtonGroup>
       </View>
 
       {items().length === 0 ? (

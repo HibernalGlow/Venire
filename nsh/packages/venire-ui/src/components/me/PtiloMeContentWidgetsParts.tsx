@@ -42,7 +42,12 @@ export function MeDownloadsWidget(
     readonly activeCount?: number;
     readonly failedCount?: number;
     readonly progressPct?: number;
+    readonly sharedSiteBadgeText?: string;
+    readonly sharedSiteHasFailure?: boolean;
+    readonly diagBadgeText?: string;
+    readonly hasDiagIssue?: boolean;
     readonly onOpenDownloads?: () => void;
+    readonly onOpenDiagnostics?: () => void;
     readonly onOpenDirectory?: () => void;
     readonly onRefresh?: () => void;
     readonly onRetryAllFailed?: () => void;
@@ -96,22 +101,22 @@ export function MeDownloadsWidget(
       onOpenFullView={props.onOpenDownloads}
     >
       {/* Headline percentage + progress bar */}
-      <View class="flex-row items-center gap-[10px]">
+      <View class="flex-row items-center gap-[8px]">
         <View
-          class="w-[30px] h-[30px] items-center justify-center relative"
+          class="w-[24px] h-[24px] items-center justify-center relative"
           style={{ flexShrink: 0 }}
         >
           <Canvas
-            class="absolute left-0 top-0 w-[30px] h-[30px]"
+            class="absolute left-0 top-0 w-[24px] h-[24px]"
             draw={(cx, sz) => {
               const p = shape();
-              drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, 14, p.lobes, p.amplitude, p.rotationRad);
+              drawMeOrganicBlob(cx, sz.width / 2, sz.height / 2, 11.5, p.lobes, p.amplitude, p.rotationRad);
               cx.fillStyle = accent().bg;
               cx.fill();
             }}
           />
           <Canvas
-            class="w-[14px] h-[14px]"
+            class="w-[12px] h-[12px]"
             draw={(cx, sz) => {
               const c = sz.width / 2;
               cx.strokeStyle = accent().fg;
@@ -119,16 +124,16 @@ export function MeDownloadsWidget(
               cx.lineCap = "round";
               cx.lineJoin = "round";
               cx.beginPath();
-              cx.moveTo(c - 4, c);
-              cx.lineTo(c - 1, c + 3);
-              cx.lineTo(c + 4.5, c - 3);
+              cx.moveTo(c - 3.5, c);
+              cx.lineTo(c - 0.8, c + 2.6);
+              cx.lineTo(c + 4, c - 2.6);
               cx.stroke();
             }}
           />
         </View>
         <Text
           testID="me_downloads_pct"
-          class="text-[26px] leading-[28px] font-black"
+          class="text-[22px] leading-[24px] font-black"
           style={{ color: accent().onContainer, flexShrink: 0 }}
         >
           {`${progressPct()}%`}
@@ -154,6 +159,7 @@ export function MeDownloadsWidget(
         tasks={props.tasks}
         isDark={props.isDark}
         palette={props.palette}
+        compact
         showEmptyState
         emptyLabel="暂无下载任务"
         onOpen={props.onOpenTask}
@@ -182,6 +188,22 @@ export function MeDownloadsWidget(
               text={`失败 ${failed()}`}
               bg={s().errorContainer}
               fg={s().onErrorContainer}
+            />
+          ) : null}
+          {props.sharedSiteBadgeText ? (
+            <MeTinyBadge
+              testID="me_shared_download_status_badge"
+              text={props.sharedSiteBadgeText}
+              bg={props.sharedSiteHasFailure ? s().errorContainer : meHexAlpha(s().surface, 0.72)}
+              fg={props.sharedSiteHasFailure ? s().onErrorContainer : accent().onContainer}
+            />
+          ) : null}
+          {props.diagBadgeText ? (
+            <MeTinyBadge
+              testID="me_diagnostics_status_badge"
+              text={props.diagBadgeText}
+              bg={props.hasDiagIssue ? s().errorContainer : meHexAlpha(s().surface, 0.72)}
+              fg={props.hasDiagIssue ? s().onErrorContainer : accent().onContainer}
             />
           ) : null}
         </View>

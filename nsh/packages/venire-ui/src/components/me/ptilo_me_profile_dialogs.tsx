@@ -62,6 +62,8 @@ export interface PtiloPersonalProfileDialogProps {
   readonly followingCount?: () => number;
   readonly activeTab?: () => "bookmarks" | "history" | "following";
   readonly onTabChange?: (tab: "bookmarks" | "history" | "following") => void;
+  readonly onOpenLibrary?: () => void;
+  readonly onOpenFollowing?: () => void;
   readonly onClose?: () => void;
   readonly testID?: string;
 }
@@ -183,8 +185,32 @@ export function Tree__PtiloPersonalProfileDialogState_build(
         {activeTabHint()}
       </Text>
 
-      <View class="flex-row justify-end mt-[16px]">
-        <Button variant="tonal" size="sm" label="关闭" onPress={props.onClose} />
+      <View class="flex-row items-center justify-end gap-[8px] mt-[16px]">
+        {props.onOpenLibrary ? (
+          <Button
+            testID="ptilo-profile-open-library"
+            variant="tonal"
+            size="sm"
+            label="前往收藏"
+            onPress={() => {
+              props.onClose?.();
+              props.onOpenLibrary?.();
+            }}
+          />
+        ) : null}
+        {props.onOpenFollowing ? (
+          <Button
+            testID="ptilo-profile-open-following"
+            variant="tonal"
+            size="sm"
+            label="前往关注"
+            onPress={() => {
+              props.onClose?.();
+              props.onOpenFollowing?.();
+            }}
+          />
+        ) : null}
+        <Button variant="outlined" size="sm" label="关闭" onPress={props.onClose} />
       </View>
     </View>
   );

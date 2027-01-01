@@ -264,6 +264,7 @@ export function MeDockNavWidget(
         selected={activeLabelMode()}
         isDark={props.isDark}
         palette={props.palette}
+        wrap={props.placement.cols <= 1}
         onChange={(v) => {
           const next = v as MeDockLabelMode;
           localLabelMode.set(next);

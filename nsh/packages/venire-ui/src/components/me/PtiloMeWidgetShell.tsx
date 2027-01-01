@@ -8,7 +8,7 @@
  */
 
 import { Canvas, Text, View } from "nsh";
-import { ButtonGroup, ButtonGroupItem, Chip, Switch } from "nsh-m3";
+import { ButtonGroup, ButtonGroupItem, Switch } from "nsh-m3";
 import { VenireSuperellipseSurface } from "../expressive/VenireSuperellipse";
 import { MeTinyBadge as GeneratedBadge } from "./MeTinyBadge";
 import { getShapeParams, type MeChromeMode, type MeSurfaceStyle } from "./me_freya_board";
@@ -247,24 +247,39 @@ export function MeSelectablePill(props: {
   readonly onTap?: () => void;
   readonly onPress?: () => void;
 }) {
+  const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+  const s = () => getMeScheme(props.isDark(), pal());
   const handlePress = () => {
     props.onTap?.();
     props.onPress?.();
   };
   return (
-    <Chip
+    <View
       testID={props.testID}
-      variant="filter"
-      label={props.text}
-      selected={props.selected}
+      role="button"
       accessibilityLabel={props.text}
-      leadingIcon={
-        props.dotColor ? (
-          <View class="w-[8px] h-[8px] rounded-full" style={{ backgroundColor: props.dotColor }} />
-        ) : undefined
-      }
+      accessibilityState={{ selected: props.selected }}
       onPress={handlePress}
-    />
+      class="flex-row items-center gap-[5px] px-[12px] py-[6px] rounded-full"
+      style={{
+        backgroundColor: props.selected ? s().primaryContainer : s().surfaceContainerHigh,
+        borderWidth: props.selected ? 1 : 0,
+        borderColor: props.selected ? s().primary : undefined,
+        flexShrink: 0,
+      }}
+    >
+      {props.dotColor ? (
+        <View class="w-[8px] h-[8px] rounded-full" style={{ backgroundColor: props.dotColor }} />
+      ) : null}
+      <Text
+        class="text-[12px] leading-[15px] font-bold"
+        style={{
+          color: props.selected ? s().onPrimaryContainer : s().onSurfaceVariant,
+        }}
+      >
+        {props.text}
+      </Text>
+    </View>
   );
 }
 
@@ -274,8 +289,45 @@ export function MeSegmentedGroup(props: {
   readonly selected: string;
   readonly isDark: () => boolean;
   readonly palette?: () => MeThemePalette;
+  readonly wrap?: boolean;
   readonly onChange?: (value: string) => void;
 }) {
+  if (props.wrap) {
+    const pal = () => (props.palette ? props.palette() : "ptilo_sage");
+    const s = () => getMeScheme(props.isDark(), pal());
+    return (
+      <View class="flex-row flex-wrap items-center gap-[4px] min-w-0">
+        {props.options.map((opt) => {
+          const selected = opt.value === props.selected;
+          return (
+            <View
+              testID={props.testIDPrefix ? `${props.testIDPrefix}_${opt.value}` : undefined}
+              role="button"
+              accessibilityLabel={opt.label}
+              accessibilityState={{ selected }}
+              onPress={() => props.onChange?.(opt.value)}
+              class="flex-row items-center px-[8px] py-[4px] rounded-full"
+              style={{
+                backgroundColor: selected ? s().primaryContainer : s().surfaceContainerHigh,
+                borderWidth: selected ? 1 : 0,
+                borderColor: selected ? s().primary : undefined,
+                flexShrink: 0,
+              }}
+            >
+              <Text
+                class="text-[11px] leading-[14px] font-bold"
+                style={{
+                  color: selected ? s().onPrimaryContainer : s().onSurfaceVariant,
+                }}
+              >
+                {opt.label}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    );
+  }
   return (
     <ButtonGroup variant="connected" size="extraSmall">
       {props.options.map((opt) => (

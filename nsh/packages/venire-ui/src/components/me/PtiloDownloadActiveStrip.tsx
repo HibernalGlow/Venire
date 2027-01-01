@@ -45,6 +45,7 @@ export interface PtiloDownloadActiveStripProps {
   readonly palette?: () => MeThemePalette;
   readonly showEmptyState?: boolean;
   readonly emptyLabel?: string;
+  readonly compact?: boolean;
   readonly onOpen?: (task: PtiloDownloadTaskSummary) => void;
   readonly onRetry?: (task: PtiloDownloadTaskSummary) => void;
 }
@@ -122,9 +123,9 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
             const t = task();
             if (t && done() && props.onOpen) props.onOpen(t);
           }}
-          class="flex-row items-center gap-[16px] py-[8px] px-0 min-w-0"
+          class={props.compact ? "flex-row items-center gap-[10px] py-[2px] px-0 min-w-0" : "flex-row items-center gap-[16px] py-[8px] px-0 min-w-0"}
           style={{
-            minHeight: 52,
+            minHeight: props.compact ? 34 : 52,
           }}
         >
           {/* Leading glyph icon (bare, no circle container — matches ListTile.leading) */}
@@ -177,19 +178,19 @@ export function PtiloDownloadActiveStrip(props: PtiloDownloadActiveStripProps) {
           {/* Title (labelLarge), Subtitle (labelSmall), nsh-m3 LinearProgressIndicator */}
           <View class="flex-1 flex-col gap-[2px] min-w-0" style={{ flexShrink: 1 }}>
             <Text
-              class="text-[14px] leading-[20px] font-medium truncate min-w-0"
+              class={props.compact ? "text-[12px] leading-[16px] font-medium truncate min-w-0" : "text-[14px] leading-[20px] font-medium truncate min-w-0"}
               style={{ color: scheme().onSurface, flexShrink: 1 }}
             >
               {task()!.title || task()!.taskId}
             </Text>
             <Text
-              class="text-[11px] leading-[16px] truncate min-w-0"
+              class={props.compact ? "text-[10px] leading-[13px] truncate min-w-0" : "text-[11px] leading-[16px] truncate min-w-0"}
               style={{ color: failed() ? scheme().error : scheme().onSurfaceVariant, flexShrink: 1 }}
             >
               {subtitle()}
             </Text>
             {!failed() && !done() ? (
-              <View class="mt-[4px]">
+              <View class={props.compact ? "mt-[2px]" : "mt-[4px]"}>
                 <LinearProgressIndicator
                   value={clampedProgress()}
                   thickness={4}

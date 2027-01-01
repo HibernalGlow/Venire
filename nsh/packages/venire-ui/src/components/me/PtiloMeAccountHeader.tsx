@@ -11,8 +11,9 @@
  *   and supports `ptilo_sage` / `energy` palettes.
  */
 
-import { Canvas, Text, View } from "nsh";
-import { Button, Card, Chip } from "nsh-m3";
+import { Canvas, platform, Text, View } from "nsh";
+import { Button, Card, Icon } from "nsh-m3";
+import { OPEN_IN_NEW, PERSON } from "nsh-m3/icons/rounded";
 import {
   useVenireExpressiveTheme,
   type VenireExpressiveThemeState,
@@ -54,6 +55,8 @@ export type PtiloMeFreyaStorageMode =
 export interface PtiloMeAccountHeaderProps {
   readonly profile: PtiloMeAccountProfile;
   readonly isPhone?: () => boolean;
+  /** Explicit Android OS override (defaults to `platform.os === "android"`). */
+  readonly isAndroid?: () => boolean;
   readonly isDark: () => boolean;
   readonly palette?: () => MeThemePalette;
   /** Android Freya storage mode; when `"shared_authorized"`, mobile shares `/storage/emulated/0/.freya`. */
@@ -61,13 +64,31 @@ export interface PtiloMeAccountHeaderProps {
   readonly onOpenAuth?: () => void;
   readonly onOpenProfile?: () => void;
   readonly onOpenSettings?: () => void;
-  /** Optional compliant Freya credential import / shared directory authorization entry. */
+  /** Optional compliant Freya credential import / shared directory authorization entry (Android-only). */
   readonly onImportCredentials?: () => void;
 }
 
 export function resolveMeAuthState(profile: PtiloMeAccountProfile): PtiloMeAuthState {
   if (profile.authState) return profile.authState;
   return profile.authenticated ? "authenticated" : "unauthenticated";
+}
+
+/**
+ * Returns true only on Android when the shared `/storage/emulated/0/.freya`
+ * permission / credential import banner is actually relevant.
+ * Never renders on macOS / Windows / Linux / iOS, nor when already authenticated.
+ */
+export function shouldShowMeFreyaImportGuide(options: {
+  readonly isAndroid: boolean;
+  readonly authState: PtiloMeAuthState;
+  readonly freyaStorageMode: PtiloMeFreyaStorageMode;
+}): boolean {
+  if (!options.isAndroid) return false;
+  if (options.authState === "backendUninitialized") return true;
+  return (
+    options.authState !== "authenticated" &&
+    options.freyaStorageMode !== "shared_authorized"
+  );
 }
 
 /**
@@ -138,6 +159,7 @@ export function resolveMeAccountHeaderScheme(
 
 export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
   const isPhone = () => (props.isPhone ? props.isPhone() : false);
+  const isAndroid = () => (props.isAndroid ? props.isAndroid() : platform.os === "android");
   const pal = () => (props.palette ? props.palette() : "ptilo_sage");
   const freyaStorageMode = (): PtiloMeFreyaStorageMode =>
     props.freyaStorageMode ? props.freyaStorageMode() : "uninitialized";
@@ -192,7 +214,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
           ? `UID ${p.userId}`
           : "Pixiv 用户";
     }
-    if (isPhone()) {
+    if (isAndroid()) {
       return freyaStorageMode() === "shared_authorized"
         ? "登录后可同步云端收藏、历史与下载队列 · 已连接 /storage/emulated/0/.freya"
         : "登录后可同步云端收藏、历史与下载队列 · 授权存储权限可互通 /storage/emulated/0/.freya";
@@ -214,17 +236,16 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
   };
 
   const showImportGuide = () =>
-    Boolean(
-      props.onImportCredentials ||
-        (isPhone() &&
-          authState() !== "authenticated" &&
-          freyaStorageMode() !== "shared_authorized"),
-    );
+    shouldShowMeFreyaImportGuide({
+      isAndroid: isAndroid(),
+      authState: authState(),
+      freyaStorageMode: freyaStorageMode(),
+    });
 
   return (
     <Card
       testID="me-account-header-card"
-      variant="outlined"
+      variant="filled"
       radius={28}
       containerColor="surfaceContainerLow"
       accessibilityLabel={
@@ -249,9 +270,12 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
           draw={(cx, sz) => {
             const c = sz.width / 2;
             const r = Math.min(sz.width, sz.height) * 0.48;
+            cx.save();
+            cx.globalAlpha = 0.24;
             drawMeOrganicBlob(cx, c, c, r, 8, 0.14, 0.18);
-            cx.fillStyle = meHexAlpha(scheme().primaryContainer, 0.24);
+            cx.fillStyle = scheme().primaryContainer;
             cx.fill();
+            cx.restore();
           }}
         />
       </View>
@@ -260,14 +284,14 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
       <View
         class="flex-col"
         style={{
-          paddingLeft: isPhone() ? 16 : 22,
-          paddingRight: isPhone() ? 16 : 22,
-          paddingTop: isPhone() ? 16 : 20,
-          paddingBottom: isPhone() ? 16 : 20,
+          paddingLeft: isPhone() ? 16 : 18,
+          paddingRight: isPhone() ? 16 : 18,
+          paddingTop: isPhone() ? 16 : 16,
+          paddingBottom: isPhone() ? 16 : 16,
           gap: 10,
         }}
       >
-        <View class="flex-row items-center">
+        <View class="flex-row items-center" style={{ minWidth: 0 }}>
           {/* Cookie9Sided Avatar */}
           <View
             role="button"
@@ -302,30 +326,49 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
             </Text>
           </View>
 
-          <View style={{ width: isPhone() ? 12 : 16 }} />
+          <View style={{ width: isPhone() ? 12 : 14, flexShrink: 0 }} />
 
           {/* Name + Status Chip + Subtitle */}
-          <View class="flex-1 flex-col gap-[4px]" style={{ minWidth: 0 }}>
-            <View class="flex-row flex-wrap items-center gap-[8px]">
+          <View
+            class="flex-1 flex-col gap-[4px] overflow-hidden"
+            style={{ minWidth: isPhone() ? 0 : 112 }}
+          >
+            <View class="flex-row flex-wrap items-center" style={{ gap: 6, minWidth: 0 }}>
               <Text
                 class="font-extrabold truncate"
                 style={{
-                  fontSize: isPhone() ? 16 : 20,
-                  lineHeight: isPhone() ? 21 : 26,
+                  fontSize: isPhone() ? 16 : 18,
+                  lineHeight: isPhone() ? 21 : 24,
                   color: scheme().onSurface,
                   minWidth: 0,
+                  flexShrink: 1,
                 }}
               >
                 {p.displayName}
               </Text>
               {shouldShowMeAuthStatusChip(p, statusLabel()) ? (
-                <Chip
+                <View
                   testID="me-account-auth-status-chip"
-                  variant="assist"
-                  label={statusLabel()}
-                  selected={isAuthed()}
                   accessibilityLabel={`登录状态：${statusLabel()}`}
-                />
+                  class="px-[8px] py-[2px] rounded-full"
+                  style={{
+                    flexShrink: 0,
+                    backgroundColor: isAuthed()
+                      ? scheme().primaryContainer
+                      : scheme().surfaceContainerHighest,
+                  }}
+                >
+                  <Text
+                    class="text-[11px] leading-[14px] font-bold"
+                    style={{
+                      color: isAuthed()
+                        ? scheme().onPrimaryContainer
+                        : scheme().onSurfaceVariant,
+                    }}
+                  >
+                    {statusLabel()}
+                  </Text>
+                </View>
               ) : null}
             </View>
 
@@ -337,14 +380,17 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
             </Text>
           </View>
 
-          {/* Desktop Action Buttons (right-aligned) */}
+          {/* Desktop Action Buttons (right-aligned, wraps cleanly in narrow panes) */}
           {!isPhone() ? (
-            <View class="flex-row items-center gap-[8px] ml-[12px]" style={{ flexShrink: 0 }}>
+            <View
+              class="flex-row flex-wrap items-center justify-end"
+              style={{ gap: 6, marginLeft: 10, flexShrink: 1, minWidth: 0 }}
+            >
               {props.onOpenSettings ? (
                 <Button
                   testID="me-header-settings"
                   variant="tonal"
-                  size="small"
+                  size="extraSmall"
                   label="设置"
                   accessibilityLabel="打开设置"
                   onPress={props.onOpenSettings}
@@ -354,7 +400,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
               <Button
                 testID="me-header-profile"
                 variant="tonal"
-                size="small"
+                size="extraSmall"
                 label={isExternal ? "原站主页" : "主页"}
                 accessibilityLabel={isExternal ? "打开原站主页" : "打开个人主页"}
                 onPress={props.onOpenProfile}
@@ -363,7 +409,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
               <Button
                 testID="me-header-auth"
                 variant="filled"
-                size="small"
+                size="extraSmall"
                 label={primaryBtnLabel()}
                 accessibilityLabel={primaryBtnLabel()}
                 onPress={props.onOpenAuth}
@@ -419,14 +465,22 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
 
         {/* Phone 2-column Bottom Action Row */}
         {isPhone() ? (
-          <View class="flex-row items-center gap-[10px]">
+          <View class="flex-row items-center gap-[10px] mt-[4px]">
             <View class="flex-1" style={{ minWidth: 0 }}>
               <Button
                 testID="me-header-profile-mobile"
                 variant="tonal"
                 size="small"
+                radius={999}
                 label={isExternal ? "原站主页" : "个人主页"}
                 accessibilityLabel={isExternal ? "打开原站主页" : "打开个人主页"}
+                leadingIcon={
+                  <Icon
+                    source={isExternal ? OPEN_IN_NEW : PERSON}
+                    size={16}
+                    color="onSecondaryContainer"
+                  />
+                }
                 onPress={props.onOpenProfile}
               />
             </View>
@@ -435,6 +489,7 @@ export function PtiloMeAccountHeader(props: PtiloMeAccountHeaderProps) {
                 testID="me-header-auth-mobile"
                 variant="filled"
                 size="small"
+                radius={999}
                 label={primaryBtnLabel()}
                 accessibilityLabel={primaryBtnLabel()}
                 onPress={props.onOpenAuth}
