@@ -1,0 +1,43 @@
+name: Crux state contracts
+
+on:
+  pull_request:
+    paths:
+      - "core/venire_state_core/**"
+      - "core/venire_bubbles_core/**"
+      - "nsh/workbench/ext/venire-state-nshm/**"
+      - "nsh/workbench/src/venireState*.ts"
+      - "nsh/workbench/src/stateContracts/**"
+      - "tools/state-contracts/**"
+      - ".github/workflows/state-contracts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/state-contracts/package-lock.json
+      - name: Install Rust toolchain
+        run: rustup toolchain install nightly --profile minimal
+      - name: Check generated contracts and client
+        env:
+          RUSTUP_TOOLCHAIN: nightly
+        run: |
+          npm --prefix tools/state-contracts ci --ignore-scripts
+          npm --prefix tools/state-contracts run check
+      - name: Check domain revisions and native subscriptions
+        run: |
+          cargo +nightly test --locked --manifest-path core/venire_state_core/Cargo.toml --test domain_deltas --test effect_router_tests
+          cargo +nightly test --locked --manifest-path nsh/workbench/ext/venire-state-nshm/Cargo.toml --test state_delta
