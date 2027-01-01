@@ -44,20 +44,28 @@ workflow_history:
 | 操作卡、窄栏 | `ptilo_detail_bento_cards.dart:515-696`、`venire_connected_button_group.dart:529-557` | 320/260 分档，42/38/36 高，超宽保留更多按钮，收藏心形回弹，保留气泡动作 |
 | 收藏、关注、稍后查看、Keep | `ptilo_reaction_store.dart`、`ptilo_detail_bento_cards.dart` | `detail_panel/actions.rs` 派发和回执，列表、主栏、气泡共享，账号切换隔离，连续点击及失败回读 |
 | 下载 | `ptilo_detail_download_feedback.dart:9-239` | `detail_panel/download.rs` 优先精确 taskId，再匹配站点及数值 ID，两个入口共享状态，12% 以上显示确定进度，失败重试，完成定位文件 |
-| 轮盘 | `ptilo_reaction_inline_row.dart:47`、`venire_reaction_wheel.dart:240-268,420-530,743-809` | 根 Overlay，单击按钮中心，长按指针位置，松手未命中保持打开，拖拽命中后收起，Keep 长按，边缘扇形、双环、快捷项、更多、自定义图片、撤销 |
-| 评分 | `ptilo_reaction_rating_widgets.dart:100-183` | 星标独立竖条，轮盘附带评分和清除，共享 Rust 命中与 0.1 进位，保留长按预设 |
+| 轮盘 | `ptilo_reaction_inline_row.dart:47`、`venire_reaction_wheel.dart:240-268,420-530,743-809` | 根 Overlay，单击按钮中心，长按指针位置，松手未命中保持打开，拖拽命中后收起，Keep 长按，边缘扇形、双环、快捷项、更多、自定义图片、撤销。原始按下位置 18dp 内的长按不提交，Twemoji、触感和标签设置接入 |
+| 评分 | `ptilo_reaction_rating_widgets.dart:100-183` | 对照 `venire_rating_bar.dart` 的 32dp 十二瓣徽章，满分显示 10，独立弹层 72dp，柱宽高 46×162。轮盘和独立评分共用柱内读数、清除及 Rust 命中，拖动 0.1，辅助操作 0.5，保留长按预设 |
 | 场景和位置 | `ptilo_live_detail_tabs.dart`、`ptilo_workspace_tab_details.dart:21-139`、`venire_bento_detail` | 位置菜单与窄屏回退，继承场景首次修改独立保存，模块顺序、工具显隐、溢出、标签位置和宽度，账号和工作区隔离页码，保留 12 页签 × 16 个上下文缓存上限 |
 | 翻译和标签 | `features/detail/translation/`、`ptilo_detail_bento_sections.dart` | 标题、作者、描述、标签、评论及回复，自动和手动、原文、部分失败重试，标签选择仍使用原始键，字典分类、收藏、屏蔽、搜索 |
 | 媒体与恢复 | `ptilo_detail_and_workspace_views.dart`、`venire_bento_detail` | 收起时实际高度归零，保留页码与恢复入口，工具条、弹幕、Reader、气泡、视频和 Rossi 回归 |
 | 拖出 | `ptilo_detail_bento_cards.dart:815-868`、`core/ptilo_native_drag.dart` | macOS Pixiv 插画按场景开关显示，文件承诺按需读取原图，无可用原图时提供作品链接。缓存可用时显示 132 点、圆角 16 的裁切拖影，否则使用系统图标 |
+| 画师评价与关注 | `ptilo_artist_workspace.dart:636-650`、`ptilo_reaction_store.dart:87-103` | Pixiv 画师气泡复用原地轮盘，Rust 引擎解析关联身份。同号不同主体分别排队，画师评价不触发作品收藏及 Keep。关注按 ID 隔离，不使用显示名称匹配 |
+| 评论与回复 | `ptilo_detail_bento_sections.dart`、Ptilo 引擎评论回执 | 原顺序、文字优先预览、作者 ID、窄栏下一条、虚拟化。Rust 处理页偏移与去重。回执必须匹配作品，失败保留草稿。现有接口为平铺列表，保留父评论 ID，未提供独立回复翻页 |
+| 词典与翻译来源 | `features/detail/translation/`、`venire_translation_core` | 自动、手动、六种引擎、Index 三档、系统翻译与前后回退，未完成字段再调度。词典导入、同步、别名、观测和站点选择，编辑后列表与气泡拒绝旧查询。翻译偏好、轮盘和布局写入失败恢复 Freya 镜像 |
 
 ## 验证记录
 
-- [x] `venire_state_core` 无界面单元测试中，`detail_panel` 23 项、`reactions` 7 项通过（含拖拽来源校验），独立布局 6 项、翻译 15 项通过。桌面导航切换和工作区恢复在一次 UI 批处理中应用 Rust 的页签和页码。
-- [x] `venire-state-nshm` 23 项通过，含轮盘坐标、评分和清除命中。`venire-ptilo-native` 离线翻译 12 项通过。Swift 拖出和翻译联合类型检查、原生模块 cargo check 通过。
-- [x] Bun 20 项通过，含 3591 组按钮预算、异步顺序、撤销、账号隔离、回读失败、翻译传输和下载队列突发更新合并。Node 13 项通过，含轮盘与评分的真实 TSX 结构和回调，以及 10001 个折叠手势采样。模拟渲染不覆盖原生事件分发和坐标实测。
-- [ ] `venire_state_core --lib` 上次 174 通过、1 失败。并行播放器用例 `playback.rs:136` 在 ReaderVisible(false) 之前预期 Open(1)，实得 Suspend。
-- [ ] 工作台 TypeScript 全量检查 367 条诊断，涉及旧版详情对照组件、Rossi、Widget 和其他模块。聚焦详情和桥接的 42 个文件 0 诊断。仍需在完整宿主确认原生链接和运行行为。
-- [ ] 使用隔离宿主检查真实下载、失败重试、定位文件、拖到 Finder、苹果翻译、凭据存取、云翻译及跨账号操作，不写入真实用户账号做测试。
-- [ ] 对照 `nsh/migration/screenshots/flutter_latest/ptilo/desktop/detail-*.png` 分别采集位置、折叠、评论、自定义、翻译、轮盘、星标、下载和异常态。量测打开轮盘前后标签卡 Y 坐标不变，核对窄屏、动画中间帧、键盘和辅助功能、GPU 帧耗及滚动性能。
-- [ ] 本任务 AC 实机验收 VERIFIED / TOTAL 为 0 / 8。无本次运行截图，不升级迁移账本。
+2027-01-02 后台无界面复测。先前并行修改导致的 reader_bindings 编译阻塞已解除。以下 Rust 数字来自当前工作树，未用早期临时副本替代。测试数量与 AC 验收数量分开统计。
+
+- [x] `cargo test --offline --locked --manifest-path core/venire_state_core/Cargo.toml --lib --test detail_panel_layout --test detail_translation` 通过 204 + 6 + 17 项。库测试包括详情 25、详情手势 6、评价相关 9 项。修正了播放器卸载顺序的过期断言及 Rossi 测试中的可变绑定，未改两者产品行为。
+- [x] `venire-state-nshm` 库 24 项和 `--test detail_translation` 2 项通过。验证锚点、拖动阈值、双环和评分区域。普通依赖树未发现 NSH、Flutter、GPUI、UniFFI 或 JNI 依赖进入状态核心。
+- [x] `venire_translation_core` 库 16 项、`venire-ptilo-native` 离线翻译 12 项及词典缓存失效 1 项通过。Swift 拖出与翻译联合类型检查通过 arm64 和 x86_64。Apple 走 macOS 26+ 的已安装语言包，只有明确的 notInstalled 重试一次，间隔 300ms。
+- [x] Node 28 项通过，覆盖 `reactionOverlay.test.mjs`、`PtiloDetailSpatialMetrics.test.mjs`、`detail_layout.test.mjs`。检查轮盘前后内容节点数、锚点、评分拖出及仅提交一次、触感、图片失败回退、5120 宽视口的局部绘制范围、10001 点折叠采样和万条列表的按需渲染。此处为组件模拟，未测实际像素或 GPU。
+- [x] 本地 Rust CLI 与模拟 RPC 回执执行动作 9、图片会话 8、账号往返 1 项通过。Bun 通过 35 项，含操作宽度和评价 10、下载 3、翻译传输 13、卡片与快速回顾 8、挂载翻译控制器 1。包括延迟加载偏好、并发写入回滚、同号画师与作品隔离。CLI、卡片和挂载测试部分使用临时适配脚本。
+- [x] 聚焦文件 `git diff --check` 通过。工作台 `tsc -p tsconfig.json --pretty false` 的详情、轮盘和本次接线文件 0 诊断。
+- [ ] 工作台全量类型检查有 179 条诊断，涉及 Rossi、顶部栏、Widget 等，快速回顾独立控制盘仍有 `emoji_rating` 分支类型差异。未完成整个宿主构建。
+- [ ] 审核剩余适配逻辑。TS 仍负责桥接请求排序、异步生命周期、偏好镜像与视口缓存。画师工作区尚有本地筛选、批量选择，未接入 Flutter 画师评价批量应用至全部作品的独立入口。原生评论没有独立回复分页与点赞能力。尚不能断言所有界面只剩绘制。
+- [ ] 在隔离测试账号和签名宿主上确认收藏、Keep、关注、评论、下载重试和定位文件、拖到 Finder、Apple 翻译、凭据存取及云端回退。实测重启、切换账号和跨上下文状态恢复。未向用户真实账号写入。
+- [ ] 对照 `nsh/migration/screenshots/flutter_latest/ptilo/desktop/detail-*.png` 的 12 张参考图及原版源码，补齐位置、折叠、评论、自定义、翻译、轮盘、星标、下载和异常态的隔离截图。测量轮盘前后标签卡 Y 坐标，核对窄屏、边缘避让、动画中间帧、辅助功能、触感、GPU 帧耗及滚动性能。
+- [ ] 本任务实机 VERIFIED / TOTAL 为 0 / 8。未启动用户桌面的 GUI 或 headless 宿主，无本次 NSH 四联图与动画帧。保持 In Progress，不升级共享账本。
