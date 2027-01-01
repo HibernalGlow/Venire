@@ -9,6 +9,8 @@
  */
 
 import { Canvas, Text, View } from "nsh";
+import { Shape } from "nsh-m3";
+import { VENIRE_ENTITY_SHAPES } from "../expressive/expressive_shapes";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloArtworkBadgeRowProps {
@@ -98,6 +100,45 @@ function CornerBadge(props: {
   );
 }
 
+function TopRankCookieBadge(props: {
+  readonly rank: number;
+  readonly compact?: boolean;
+}) {
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
+  const size = () => (props.compact ? 30 : 38);
+  const containerRole = (): "primary" | "secondary" | "tertiary" =>
+    props.rank === 1 ? "primary" : props.rank === 2 ? "secondary" : "tertiary";
+  const contentRole = (): "onPrimary" | "onSecondary" | "onTertiary" =>
+    props.rank === 1 ? "onPrimary" : props.rank === 2 ? "onSecondary" : "onTertiary";
+  const textColor = () =>
+    props.rank === 1
+      ? colors().onPrimary
+      : props.rank === 2
+        ? colors().onSecondary
+        : colors().onTertiary;
+
+  return (
+    <Shape
+      shape={VENIRE_ENTITY_SHAPES.honorScoreSelected}
+      size={size()}
+      containerColor={containerRole()}
+      contentColor={contentRole()}
+    >
+      <Text
+        style={{
+          color: textColor(),
+          fontSize: props.compact ? 12 : 14,
+          fontWeight: "800",
+          lineHeight: props.compact ? 14 : 16,
+        }}
+      >
+        {String(props.rank)}
+      </Text>
+    </Shape>
+  );
+}
+
 export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
@@ -115,18 +156,22 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
         flexDirection: "row",
         flexWrap: "wrap",
         alignItems: "center",
-        columnGap: props.compact ? 3 : 4,
+        columnGap: props.compact ? 3 : 5,
         rowGap: 3,
       }}
     >
       {props.followMark ? <CornerBadge label="✓" background={() => colors().primaryContainer}
         foreground={() => colors().onPrimaryContainer} /> : null}
       {props.rankBadge !== undefined ? (
-        <CornerBadge
-          label={`#${props.rankBadge}`}
-          background={() => colors().primary}
-          foreground={() => colors().onPrimary}
-        />
+        props.rankBadge >= 1 && props.rankBadge <= 3 ? (
+          <TopRankCookieBadge rank={props.rankBadge} compact={props.compact} />
+        ) : (
+          <CornerBadge
+            label={`#${props.rankBadge}`}
+            background={() => parseHexRgba(colors().scrim, 0.68)}
+            foreground={() => colors().inverseOnSurface}
+          />
+        )
       ) : null}
 
       {props.isAnimatedGif ? (
