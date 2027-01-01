@@ -47,6 +47,7 @@ pub mod search_workspace;
 pub mod detail_panel;
 pub mod system_material;
 pub mod motion_config;
+pub mod shape_config;
 pub mod detail_dynamic_color;
 pub mod pawchive_site;
 pub mod site_switch;

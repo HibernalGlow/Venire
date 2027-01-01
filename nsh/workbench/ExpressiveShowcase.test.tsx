@@ -37,6 +37,17 @@ import {
   VENIRE_WIDGET_CONTAINER_POOL,
   type VenireMotionRole,
 } from "../packages/venire-ui/src/components/expressive";
+import {
+  diffMotionSnapshots,
+  exportMotionConfigSnapshot,
+  isMotionGpuBudgetSafe,
+  parseMotionConfigSnapshot,
+} from "../packages/venire-ui/src/components/expressive/motion_core_adapter";
+import {
+  diffShapeSnapshots,
+  exportShapeConfigSnapshot,
+  parseShapeConfigSnapshot,
+} from "../packages/venire-ui/src/components/expressive/shape_core_adapter";
 
 async function shot(
   app: { screenshot(path?: string | null): Promise<Uint8Array> },
@@ -371,4 +382,32 @@ test("ExpressiveShowcase renders Batch 2 Bento cards & toggles selection", async
   expect(app.texts()).toContain("动态取色 Bento 卡");
   await app.press("id:bento-feed-card");
   expect(app.texts()).toContain("SELECTED");
+});
+
+test("Rust Core adapters enforce motion GPU redlines and shape snapshot parity", () => {
+  const richMotion = exportMotionConfigSnapshot("rich", false);
+  expect(isMotionGpuBudgetSafe(richMotion.gpuBudget)).toBe(true);
+  expect(richMotion.roles.length).toBe(12);
+  const parsedMotion = parseMotionConfigSnapshot(JSON.stringify(richMotion));
+  expect(parsedMotion).not.toBeNull();
+  expect(diffMotionSnapshots(parsedMotion!, richMotion)).toEqual([]);
+
+  const sysOffMotion = exportMotionConfigSnapshot("rich", true);
+  expect(sysOffMotion.effectiveTier).toBe("off");
+  expect(sysOffMotion.gpuBudget.maxConcurrentSprings).toBe(0);
+
+  const shapeSnap = exportShapeConfigSnapshot({
+    ...DEFAULT_VENIRE_SHAPE_CONFIG,
+    randomIntervalSeconds: 2,
+    applyBadges: false,
+  });
+  expect(shapeSnap.totalShapes).toBe(35);
+  expect(shapeSnap.widgetPoolCount).toBe(31);
+  expect(shapeSnap.config.randomIntervalSeconds).toBe(5);
+  expect(shapeSnap.resolvedSurfaces.badge).toBeNull();
+  expect(shapeSnap.resolvedSurfaces.hero).not.toBeNull();
+  expect(shapeSnap.entityShapes.album).toBe("bun");
+  const parsedShape = parseShapeConfigSnapshot(JSON.stringify(shapeSnap));
+  expect(parsedShape).not.toBeNull();
+  expect(diffShapeSnapshots(parsedShape!, shapeSnap)).toEqual([]);
 });
