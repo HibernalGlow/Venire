@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { setRossiStateFacadeForTest } from "./rossiCruxBridge";
 import {
   SKWIR_MAX_PAUSED_FALLBACK_ENTRIES,
   resolveSkwirPauseCacheAction,
@@ -30,12 +31,34 @@ describe("Skwir sidebar switch keep-alive cache policy (NSH-120)", () => {
         entryCount: 120,
         currentDir: "/library",
         pendingDirectory: null,
+        rootsBootState: "ready",
       }),
     ).toEqual({
       keepEntries: true,
       keepTagIndex: true,
       keepBooted: true,
       nextPendingDirectory: null,
+      nextRootsBootState: "ready",
+    });
+  });
+
+  test("resets rootsBootState to idle when paused while roots fetch is still loading", () => {
+    expect(
+      resolveSkwirPauseCacheAction({
+        nativeMode: false,
+        suspended: true,
+        hasReaderLaunch: false,
+        entryCount: 0,
+        currentDir: "",
+        pendingDirectory: null,
+        rootsBootState: "loading",
+      }),
+    ).toEqual({
+      keepEntries: true,
+      keepTagIndex: true,
+      keepBooted: false,
+      nextPendingDirectory: null,
+      nextRootsBootState: "idle",
     });
   });
 
@@ -48,12 +71,14 @@ describe("Skwir sidebar switch keep-alive cache policy (NSH-120)", () => {
         entryCount: 20,
         currentDir: "/library",
         pendingDirectory: "/library/sub",
+        rootsBootState: "ready",
       }),
     ).toEqual({
       keepEntries: false,
       keepTagIndex: false,
       keepBooted: false,
       nextPendingDirectory: null,
+      nextRootsBootState: "idle",
     });
   });
 
@@ -66,12 +91,14 @@ describe("Skwir sidebar switch keep-alive cache policy (NSH-120)", () => {
         entryCount: SKWIR_MAX_PAUSED_FALLBACK_ENTRIES + 1,
         currentDir: "/library/huge",
         pendingDirectory: null,
+        rootsBootState: "ready",
       }),
     ).toEqual({
       keepEntries: false,
       keepTagIndex: false,
       keepBooted: true,
       nextPendingDirectory: "/library/huge",
+      nextRootsBootState: "ready",
     });
   });
 
@@ -84,12 +111,14 @@ describe("Skwir sidebar switch keep-alive cache policy (NSH-120)", () => {
         entryCount: SKWIR_MAX_PAUSED_FALLBACK_ENTRIES + 200,
         currentDir: "/library/huge",
         pendingDirectory: null,
+        rootsBootState: "ready",
       }),
     ).toEqual({
       keepEntries: true,
       keepTagIndex: true,
       keepBooted: true,
       nextPendingDirectory: null,
+      nextRootsBootState: "ready",
     });
   });
 
@@ -101,7 +130,7 @@ describe("Skwir sidebar switch keep-alive cache policy (NSH-120)", () => {
     ];
     let rootsFetches = 1;
     let dirFetches = 1;
-    let booted = true;
+    let rootsBootState: "idle" | "loading" | "ready" = "ready";
     let cachedEntries = entries;
     let pendingDir: string | null = null;
     const searchQuery = "item-";
@@ -115,15 +144,16 @@ describe("Skwir sidebar switch keep-alive cache policy (NSH-120)", () => {
         entryCount: cachedEntries.length,
         currentDir: "/library",
         pendingDirectory: pendingDir,
+        rootsBootState,
       });
       if (!pause.keepEntries) cachedEntries = [];
-      booted = pause.keepBooted;
+      rootsBootState = pause.nextRootsBootState;
       pendingDir = pause.nextPendingDirectory;
 
-      if (!booted) {
+      if (rootsBootState === "idle") {
         rootsFetches++;
         dirFetches++;
-        booted = true;
+        rootsBootState = "ready";
         cachedEntries = entries;
       } else if (pendingDir) {
         dirFetches++;
@@ -149,12 +179,66 @@ describe("Skwir sidebar switch keep-alive cache policy (NSH-120)", () => {
         entryCount: 0,
         currentDir: "/library",
         pendingDirectory: "/library/sub",
+        rootsBootState: "ready",
       }),
     ).toEqual({
       keepEntries: true,
       keepTagIndex: true,
       keepBooted: true,
       nextPendingDirectory: "/library/sub",
+      nextRootsBootState: "ready",
     });
+  });
+
+  test("delegates pause cache decision to Rust Core StateFacade.rossiQuery when available", () => {
+    let capturedRequest: Record<string, unknown> | null = null;
+    setRossiStateFacadeForTest({
+      dispatch: () => "{}",
+      subscribe: () => "{}",
+      getViewModel: () => "{}",
+      execute: async () => "{}",
+      rossiQuery: (raw: string) => {
+        capturedRequest = JSON.parse(raw) as Record<string, unknown>;
+        return JSON.stringify({
+          keep_entries: false,
+          keep_tag_index: false,
+          keep_booted: true,
+          next_pending_directory: "/from-rust",
+          next_roots_boot_state: "ready",
+        });
+      },
+    });
+    try {
+      const decision = resolveSkwirPauseCacheAction({
+        nativeMode: false,
+        suspended: true,
+        hasReaderLaunch: false,
+        entryCount: 501,
+        currentDir: "/library/big",
+        pendingDirectory: null,
+        rootsBootState: "ready",
+      });
+      expect(capturedRequest).toEqual({
+        op: "resolve_skwir_pause_cache",
+        input: {
+          native_mode: false,
+          suspended: true,
+          has_reader_launch: false,
+          entry_count: 501,
+          current_dir: "/library/big",
+          pending_directory: null,
+          roots_boot_state: "ready",
+        },
+      });
+      expect(decision).toEqual({
+        keepEntries: false,
+        keepTagIndex: false,
+        keepBooted: true,
+        nextPendingDirectory: "/from-rust",
+        nextRootsBootState: "ready",
+      });
+    } finally {
+      setRossiStateFacadeForTest(undefined);
+    }
   });
 });

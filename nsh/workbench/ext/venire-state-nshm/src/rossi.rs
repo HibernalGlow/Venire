@@ -21,6 +21,7 @@ use venire_state_core::domain::{
         resolve_context_menu, HistoryInsightEvent, PortableComicRecord,
     },
     rossi_sync_config::{PluginSyncItem, merge_plugin_sync_lists, merge_settings_lww},
+    skwir_session::{SkwirPauseCacheInput, resolve_skwir_pause_cache_action},
 };
 
 #[derive(Deserialize)]
@@ -106,6 +107,9 @@ enum RossiQuery {
     MergePluginSync {
         local: Vec<PluginSyncItem>,
         remote: Vec<PluginSyncItem>,
+    },
+    ResolveSkwirPauseCache {
+        input: SkwirPauseCacheInput,
     },
 }
 
@@ -246,6 +250,10 @@ pub fn query(request_json: &str) -> Result<Value, String> {
         }
         RossiQuery::MergePluginSync { local, remote } => {
             serde_json::to_value(merge_plugin_sync_lists(&local, &remote))
+                .map_err(|e| e.to_string())
+        }
+        RossiQuery::ResolveSkwirPauseCache { input } => {
+            serde_json::to_value(resolve_skwir_pause_cache_action(&input))
                 .map_err(|e| e.to_string())
         }
     }

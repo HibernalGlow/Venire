@@ -80,7 +80,10 @@ import {
   formatTagRemoved,
   formatWulfperlNativeFailureBanner,
 } from "./src/wulfperlTabViewHelpers";
-import { resolveSkwirPauseCacheAction } from "./src/skwirSessionCache";
+import {
+  resolveSkwirPauseCacheAction,
+  type SkwirRootsBootState,
+} from "./src/skwirSessionCache";
 
 /** The original Skwir macOS `NSView`, mounted only when the dylib is present. */
 const SkwirNativeView = nativeComponent<
@@ -171,7 +174,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
 
   let dirSeq = 0;
   let pendingDirectory: string | null = null;
-  let booted = false;
+  let rootsBootState: SkwirRootsBootState = "idle";
   let disposed = false;
   cleanup(() => { disposed = true; dirSeq++; nativeRef = null; });
 
@@ -461,14 +464,18 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
   };
 
   const boot = () => {
-    if (booted) return;
-    booted = true;
-    if (!status.available) return;
+    if (rootsBootState !== "idle") return;
+    rootsBootState = "loading";
+    if (!status.available) {
+      rootsBootState = "ready";
+      return;
+    }
 
     const seq = ++dirSeq;
     void fetchAvailableRoots()
       .then((list) => {
         if (disposed || seq !== dirSeq) return;
+        rootsBootState = "ready";
         roots.set(list);
         const restore = pendingDirectory || currentDir();
         if (restore) {
@@ -486,7 +493,10 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
         }
       })
       .catch((err) => {
-        if (!disposed && seq === dirSeq) dirError.set(err instanceof Error ? err.message : String(err));
+        if (!disposed && seq === dirSeq) {
+          rootsBootState = "idle";
+          dirError.set(err instanceof Error ? err.message : String(err));
+        }
       });
   };
 
@@ -510,16 +520,20 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
           entryCount: entries().length,
           currentDir: currentDir(),
           pendingDirectory,
+          rootsBootState,
         });
         pendingDirectory = decision.nextPendingDirectory;
+        rootsBootState = decision.nextRootsBootState;
         if (!decision.keepEntries) entries.set([]);
         if (!decision.keepTagIndex) tagIndex.set(null);
-        if (!decision.keepBooted) booted = false;
         return;
       }
-      if (!booted) boot();
-      else if (pendingDirectory) openDirectory(pendingDirectory, pendingDirectory === currentDir());
-      else if (currentDir() && !tagIndex()) loadTagIndex(currentDir());
+      if (rootsBootState === "idle") boot();
+      else if (rootsBootState === "ready" && pendingDirectory) {
+        openDirectory(pendingDirectory, pendingDirectory === currentDir());
+      } else if (rootsBootState === "ready" && currentDir() && !tagIndex()) {
+        loadTagIndex(currentDir());
+      }
     });
   });
 
