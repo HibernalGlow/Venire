@@ -45,6 +45,7 @@ export interface RossiResolvedReaderSettings {
   readonly doublePageLeadingBlank: boolean;
   readonly readingDirectionToggle: boolean;
   readonly swipePreviewEnabled: boolean;
+  readonly localReadCopyEnabled: boolean;
   readonly readWhileDownloading: boolean;
   readonly pageTurnBoundarySwitchChapter: boolean;
   readonly confirmChapterJump: boolean;
@@ -115,6 +116,7 @@ export function resolveRossiReaderSettings(
     doublePageLeadingBlank: liveOverrides?.doublePageLeadingBlank ?? p.doublePageLeadingBlank ?? false,
     readingDirectionToggle: liveOverrides?.readingDirectionToggle ?? p.readingDirectionToggle ?? true,
     swipePreviewEnabled: liveOverrides?.swipePreviewEnabled ?? p.swipePreviewEnabled ?? true,
+    localReadCopyEnabled: liveOverrides?.localReadCopyEnabled ?? p.localReadCopyEnabled ?? true,
     readWhileDownloading: liveOverrides?.readWhileDownloading ?? p.readWhileDownloading ?? false,
     pageTurnBoundarySwitchChapter:
       liveOverrides?.pageTurnBoundarySwitchChapter ?? p.pageTurnBoundarySwitchChapter ?? true,

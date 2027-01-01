@@ -20,6 +20,7 @@ export interface ReaderPreferencePatch {
   readonly doublePageLeadingBlank?: boolean;
   readonly readingDirectionToggle?: boolean;
   readonly swipePreviewEnabled?: boolean;
+  readonly localReadCopyEnabled?: boolean;
   readonly readWhileDownloading?: boolean;
   readonly pageTurnBoundarySwitchChapter?: boolean;
   readonly confirmChapterJump?: boolean;

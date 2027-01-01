@@ -550,6 +550,14 @@ export function RossiSettingsReadTab(props: RossiSettingsReadTabProps) {
             onChanged={(v) => props.onPatch({ swipePreviewEnabled: v })}
           />
         ) : null}
+        <VenireSettingsSwitchRow
+          testID="rossi-settings-local-read-copy"
+          title="复制到内置盘后读取"
+          description="下次打开本地漫画时先复制到本机缓存，适合慢速外接盘。进度仍记在原书，退出阅读后清理副本。"
+          value={s().localReadCopyEnabled}
+          showDescriptions={props.showDescriptions}
+          onChanged={(v) => props.onPatch({ localReadCopyEnabled: v })}
+        />
         {caps().hasChapters ? (
           <>
             <VenireSettingsSwitchRow

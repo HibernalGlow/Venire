@@ -35,14 +35,23 @@ describe("RossiReaderSettingsSheet defaults & Ptilo adaptation contract", () => 
     expect(defaults.bottomProgressBarGlow).toBe(true);
     expect(defaults.hoverTriggerAreaTop).toBe(36);
     expect(defaults.hoverHideDelayMs).toBe(500);
+    expect(defaults.localReadCopyEnabled).toBe(true);
 
     const overridden = resolveRossiReaderSettings(
-      { readerBackgroundMode: "grey", preloadImageCount: 16 },
+      { readerBackgroundMode: "grey", preloadImageCount: 16, localReadCopyEnabled: false },
       { readerBackgroundMode: "black", autoScroll: true },
     );
     expect(overridden.readerBackgroundMode).toBe("black");
     expect(overridden.preloadImageCount).toBe(16);
     expect(overridden.autoScroll).toBe(true);
+    expect(overridden.localReadCopyEnabled).toBe(false);
+  });
+
+  test("RossiSettingsReadTab exposes 复制到内置盘后读取 switch matching i18n spec", () => {
+    const src = readFileSync(join(SETTINGS_DIR, "RossiSettingsReadTab.tsx"), "utf8");
+    expect(src).toContain('testID="rossi-settings-local-read-copy"');
+    expect(src).toContain('title="复制到内置盘后读取"');
+    expect(src).toContain("下次打开本地漫画时先复制到本机缓存，适合慢速外接盘。进度仍记在原书，退出阅读后清理副本。");
   });
 
   test("buildVisibleRossiSettingsTabs exposes 6 tabs for Breeze comic and adapts tab 6 to 本作 for Ptilo", () => {
