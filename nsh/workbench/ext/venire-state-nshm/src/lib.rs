@@ -18,6 +18,7 @@ mod reactions;
 mod rossi;
 mod rossi_pages;
 mod scroll_chrome;
+mod search_workspace;
 mod settings_core;
 mod titlebar_gesture;
 mod widget_board;
@@ -191,6 +192,13 @@ impl StateFacade {
     pub fn widget_board(request_json: String) -> String {
         widget_board::request(&request_json)
             .unwrap_or_else(|error| serde_json::json!({ "error": error }))
+            .to_string()
+    }
+
+    /// Execute pure Rust search workspace dialect, grouping, timeline, and filter queries.
+    pub fn search_workspace(request_json: String) -> String {
+        search_workspace::request(&request_json)
+            .unwrap_or_else(|error| serde_json::json!({ "ok": false, "error": error }))
             .to_string()
     }
 

@@ -43,6 +43,7 @@ pub mod skwir_open;
 pub mod skwir_session;
 pub mod skwir_settings_sync;
 pub mod scroll_chrome;
+pub mod search_workspace;
 pub mod detail_panel;
 pub mod system_material;
 pub mod motion_config;
