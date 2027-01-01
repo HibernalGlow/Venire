@@ -3,6 +3,7 @@
 mod actions;
 mod layout;
 mod tabs;
+mod tags;
 mod translation;
 use crate::Revisioned;
 use crux_core::{
@@ -18,6 +19,7 @@ use std::collections::HashMap;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Event {
+    Tags { input: tags::Input },
     Tabs {
         scope: String,
         change: tabs::Change,
@@ -144,6 +146,7 @@ impl Model {
     fn apply(&mut self, event: Event) -> Option<Value> {
         let ticket = self.revision.checked_add(1)?;
         match event {
+            Event::Tags { input } => tags::project(input),
             Event::Tabs { scope, change } => self.tabs.apply(scope, change, ticket),
             Event::Context { nav } => Some(json!({"context":layout::context(&nav)})),
             Event::Edit {
