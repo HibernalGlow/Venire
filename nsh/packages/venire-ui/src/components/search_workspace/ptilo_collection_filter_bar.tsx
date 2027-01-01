@@ -132,7 +132,7 @@ export function Tree_PtiloCollectionFilterButton__buildQuickSortButton(
   props: PtiloCollectionQuickSortButtonProps,
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
-  const [menuOpen, setMenuOpen] = signal(false);
+  const menuOpen = signal(false);
   const presets = () => props.presets ?? PTILO_DEFAULT_QUICK_SORT_PRESETS;
   const hasSort = () => props.activeRules.length > 0;
   const sortLabel = () =>
@@ -154,7 +154,7 @@ export function Tree_PtiloCollectionFilterButton__buildQuickSortButton(
           )
         }
         accessibilityLabel={hasSort() ? `排序：${sortLabel()}` : "排序方式"}
-        onPress={() => setMenuOpen(!menuOpen())}
+        onPress={() => menuOpen.set(!menuOpen())}
       >
         {sortLabel()}
       </Button>
@@ -183,7 +183,7 @@ export function Tree_PtiloCollectionFilterButton__buildQuickSortButton(
                 accessibilityLabel={preset.label}
                 onPress={() => {
                   props.onApplySort(preset.rules);
-                  setMenuOpen(false);
+                  menuOpen.set(false);
                 }}
               >
                 {preset.label}
@@ -200,7 +200,7 @@ export function Tree_PtiloCollectionFilterButton__buildQuickSortButton(
                 leadingIcon={<Icon source={TUNE} size={16} />}
                 accessibilityLabel="多条件优先级排序"
                 onPress={() => {
-                  setMenuOpen(false);
+                  menuOpen.set(false);
                   props.onOpenAdvancedSort?.();
                 }}
               >
