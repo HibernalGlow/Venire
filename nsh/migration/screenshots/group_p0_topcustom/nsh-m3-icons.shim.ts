@@ -14,6 +14,7 @@ export const MORE_HORIZ = "more";
 export const PLAY_ARROW = "play";
 export const SETTINGS = "settings";
 export const ADD = "add";
+export const REMOVE = "remove";
 export const DELETE = "delete";
 export const EDIT = "edit";
 export const HISTORY = "history";
