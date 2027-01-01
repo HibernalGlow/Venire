@@ -34,3 +34,4 @@ pub mod rossi_sync_config;
 pub mod scroll_chrome;
 pub mod detail_panel;
 pub mod system_material;
+pub mod detail_dynamic_color;
