@@ -1,8 +1,8 @@
-import { cleanup, signal, Text, View } from "nsh";
+import { cleanup, Text, View } from "nsh";
 import { Button, Divider, Slider, Switch } from "nsh-m3";
-import { MATERIAL_ZONES, type MaterialZone } from "../../packages/venire-ui/src/components/chrome/system_material";
+import { MATERIAL_ZONES } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import { MaterialPreferences, type Brightness, type SliderTarget } from "../src/systemMaterial";
+import { MaterialPreferences, type SliderTarget } from "../src/systemMaterial";
 import type { SettingsSectionRenderCtx } from "./ptilo_settings_page_shared";
 
 const label = (id: string) => tr("settings.material_" + id);
@@ -14,12 +14,12 @@ export function SystemMaterialSettings(props: { ctx: SettingsSectionRenderCtx })
   const material = MaterialPreferences();
   if (!material) return null;
   const { Card, Pill, Chip, scheme, writeSetting } = props.ctx;
-  const brightness = signal<Brightness>(material.current());
-  const selected = signal<MaterialZone>("canvas");
+  const brightness = () => material.editingBrightness() ?? material.current();
+  const selected = material.selectedZone;
   const view = () => material.view(brightness());
   const edit = (event: Parameters<typeof material.edit>[1]) => material.edit(brightness(), event, writeSetting);
   const mode = () => view().zones[selected()].mode;
-  cleanup(() => material.preview(null));
+  cleanup(material.flush);
 
   const Opacity = (p: { target: SliderTarget }) => {
     const value = () => p.target === "global" ? view().global : view().effective[p.target];
@@ -32,9 +32,8 @@ export function SystemMaterialSettings(props: { ctx: SettingsSectionRenderCtx })
       </View>
       <Slider testID={`material-slider-${p.target}`} min={0} max={100} step={1} size="extraSmall"
         accessibilityLabel={label(p.target) + " · " + label("opacity")} value={value()} valueIndicator
-        onChange={e => material.preview({ brightness: brightness(), target: p.target, opacity: percent(e.value) })}
-        onChangeEnd={e => edit(p.target === "global" ? { op: "global", opacity: percent(e.value) }
-          : { op: "opacity", zone: p.target, opacity: percent(e.value) })} />
+        onChange={e => material.changeOpacity({ brightness: brightness(), target: p.target, opacity: percent(e.value) }, writeSetting)}
+        onChangeEnd={material.flush} />
     </View>;
   };
 
@@ -45,7 +44,7 @@ export function SystemMaterialSettings(props: { ctx: SettingsSectionRenderCtx })
           <View class="flex-row items-center" style={{ gap: 6 }}>
             {(["light", "dark"] as const).map(id => (
               <Pill testID={`material-theme-${id}`} label={label(id)} active={brightness() === id}
-                onPress={() => { material.preview(null); brightness.set(id); }} />
+                onPress={() => { material.flush(); material.editingBrightness.set(id); }} />
             ))}
           </View>
           <Switch testID="material-enabled" label={label("enable")} accessibilityLabel={label("enable")}
@@ -72,7 +71,7 @@ export function SystemMaterialSettings(props: { ctx: SettingsSectionRenderCtx })
             {MATERIAL_ZONES.map(zone => (
               <Chip testID={`material-zone-${zone}`} active={selected() === zone}
                 label={`${label(zone)} · ${view().effective[zone]}%`}
-                onPress={() => { material.preview(null); selected.set(zone); }} />
+                onPress={() => { material.flush(); selected.set(zone); }} />
             ))}
           </View>
           <View class="flex-row flex-wrap" style={{ gap: 6 }}>

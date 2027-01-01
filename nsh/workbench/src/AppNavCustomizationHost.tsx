@@ -106,7 +106,7 @@ function SidebarMaterialFooter(props: {
   const write = (key: string, value: unknown) => {
     void props.store.setSettingValue(key, value).catch(error => console.warn("[sidebar material]", error));
   };
-  cleanup(() => material.preview(null));
+  cleanup(material.flush);
 
   return (
     <View testID="nav-sidebar-material-footer" style={{ rowGap: 8, paddingTop: 4 }}>
@@ -159,12 +159,9 @@ function SidebarMaterialFooter(props: {
             onChange={(e) => {
               const raw = Array.isArray(e.value) ? e.value[0] : e.value;
               const snapped = Math.max(0, Math.min(100, Math.round(raw / 5) * 5));
-              material.preview({ brightness: material.current(), target: "sidebar", opacity: snapped });
+              material.changeOpacity({ brightness: material.current(), target: "sidebar", opacity: snapped }, write);
             }}
-            onChangeEnd={(e) => {
-              const raw = Array.isArray(e.value) ? e.value[0] : e.value;
-              material.edit(material.current(), { op: "opacity", zone: "sidebar", opacity: Math.round(raw) }, write);
-            }}
+            onChangeEnd={material.flush}
           />
         </View>
       ) : null}

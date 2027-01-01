@@ -330,11 +330,13 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     if (feedKey) loadFeed(feedKey, opts);
     if (tabId === "following" && backendReady() && activeAccountId() > 0 && (!alreadyLoaded || opts?.refresh)) {
       auxiliaryError.set(null);
+      const epoch = authEpoch;
       void fetchAuxiliaryRecommendations("artist", {
         accountId: activeAccountId(),
         refresh: Boolean(opts?.refresh),
         onEnter: deps.sharedStore.recommendedArtistsRefreshOnEnter(),
       }).catch((err) => {
+        if (epoch !== authEpoch) return;
         const msg = formatErrorMessage(err, "获取推荐画师失败，请稍后重试");
         console.warn("[appBackendController] fetchAuxiliaryRecommendations(artist) failed:", msg);
         auxiliaryError.set(msg);
@@ -346,7 +348,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     if (booted) return;
     booted = true;
     const androidPaths = getAndroidBackendPathStatus();
-    androidStorageMode.set(androidPaths.storageMode);
+    androidStorageMode.set(androidPaths.storageMode ?? "uninitialized");
     if (!getBackendStatus().available) {
       backendReady.set(false);
       activeAccount.set(null);
@@ -516,6 +518,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         feedLoading.set(false);
         feedError.set(null);
         translatedIds.set([]);
+        auxiliaryError.set(null);
+        tagMeaningNotice.set(null);
       }
       // DetailPanel invalidates old tickets and returns rollbacks while the
       // previous account still owns LibraryGuard. Translation jobs live on.
@@ -552,11 +556,13 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
 
   // Verify the backend's actual session before a side effect, including when
   // another window has changed the active Pixiv account since startup.
+  let authCheck: Promise<AuthStatusResult> | undefined;
   async function refreshAccount() {
     const previous = actionBinding;
-    const auth = await fetchAuthStatus();
+    const auth = await (authCheck ??= fetchAuthStatus().finally(() => { authCheck = undefined; }));
     if (disposed || previous !== actionBinding) return false;
-    bindAuth(auth);
+    if (auth.activeAccount?.userId !== activeAccount()?.userId || auth.authenticated !== authAuthenticated()
+      || !previous || (auth.authenticated ? auth.activeAccount?.userId : 0) !== activeAccountId()) bindAuth(auth);
     return previous === actionBinding && !!previous?.active();
   }
 
@@ -663,13 +669,16 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       applyLocal(cleaned);
       return;
     }
-    void dispatchRpc<Record<string, unknown>>("tags.plan_batch_actions", {
+    const accountAtRequest = activeAccountId();
+    void dispatchRpc<{toFavorite:string[];toMute:string[]}>("tags.plan_batch_actions", {
       selectedTags: cleaned,
       favoriteTags: [...favoriteTags()],
       mutedTags: [...mutedTags()],
     })
-      .then(() => applyLocal(cleaned))
-      .catch(() => applyLocal(cleaned));
+      .then(plan => {
+        if (accountAtRequest === activeAccountId()) applyLocal(mode === "favorite" ? plan.toFavorite : plan.toMute);
+      })
+      .catch(() => { if (accountAtRequest === activeAccountId()) inspector.actionError.set(tr("detail.action_failed")); });
   };
 
   const handleBatchFavoriteTags = (tags: readonly string[]) => {

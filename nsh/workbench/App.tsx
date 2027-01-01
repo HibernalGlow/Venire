@@ -404,6 +404,10 @@ export function App() {
       void sharedStore.setDetailKeepPlaceholder(enabled).catch((err) => reportShellError("setDetailKeepPlaceholder", err));
     },
     onSelectPage: backend.inspector.select,
+    favoriteTags: backend.favoriteTags, mutedTags: backend.mutedTags,
+    onToggleFavoriteTag: backend.handleToggleFavoriteTag, onToggleMuteTag: backend.handleToggleMuteTag,
+    onBatchFavoriteTags: backend.handleBatchFavoriteTags, onBatchMuteTags: backend.handleBatchMuteTags,
+    onSearchTagFromMenu: bubbles.openTag, onBatchSearchTags: bubbles.openTag,
     tabScope: () => activeWorkspaceId() + "/" + selectedNav(),
     onSelectArtworkId: backend.openDetail,
     onToggleBookmark: backend.handleToggleBookmark,

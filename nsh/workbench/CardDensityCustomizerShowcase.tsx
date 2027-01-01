@@ -16,7 +16,6 @@
  */
 
 import { mount, Scroll, signal, Text, View } from "nsh";
-import { VENIRE_EXPRESSIVE_SURFACES } from "../packages/venire-ui/src/tokens/venire_theme";
 import {
   Badge,
   Button,
@@ -43,6 +42,7 @@ import {
 import {
   VenireExpressiveThemeProvider,
   VenireMotionScope,
+  useVenireExpressiveTheme,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/expressive";
 
@@ -266,27 +266,63 @@ export default function CardDensityCustomizerShowcase() {
       appearanceOverride={isDark() ? "dark" : "light"}
     >
       <VenireMotionScope>
-        <Scroll class="flex-1">
-          <View
-            class="w-full px-[16px] py-[14px]"
-            style={{
-              gap: 14,
-              backgroundColor: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.canvas : VENIRE_EXPRESSIVE_SURFACES.light.canvas,
-            }}
-          >
+        <CardDensityCustomizerContent
+          preset={preset}
+          isDark={isDark}
+          draft={draft}
+          previewWidth={previewWidth}
+          status={status}
+          resolvedColumns={resolvedColumns}
+          onTogglePreset={() => preset.set(preset() === "ptiloSage" ? "energy" : "ptiloSage")}
+          onToggleTheme={() => isDark.set(!isDark())}
+          onSave={() => { void handleSave(); }}
+          onReset={handleReset}
+        />
+      </VenireMotionScope>
+    </VenireExpressiveThemeProvider>
+  );
+}
+
+interface CardDensityCustomizerContentProps {
+  readonly preset: () => VenirePalettePreset;
+  readonly isDark: () => boolean;
+  readonly draft: { (): CardDensityConfig; set: (value: CardDensityConfig) => void };
+  readonly previewWidth: { (): number; set: (value: number) => void };
+  readonly status: () => string;
+  readonly resolvedColumns: () => number;
+  readonly onTogglePreset: () => void;
+  readonly onToggleTheme: () => void;
+  readonly onSave: () => void;
+  readonly onReset: () => void;
+}
+
+function CardDensityCustomizerContent(props: CardDensityCustomizerContentProps) {
+  const { preset, isDark, draft, previewWidth, status, resolvedColumns } = props;
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
+
+  return (
+    <Scroll class="flex-1">
+      <View
+        class="w-full px-[16px] py-[14px]"
+        style={{
+          gap: 14,
+          backgroundColor: colors().surface,
+        }}
+      >
             {/* Header */}
             <View class="w-full flex-row items-center justify-between">
               <View style={{ gap: 2 }}>
                 <Text
                   class="text-[18px] font-bold"
-                  style={{ color: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurface : VENIRE_EXPRESSIVE_SURFACES.light.onSurface }}
+                  style={{ color: colors().onSurface }}
                 >
                   卡片密度与瀑布流列数（NSH-39 R14）
                 </Text>
                 <Text
                   testID="density-customizer-status"
                   class="text-[12px]"
-                  style={{ color: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurfaceVariant : VENIRE_EXPRESSIVE_SURFACES.light.onSurfaceVariant }}
+                  style={{ color: colors().onSurfaceVariant }}
                 >
                   {status()}
                 </Text>
@@ -298,7 +334,7 @@ export default function CardDensityCustomizerShowcase() {
                   variant="tonal"
                   size="small"
                   label={preset() === "ptiloSage" ? "切 Energy" : "切 Sage"}
-                  onPress={() => preset.set(preset() === "ptiloSage" ? "energy" : "ptiloSage")}
+                  onPress={props.onTogglePreset}
                 />
                 <Button
                   accessibilityLabel="切换深浅色"
@@ -306,7 +342,7 @@ export default function CardDensityCustomizerShowcase() {
                   variant="outlined"
                   size="small"
                   label={isDark() ? "切浅色" : "切深色"}
-                  onPress={() => isDark.set(!isDark())}
+                  onPress={props.onToggleTheme}
                 />
               </View>
             </View>
@@ -408,7 +444,7 @@ export default function CardDensityCustomizerShowcase() {
                 <Divider orientation="horizontal" inset="fullWidth" />
 
                 {/* Live PtiloMasonryGrid Preview */}
-                <Text class="text-[11px]" style={{ color: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurfaceVariant : VENIRE_EXPRESSIVE_SURFACES.light.onSurfaceVariant }}>
+                <Text class="text-[11px]" style={{ color: colors().onSurfaceVariant }}>
                   实时预览 · 视口 {previewWidth()}px · 间距 {draft().gridSpacingDp}dp（范围 {PTILO_WATERFALL_SPACING_MIN}..{PTILO_WATERFALL_SPACING_MAX}）· 圆角 {draft().cornerRadiusDp}dp
                 </Text>
 
@@ -440,13 +476,13 @@ export default function CardDensityCustomizerShowcase() {
                                 <View style={{ gap: 2 }}>
                                   <Text
                                     class="text-[12px] font-bold"
-                                    style={{ color: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurface : VENIRE_EXPRESSIVE_SURFACES.light.onSurface }}
+                                    style={{ color: colors().onSurface }}
                                   >
                                     {item.title}
                                   </Text>
                                   <Text
                                     class="text-[10px]"
-                                    style={{ color: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurface : VENIRE_EXPRESSIVE_SURFACES.light.onSurface }}
+                                    style={{ color: colors().onSurface }}
                                   >
                                     {item.author} · {item.tags}
                                   </Text>
@@ -454,7 +490,7 @@ export default function CardDensityCustomizerShowcase() {
                               ) : infoStyle === "minimal" ? (
                                 <Text
                                   class="text-[11px] font-semibold"
-                                  style={{ color: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurface : VENIRE_EXPRESSIVE_SURFACES.light.onSurface }}
+                                  style={{ color: colors().onSurface }}
                                 >
                                   {item.title}
                                 </Text>
@@ -468,18 +504,18 @@ export default function CardDensityCustomizerShowcase() {
                                   style={{
                                     gap: 1,
                                     borderRadius: 8,
-                                    backgroundColor: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.surfaceContainer : VENIRE_EXPRESSIVE_SURFACES.light.surfaceContainer,
+                                    backgroundColor: colors().surfaceContainer,
                                   }}
                                 >
                                   <Text
                                     class="text-[12px] font-bold"
-                                    style={{ color: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurface : VENIRE_EXPRESSIVE_SURFACES.light.onSurface }}
+                                    style={{ color: colors().onSurface }}
                                   >
                                     {item.title}
                                   </Text>
                                   <Text
                                     class="text-[10px]"
-                                    style={{ color: isDark() ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurfaceVariant : VENIRE_EXPRESSIVE_SURFACES.light.onSurfaceVariant }}
+                                    style={{ color: colors().onSurfaceVariant }}
                                   >
                                     {item.author} · {item.tags}
                                   </Text>
@@ -503,7 +539,7 @@ export default function CardDensityCustomizerShowcase() {
                     variant="text"
                     size="small"
                     label="重置默认"
-                    onPress={handleReset}
+                    onPress={props.onReset}
                   />
                   <Button
                     accessibilityLabel="保存卡片密度配置"
@@ -511,17 +547,13 @@ export default function CardDensityCustomizerShowcase() {
                     variant="filled"
                     size="small"
                     label="保存应用"
-                    onPress={() => {
-                      void handleSave();
-                    }}
+                    onPress={props.onSave}
                   />
                 </View>
               </View>
             </Card>
           </View>
         </Scroll>
-      </VenireMotionScope>
-    </VenireExpressiveThemeProvider>
   );
 }
 

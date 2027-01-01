@@ -48,7 +48,7 @@ export function createSystemMaterial(
     return computed(() => {
       const v = saved(), preview = draft();
       if (!preview || preview.brightness !== brightness) return v;
-      // Keep pointer motion local. The reducer receives one edit on release.
+      // Preview every sample without dispatching an RPC for every pointer move.
       const { target, opacity } = preview;
       const effective = { ...v.effective };
       if (target === "global") {
@@ -70,14 +70,40 @@ export function createSystemMaterial(
     if ((zone === "canvas" || zone === "inspector") && !detailVisible()) return false;
     return surfaces.active(zone) && surfaces.opacity(zone) < 100;
   }));
-  const edit = (brightness: Brightness, change: Edit, write: Write) => {
+  const commit = (brightness: Brightness, change: Edit, write: Write) => {
     const next = resolve(brightness, change);
     write(key(brightness), JSON.stringify(next.profile));
-    draft.set(null);
   };
-  return { current, view, surfaces, windowEnabled, edit,
-    preview: (value: Draft | null) => draft.set(value),
+
+  // A cancelled NSH drag can omit ChangeEnd. Save during the interaction
+  // and drain the final sample before switching controls or leaving the page.
+  let pending: { value: Draft; write: Write } | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    const job = pending;
+    if (!job) return;
+    pending = undefined;
+    const { brightness, target, opacity } = job.value;
+    commit(brightness, target === "global" ? { op: "global", opacity }
+      : { op: "opacity", zone: target, opacity }, job.write);
+    if (!pending) draft.set(null);
   };
+  const changeOpacity = (value: Draft, write: Write) => {
+    if (pending && (pending.value.target !== value.target || pending.value.brightness !== value.brightness)) flush();
+    pending = { value, write };
+    if (timer === undefined) timer = setTimeout(flush, 120);
+    draft.set(value);
+  };
+  const edit = (brightness: Brightness, change: Edit, write: Write) => {
+    flush();
+    commit(brightness, change, write);
+  };
+  // Preserve the user's editing position across settings route remounts.
+  const selectedZone = signal<MaterialZone>("canvas");
+  const editingBrightness = signal<Brightness | null>(null);
+  return { current, view, surfaces, windowEnabled, edit, changeOpacity, flush, selectedZone, editingBrightness };
 }
 
 export const MaterialPreferences = context<ReturnType<typeof createSystemMaterial> | null>(null);
