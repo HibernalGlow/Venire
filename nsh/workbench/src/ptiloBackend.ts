@@ -720,13 +720,14 @@ export function resolvePtiloUgoiraPlayback(illustId: number, rpc: RpcDispatcher 
   return resolveGif(illustId, rpc);
 }
 
-export async function fetchArtworkComments(art: LivePtiloArtwork) {
+export async function fetchArtworkComments(art: LivePtiloArtwork, offset = 0): Promise<import("../../packages/venire-ui/src/components/detail/detail_tokens").DetailCommentItem[]> {
   const method = "illustration.comments";
-  const raw = await PtiloArtworkFacade.illustrationComments(art.illustId);
-  const rows = decodeReply<RawComment[]>(method, raw);
+  const rows = offset > 0
+    ? await dispatchRpc<RawComment[]>(method, {illustId:art.illustId,offset})
+    : decodeReply<RawComment[]>(method, await PtiloArtworkFacade.illustrationComments(art.illustId));
   if (!Array.isArray(rows)) throw new Error("评论格式错误");
   return rows.map((c, idx) => ({
-    id: String(c.id ?? "c-" + idx),
+    id: String(c.id ?? "c-" + (offset+idx)),
     authorId: c.userId,
     parentCommentId: c.parentCommentId ? String(c.parentCommentId) : undefined,
     author: c.userName || c.user?.name || c.author || "Pixiv 用户",

@@ -169,3 +169,29 @@ test("comment submission is deduplicated and requires a matching positive receip
     f.session.dispose();
   }
 });
+
+test("profile and illustration share one follow ticket, reject wrong profiles and ignore stale hints", async () => {
+  const f=fixture();
+  const profile={id:"artist:7",authorId:7,artistName:art.artistName};
+  f.actions.hints([{...profile,authorFollowed:true,isBookmarked:true}]);
+  expect(f.patches.map(p=>[p.action,p.key,p.selected])).toEqual([["follow","pixiv:7",true]]);
+  const post=f.actions.run("follow",profile,true);
+  await f.actions.run("follow",art,false);
+  await f.actions.run("follow",{...profile,id:"artist:8"},false);
+  await f.actions.run("bookmark",profile,false);
+  expect(f.calls.filter(m=>m.startsWith("user.") || m.startsWith("bookmark."))).toEqual(["user.unfollow"]);
+  f.reply.resolve({userId:7,followed:false});
+  expect(await post).toBe(true);
+  f.actions.hints([{...art,authorFollowed:true}]);
+  expect(f.patches.at(-1)?.selected).toBe(false);
+  f.session.dispose();
+});
+
+test("batch adds do not toggle existing Keep or bookmarks off",async()=>{
+  const f=fixture();
+  await f.actions.run("keep",art,true,undefined,true);
+  await f.actions.run("bookmark",art,true,undefined,true);
+  expect(f.patches).toEqual([]);
+  expect(f.calls).toEqual(["watch_later.list"]);
+  f.session.dispose();
+});

@@ -393,3 +393,37 @@ test("Opening a feed preview keeps its selected page when the detail response ar
   expect(session.image(1)).toBe("cached:" + MOCK_ART.pageUrls[1]);
   session.close();
 });
+
+test("Pixiv comments retain source order and retry overlapping pages at the same server offset",async()=>{
+  const offsets:number[]=[];
+  const row=(id:string,text:string)=>({id,text,author:"a",timestamp:""});
+  let fail=true;
+  const session=createImageDetail({
+    detail:async art=>({data:buildBaseDetailData(art),slots:[...art.pageUrls]}),
+    comments:async (_art,offset=0)=>{
+      offsets.push(offset);
+      if(!offset) return [row("1"," "),row("2","猫")];
+      if(fail){fail=false;throw Error("offline");}
+      if(offset===2) return [row("2","猫"),row("3","dog")];
+      return [row("3","dog")];
+    },
+    image:async url=>"cached:"+url,
+  });
+  session.open(MOCK_ART,true);
+  await flush();
+  expect(session.data()?.commentPreviewOrder).toEqual([1,0]);
+  session.loadMoreComments();
+  session.loadMoreComments();
+  await flush();
+  expect(session.comments()).toBe("failed");
+  expect(session.data()?.comments?.length).toBe(2);
+  session.retryComments();
+  await flush();
+  expect(session.data()?.comments?.map(row=>row.id)).toEqual(["1","2","3"]);
+  expect(session.data()?.commentPreviewOrder).toEqual([1,2,0]);
+  session.loadMoreComments();
+  await flush();
+  expect(session.moreComments()).toBe(false);
+  expect(offsets).toEqual([0,2,2,4]);
+  session.close();
+});

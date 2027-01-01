@@ -28,7 +28,7 @@ export interface PtiloDetailViewHostProps {
   customizerConfig?: () => PtiloDetailCustomizerConfig;
   onCustomizerChange?: (config: PtiloDetailCustomizerConfig) => void;
   bookmarkedIds: () => readonly string[];
-  isArtistFollowed?: (art: LivePtiloArtwork) => boolean;
+  isArtistFollowed?: (art: Pick<LivePtiloArtwork,"authorId">) => boolean;
   followedArtists: () => readonly string[];
   keptIds: () => readonly string[];
   watchLaterIds?: () => readonly string[];

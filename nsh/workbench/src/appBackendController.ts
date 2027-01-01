@@ -572,7 +572,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     return detailActions.run("bookmark", art, bookmarkedIds().includes(id));
   };
 
-  const isArtistFollowed = (art: LivePtiloArtwork) =>
+  const isArtistFollowed = (art: Pick<LivePtiloArtwork,"authorId">) =>
     art.authorId > 0 && stateBridge.followedArtistKeys().includes(`pixiv:${art.authorId}`);
   const handleToggleFollow = (art: LivePtiloArtwork) =>
     detailActions.run("follow", art, isArtistFollowed(art));

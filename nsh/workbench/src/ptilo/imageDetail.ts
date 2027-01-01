@@ -93,7 +93,7 @@ export function createImageDetail(
   let queue: number[] = [];
   let running = 0;
   let stopActions: (() => void) | undefined;
-  onDispose(() => { generation++; queue = []; stopActions?.(); });
+  onDispose(() => { generation++; queue = []; releaseComments(); stopActions?.(); });
 
   function update(i: number, value: Page) {
     const next = pages().slice();
@@ -274,7 +274,7 @@ export function createImageDetail(
             authorFollowed: summary.authorFollowed ?? undefined}]);
         }
         const old = data();
-        install({...next, comments: old?.comments, artistWorks: old?.artistWorks, relatedWorks: old?.relatedWorks}, urls);
+        install({...next, comments: old?.comments, commentPreviewOrder:old?.commentPreviewOrder, artistWorks: old?.artistWorks, relatedWorks: old?.relatedWorks}, urls);
         detail.set("ready");
       });
     }).catch(() => {
@@ -290,7 +290,18 @@ export function createImageDetail(
 
   const moreComments = signal(false);
   let commentPage = 0;
-  function loadComments() {
+  type CommentPage = {cursor:number|null; offset:number; added:number[]; insertAt:number; text:number[]; stamps:number[]};
+  let cursor:number|null=null, offset=0, retryMore=false;
+  function releaseComments() {
+    if (cursor !== null) StateFacade.detailPanel(JSON.stringify({op:"release_comments",cursor}));
+    cursor=null;
+    offset=0;
+    retryMore=false;
+  }
+  function loadMoreComments() {
+    if (moreComments()) loadComments(true);
+  }
+  function loadComments(append=false) {
     const opened = data();
     if (opened?.breezePluginId) {
       if (!opened.comicId || !opened.breezeComments || comments() === "pending" || (commentPage && !moreComments())) return;
@@ -316,10 +327,28 @@ export function createImageDetail(
     if (!work || work.illustId <= 0 || comments() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
     const session = generation, read = ++commentRead;
     comments.set("pending");
-    void client.comments(work).then((rows) => {
+    const start = append ? offset : 0;
+    retryMore=append;
+    void client.comments(work,start).then((rows) => {
       if (session !== generation || read !== commentRead) return;
-      data.set({...data()!, comments: rows});
-      comments.set("ready");
+      const {output:plan} = JSON.parse(StateFacade.detailPanel(JSON.stringify({
+        op:"comment_page",work:work.illustId,cursor:append?cursor:null,offset:start,
+        rows:rows.map(row=>({id:row.id,text:!!row.text?.trim()})),
+      }))) as {output:CommentPage|null};
+      if (!plan) { retryMore=false; throw Error("expired_comment_cursor"); }
+      const current=data()!;
+      const order=append ? current.commentPreviewOrder ?? [] : [];
+      const added=plan.added.map(index=>rows[index]);
+      if (!append) releaseComments();
+      cursor=plan.cursor;
+      offset=plan.offset;
+      retryMore=false;
+      batch(()=>{
+        moreComments.set(cursor!==null);
+        data.set({...current, comments:append ? [...(current.comments??[]),...added] : added,
+          commentPreviewOrder:[...order.slice(0,plan.insertAt),...plan.text,...order.slice(plan.insertAt),...plan.stamps]});
+        comments.set("ready");
+      });
     }).catch(() => {
       if (session === generation && read === commentRead) comments.set("failed");
     });
@@ -380,6 +409,7 @@ export function createImageDetail(
       reader.set(false);
       pages.set([]);
       detail.set("idle");
+      releaseComments();
       commentPage = 0;
       isSendingComment.set(false);
       moreComments.set(false);
@@ -471,12 +501,12 @@ export function createImageDetail(
   function retrySession() {
     actionError.set("");
     if (detail() === "failed" || detail() === "idle") loadDetail();
-    if (comments() === "failed") loadComments();
+    if (comments() === "failed") loadComments(retryMore);
   }
 
   function retryComments() {
     actionError.set("");
-    loadComments();
+    loadComments(retryMore);
   }
 
   return {
@@ -491,7 +521,7 @@ export function createImageDetail(
     image: (index: number) => pages()[index]?.url,
     failed: (index: number) => detail() !== "pending" && pages()[index]?.state === "failed",
     sessionError: () => actionError() || (detail() === "failed" ? tr("detail.fetch_failed") : null),
-    moreComments, isSendingComment, postComment,
+    moreComments, loadMoreComments, isSendingComment, postComment,
     isCommentsLoading: () => comments() === "pending",
     commentsError: () => (comments() === "failed" ? tr("detail.fetch_comments_failed") : null),
     coverLoadError: () => detail() !== "pending" && pages()[page()]?.state === "failed",
