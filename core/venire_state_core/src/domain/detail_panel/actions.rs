@@ -107,10 +107,32 @@ fn from_subject(subject: &str) -> Option<String> {
     Some(Identity::parse(&key)?.key())
 }
 
+// Profiles do not have a work id. Accept their namespace only when the
+// canonical artist id and the request author agree.
+fn pixiv_artist(id: &str, author: u64) -> Option<String> {
+    if !(1..=9_007_199_254_740_991).contains(&author) {
+        return None;
+    }
+    if id != format!("artist:{author}") && Identity::parse(id)?.number.is_none() {
+        return None;
+    }
+    Some(format!("pixiv:{author}"))
+}
+
 impl Work {
     fn operation(&self, action: Action, add: bool) -> Option<(String, Value)> {
+        if action == Action::Follow {
+            let key = pixiv_artist(&self.id, self.author_id)?;
+            let rpc = if add {
+                json!({"method":"user.follow","params":{"userId":self.author_id,
+                    "artistName":self.artist_name,"restrict":"public"}})
+            } else {
+                json!({"method":"user.unfollow","params":{"userId":self.author_id}})
+            };
+            return Some((key, rpc));
+        }
         let id = Identity::parse(&self.id)?;
-        let mut key = id.key();
+        let key = id.key();
         let op = match action {
             Action::Bookmark if id.number.is_some() => {
                 let novel = id.novel;
@@ -143,15 +165,6 @@ impl Work {
                 "title":self.title,"authorName":self.artist_name,"previewUrl":self.preview_url,
                 "width":self.width,"height":self.height,"pageCount":self.page_count}
             }),
-            Action::Follow if id.number.is_some() && self.author_id > 0 => {
-                key = format!("pixiv:{}", self.author_id);
-                if add {
-                    json!({"method":"user.follow","params":{"userId":self.author_id,
-                        "artistName":self.artist_name,"restrict":"public"}})
-                } else {
-                    json!({"method":"user.unfollow","params":{"userId":self.author_id}})
-                }
-            }
             Action::Comment if !id.novel && self.account_id > 0 => {
                 let text = self.comment.as_deref()?.trim();
                 if text.is_empty() || text.contains('\0') {
@@ -334,6 +347,9 @@ impl Model {
             return Some(json!({"unsupported":true}));
         };
         let before = self.actions.selected(action, &key, hint);
+        if action == Action::Keep && work.automatic && before {
+            return None;
+        }
         if action == Action::Bookmark
             && before
             && (work.automatic || work.allow_unbookmark == Some(false))
@@ -548,19 +564,18 @@ impl Model {
         let mut patches = Vec::new();
         let mut follows = false;
         for hint in hints {
-            let Some(id) = Identity::parse(&hint.id).filter(|i| i.number.is_some()) else {
-                continue;
-            };
-            let key = id.key();
             if let Some(value) = hint.bookmarked
-                && !self.actions.changed(Action::Bookmark, &key)
-                && !self.pending(Action::Bookmark, &key)
+                && let Some(id) = Identity::parse(&hint.id).filter(|i| i.number.is_some())
             {
-                patches.push(self.actions.patch(Action::Bookmark, &key, value, ""));
+                let key = id.key();
+                if !self.actions.changed(Action::Bookmark, &key)
+                    && !self.pending(Action::Bookmark, &key)
+                {
+                    patches.push(self.actions.patch(Action::Bookmark, &key, value, ""));
+                }
             }
-            let key = format!("pixiv:{}", hint.author_id);
             if let Some(value) = hint.followed
-                && hint.author_id > 0
+                && let Some(key) = pixiv_artist(&hint.id, hint.author_id)
                 && !self.actions.changed(Action::Follow, &key)
                 && !self.pending(Action::Follow, &key)
             {

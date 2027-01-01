@@ -1,6 +1,7 @@
 //! Small detail projections shared by mounted panels. Text, thumbnails and tab
 //! contents travel only with the operation that needs them.
 mod actions;
+mod comments;
 mod dictionary;
 pub mod download;
 pub mod drag;
@@ -22,6 +23,15 @@ use std::collections::HashMap;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Event {
+    CommentPage {
+        work: u64,
+        cursor: Option<u64>,
+        offset: u64,
+        rows: Vec<comments::Row>,
+    },
+    ReleaseComments {
+        cursor: u64,
+    },
     Dictionary {
         input: Value,
     },
@@ -144,6 +154,7 @@ struct Pending {
 }
 #[derive(Default)]
 pub struct Model {
+    comments: comments::Pages,
     tabs: tabs::Sessions,
     revision: u64,
     jobs: HashMap<u64, Pending>,
@@ -155,6 +166,13 @@ impl Model {
     fn apply(&mut self, event: Event) -> Option<Value> {
         let ticket = self.revision.checked_add(1)?;
         match event {
+            Event::CommentPage {
+                work,
+                cursor,
+                offset,
+                rows,
+            } => self.comments.merge(ticket, work, cursor, offset, rows),
+            Event::ReleaseComments { cursor } => self.comments.release(cursor),
             Event::Dictionary { input } => dictionary::plan(input),
             Event::Tags { input } => tags::project(input),
             Event::Tabs { scope, change } => self.tabs.apply(scope, change, ticket),
@@ -164,7 +182,10 @@ impl Model {
                 scope,
                 change,
             } => layout::edit(config, &scope, change).map(|config| json!({"config":config})),
-            Event::BindAccount { account_id } => Some(self.bind(account_id, ticket)),
+            Event::BindAccount { account_id } => {
+                self.comments = Default::default();
+                Some(self.bind(account_id, ticket))
+            }
             Event::Hints { scope, hints } => {
                 if self.actions.scope != scope {
                     return None;
@@ -295,6 +316,7 @@ impl Model {
                 reply,
             } => self.finish(ticket, ok, actual, reply),
             Event::Reset => {
+                self.comments = Default::default();
                 self.tabs = Default::default();
                 self.jobs.clear();
                 self.batches.clear();

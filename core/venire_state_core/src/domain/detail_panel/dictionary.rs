@@ -11,7 +11,18 @@ fn text<'a>(input: &'a Value, key: &str) -> Option<&'a str> {
 
 pub(super) fn plan(input: Value) -> Option<Value> {
     let op = text(&input, "kind")?;
-    let site = text(&input, "site").unwrap_or("pixiv");
+    // A cleared site must never silently change the target of a mutation.
+    let site = if input.get("site").is_some() {
+        text(&input, "site")?
+    } else {
+        "pixiv"
+    };
+    if input
+        .get("service")
+        .is_some_and(|v| v.as_str().is_none_or(|s| !s.trim().is_empty()))
+    {
+        text(&input, "service")?;
+    }
     let locale = text(&input, "locale").unwrap_or("zh_CN").replace('-', "_");
     let mut scope = json!({"site":site,"locale":locale});
     if let Some(service) = text(&input, "service") {
@@ -48,7 +59,7 @@ pub(super) fn plan(input: Value) -> Option<Value> {
         ),
         "observed" => (
             "tags.archive.observed_list",
-            json!({"service":text(&input,"service").unwrap_or("fanbox"),"limit":30}),
+            json!({"site":site,"service":text(&input,"service")?,"keyword":text(&input,"tag"),"limit":500}),
             false,
         ),
         "overrides" => ("dictionary.override.list", scope, false),
@@ -100,6 +111,15 @@ mod tests {
         assert!(plan(json!({"kind":"override","tag":"cat","value":" "})).is_none());
         assert!(plan(json!({"kind":"rollback"})).is_none());
         assert!(plan(json!({"kind":"other"})).is_none());
+        assert!(plan(json!({"kind":"removeAlias","tag":"a","site":" "})).is_none());
+        assert!(plan(json!({"kind":"observed","site":"pawchive"})).is_none());
+        let observed =
+            plan(json!({"kind":"observed","site":"pawchive","service":"fanbox","tag":"cat"}))
+                .unwrap();
+        assert_eq!(
+            observed["params"],
+            json!({"site":"pawchive","service":"fanbox","keyword":"cat","limit":500})
+        );
         let add = plan(json!({"kind":"alias","tag":"a","value":"b","service":"fanbox"})).unwrap();
         assert_eq!(add["params"]["targetCanonical"], "b");
         assert_eq!(add["params"]["service"], "fanbox");
