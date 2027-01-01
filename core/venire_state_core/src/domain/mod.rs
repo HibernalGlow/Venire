@@ -35,6 +35,7 @@ pub mod rossi_policy;
 pub mod rossi_reader_session;
 pub mod rossi_shelf;
 pub mod rossi_sync_config;
+pub mod skwir_open;
 pub mod skwir_settings_sync;
 pub mod scroll_chrome;
 pub mod detail_panel;
