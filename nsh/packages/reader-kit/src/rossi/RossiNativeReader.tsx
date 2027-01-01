@@ -104,7 +104,7 @@ export interface RossiNativeReaderProps {
   readonly onClearPerWorkOverride?: () => void;
 }
 const Viewport = gpuView<ReaderViewportProps, ReaderEvents>("venire-reader/viewport", {
-  props: ["session", "panX", "panY", "pinchScale", "scrollY", "loupeX", "loupeY", "loupeSize", "transitionMs"],
+  props: ["session", "panX", "panY", "pinchScale", "scrollY", "loupeX", "loupeY", "loupeSize", "loupeZoom", "transitionMs"],
   events: ["pageChanged", "loadState", "zoomChanged", "error", "settingsChanged", "orderChanged", "upscaleChanged"],
 });
 const ArchivePage = nativeComponent<
@@ -701,7 +701,8 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
               </View>
             </If>
             <View class="absolute inset-0" testID="rossi-native-gestures"
-              pan={loupe() ? { x: loupeX, y: loupeY } : centered() ? undefined : { x, y }} pinch={{ scale: pinch }}
+              pan={loupe() ? { x: loupeX, y: loupeY } : centered() ? undefined : { x, y }}
+              pinch={loupe() ? undefined : { scale: pinch }}
               onPinchEnd={e => { pinchLabel.set(e.scale); if (centered()) { x.set(0); y.set(0); } }}
               onPress={e => handleNineGridTap(
                 e.position.x / Math.max(1, width()),

@@ -5,8 +5,14 @@
 //! delegates directly to Rossi's existing Rust core.
 
 use nsh_core::prelude::*;
-use std::{sync::OnceLock, time::Instant};
-use venire_state_core::domain::reader_bindings::{BACK, reader_defaults};
+use std::{
+    sync::{Mutex, OnceLock},
+    time::Instant,
+};
+use venire_state_core::domain::reader_bindings::{
+    ActionCatalogItem, BACK, BindingConflictItem, ReaderBindingsEvent, ReaderBindingsState,
+    reader_defaults,
+};
 use venire_state_core::domain::reader_wheel::WheelPaging;
 use serde_json::{Value, json};
 use wulfperl::operation_binding::{
@@ -15,6 +21,39 @@ use wulfperl::operation_binding::{
     radial, resolve,
     vocabulary::{InputContext, ReadingDirection},
 };
+
+fn editor_lock() -> &'static Mutex<ReaderBindingsState> {
+    static STATE: OnceLock<Mutex<ReaderBindingsState>> = OnceLock::new();
+    STATE.get_or_init(|| Mutex::new(ReaderBindingsState::default()))
+}
+
+fn compute_conflicts_for_values(rows: &[Value]) -> Vec<BindingConflictItem> {
+    let parsed: Vec<InputBinding> = rows
+        .iter()
+        .filter_map(|v| serde_json::from_value::<InputBinding>(v.clone()).ok())
+        .collect();
+    resolve::conflicts(&parsed)
+        .into_iter()
+        .map(|c| {
+            let v = serde_json::to_value(c).unwrap_or_default();
+            BindingConflictItem {
+                context: v["context"].as_str().unwrap_or_default().to_string(),
+                input_key: v["inputKey"]
+                    .as_str()
+                    .or_else(|| v["key"].as_str())
+                    .unwrap_or_default()
+                    .to_string(),
+                binding_ids: v["bindingIds"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect(),
+            }
+        })
+        .collect()
+}
 
 fn ok(data: Value) -> String {
     json!({ "ok": true, "data": data }).to_string()
@@ -209,6 +248,95 @@ impl OperationBinding {
         let hit = radial::slot_at(&cfg, menu, dx as f32, dy as f32);
         ok(json!({ "hit": hit }))
     }
+
+    /// Dispatches a `ReaderBindingsEvent` into the Rust Crux `ReaderBindingsState`
+    /// and automatically recomputes `wulfperl::operation_binding::resolve::conflicts`.
+    pub fn editor_dispatch(event_json: String) -> String {
+        let event: ReaderBindingsEvent = match serde_json::from_str(&event_json) {
+            Ok(ev) => ev,
+            Err(e) => return err(format!("invalid editor event JSON: {e}")),
+        };
+        let mut state = editor_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let is_save = matches!(event, ReaderBindingsEvent::MarkSaved);
+        if is_save {
+            state.conflicts = compute_conflicts_for_values(&state.bindings);
+        }
+        let effects = match state.apply(event) {
+            Ok(eff) => eff,
+            Err(e) => return err(e.to_string()),
+        };
+        if !is_save {
+            state.conflicts = compute_conflicts_for_values(&state.bindings);
+        }
+        let view = state.view();
+        ok(json!({
+            "view": view,
+            "effects": effects,
+        }))
+    }
+
+    /// Returns the current immutable `Revisioned<ReaderBindingsView>` snapshot.
+    pub fn editor_view_model() -> String {
+        let mut state = editor_lock().lock().unwrap_or_else(|e| e.into_inner());
+        if state.catalog.is_empty() {
+            let mut default_bindings = json!(factory::bindings());
+            reader_defaults(&mut default_bindings);
+            let bindings = default_bindings.as_array().cloned().unwrap_or_default();
+            let radial_cfg = serde_json::to_value(radial::default_config()).unwrap_or_default();
+            let mut catalog_entries = operation_binding::action_catalog_entries();
+            catalog_entries.push(operation_binding::vocabulary::ActionCatalogEntry {
+                id: BACK,
+                label: "返回浏览",
+                category: "navigation",
+                category_label: "导航",
+                implemented: true,
+            });
+            let catalog: Vec<ActionCatalogItem> = catalog_entries
+                .into_iter()
+                .map(|e| ActionCatalogItem {
+                    id: e.id.to_string(),
+                    label: e.label.to_string(),
+                    category: e.category.to_string(),
+                    category_label: e.category_label.to_string(),
+                    implemented: e.implemented,
+                })
+                .collect();
+            let conflicts = compute_conflicts_for_values(&bindings);
+            let _ = state.apply(ReaderBindingsEvent::Hydrate {
+                bindings,
+                radial_config: radial_cfg,
+                catalog,
+                bindings_runtime: true,
+                invert_wheel_direction: false,
+                wheel_paging: WheelPaging::default(),
+                conflicts,
+            });
+        }
+        ok(json!(state.view()))
+    }
+
+    /// Exports the current working bundle (bindings + radialConfig + wheelPaging) as JSON.
+    pub fn editor_export_bundle() -> String {
+        let state = editor_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let doc = json!({
+            "format": migration::FORMAT,
+            "version": migration::CURRENT_VERSION,
+            "bindings": state.bindings,
+            "radialConfig": state.radial_config,
+            "wheelPaging": state.wheel_paging,
+            "bindingsRuntime": state.bindings_runtime,
+            "invertWheelDirection": state.invert_wheel_direction,
+        });
+        let pretty = serde_json::to_string_pretty(&doc).unwrap_or_else(|_| doc.to_string());
+        ok(json!({
+            "json": pretty,
+            "bindings": state.bindings,
+            "radialConfig": state.radial_config,
+            "wheelPaging": state.wheel_paging,
+            "bindingsRuntime": state.bindings_runtime,
+            "invertWheelDirection": state.invert_wheel_direction,
+        }))
+    }
 }
 
 fn parse_reading_direction(raw: &str) -> ReadingDirection {
@@ -401,5 +529,53 @@ mod tests {
         assert!(arr.iter().any(|e| e["id"] == "reader.page-left"));
         assert!(arr.iter().any(|e| e["id"] == "reader.toggle-controls"));
         assert!(arr.iter().any(|e| e["id"] == "radial.open-default"));
+    }
+
+    #[test]
+    fn crux_editor_facade_computes_live_conflicts_and_blocks_save() {
+        let vm = data_of(OperationBinding::editor_view_model());
+        assert!(vm["revision"].as_u64().unwrap_or(0) >= 1);
+        assert!(vm["data"]["visibleActions"].as_array().unwrap().len() >= 10);
+
+        let add_a = json!({
+            "op": "update_binding",
+            "binding": {
+                "id": "test-conflict-a",
+                "action": "reader.next-page",
+                "context": "reader",
+                "enabled": true,
+                "input": { "device": "keyboard", "code": "F19" }
+            }
+        });
+        let _ = data_of(OperationBinding::editor_dispatch(add_a.to_string()));
+
+        let add_b = json!({
+            "op": "update_binding",
+            "binding": {
+                "id": "test-conflict-b",
+                "action": "reader.previous-page",
+                "context": "reader",
+                "enabled": true,
+                "input": { "device": "keyboard", "code": "F19" }
+            }
+        });
+        let after = data_of(OperationBinding::editor_dispatch(add_b.to_string()));
+        assert_eq!(after["view"]["data"]["canSave"], false);
+        assert!(after["view"]["data"]["conflictCount"].as_u64().unwrap() >= 1);
+
+        let blocked: Value = serde_json::from_str(&OperationBinding::editor_dispatch(
+            json!({ "op": "mark_saved" }).to_string(),
+        ))
+        .unwrap();
+        assert_eq!(blocked["ok"], false);
+
+        let _ = data_of(OperationBinding::editor_dispatch(
+            json!({ "op": "remove_binding", "binding_id": "test-conflict-a" }).to_string(),
+        ));
+        let _ = data_of(OperationBinding::editor_dispatch(
+            json!({ "op": "remove_binding", "binding_id": "test-conflict-b" }).to_string(),
+        ));
+        let exported = data_of(OperationBinding::editor_export_bundle());
+        assert!(exported["json"].as_str().unwrap().contains("bindings"));
     }
 }

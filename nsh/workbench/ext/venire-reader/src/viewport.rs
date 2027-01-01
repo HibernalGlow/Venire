@@ -734,11 +734,16 @@ impl Viewport {
         }
         if self.input.loupe_size > 0. {
             let scale = f.scale();
+            let loupe_zoom = if self.input.loupe_zoom > 0. {
+                self.input.loupe_zoom.clamp(1.25, 8.)
+            } else {
+                2.
+            };
             let (dst, src) = layout::loupe(
                 (screen.width, screen.height),
                 (self.input.loupe_x * scale, self.input.loupe_y * scale),
                 self.input.loupe_size * scale / (screen.width * 0.32).clamp(360., 900.),
-                2.,
+                loupe_zoom,
             );
             let (visible, turn) = if alpha == 0. {
                 (&self.previous, self.previous_turn)
@@ -748,10 +753,10 @@ impl Viewport {
             for (p, r) in visible {
                 if let Some(c) = self.cache.get(p) {
                     let rect = Rect {
-                        x: dst.x + (r.x - src.x) * 2.,
-                        y: dst.y + (r.y - src.y) * 2.,
-                        width: r.width * 2.,
-                        height: r.height * 2.,
+                        x: dst.x + (r.x - src.x) * loupe_zoom,
+                        y: dst.y + (r.y - src.y) * loupe_zoom,
+                        width: r.width * loupe_zoom,
+                        height: r.height * loupe_zoom,
                     };
                     draws.push(Draw {
                         image: self.sr.image(*p, &c.image),
@@ -833,6 +838,7 @@ impl GpuRenderer for Viewport {
             "loupeX" => self.input.loupe_x = v,
             "loupeY" => self.input.loupe_y = v,
             "loupeSize" => self.input.loupe_size = v,
+            "loupeZoom" => self.input.loupe_zoom = v.clamp(1.25, 8.),
             "transitionMs" => self.input.transition = v,
             _ => return,
         }
