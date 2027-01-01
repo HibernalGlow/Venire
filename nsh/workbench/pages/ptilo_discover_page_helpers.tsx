@@ -3,9 +3,9 @@
  * Covers header bar, edit-mode banner, error retry banner, Bento skeleton, and empty state.
  */
 
-import { Text, View } from "nsh";
+import { Text, View, type JSX } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import { Button, Card, Chip, IconButton } from "nsh-m3";
+import { Button, Card, Chip } from "nsh-m3";
 import {
   VENIRE_SHAPE_TOKENS,
   VenireSuperellipseSurface,
@@ -16,10 +16,21 @@ import {
   DiscoverShapeBadge,
   useDiscoverSemanticPalette,
 } from "./ptilo_discover_page_shared";
-import { SiteTopBarSyncButton } from "../src/MobileSiteChrome";
+import type { PtiloTopBarZoneConfig } from "../../packages/site-shell/src/shell/ptilo_top_bar_config";
+import {
+  TopBarConfiguredActions,
+  type TopBarConfiguredActionSpec,
+} from "../src/topBarZoneAdapter";
+import {
+  SiteChrome,
+  SiteTitleWorkspaceAnchor,
+  createSiteTopBarSyncActionSpec,
+} from "../src/MobileSiteChrome";
 
 export interface DiscoverHeaderBarProps {
   readonly compact: boolean;
+  readonly zoneConfig?: () => PtiloTopBarZoneConfig | null | undefined;
+  readonly topBarBubble?: () => JSX.Element | null;
   readonly isEditing: () => boolean;
   readonly isRefreshing: () => boolean;
   readonly moreMenuOpen: () => boolean;
@@ -37,6 +48,60 @@ export interface DiscoverHeaderBarProps {
 
 export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
   const p = useDiscoverSemanticPalette();
+  const chrome = SiteChrome();
+
+  const renderCompactBrandTopBarActions = () => {
+    const actions: TopBarConfiguredActionSpec[] = [];
+    if (props.topBarBubble) {
+      actions.push({
+        id: "bubble",
+        label: "工作区气泡",
+        defaultPlacement: "visible",
+        renderIcon: () => null,
+        renderSlot: () => props.topBarBubble?.() ?? null,
+      });
+    }
+    const syncAct = chrome?.syncAction();
+    if (syncAct) {
+      actions.push(createSiteTopBarSyncActionSpec(syncAct, { iconSize: 16 }));
+    }
+    actions.push({
+      id: "settings",
+      testID: "discover-top-settings-btn",
+      label: tr("discover.open_settings_a11y"),
+      defaultPlacement: "visible",
+      onPress: props.onOpenSettings,
+      renderIcon: () => <DiscoverIcon name="settings" size={16} />,
+    });
+    if (props.onOpenSearch) {
+      actions.push({
+        id: "search",
+        label: tr("common.search"),
+        defaultPlacement: "hidden",
+        onPress: props.onOpenSearch,
+        renderIcon: () => <DiscoverIcon name="search" size={16} />,
+      });
+    }
+    actions.push({
+      id: "refresh",
+      label: tr("discover.refresh_content_a11y"),
+      loading: props.isRefreshing(),
+      defaultPlacement: "hidden",
+      onPress: props.onRefresh,
+      renderIcon: () => <DiscoverIcon name="refresh" size={16} />,
+    });
+    return (
+      <TopBarConfiguredActions
+        testID="discover-compact-action-group"
+        zoneConfig={props.zoneConfig}
+        ruleSource="topBarActions"
+        size={() => 32}
+        spacing={2}
+        showCustomizeInOverflow={false}
+        actions={actions}
+      />
+    );
+  };
 
   if (props.compact) {
     return (
@@ -46,56 +111,34 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
         accessibilityLabel={tr("discover.header_label")}
       >
         <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
-          <View
+          <SiteTitleWorkspaceAnchor
             class="flex-row items-center"
             style={{ gap: 10, flex: 1, minWidth: 0 }}
-            accessibilityLabel={tr("discover.home_label")}
           >
-            <View style={{ flexShrink: 0 }}>
-              <DiscoverShapeBadge
-                size={32}
-                shape="cookie4Sided"
-                containerColor="tertiary"
-                contentColor="onTertiary"
-                glyph="apps"
-              />
-            </View>
-            <View class="flex-col" style={{ minWidth: 0, flexShrink: 1 }}>
-              <Text style={{ fontSize: 23, fontWeight: "900", color: p().onSurface }}>
-                {tr("ptilo.tab_discover")}
-              </Text>
-              <Text style={{ fontSize: 11, fontWeight: "600", color: p().onSurfaceVariant }}>
-                {tr("discover.subtitle_compact")}
-              </Text>
-            </View>
-          </View>
-          <View class="flex-row items-center" style={{ gap: 8, flexShrink: 0 }}>
-            <SiteTopBarSyncButton size="extraSmall" />
             <View
-              class="rounded-full items-center justify-center"
-              accessibilityLabel={tr("discover.account_badge_a11y")}
-              style={{
-                width: 34,
-                height: 34,
-                flexShrink: 0,
-                backgroundColor: p().primaryContainer,
-                borderColor: p().outlineHairline,
-                borderWidth: 1,
-              }}
+              class="flex-row items-center"
+              style={{ gap: 10, flex: 1, minWidth: 0 }}
+              accessibilityLabel={tr("discover.home_label")}
             >
-              <Text style={{ fontSize: 12, fontWeight: "900", color: p().onPrimaryContainer }}>
-                P
-              </Text>
+              <View style={{ flexShrink: 0 }}>
+                <DiscoverShapeBadge
+                  size={32}
+                  shape="cookie4Sided"
+                  containerColor="tertiary"
+                  contentColor="onTertiary"
+                  glyph="apps"
+                />
+              </View>
+              <View class="flex-col" style={{ minWidth: 0, flexShrink: 1 }}>
+                <Text style={{ fontSize: 23, fontWeight: "900", color: p().onSurface }}>
+                  {tr("ptilo.tab_discover")}
+                </Text>
+
+              </View>
             </View>
-            <IconButton
-              accessibilityLabel={tr("discover.open_settings_a11y")}
-              accessibilityState={{ disabled: !props.onOpenSettings }}
-              variant="tonal"
-              size="extraSmall"
-              onPress={props.onOpenSettings}
-            >
-              <DiscoverIcon name="settings" size={16} />
-            </IconButton>
+          </SiteTitleWorkspaceAnchor>
+          <View class="flex-row items-center" style={{ gap: 6, flexShrink: 0 }}>
+            {renderCompactBrandTopBarActions()}
           </View>
         </View>
         <View class="flex-row justify-end">
@@ -144,9 +187,7 @@ export function DiscoverHeaderBar(props: DiscoverHeaderBarProps) {
           <Text style={{ fontSize: 24, fontWeight: "900", color: p().onSurface }}>
             {tr("ptilo.tab_discover")}
           </Text>
-          <Text style={{ fontSize: 11.5, fontWeight: "600", color: p().onSurfaceVariant }}>
-            {tr("discover.subtitle_wide")}
-          </Text>
+
         </View>
       </View>
       <View style={{ flexShrink: 0 }}>

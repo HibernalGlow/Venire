@@ -6,7 +6,14 @@ import { ShaftRankContent } from "../src/ShaftRankContent";
  * Sub-channel feed view and Shaft rankings board view.
  */
 
-import { Image, Scroll, Text, View } from "nsh";
+import { Image, Scroll, signal, Text, View } from "nsh";
+import {
+  PTILO_MASONRY_MAX_COLUMNS,
+  PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
+  PTILO_WATERFALL_SPACING_DEFAULT,
+  resolvePtiloGridSpacing,
+  resolvePtiloWaterfallColumns,
+} from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
 import {
   Badge,
   ButtonGroup,
@@ -51,6 +58,10 @@ export function DiscoverSubChannelView(props: {
   retry?: () => void;
   isDark: () => boolean;
   compact: boolean;
+  viewportWidth?: number;
+  cardMinWidthDp?: number;
+  gridSpacing?: number;
+  densityOffset?: number;
   onBack: () => void;
   onSelectChannel: (ch: PtiloDiscoverChannel) => void;
   onSelectPeriod: (period: PtiloDiscoverRankingPeriod) => void;
@@ -59,12 +70,41 @@ export function DiscoverSubChannelView(props: {
   onOpenReader?: (art: LivePtiloArtwork) => void;
 }) {
   const p = useDiscoverSemanticPalette();
-  const cols = props.compact ? 2 : 4;
+  const measuredWidth = signal(0);
+  const padH = () => (props.compact ? 14 : 20);
+  const spacing = () =>
+    resolvePtiloGridSpacing(props.gridSpacing ?? PTILO_WATERFALL_SPACING_DEFAULT);
+  const contentWidth = () => {
+    const raw = measuredWidth() || props.viewportWidth || (props.compact ? 420 : 1200);
+    return Math.max(240, raw - padH() * 2);
+  };
+  const cols = () =>
+    Math.min(
+      PTILO_MASONRY_MAX_COLUMNS,
+      resolvePtiloWaterfallColumns({
+        width: contentWidth(),
+        layoutMode: "masonry",
+        densityOffset: props.densityOffset ?? 0,
+        cardMinWidthDp: props.cardMinWidthDp ?? PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
+        spacing: spacing(),
+      }),
+    );
+  const cardWidth = () => {
+    const count = cols();
+    return Math.max(120, Math.floor((contentWidth() - spacing() * (count - 1)) / count));
+  };
+  const cardHeight = () => Math.max(180, Math.min(280, Math.round(cardWidth() * 1.22)));
   const activeChannelMeta = () =>
     PTILO_DISCOVER_CHANNELS.find((ch) => ch.id === props.channel);
 
   return (
-    <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
+    <View
+      class="flex-1 flex-col"
+      style={{ backgroundColor: p().canvas }}
+      onLayout={(e) => {
+        if (e.bounds.size.width > 0) measuredWidth.set(e.bounds.size.width);
+      }}
+    >
       <SiteTitle>
         <View
           class="flex-col"
@@ -200,9 +240,9 @@ export function DiscoverSubChannelView(props: {
           <View
             class="flex-row flex-wrap"
             style={{
-              paddingHorizontal: props.compact ? 14 : 20,
+              paddingHorizontal: padH(),
               paddingBottom: 32,
-              gap: 10,
+              gap: spacing(),
             }}
           >
             {props.items.map((art, idx) => (
@@ -217,8 +257,8 @@ export function DiscoverSubChannelView(props: {
                 onPress={() => (props.onOpenDetail ?? props.onOpenReader)?.(art)}
                 onLongPress={props.onOpenDetail && props.onOpenReader ? () => props.onOpenReader?.(art) : undefined}
                 style={{
-                  width: props.compact ? "48%" : `${Math.floor(100 / cols) - 1}%`,
-                  height: props.compact ? 210 : 250,
+                  width: cardWidth(),
+                  height: cardHeight(),
                 }}
               >
                 <VenireSuperellipseSurface
@@ -230,43 +270,92 @@ export function DiscoverSubChannelView(props: {
                   style={{ borderRadius: VENIRE_SHAPE_TOKENS.large, overflow: "hidden" }}
                 >
                   <Image src={art.cover} class="w-full h-full" style={{ objectFit: "cover" }} />
-                  {props.channel === "ranking" ? (
-                    <View class="absolute" style={{ top: 8, left: 8 }}>
+                  <View
+                    class="absolute flex-row items-center"
+                    style={{ top: 8, left: 8, gap: 4 }}
+                  >
+                    {props.channel === "ranking" ? (
                       <Badge
                         inline={true}
                         label={`#${idx + 1}`}
-                        containerColor={idx === 0 ? "primary" : "inverseSurface"}
-                        contentColor={idx === 0 ? "onPrimary" : "inverseOnSurface"}
+                        containerColor={
+                          idx === 0
+                            ? "primary"
+                            : idx === 1
+                              ? "secondary"
+                              : idx === 2
+                                ? "tertiary"
+                                : "inverseSurface"
+                        }
+                        contentColor={
+                          idx === 0
+                            ? "onPrimary"
+                            : idx === 1
+                              ? "onSecondary"
+                              : idx === 2
+                                ? "onTertiary"
+                                : "inverseOnSurface"
+                        }
                       />
-                    </View>
-                  ) : null}
+                    ) : null}
+                    {(art.pageCount ?? 1) > 1 ? (
+                      <View
+                        class="rounded-full"
+                        style={{
+                          paddingHorizontal: 7,
+                          paddingVertical: 2.5,
+                          backgroundColor: p().scrimPillBg,
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: "800", color: p().onScrim }}>
+                          {`${art.pageCount}P`}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {art.isAi ? (
+                      <View
+                        class="rounded-full"
+                        style={{
+                          paddingHorizontal: 7,
+                          paddingVertical: 2.5,
+                          backgroundColor: p().tealCardBg,
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: "800", color: p().tealCardFg }}>
+                          AI
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <View
                     class="absolute left-0 right-0 bottom-0"
                     style={{
                       paddingHorizontal: 10,
-                      paddingTop: 12,
+                      paddingTop: 10,
                       paddingBottom: 9,
-                      backgroundColor: p().surfaceHighest,
+                      backgroundColor: p().scrimBg,
                       gap: 2,
                       minWidth: 0,
                     }}
                   >
                     <Text
+                      class="line-clamp-1"
                       style={{
                         fontSize: 12,
                         lineHeight: 16,
                         fontWeight: "800",
-                        color: p().onSurface,
+                        color: p().onScrim,
                       }}
                     >
                       {art.title}
                     </Text>
                     <Text
+                      class="line-clamp-1"
                       style={{
                         fontSize: 10.5,
                         lineHeight: 14,
                         fontWeight: "600",
-                        color: p().onSurfaceVariant,
+                        color: p().onScrimSub,
                       }}
                     >
                       {art.artistName}

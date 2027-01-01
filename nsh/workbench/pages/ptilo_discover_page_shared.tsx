@@ -7,6 +7,7 @@ import { Image, Text, View, type CommonProps, type ImageAsset } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   ButtonGroup,
+  ButtonGroupItem,
   Chip,
   Icon,
   IconButton,
@@ -28,6 +29,7 @@ import {
   FAVORITE,
   LAYERS,
   LEADERBOARD,
+  LOCAL_FIRE_DEPARTMENT,
   MORE_VERT,
   PERSON,
   PLAY_ARROW,
@@ -43,6 +45,7 @@ import {
   useVenireExpressiveTheme,
   VENIRE_SHAPE_TOKENS,
   VenireSuperellipseSurface,
+  withHexAlpha,
   type VenirePalettePreset,
 } from "../../packages/venire-ui/src/components/expressive";
 import type { FreyaSharedStore } from "../src/freyaSharedStore";
@@ -69,6 +72,7 @@ export type PtiloShaftRankChannelId =
   | "ugoira";
 
 export type PtiloDiscoverGlyphName =
+  | "fire"
   | "sparkle"
   | "leaderboard"
   | "apps"
@@ -149,6 +153,7 @@ export interface PtiloDiscoverPageProps {
   /** Optional direct search callback (with optional query). */
   readonly onSearch?: (query: string) => void;
   readonly onOpenSettings?: () => void;
+  readonly topBarBubble?: () => import("nsh").JSX.Element | null;
   readonly onOpenTopBarCustomizer?: () => void;
   /** Optional callback fired when the Discover 「更多」 menu opens. */
   readonly onOpenMore?: () => void;
@@ -206,6 +211,7 @@ export const PTILO_SHAFT_RANK_CHANNELS: readonly PtiloShaftRankEntry[] = [
 
 /** Typed `nsh-m3/icons/rounded` URI constants feeding `nsh-m3` `<Icon source={...} />`. */
 export const DISCOVER_ICON_SVGS: Record<PtiloDiscoverGlyphName, string> = {
+  fire: LOCAL_FIRE_DEPARTMENT,
   sparkle: AUTO_AWESOME,
   leaderboard: LEADERBOARD,
   apps: APPS,
@@ -264,6 +270,8 @@ export function useDiscoverSemanticPalette() {
     const monthlyCardBg = t.isEnergy
       ? c.surfaceContainer
       : guardDarkCalmContainer(c.secondaryContainer, dark);
+    const scrimBase = c.scrim ?? darkInk;
+    const onScrim = pickContrastInk(scrimBase, lightInk, lightInk, darkInk);
     return {
       canvas: c.surface,
       surfaceLow: c.surfaceContainerLow,
@@ -278,8 +286,14 @@ export function useDiscoverSemanticPalette() {
       onPrimaryContainer: c.onPrimaryContainer,
       secondaryContainer: c.secondaryContainer,
       onSecondaryContainer: c.onSecondaryContainer,
+      tertiaryContainer: c.tertiaryContainer,
+      onTertiaryContainer: c.onTertiaryContainer,
       outlineHairline: c.outlineVariant,
       error: c.error,
+      scrimBg: withHexAlpha(scrimBase, 0.72),
+      scrimPillBg: withHexAlpha(scrimBase, 0.58),
+      onScrim,
+      onScrimSub: withHexAlpha(onScrim, 0.82),
       tealCardBg,
       tealCardFg: t.isEnergy ? c.onSurface : pickContrastInk(tealCardBg, c.onTertiaryContainer, lightInk, darkInk),
       tealBadgeBg: t.isEnergy ? c.onSurface : c.tertiary,
@@ -356,43 +370,49 @@ export function DiscoverActionCluster(props: {
     props.onMoreOpenChange?.(open);
     if (open) props.onOpenMore?.();
   };
+  const itemSize = props.compact ? 34 : 36;
   return (
-    <ButtonGroup variant="connected" size="small">
-      <IconButton
+    <View class="flex-row items-center" style={{ gap: 2 }}>
+    <ButtonGroup variant="connected" size={itemSize} spacing={2}>
+      <ButtonGroupItem
+        label=""
         accessibilityLabel={props.isEditing() ? tr("discover.edit_done_a11y") : tr("discover.edit_layout_a11y")}
         accessibilityState={{ selected: props.isEditing() }}
-        variant={props.isEditing() ? "filled" : "tonal"}
         selected={props.isEditing()}
+        style={{ width: itemSize, paddingHorizontal: 0 }}
+        leadingIcon={<DiscoverIcon name={props.isEditing() ? "check" : "sliders"} size={iconSize} />}
         onPress={props.onToggleEdit}
-      >
-        <DiscoverIcon name={props.isEditing() ? "check" : "sliders"} size={iconSize} />
-      </IconButton>
-      <IconButton
+      />
+      <ButtonGroupItem
+        label=""
         accessibilityLabel={tr("discover.search_content_a11y")}
         accessibilityState={{ disabled: !props.onSearch }}
-        variant="tonal"
+        disabled={!props.onSearch}
+        style={{ width: itemSize, paddingHorizontal: 0 }}
+        leadingIcon={<DiscoverIcon name="search" size={iconSize} />}
         onPress={props.onSearch}
-      >
-        <DiscoverIcon name="search" size={iconSize} />
-      </IconButton>
-      <IconButton
+      />
+      <ButtonGroupItem
+        label=""
         accessibilityLabel={isRefreshing() ? tr("discover.refreshing_a11y") : tr("discover.refresh_content_a11y")}
         accessibilityState={{ busy: isRefreshing(), disabled: isRefreshing() || !props.onRefresh }}
-        variant="tonal"
+        disabled={isRefreshing() || !props.onRefresh}
+        style={{ width: itemSize, paddingHorizontal: 0 }}
+        leadingIcon={<DiscoverIcon name="refresh" size={iconSize} />}
         onPress={props.onRefresh}
-      >
-        <DiscoverIcon name="refresh" size={iconSize} />
-      </IconButton>
+      />
       {!props.compact ? (
-        <IconButton
+        <ButtonGroupItem
+          label=""
           accessibilityLabel={tr("discover.open_settings_a11y")}
           accessibilityState={{ disabled: !props.onSettings }}
-          variant="tonal"
+          disabled={!props.onSettings}
+          style={{ width: itemSize, paddingHorizontal: 0 }}
+          leadingIcon={<DiscoverIcon name="settings" size={iconSize} />}
           onPress={props.onSettings}
-        >
-          <DiscoverIcon name="settings" size={iconSize} />
-        </IconButton>
+        />
       ) : null}
+    </ButtonGroup>
       <Menu
         open={props.moreOpen ? props.moreOpen() : undefined}
         presentation="popover"
@@ -498,7 +518,7 @@ export function DiscoverActionCluster(props: {
           />
         ) : null}
       </Menu>
-    </ButtonGroup>
+    </View>
   );
 }
 
@@ -508,6 +528,7 @@ export function DiscoverActionCluster(props: {
 // ---------------------------------------------------------------------------
 
 export function DiscoverArtworkHeroTile(props: {
+  testID?: string;
   artwork: LivePtiloArtwork;
   radius: number;
   height?: number;
@@ -518,12 +539,13 @@ export function DiscoverArtworkHeroTile(props: {
   const p = useDiscoverSemanticPalette();
   return (
     <View
+      testID={props.testID}
       role="button"
       accessibilityLabel={tr("discover.artwork_a11y", { title: props.artwork.title, artist: props.artwork.artistName })}
       accessibilityState={{ disabled: !props.onPress }}
       onPress={props.onPress}
       class="flex-1"
-      style={{ height: props.height, minWidth: 0 }}
+      style={{ height: props.height, minWidth: 0, minHeight: 0 }}
     >
       <VenireSuperellipseSurface
         radius={props.radius}
@@ -536,36 +558,38 @@ export function DiscoverArtworkHeroTile(props: {
           class="w-full h-full"
           style={{ objectFit: "cover" }}
         />
-        <View class="absolute" style={{ top: 10, left: 10 }}>
+        <View class="absolute" style={{ top: 8, left: 8 }}>
           {props.overlayTopLeft}
         </View>
         <View
           class="absolute left-0 right-0 bottom-0"
           style={{
-            paddingLeft: 12,
-            paddingRight: 12,
-            paddingTop: 14,
-            paddingBottom: 10,
-            backgroundColor: p().surfaceHighest,
+            paddingLeft: 10,
+            paddingRight: 10,
+            paddingTop: 10,
+            paddingBottom: 8,
+            backgroundColor: p().scrimBg,
             minWidth: 0,
           }}
         >
           <Text
+            class="line-clamp-1"
             style={{
-              fontSize: props.showArtist ? 13 : 12,
+              fontSize: props.showArtist ? 12.5 : 12,
               lineHeight: 16,
               fontWeight: "800",
-              color: p().onSurface,
+              color: p().onScrim,
             }}
           >
             {props.artwork.title}
           </Text>
           {props.showArtist ? (
             <Text
+              class="line-clamp-1"
               style={{
                 fontSize: 10.5,
                 lineHeight: 14,
-                color: p().onSurfaceVariant,
+                color: p().onScrimSub,
                 fontWeight: "600",
               }}
             >

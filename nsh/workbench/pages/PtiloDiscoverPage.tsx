@@ -6,8 +6,8 @@ import { PageTopBoard, FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
 import { DEFAULT_DISCOVER_WIDGET_PLACEMENTS } from "../../packages/venire-ui/src/components/widget_board";
 /** Standalone Ptilo 「发现 (Discover)」 page (NSH 0.11 + `nsh-m3@0.3.3` + Batch 2 Expressive). */
 
-import { computed, Scroll, signal, Text, View } from "nsh";
-import { Button, ButtonGroup, ButtonGroupItem, Chip } from "nsh-m3";
+import { computed, signal, Text, View } from "nsh";
+import { Button } from "nsh-m3";
 import {
   VENIRE_SHAPE_TOKENS,
   VenireExpressiveThemeProvider,
@@ -202,6 +202,8 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
     >
       <DiscoverHeaderBar
         compact={isCompact()}
+        zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("discover")}
+        topBarBubble={props.topBarBubble}
         isEditing={isEditing}
         isRefreshing={resolvedLoading}
         moreMenuOpen={moreMenuOpen}
@@ -257,6 +259,10 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
           retry={subChannel() === "latest" ? handleRefresh : live?.retrySelected}
           isDark={isDark}
           compact={isCompact()}
+          viewportWidth={width()}
+          cardMinWidthDp={props.sharedStore?.cardMinWidthDp()}
+          gridSpacing={props.sharedStore?.cardGridSpacingDp()}
+          densityOffset={props.sharedStore?.cardDensityOffset()}
           onBack={() => subChannel.set(null)}
           onSelectChannel={(ch) => subChannel.set(ch)}
           onSelectPeriod={(period) => rankingPeriod.set(period)}
@@ -270,57 +276,20 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
           <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>{title()}</View>
         </SiteTitle> : null}
         <SiteScroll class="flex-1" accessibilityLabel={tr("discover.main_list_label")}>
-          <PageTopBoard page="discover" />
+          <PageTopBoard page="discover" hideTriggerWhenEmpty={true} />
           <View
             class="flex-col"
             style={{
-              paddingHorizontal: isCompact() ? 14 : 22,
+              width: "100%",
+              maxWidth: 1240,
+              alignSelf: "center",
+              paddingHorizontal: isCompact() ? 14 : 20,
               paddingTop: isCompact() ? 10 : 14,
               paddingBottom: chrome ? 24 : isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom) : 32,
-              gap: isCompact() ? 14 : 18,
+              gap: isCompact() ? 12 : 16,
             }}
           >
             {!chrome ? title() : null}
-
-            {/* Category Filter & Channel Quick-Switch Strip */}
-            <Scroll horizontal={true} accessibilityLabel={tr("discover.filter_strip_label")}>
-              <View class="flex-row items-center" style={{ gap: 8 }}>
-                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                  {DISCOVER_MEDIA_LENSES.map((lens) => (
-                    <ButtonGroupItem
-                      testID={`discover-lens-chip-${lens.id}`}
-                      label={lens.label}
-                      selected={mediaLens() === lens.id}
-                      accessibilityLabel={tr("discover.lens_filter_a11y", { label: lens.label })}
-                      accessibilityState={{ selected: mediaLens() === lens.id }}
-                      onPress={() => mediaLens.set(lens.id)}
-                    />
-                  ))}
-                </ButtonGroup>
-                <View
-                  style={{
-                    width: 1,
-                    height: 18,
-                    backgroundColor: p().outlineHairline,
-                    marginHorizontal: 2,
-                  }}
-                />
-                {PTILO_DISCOVER_CHANNELS.map((ch) => (
-                  <Chip
-                    variant="assist"
-                    testID={`discover-channel-chip-${ch.id}`}
-                    label={ch.label}
-                    accessibilityLabel={tr("discover.channel_enter_a11y", { label: ch.label })}
-                    onPress={() => {
-                      if (ch.id === "ranking") rankingPeriod.set("day");
-                      subChannel.set(ch.id);
-                    }}
-                  />
-                ))}
-              </View>
-            </Scroll>
-
-
 
             {resolvedError() ? (
               <DiscoverErrorBanner
@@ -388,15 +357,18 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
 
             {!allFeedsEmpty() || isEditing() ? (
               <FreyaWidgetBoard boardKey="discover" defaults={DEFAULT_DISCOVER_WIDGET_PLACEMENTS}
-                cellHeight={isCompact() ? 168 : 188} editing={isEditing} toggleEditing={() => isEditing.update(v => !v)}
+                cellHeight={isCompact() ? 156 : width() < 1000 ? 156 : 168} editing={isEditing} toggleEditing={() => isEditing.update(v => !v)}
+                selfShelled={id => id === "hot_tags" || id === "latest" || id === "monthly"}
+                shellMeta={scope => scope.id === "shaft_ranks" ? { accentRole: "secondary" } : undefined}
                 render={scope => {
                   switch (scope.id) {
                     case "hottest": return <DiscoverHottestHeroBento
                     items={hotWorks()}
                     isDark={isDark}
-                    height={Math.max(80, scope.heightDp - 12)}
+                    height={Math.max(120, scope.heightDp - 4)}
                     compact={scope.widthDp < 480}
                     isEditing={false}
+                    isLoading={resolvedLoading}
                     bookmarkedIds={bookmarkedIds}
                     onOpenDetail={props.onOpenDetail}
                     onOpenReader={props.onOpenReader}
@@ -405,10 +377,12 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                       rankingPeriod.set("day");
                       subChannel.set("ranking");
                     }}
+                    onRefresh={props.onRefresh ? handleRefresh : undefined}
                   />;
                     case "hot_tags": return <DiscoverHotTagsShelf
                     tags={tags()}
                     isDark={isDark}
+                    height={scope.heightDp}
                     compact={scope.widthDp < 480}
                     isEditing={false}
                     onOpenTag={props.onOpenTagSearch}
@@ -417,6 +391,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     case "latest": return <DiscoverLatestPulseStrip
                     items={latestWorks()}
                     isDark={isDark}
+                    height={scope.heightDp}
                     compact={scope.widthDp < 480}
                     isEditing={false}
                     bookmarkedIds={bookmarkedIds}
@@ -428,24 +403,27 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
                     case "monthly": return <DiscoverMonthlyCuratedBento
                     items={monthlyWorks()}
                     isDark={isDark}
-                    height={Math.max(80, scope.heightDp - 12)}
+                    height={scope.heightDp}
                     isEditing={false}
+                    isLoading={resolvedLoading}
                     onOpenDetail={props.onOpenDetail}
                     onOpenReader={props.onOpenReader}
                     onOpenMonthly={() => {
                       rankingPeriod.set("month");
                       subChannel.set("ranking");
                     }}
+                    onRefresh={props.onRefresh ? handleRefresh : undefined}
                   />;
                     case "pixivision": return <DiscoverPixivisionShelf
                     articles={articles()}
                     isDark={isDark}
-                    height={Math.max(80, scope.heightDp - 12)}
+                    height={Math.max(120, scope.heightDp - 4)}
                     isEditing={false}
                     onOpenArticle={a => void openArticle(a)}
                   />;
                     case "shaft_ranks": return <DiscoverShaftRanksBento
                     isDark={isDark}
+                    height={scope.heightDp}
                     isEditing={false}
                     onOpenChannel={(ch) => shaftChannel.set(ch)}
                   />;

@@ -31,6 +31,7 @@ import {
 export function DiscoverHotTagsShelf(props: {
   tags: readonly LiveTrendingTag[];
   isDark: () => boolean;
+  height?: number;
   compact: boolean;
   isEditing: boolean;
   onOpenTag?: (tag: string) => void;
@@ -38,9 +39,12 @@ export function DiscoverHotTagsShelf(props: {
 }) {
   const p = useDiscoverSemanticPalette();
   const cardSize = 116;
+  const slotH = props.height ?? (props.compact ? 168 : 188);
+  const carouselH = Math.max(118, slotH - 36);
+  const collageH = Math.max(74, carouselH - 42);
 
   return (
-    <View class="flex-col" style={{ gap: 10 }}>
+    <View class="flex-col" style={{ height: slotH, gap: 8 }}>
       {props.isEditing ? <WidgetEditHeader title={tr("discover.trending_tags")} spanLabel="2×1" /> : null}
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, minWidth: 0, flexShrink: 1 }}>
@@ -83,7 +87,7 @@ export function DiscoverHotTagsShelf(props: {
           </Text>
         </View>
       ) : (
-        <View style={{ height: props.compact ? 128 : 152 }}>
+        <View style={{ height: carouselH }}>
           <VenireExpressiveCarousel testID="discover-tags-carousel" layout="uncontained" embedded
             count={props.tags.length} itemExtent={cardSize} radius={16}
             renderPage={i => {
@@ -97,7 +101,7 @@ export function DiscoverHotTagsShelf(props: {
                   accessibilityState={{ disabled: !props.onOpenTag }}
                   onPress={() => props.onOpenTag?.(tag.jp.replace(/^#/, ""))}
                   class="flex-col"
-                  style={{ width: cardSize, gap: 5 }}
+                  style={{ width: cardSize, gap: 3 }}
                 >
                   <VenireSuperellipseSurface
                     radius={VENIRE_SHAPE_TOKENS.large}
@@ -105,7 +109,7 @@ export function DiscoverHotTagsShelf(props: {
                     class="overflow-hidden flex-row"
                     style={{
                       width: cardSize,
-                      height: props.compact ? 88 : 112,
+                      height: collageH,
                       borderRadius: VENIRE_SHAPE_TOKENS.large,
                       gap: 2,
                       overflow: "hidden",
@@ -124,6 +128,7 @@ export function DiscoverHotTagsShelf(props: {
                     ) : null}
                   </VenireSuperellipseSurface>
                   <Text
+                    class="line-clamp-1"
                     style={{
                       fontSize: 12.5,
                       fontWeight: "800",
@@ -134,11 +139,12 @@ export function DiscoverHotTagsShelf(props: {
                     {tag.zh}
                   </Text>
                   <Text
+                    class="line-clamp-1"
                     style={{
                       fontSize: 10.5,
                       fontWeight: "500",
                       color: p().onSurfaceVariant,
-                      lineHeight: 13,
+                      lineHeight: 15,
                     }}
                   >
                     {tag.jp}
@@ -165,12 +171,13 @@ export function DiscoverPixivisionShelf(props: {
   onOpenArticle?: (article: PtiloDiscoverSpotlightArticle) => void;
 }) {
   const theme = useVenireExpressiveTheme();
+  const p = useDiscoverSemanticPalette();
   if (props.articles.length === 0) return null;
 
   return (
     <View class="flex-col" style={{ gap: 6 }}>
       {props.isEditing ? <WidgetEditHeader title={tr("discover.spotlight_title")} spanLabel="2×2" /> : null}
-      <View style={{ height: props.height }}>
+      <View class="relative" style={{ height: props.height }}>
         <VenireExpressiveCarousel testID="discover-spotlight-carousel" layout="multiBrowse"
           count={props.articles.length}
           disabled={!props.onOpenArticle}
@@ -194,15 +201,41 @@ export function DiscoverPixivisionShelf(props: {
               washFraction: theme().isEnergy ? 0 : 0.30,
             });
             return (
-              <View class="absolute inset-0 justify-end" style={{ pointerEvents: "none" }}>
+              <View class="absolute inset-0 justify-between" style={{ pointerEvents: "none" }}>
+                <View class="flex-row justify-end" style={{ padding: 10 }}>
+                  {size() === "large" && article.categoryLabel ? (
+                    <View
+                      class="rounded-full"
+                      style={{
+                        paddingHorizontal: 9,
+                        paddingVertical: 3.5,
+                        backgroundColor: p().scrimPillBg,
+                      }}
+                    >
+                      <Text style={{ fontSize: 10.5, fontWeight: "800", color: p().onScrim }}>
+                        {article.categoryLabel}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
                 {size() !== "small" ? (
                   <View class="gap-[4px]" style={{ padding: size() === "large" ? 14 : 8, backgroundColor: tint.surface }}>
-                    <Text style={{ numberOfLines: size() === "large" ? 2 : 1, textOverflow: "ellipsis",
-                      fontSize: size() === "large" ? 15 : 13, fontWeight: "800", color: tint.onSurface }}>
+                    <Text
+                      class={size() === "large" ? "line-clamp-2" : "line-clamp-1"}
+                      style={{
+                        fontSize: size() === "large" ? 15 : 13,
+                        lineHeight: size() === "large" ? 20 : 17,
+                        fontWeight: "800",
+                        color: tint.onSurface,
+                      }}
+                    >
                       {article.title}
                     </Text>
                     {size() === "large" ? (
-                      <Text style={{ numberOfLines: 1, textOverflow: "ellipsis", fontSize: 11.5, color: tint.onSurfaceVariant }}>
+                      <Text
+                        class="line-clamp-1"
+                        style={{ fontSize: 11.5, lineHeight: 15, color: tint.onSurfaceVariant }}
+                      >
                         {article.categoryLabel + " · " + article.publishDate.split("T")[0]}
                       </Text>
                     ) : null}
@@ -211,6 +244,31 @@ export function DiscoverPixivisionShelf(props: {
               </View>
             );
           }} />
+        {/* Floating Pixivision header badge matching Flutter `ptilo_discover_view.dart` */}
+        <View
+          class="absolute flex-row items-center"
+          style={{ top: 10, left: 10, gap: 6, pointerEvents: "none" }}
+        >
+          <DiscoverShapeBadge
+            size={28}
+            shape="arch"
+            containerColor="tertiary"
+            contentColor="onTertiary"
+            glyph="sparkle"
+          />
+          <View
+            class="rounded-full"
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 4.5,
+              backgroundColor: p().scrimPillBg,
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: "800", color: p().onScrim }}>
+              {tr("discover.spotlight_title")}
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
   );
@@ -223,14 +281,25 @@ export function DiscoverPixivisionShelf(props: {
 
 export function DiscoverShaftRanksBento(props: {
   isDark: () => boolean;
+  height?: number;
   isEditing: boolean;
   onOpenChannel: (channel: PtiloShaftRankChannelId) => void;
 }) {
   const theme = useVenireExpressiveTheme();
   const p = useDiscoverSemanticPalette();
+  const slotH = props.height ?? 188;
+  const cardH = Math.max(88, Math.min(114, slotH - 72));
 
   return (
-    <View class="flex-col" style={{ gap: 8 }}>
+    <View
+      class="flex-col justify-between"
+      style={{
+        height: slotH,
+        paddingHorizontal: 14,
+        paddingVertical: 14,
+        gap: 10,
+      }}
+    >
       {props.isEditing ? <WidgetEditHeader title={tr("discover.shaft_short_title")} spanLabel="4×1" /> : null}
       <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
         <View class="flex-row items-center" style={{ gap: 8, minWidth: 0, flexShrink: 1 }}>
@@ -243,7 +312,7 @@ export function DiscoverShaftRanksBento(props: {
               glyph="leaderboard"
             />
           </View>
-          <Text style={{ fontSize: 14.5, fontWeight: "900", color: p().onSurface, minWidth: 0, flexShrink: 1 }}>
+          <Text class="line-clamp-1" style={{ fontSize: 14.5, fontWeight: "900", color: p().onSurface, minWidth: 0, flexShrink: 1 }}>
             {tr("discover.shaft_section_title")}
           </Text>
         </View>
@@ -277,7 +346,7 @@ export function DiscoverShaftRanksBento(props: {
                 accessibilityLabel={`${tr("discover.shaft_channel_a11y", { label: ch.shortLabel, subtitle: ch.subtitle })}${highlight ? tr("discover.shaft_artist_badge_suffix") : ""}`}
                 accessibilityState={{ disabled: false }}
                 onPress={() => props.onOpenChannel(ch.id)}
-                style={{ width: 132, height: 86 }}
+                style={{ width: 136, height: cardH }}
               >
                 <VenireSuperellipseSurface
                   radius={VENIRE_SHAPE_TOKENS.large}
