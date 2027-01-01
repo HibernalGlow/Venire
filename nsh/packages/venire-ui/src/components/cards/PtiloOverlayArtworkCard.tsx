@@ -18,12 +18,14 @@
 import { PtiloArtworkCarousel, type PreviewResolver } from "../carousel/PtiloMediaCarousel";
 import { PtiloArtworkScrim } from "./PtiloArtworkScrim";
 import { Canvas, Image, signal, Text, View, type ImageAsset, type ViewRef } from "nsh";
+import { LoadingIndicator } from "nsh-m3";
 import {
   configureVenireLayoutSpring,
   useVenireMotion,
   type VenireMotionTier,
 } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { AppGlyphs, VenireGlyph } from "../icons/VenireGlyph";
 import type { PtiloCardInfoStyle } from "../discover/PtiloMasonryGrid";
 import { PtiloArtworkBadgeRow } from "./PtiloArtworkBadgeRow";
 import { PtiloBookmarkHeartButton } from "./PtiloBookmarkHeartButton";
@@ -69,11 +71,14 @@ export interface PtiloOverlayArtworkData {
 
 export interface PtiloOverlayArtworkCardProps {
   readonly artwork: PtiloOverlayArtworkData;
+  readonly onCoverLoad?: (event: { size: { width: number; height: number } }) => void;
   readonly bookmarked: () => boolean;
   readonly onOpenDetail?: (page?: number) => void;
   readonly resolvePreview?: PreviewResolver;
   readonly previewSource?: string;
-  readonly onOpenReader?: (index?: number) => void;
+  readonly onOpenReader?: (index?: number) => void | Promise<void>;
+  /** Opt-in center hover quick-reader button (enabled only for Rossi contexts). */
+  readonly showHoverReaderButton?: boolean;
   readonly onTagPress?: (tag: string) => void;
   readonly onToggleBookmark: () => void;
   readonly onOpenArtist?: () => void;
@@ -173,6 +178,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const colors = () => theme().colors;
   const internalHovered = signal(false);
   const internalPressed = signal(false);
+  const readerBusy = signal(false);
 
   const hoverSpec = () => {
     const scope = motion();
@@ -368,7 +374,7 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           />
         </View>
       ) : (
-        <Image src={art.cover} class="absolute inset-0 w-full h-full" style={{ objectFit: "cover" }} />
+        <Image src={art.cover} onLoad={props.onCoverLoad} class="absolute inset-0 w-full h-full" style={{ objectFit: "cover" }} />
       )}
 
       {/* Layer 2: Bottom Dark Gradient Scrim (exact 3-stop Dart match) */}
@@ -405,6 +411,88 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           isDark={props.isDark}
         />
       </View> : null}
+
+      {/* Layer 3.5: Center Hover Quick-Reader Button (1:1 Flutter ComicReadButton, Rossi-only opt-in) */}
+      {props.showHoverReaderButton === true && props.onOpenReader && props.onOpenDetail && Math.min(width, height) >= 56 ? (() => {
+        const shortSide = Math.min(width, height);
+        const diameter = Math.round(Math.min(44, Math.max(26, shortSide * 0.32)));
+        const hitSize = diameter < 24 ? diameter : Math.max(48, diameter);
+        const busy = readerBusy();
+        const revealed = busy || hoverP() > 0.05;
+        const opacity = busy ? 1 : hoverP();
+        const scale = busy ? 1 : 0.82 + 0.18 * hoverP();
+        const handleQuickRead = () => {
+          if (readerBusy()) return;
+          const maybePromise = props.onOpenReader?.(activePage());
+          if (maybePromise && typeof (maybePromise as Promise<void>).finally === "function") {
+            readerBusy.set(true);
+            void (maybePromise as Promise<void>).finally(() => readerBusy.set(false));
+          }
+        };
+        return (
+          <View
+            class="absolute inset-0 items-center justify-center"
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              alignItems: "center",
+              justifyContent: "center",
+              pointerEvents: "box-none",
+            }}
+          >
+            <View
+              role="button"
+              testID={props.testID ? `${props.testID}-hover-reader` : undefined}
+              accessibilityLabel="开始阅读"
+              onPress={handleQuickRead}
+              style={{
+                width: hitSize,
+                height: hitSize,
+                borderRadius: hitSize,
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                pointerEvents: revealed ? "auto" : "none",
+                opacity,
+                transform: [{ scale }],
+                transitionProperty:
+                  hoverSpec().isInstant || !hoverSpec().enableSpatialTransform
+                    ? "opacity"
+                    : "opacity, transform",
+                transitionTimingFunction: PTILO_CARD_NSH_SPRINGS.fastSpatial,
+              }}
+              activeStyle={{ transform: [{ scale: 0.94 }] }}
+            >
+              <View
+                style={{
+                  width: diameter,
+                  height: diameter,
+                  borderRadius: 999,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: hexWithAlpha(
+                    colors().primaryContainer,
+                    busy || internalHovered() ? 0.92 : 0.60,
+                  ),
+                }}
+              >
+                {busy ? (
+                  <LoadingIndicator size={Math.round(Math.min(20, diameter * 0.52))} />
+                ) : (
+                  <VenireGlyph
+                    name={AppGlyphs.play}
+                    size={Math.round(diameter * 0.62)}
+                    color={() => colors().onPrimaryContainer}
+                  />
+                )}
+              </View>
+            </View>
+          </View>
+        );
+      })() : null}
 
       {/* Layer 4: Bottom Overlay Metadata + Bookmark Action */}
       {normalizedInfoStyle === "pure" ? null : (
