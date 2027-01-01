@@ -308,14 +308,19 @@ export function mapIllustSummary(
   const tagChips =
     Array.isArray(raw.tagDetails) && raw.tagDetails.length > 0
       ? raw.tagDetails
-          .map((t) => (t.translatedName || t.name || "").trim())
-          .filter(Boolean)
-          .slice(0, 6)
-          .map((name) => ({ name }))
+          .map((t) => {
+            const name = (t.name || t.translatedName || "").trim();
+            const translated = (t.translatedName || "").trim();
+            return name
+              ? { name, ...(translated && translated !== name ? { label: translated } : {}) }
+              : null;
+          })
+          .filter((t): t is { name: string; label?: string } => Boolean(t))
+          .slice(0, 10)
       : (raw.tags ?? [])
           .map((t) => t.trim())
           .filter(Boolean)
-          .slice(0, 6)
+          .slice(0, 10)
           .map((name) => ({ name }));
 
   const isUgoira = raw.type === "ugoira";

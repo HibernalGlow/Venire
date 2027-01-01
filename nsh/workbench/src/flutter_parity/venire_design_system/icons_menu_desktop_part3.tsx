@@ -191,7 +191,15 @@ export function showVenireContextMenuCustomizeSheet(props: VenireContextMenuEdit
           <Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>{props.subtitle ?? "支持顶部固定、常规列表、底部固定三段布局与独立排序"}</Text>
         </View>
         <Button variant="text" size="small" label="恢复默认" accessibilityLabel="恢复默认菜单布局" onPress={() => apply(new VenireContextMenuLayout())} />
-        {props.onClose ? <IconButton variant="tonal" accessibilityLabel="完成自定义" onPress={props.onClose} /> : null}
+        {props.onClose ? (
+          <IconButton
+            variant="tonal"
+            size="small"
+            accessibilityLabel="完成自定义"
+            icon={<VenireGlyph name="check" size={16} color={c.onSecondaryContainer} />}
+            onPress={props.onClose}
+          />
+        ) : null}
       </View>
       {sections.map(([sectionTitle, bucket, entries]) =>
         entries.length === 0 ? null : (
