@@ -46,3 +46,12 @@ ordinal: 99000
 - 默认配置下，`reader_enhancement` 状态测试 2 项、Reader 定向回归 8 项、`coreml` 筛选 6 项均通过（分组有重叠）。单独复跑 ONNX 图片确认也通过。Reader 二进制直接链接系统 CoreML 和 Swift Concurrency，使用本次注册表声明的 Reader TSX 定向类型检查通过。
 - 预取复现方式为在 `nsh/workbench` 使用独立模型目录，执行 `cargo test --offline --locked --manifest-path ext/venire-reader/Cargo.toml --lib --target-dir target/reader-sr coreml_prefetch_switch_and_cancel -- --ignored --nocapture --test-threads=1`。5 次独立进程全部通过。128×192 样页输出 256×384，已有磁盘编译缓存时，从提交到拿到首张 waifu2x 像素中位约 149 ms，预取命中约 2.9 ms（2.4–3.3 ms，含 2 ms 轮询间隔）。只计 Reader 队列，未测屏幕呈现帧耗时。
 - `--no-default-features --features image-viewport` 复跑 12 项全部通过。仅使用纯 Rust 测试进程及独立 Swift 命令行，没有启动图形宿主。未验证实机切换观感、在线源、截图、显存或本机未安装的 Real-ESRGAN 4× 原生权重，保持 In Progress。
+
+## 2027-01-01 GPUI 阅读内存
+
+- 桌面原图相邻跨页共用最多 48 MiB 预读预算，适应窗口保留 32 MiB。解码前按剩余空间判断，切页先释放过期图块。本地缩放缓存上限 12 MiB。原图和临时在线页在交接时释放引擎引用，保留当前页清晰度与原图对比。
+- macOS 的 `venire-reader/src/coreml.swift` 通过 Rossi 的 `packages/coreml_upscale/macos/Classes/MultiArrayModel.swift` 新入口 `processRGBA` 借用 Rust 缓冲。内部按块镜像取样并直接写出可见像素，原 CGImage 入口复用同一实现。GPUI 投影分块编码 PNG，过期可中断，缓存仅持有临时文件与尺寸，仍按解码体积限制预处理。内存压力和关闭时释放文件。
+- 使用独立 FREYA_HOME 和 waifu2x 2×，前后版本分开命名构建，核对 Swift 静态库符号。macOS 下以 `/usr/bin/time -l` 读取各独立测试进程的 peak memory footprint。三页 2560×3581 合成图依次保留原图图块、输出 5120×7162 PNG，第二页触发内存压力，第三页后关闭。两轮旧版峰值 1048.8、1228.0 MiB，新版 358.3、358.0 MiB。独立 Swift 单页测试约 641 MiB 降至 186 MiB。2560×3581、171×183、1×17 三组输入的新旧 RGB 逐字节一致，另测了 CGImage 兼容入口及 Rust 的 alpha 回填。
+- 复测时在 nsh/workbench 下用 `cargo test --manifest-path ext/venire-reader/Cargo.toml --offline --lib --no-default-features --features image-viewport --no-run` 编译，再在后台执行 `/usr/bin/time -l "$test_binary" --ignored coreml_large_page_turn_memory --nocapture --test-threads=1`。本轮仓库依赖与原锁文件有漂移，使用指向同一源码的独立清单与临时锁离线测试。Reader 无界面回归 66 项、实模 5 项及上述大图基准通过，Rossi TS 测试 148 项通过。未启动图形宿主，未计入 NSH 图片解码、GPU 图集和其他模块，未复测整机占用、帧耗时或截图。维持 In Progress。
+
+2027-01-01 普通阅读与增强图共用的显示路径更新。前文的 12 MiB 已改为本地邻页编码槽，GPUI 接管图块后引擎不再保留第二份缩放或原图像素。单页大 AVIF 的原生平面及按内存水位提前转色详见 NSH-83。增强图按实际缩放倍率与捏合倍率申请解码尺寸，再逆向补偿位置和大小。GPUI 单边上限 8192 像素，原图对照与载入确认继续生效。未启动图形宿主。

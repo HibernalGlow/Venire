@@ -98,4 +98,12 @@ references:
 
 后台执行 `cargo test --lib --test reader -j2 --offline --locked`，11/11 通过。覆盖 8195×31 透明渐变逐像素比较、横竖屏及平移共享同一分配、五类 AVIF 与 Wulfperl 结果逐字节对照。无界面开发探针读取 A 首张，1920×1280 视口返回 9504×6336 完整原图，无局部层，首次读档 69792 µs、解码 1833925 µs、缩放 0 µs，进程峰值 713785344 字节。同页平移复用相同 Arc，读档、解码和缩放均为 0 µs。未实测 GPU 呈现与正式基线，状态保持 In Progress。
 2026-12-30 后续更新。默认 1:1 保持不变，原像素改为沿显示顺序预取一份邻页编码数据，取代完全关闭预取的临时处理。同步 render、render_ordered 及异步 request 已接入。新增排序、缓存统计与多格式归档测试。后台 19/19 通过，数据集 A 实测取消后原图与邻页缓存归零。详见 `nsh/migration/handoffs/nsh-83-sorting.md` 与 `nsh/migration/handoffs/nsh-83-prefetch-evidence.md`。正式基线及宿主验收尚未完成。
+
+2027-01-01 GPUI 普通阅读的内存与翻页。Rossi 内部才能消除全尺寸临时副本、按调用方顺序交出解码结果并控制预读平面生命周期。改动限于 `rust/reader_engine/src/lib.rs::BasePixels`、`engine.rs::{BookHandle::render_base,BookHandle::preload_encoded,Book::decode_page,Book::read_ahead,CacheStats}`、`scheduler.rs::{Staged,Queue::take_encoded}`、`avif.rs::{decode,Planes,preview}`、`tests/order.rs` 和 `rust/wulfperl/src/decode.rs::decode_rgba_scaled`。边界与合并注意事项见 Rossi `docs/upstream-sync.md`。嵌套 Rosier 保持原样。现有同步和异步 API 保留自身缓存策略。
+
+GPUI 单页原图保留 1:1。普通邻页按显示预算预解码，本地 12 MiB 用于编码单槽。超大静态 AVIF 可在一个邻页中暂存原生平面。内存充足且旧页纹理退出后，可继续转为 BGRA 图块，平面随即释放。宿主只传递纹理存活标记，Rust 决定预读。适应窗口和原像素分别检查像素一致性。三页原图 AVIF 后台进程峰值 1146.3 → 702.8 MiB，40 页另测每页停留 550 ms，39 次取帧中位 0.042 ms。计时不含 UI 与 GPU。详见 `nsh/migration/handoffs/20270101-0351_reader-to-coordinator_plain-reader-memory.md`。未提交、未更新 gitlink 或验收账本，维持 In Progress。
+
+2027-01-01 超大压缩包与历史续读。参考 Rosier 8ff696f 的 `viewer.rs::Early::start` 与 `viewer/pages.rs::prefetch_spread`。原有适配层拿到句柄时已经逐项读完 ZIP 本地头，重新打开引擎还会再枚举。Rossi 增加 `rust/wulfperl/src/reader_source.rs::ReaderSource` 与独立读游标 `Cursor`，由 `lib.rs` 导出，复用 `zip_source.rs::MAX_ENTRY_BYTES`，`page_order.rs::sort_natural` 缓存大列表排序键。`rust/reader_engine/src/engine.rs::Pages` 和 `BookHandle::{from_index,start}` 复用会话目录，`tests/archives.rs` 检查受损无关条目、限额、同名和并发读。合并边界见 Rossi `docs/upstream-sync.md`，未改动嵌套 Rosier。
+
+GPUI 在后台排序并保留恢复页的源下标，原尺寸静图可在原生组件挂载前解码。缩略图等待主图，邻页按剩余空间预读。1 GiB 乱序 30,000 页包交替测 5 轮，首页、按名恢复和末页从 Reader::open 到 CPU 图块的中位数分别由 1202、1192、1220 ms 降到 119、132、140 ms。引擎 23 项、Reader 无界面 72 项、实模 5 项及三页大图超分通过。Reader TS 155 项，入口与历史 15 项通过。当前 Skwir 工作树的编译阻塞、隔离宿主检查和完整复现条件见 `nsh/migration/handoffs/20270101-0351_reader-to-coordinator_plain-reader-memory.md`。未启动 GUI，未变更验收状态。
 <!-- SECTION:NOTES:END -->
