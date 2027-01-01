@@ -34,6 +34,7 @@ enum Source {
         pages: Vec<Page>,
     },
 }
+mod local_read_copy;
 mod online;
 use online::Page;
 

@@ -32,6 +32,7 @@ struct Input {
     loupe_x: f32,
     loupe_y: f32,
     loupe_size: f32,
+    loupe_zoom: f32,
     transition: f32,
 }
 struct Cached {
