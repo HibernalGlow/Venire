@@ -23,7 +23,9 @@ import {
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
 import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
 import { resolveOriginalMedia, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
-import { loadRossiPreferences, saveRossiReaderPreferences, recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
+import { downloadRequest } from "./downloadClient";
+import { maybeAutoBookmarkRossiDownload } from "./rossiDownloads";
+import { loadRossiPreferences, queryBookshelf, saveRossiReaderPreferences, recordBreezeReadingProgress, resolveBreezeCover } from "./rossiBackend";
 import {
   closeRossiReaderSession,
   getRossiReaderSessionView,
@@ -39,7 +41,7 @@ registerRossiStateFacade(StateFacade);
 export interface PtiloReaderHostProps {
   launch: ReaderLaunch;
   onClose: (page?: number) => void;
-  onPageChange?: (index: number) => void;
+  onPageChange?: (index: number, pageCount?: number) => void;
   onSelectChapter?: (chapter: BreezeComicChapterRef) => void;
   chapterStatus?: () => {chapter: {title: string}; loading: boolean} | null;
   retryChapter?: () => void;
@@ -299,8 +301,14 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   const initialPage = launch.source.kind === "local" && launch.count == null
     ? requestedPage : Math.min(totalPages - 1, requestedPage);
   const rossiBookKey = launch.source.kind === "breezeComic"
-    ? `${launch.source.pluginId}:${launch.source.comicId}` : "";
+    ? `${launch.source.pluginId}:${launch.source.comicId}`
+    : launch.source.kind === "ptilo"
+      ? `ptilo:${launch.source.sourceId}:${launch.source.artworkId}`
+      : `local:${launch.source.path}`;
   const baseRossiPrefs = loadRossiPreferences(rossiBookKey);
+  const hasPerWorkOverride = signal(false);
+  const ptiloGlobalStorageKey = "ptilo.reader.prefs.v1:global";
+  const ptiloWorkStorageKey = `ptilo.reader.prefs.v1:work:${rossiBookKey}`;
   if (launch.source.kind === "breezeComic") {
     hydrateRossiReaderGlobalPreference({readMode: 1, ...baseRossiPrefs});
     openRossiReaderSession({
@@ -313,6 +321,10 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   let effectiveRossiPrefs = launch.source.kind === "breezeComic"
     ? mergeRossiReaderPreferences(baseRossiPrefs, getRossiReaderSessionView())
     : baseRossiPrefs;
+  const clearPerWorkOverride = () => {
+    hasPerWorkOverride.set(false);
+    void Storage.setItem(ptiloWorkStorageKey, "{}").catch(() => {});
+  };
   const close = () => {
     const lastPage = progress.returnPage();
     if (lastPage !== undefined) syncBreezeHistory(lastPage);
@@ -381,12 +393,60 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     currentPage.set(next);
     progress.setPage(next);
     syncBreezeHistory(next);
-    props.onPageChange?.(next);
+    props.onPageChange?.(next, totalPages > 0 ? totalPages : undefined);
 
   };
 
   let jumpToPage: ((index:number)=>void) | undefined;
   const comic = launch.source.kind === "breezeComic" ? launch.source : undefined;
+  const isChapterDownloaded = () => {
+    if (!comic) return false;
+    try {
+      const rows = queryBookshelf("downloads.chapters", {
+        source: comic.pluginId,
+        comicId: comic.comicId,
+        chapterId: comic.chapterId,
+      }) as Record<string, unknown>[];
+      return rows.some(row => row.chapterId === comic.chapterId);
+    } catch {
+      return false;
+    }
+  };
+  const chapterDownloaded = signal(isChapterDownloaded());
+  const downloadingChapter = signal(false);
+  const downloadCurrentChapter = comic ? () => {
+    if (downloadingChapter()) return;
+    downloadingChapter.set(true);
+    void downloadRequest<{ count: number; errors: string[] }>({
+      op: "chapters",
+      selected: [comic.chapterId],
+      chapters: comic.chapters,
+      book: {
+        source: comic.pluginId,
+        comicId: comic.comicId,
+        title: comic.comicTitle ?? launch.title,
+      },
+    })
+      .then(result => {
+        if (result.count > 0) {
+          chapterDownloaded.set(true);
+          maybeAutoBookmarkRossiDownload({
+            source: comic.pluginId,
+            comicId: comic.comicId,
+            title: comic.comicTitle ?? launch.title,
+            chapterCount: comic.chapters.length,
+            chapterTitle: comic.chapterTitle,
+            action: "enqueue",
+          });
+        }
+      })
+      .catch(err => {
+        console.warn("[PtiloReaderHost] downloadCurrentChapter failed:", err);
+      })
+      .finally(() => {
+        downloadingChapter.set(false);
+      });
+  } : undefined;
   const overviewChapters = comic && comic.chapters.length > 1 && props.onSelectChapter ? {
     current: comic.chapterId, title: comic.chapterTitle, items: comic.chapters,
     select: (index: number) => props.onSelectChapter?.(comic.chapters[index]),
@@ -395,6 +455,10 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     <RossiNativeReader
       overviewChapters={overviewChapters}
       title={launch.title}
+      artist={launch.artist}
+      workKey={rossiBookKey}
+      hasPerWorkOverride={hasPerWorkOverride()}
+      onClearPerWorkOverride={clearPerWorkOverride}
       sourceDescriptor={{...progress.descriptor, page:currentPage(), mixedMedia:mixed,
         ...(progress.descriptor.kind!=="local" && mixed ? {
           pages:progress.descriptor.pages.map((p,i)=>({
@@ -403,11 +467,17 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
           }))
         } : {})}}
       rossiPreferences={effectiveRossiPrefs}
-      onSavePreferences={patch => {
-        if (!saveRossiReaderPreferences(rossiBookKey, patch)) return false;
-        // Mixed-media books remount the image viewport after leaving a video.
+      onSavePreferences={(patch, scope = "global") => {
+        const savedNative = saveRossiReaderPreferences(rossiBookKey, patch);
+        // For Ptilo & local sources where BreezeFacade may not be mounted, persist via NSH Storage.
+        const storageKey = scope === "perWork" ? ptiloWorkStorageKey : ptiloGlobalStorageKey;
+        if (scope === "perWork") hasPerWorkOverride.set(true);
+        if (!savedNative && launch.source.kind === "breezeComic") return false;
         effectiveRossiPrefs = {...effectiveRossiPrefs, ...patch};
-        if (rossiBookKey && (patch.readMode != null || patch.doublePageMode != null)) {
+        if (launch.source.kind !== "breezeComic") {
+          void Storage.setItem(storageKey, JSON.stringify(effectiveRossiPrefs)).catch(() => {});
+        }
+        if (launch.source.kind === "breezeComic" && (patch.readMode != null || patch.doublePageMode != null)) {
           hydrateRossiReaderGlobalPreference(effectiveRossiPrefs);
         }
         return true;
@@ -420,12 +490,14 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
       viewportHeight={windowSize().height}
       safeAreaTop={safeArea().top}
       safeAreaBottom={safeArea().bottom}
+      downloaded={chapterDownloaded()}
+      onDownload={downloadCurrentChapter}
       onClose={close}
-      onPageChange={page => {
+      onPageChange={(page, pageCount) => {
         currentPage.set(page);
         progress.setPage(page);
         syncBreezeHistory(page);
-        props.onPageChange?.(page);
+        props.onPageChange?.(page, pageCount ?? (totalPages > 0 ? totalPages : undefined));
       }}
       onOpenDetail={showDetail}
       bookmarked={page => { bookmarkRevision(); return progress.bookmarked(page); }}
@@ -557,7 +629,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
               currentPage.set(page);
               progress.setPage(page);
               syncBreezeHistory(page);
-              props.onPageChange?.(page);
+              props.onPageChange?.(page, totalPages > 0 ? totalPages : undefined);
             } else jumpToPage?.(page);
             closeDetail();
           }}

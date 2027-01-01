@@ -46,6 +46,7 @@ export interface ReaderLaunch {
     kind: "local";
     path: string;
     initialPageName?: string;
+    matchedPages?: readonly string[];
   } | {
     kind: "breezeComic";
     comicTitle?: string;
