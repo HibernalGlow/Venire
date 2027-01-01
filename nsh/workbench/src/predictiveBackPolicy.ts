@@ -8,10 +8,11 @@
 
 export type PredictiveBackNavId = "recommend" | "discover" | "search" | "me";
 
-export interface PredictiveBackSnapshot {
+export interface PredictiveBackSnapshot<TNav extends string = PredictiveBackNavId> {
   readonly switcherOpen: boolean;
   readonly activeDetailId: string | null;
-  readonly selectedNav: PredictiveBackNavId;
+  readonly selectedNav: TNav;
+  readonly rootNav?: TNav;
   readonly searchOverlayOpen?: boolean;
   readonly settingsSubPage?: string | null;
   readonly modalOpen?: boolean;
@@ -19,7 +20,7 @@ export interface PredictiveBackSnapshot {
   readonly detailSubModule?: string | null;
 }
 
-export interface PredictiveBackStepResult {
+export interface PredictiveBackStepResult<TNav extends string = PredictiveBackNavId> {
   readonly consumed: boolean;
   readonly action:
     | "close_search_overlay"
@@ -31,17 +32,21 @@ export interface PredictiveBackStepResult {
     | "close_settings_subpage"
     | "return_recommend"
     | "yield_to_system";
-  readonly next: PredictiveBackSnapshot;
+  readonly next: PredictiveBackSnapshot<TNav>;
 }
 
-export function resolvePredictiveBackStep(
-  state: PredictiveBackSnapshot,
-): PredictiveBackStepResult {
+export function resolvePredictiveBackStep<TNav extends string = PredictiveBackNavId>(
+  state: PredictiveBackSnapshot<TNav>,
+): PredictiveBackStepResult<TNav> {
   if (!state || typeof state !== "object") {
     return {
       consumed: false,
       action: "yield_to_system",
-      next: { switcherOpen: false, activeDetailId: null, selectedNav: "recommend" },
+      next: {
+        switcherOpen: false,
+        activeDetailId: null,
+        selectedNav: "recommend" as TNav,
+      },
     };
   }
   if (state.searchOverlayOpen) {
@@ -93,11 +98,12 @@ export function resolvePredictiveBackStep(
       next: { ...state, settingsSubPage: null },
     };
   }
-  if (state.selectedNav !== "recommend") {
+  const rootNav = (state.rootNav ?? "recommend") as TNav;
+  if (state.selectedNav !== rootNav) {
     return {
       consumed: true,
       action: "return_recommend",
-      next: { ...state, selectedNav: "recommend" },
+      next: { ...state, selectedNav: rootNav },
     };
   }
   return {

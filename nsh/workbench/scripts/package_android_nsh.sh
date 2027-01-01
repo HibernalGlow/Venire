@@ -321,6 +321,9 @@ if app is None:
     raise SystemExit("missing <application> in AndroidManifest.xml")
 app.set("android:icon", "@mipmap/ic_launcher")
 app.set("android:roundIcon", "@mipmap/ic_launcher")
+# Explicitly opt into Android 13+ Predictive Back callbacks on the application element.
+if app.get("android:enableOnBackInvokedCallback") is None:
+    app.set("android:enableOnBackInvokedCallback", "true")
 
 xml_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
 open(out_path, "wb").write(xml_bytes)
