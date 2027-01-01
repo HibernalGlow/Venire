@@ -20,6 +20,10 @@ import {
   TUNE,
 } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../../../venire-ui/src/components/expressive/VenireSuperellipseButtons";
 import { PtiloPageBadge } from "./ptilo_page_badge";
 import {
   DEFAULT_PTILO_TOP_BAR_ZONE_CONFIG,
@@ -106,19 +110,23 @@ export function PtiloAdaptiveSegmentedTabs(props: PtiloAdaptiveSegmentedTabsProp
 
   return (
     <View testID={props.testID ?? "ptilo-adaptive-segmented-tabs"} style={{ flexShrink: 1 }}>
-      <ButtonGroup
-        variant="connected"
-        size={props.size ?? "small"}
+      <VenireSuperellipseConnectedGroup
+        perItemContours
         spacing={props.spacing ?? 2}
       >
-        {tabs().map((tab) => {
+        {tabs().map((tab, idx) => {
           const isSelected = selectedVal() === tab.value;
           const showLabel =
             mode() === "expanded" ||
             (mode() === "selectedOnly" && isSelected) ||
             !tab.icon;
+          const h = (props.size ?? "small") === "extraSmall" ? 32 : 40;
           return (
-            <ButtonGroupItem
+            <VenireSuperellipseConnectedItem
+              index={idx}
+              count={tabs().length}
+              size={h}
+              outerRadius={h * 0.5}
               label={showLabel ? tab.label : ""}
               accessibilityLabel={isSelected ? `${tab.label}，已选中` : tab.label}
               leadingIcon={tab.icon ? <Icon source={tab.icon} size={16} /> : undefined}
@@ -127,7 +135,7 @@ export function PtiloAdaptiveSegmentedTabs(props: PtiloAdaptiveSegmentedTabsProp
             />
           );
         })}
-      </ButtonGroup>
+      </VenireSuperellipseConnectedGroup>
     </View>
   );
 }
@@ -246,10 +254,19 @@ export function PtiloCustomizableActionGroup(props: PtiloCustomizableActionGroup
       </IconButton>
     );
   };
-  const renderConnectedAction = (entry: ResolvedTopBarEntry) => {
+  const renderConnectedAction = (
+    entry: ResolvedTopBarEntry,
+    index: number,
+    count: number,
+  ) => {
     const spec = entry.spec;
+    const h = btnSize();
     return (
-      <ButtonGroupItem
+      <VenireSuperellipseConnectedItem
+        index={index}
+        count={count}
+        size={h}
+        outerRadius={h * 0.5}
         testID={spec.testID ?? `ptilo-topbar-action-${spec.id}`}
         label=""
         accessibilityLabel={spec.active ? `${spec.label}，已选中` : spec.label}
@@ -261,6 +278,7 @@ export function PtiloCustomizableActionGroup(props: PtiloCustomizableActionGroup
           />
         }
         selected={spec.active === true}
+        style={{ width: h, paddingHorizontal: 0 }}
         onPress={spec.onPress}
       />
     );
@@ -273,9 +291,11 @@ export function PtiloCustomizableActionGroup(props: PtiloCustomizableActionGroup
     >
       {partitionTopBarActionRuns(resolved().visible).map((run) =>
         run.connected ? (
-          <ButtonGroup variant="connected" size={btnSize()} spacing={props.spacing ?? 2}>
-            {run.entries.map((entry) => renderConnectedAction(entry))}
-          </ButtonGroup>
+          <VenireSuperellipseConnectedGroup perItemContours spacing={props.spacing ?? 2}>
+            {run.entries.map((entry, idx) =>
+              renderConnectedAction(entry, idx, run.entries.length),
+            )}
+          </VenireSuperellipseConnectedGroup>
         ) : (
           renderAction(run.entries[0])
         ),
