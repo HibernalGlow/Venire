@@ -27,3 +27,4 @@ export const ARROW_BACK = "back";
 export const CHEVRON_RIGHT = "right";
 export const EXPAND_MORE = "down";
 export const VISIBILITY = "eye";
+export const CHECK_CIRCLE = "check";

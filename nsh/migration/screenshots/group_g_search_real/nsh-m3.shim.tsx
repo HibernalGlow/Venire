@@ -677,6 +677,19 @@ export function ProgressIndicator(props: { size?: number; accessibilityLabel?: s
 }
 
 export const CircularProgressIndicator = ProgressIndicator;
+export const LoadingIndicator = ProgressIndicator;
+
+export function Carousel(props: { children?: JSX.Element; style?: any }) {
+  return (
+    <View class="flex-row items-center" style={{ gap: 8, overflow: "hidden", ...(props.style ?? {}) }}>
+      {props.children}
+    </View>
+  );
+}
+
+export function CarouselItem(props: { children?: JSX.Element; style?: any }) {
+  return <View style={props.style}>{props.children}</View>;
+}
 
 export function ListTile(props: { title?: string; subtitle?: string; leading?: JSX.Element; trailing?: JSX.Element; onPress?: () => void; style?: any }) {
   return (
