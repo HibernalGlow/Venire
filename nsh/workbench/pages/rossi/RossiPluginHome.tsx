@@ -1,7 +1,7 @@
 import { cleanup, Image, List, signal, Text, View } from "nsh";
 import { SEARCH, TUNE } from "nsh-m3/icons/rounded";
 import { PageAction } from "./RossiPageRail";
-import { Button, Card } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, Icon } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import { SiteScroll, SiteTitle, SiteTitleWorkspaceAnchor } from "../../src/MobileSiteChrome";
@@ -52,10 +52,31 @@ export function RossiPluginHome(props: {
         </SiteTitleWorkspaceAnchor>
         <View class="flex-row items-center gap-2">
           {props.bubbleSlot?.()}
-          {props.onCustomize ? <PageAction testID="rossi-home-customize" icon={TUNE} label={tr("rossi.customize_bar")} onPress={props.onCustomize} /> : null}
-          {props.pages ? <PageAction icon={SEARCH} label={tr("rossi.aggregate_search")}
-            testID="rossi-home-search" onPress={() => props.onSearch()} /> : null}
-          <Button variant="tonal" label={tr("rossi.manage")} testID="rossi-home-manage" onPress={props.onOpenPlugins} />
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel={tr("rossi.home")}>
+            {props.pages ? (
+              <ButtonGroupItem
+                testID="rossi-home-search"
+                label=""
+                accessibilityLabel={tr("rossi.aggregate_search")}
+                leadingIcon={<Icon source={SEARCH} size={16} color="onSurface" />}
+                onPress={() => props.onSearch()}
+              />
+            ) : null}
+            <ButtonGroupItem
+              testID="rossi-home-manage"
+              label={tr("rossi.manage")}
+              onPress={props.onOpenPlugins}
+            />
+            {props.onCustomize ? (
+              <ButtonGroupItem
+                testID="rossi-home-customize"
+                label=""
+                accessibilityLabel={tr("rossi.customize_bar")}
+                leadingIcon={<Icon source={TUNE} size={16} color="onSurface" />}
+                onPress={props.onCustomize}
+              />
+            ) : null}
+          </ButtonGroup>
         </View>
       </View>
     </SiteTitle>

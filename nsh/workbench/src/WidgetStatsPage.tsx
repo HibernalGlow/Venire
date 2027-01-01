@@ -1,6 +1,6 @@
 import { SiteScroll } from "./MobileSiteChrome";
 import { Canvas, cleanup, signal, Text, View } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive";
 import {
@@ -191,92 +191,38 @@ export function WidgetStatsPage(props: {
         <View class="flex-row items-center gap-[10px]">
           <StatsHeaderBackButton onPress={props.back} />
           <StatsHeaderEmblem />
-          <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
-            <Text class="text-[20px] font-bold" style={{ color: theme().colors.onSurface, lineHeight: 24 }}>
-              数据中心
-            </Text>
-            <Text class="text-[12px]" style={{ color: theme().colors.onSurfaceVariant }}>
-              数据统计与性能监控中心
-            </Text>
-          </View>
-          <Button
-            size="extraSmall"
-            variant={editing() ? "filled" : "tonal"}
-            label={editing() ? "完成编辑" : "定制布局"}
-            onPress={() => editing.update(v => !v)}
-          />
+          <Text class="text-[20px] font-bold flex-1" style={{ color: theme().colors.onSurface, lineHeight: 24, minWidth: 0 }}>
+            数据中心
+          </Text>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="数据中心操作">
+            <ButtonGroupItem
+              selected={pixivOnly()}
+              label={pixivOnly() ? "仅看 Pixiv" : "全部来源"}
+              onPress={() => pixivOnly.update(v => !v)}
+            />
+            <ButtonGroupItem
+              selected={editing()}
+              label={editing() ? "完成编辑" : "定制布局"}
+              onPress={() => editing.update(v => !v)}
+            />
+          </ButtonGroup>
         </View>
 
-        {/* Row 2: Source filter pill + connected Chinese period selector */}
+        {/* Row 2: Connected Chinese period selector */}
         <View class="flex-row flex-wrap items-center gap-[8px]">
-          <View
-            role="button"
-            accessibilityLabel={pixivOnly() ? "仅看 Pixiv" : "全部来源"}
-            onPress={() => pixivOnly.update(v => !v)}
-            style={{
-              height: 32,
-              paddingHorizontal: 14,
-              borderRadius: 16,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              backgroundColor: pixivOnly()
-                ? theme().colors.secondaryContainer
-                : theme().colors.surfaceContainerHigh,
-            }}
-          >
-            <Text
-              class="text-[12px] font-medium"
-              style={{
-                color: pixivOnly()
-                  ? theme().colors.onSecondaryContainer
-                  : theme().colors.onSurfaceVariant,
-              }}
-            >
-              {pixivOnly() ? "▽ 仅看 Pixiv" : "▽ 全部来源"}
-            </Text>
-          </View>
-
-          <View class="flex-row items-center gap-[3px]">
-            {PERIOD_OPTIONS.map((period, idx) => {
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="统计时间范围">
+            {PERIOD_OPTIONS.map((period) => {
               const selected = range() === period.id;
-              const isFirst = idx === 0;
-              const isLast = idx === PERIOD_OPTIONS.length - 1;
               return (
-                <View
-                  role="button"
+                <ButtonGroupItem
+                  selected={selected}
+                  label={period.label}
                   accessibilityLabel={period.label}
                   onPress={() => void load(period.id)}
-                  style={{
-                    height: 32,
-                    paddingHorizontal: 12,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderTopLeftRadius: selected || isFirst ? 16 : 6,
-                    borderBottomLeftRadius: selected || isFirst ? 16 : 6,
-                    borderTopRightRadius: selected || isLast ? 16 : 6,
-                    borderBottomRightRadius: selected || isLast ? 16 : 6,
-                    borderWidth: selected ? 0 : 1,
-                    borderColor: theme().colors.outlineVariant,
-                    backgroundColor: selected
-                      ? theme().colors.secondaryContainer
-                      : theme().colors.surfaceContainerLow,
-                  }}
-                >
-                  <Text
-                    class="text-[12px] font-medium"
-                    style={{
-                      color: selected
-                        ? theme().colors.onSecondaryContainer
-                        : theme().colors.onSurfaceVariant,
-                    }}
-                  >
-                    {period.label}
-                  </Text>
-                </View>
+                />
               );
             })}
-          </View>
+          </ButtonGroup>
         </View>
 
         {error() ? (

@@ -32,7 +32,7 @@ import {
   toggleArtistFollowRpc,
   toggleArtistMuteRpc,
 } from "./ptiloArtistClient";
-import { resolveCachedImageUrl, type LivePtiloArtwork } from "./ptiloBackend";
+import { hydrateArtworkCoverUrls, resolveCachedImageUrl, type LivePtiloArtwork } from "./ptiloBackend";
 
 export interface PtiloArtistBubbleHostProps {
   readonly item: WorkspaceBubbleItem;
@@ -82,6 +82,26 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
     generation++;
   });
 
+  function hydrateWorkList(
+    items: readonly LivePtiloArtwork[],
+    target: { update(fn: (v: readonly LivePtiloArtwork[]) => readonly LivePtiloArtwork[]): void },
+    seq: number,
+  ) {
+    if (items.length === 0) return;
+    hydrateArtworkCoverUrls(items, {
+      sourceId: "pixiv",
+      isActive: () => seq === generation,
+      onBatch: (resolved) => {
+        target.update((prev) =>
+          prev.map((w) => {
+            const localUri = resolved.get(w.id);
+            return localUri && localUri !== w.cover ? { ...w, cover: localUri } : w;
+          }),
+        );
+      },
+    });
+  }
+
   async function loadAll(forceRefresh = false) {
     if (!userId) {
       failed.set(true);
@@ -118,6 +138,8 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
       manga.set(mangaPage.items);
       novels.set(novelData.novels);
       novelSeries.set(novelData.series);
+      hydrateWorkList(bundle.illusts, illusts, seq);
+      hydrateWorkList(mangaPage.items, manga, seq);
       b.reportUsage(item.workspaceId, bundle.illusts.length, false);
 
       // Mirror Flutter: auto-redirect 0-work Pixiv users to bookmarks tab
@@ -140,9 +162,12 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
 
   async function loadBookmarksIfNeeded() {
     if (!userId || bookmarks().length > 0) return;
+    const seq = generation;
     try {
       const res = await fetchArtistBookmarks(userId);
+      if (seq !== generation) return;
       bookmarks.set(res.items);
+      hydrateWorkList(res.items, bookmarks, seq);
     } catch {
       // Keep empty bookmarks gracefully
     }
@@ -151,16 +176,17 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
   async function loadMoreIllusts() {
     const cursor = nextIllustCursor();
     if (!userId || !cursor || loadingMore()) return;
+    const seq = generation;
     loadingMore.set(true);
     try {
       const page = await fetchArtistIllustrations(userId, cursor);
+      if (seq !== generation) return;
       const seen = new Set(illusts().map((w) => w.id));
-      const merged = [
-        ...illusts(),
-        ...page.items.filter((w) => !seen.has(w.id)),
-      ];
+      const added = page.items.filter((w) => !seen.has(w.id));
+      const merged = [...illusts(), ...added];
       illusts.set(merged);
       nextIllustCursor.set(page.nextCursor ?? null);
+      hydrateWorkList(added, illusts, seq);
     } finally {
       loadingMore.set(false);
     }

@@ -37,7 +37,7 @@ import {
 
 export interface XWorkspaceHostProps {
   readonly activeSection: () => PtiloXSectionId;
-  readonly compact: () => boolean;
+  readonly compact: boolean;
   readonly backendReady: () => boolean;
   readonly onSelectSection: (section: PtiloXSectionId) => void;
   readonly onOpenSettings: () => void;
@@ -498,10 +498,13 @@ export function XWorkspaceHost(props: XWorkspaceHostProps) {
   };
 
   return (
-    <View class="flex-1 min-w-0 min-h-0">
+    <View
+      class="flex-1 min-w-0 min-h-0"
+      style={{ flex: 1, width: "100%", height: "100%", minWidth: 0, minHeight: 0 }}
+    >
       <Tree__PtiloXPageState_build
         activeSection={props.activeSection()}
-        compact={props.compact()}
+        compact={props.compact}
         embedded={false}
         showSidebar={false}
         showMobileSectionSwitch={false}
@@ -524,7 +527,11 @@ export function XWorkspaceHost(props: XWorkspaceHostProps) {
           errorCode.set(null);
           notice.set(null);
         }}
-        bodySlot={renderSectionBody()}
+        bodySlot={
+          <View style={{ flex: 1, width: "100%", minHeight: 0 }}>
+            {renderSectionBody()}
+          </View>
+        }
       />
     </View>
   );

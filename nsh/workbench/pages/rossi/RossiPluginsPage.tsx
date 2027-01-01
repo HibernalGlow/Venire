@@ -8,7 +8,7 @@ import { SiteChrome, SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import { RossiPluginForm } from "./RossiPluginForm";
 import { signal, Text, View } from "nsh";
-import { Button, Switch, TextField } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Switch, TextField } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   deleteBreezePlugin,
@@ -108,19 +108,25 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
           {tr("rossi.plugin_intro")}
         </Text>
       </View>
-      <View class="flex-row flex-wrap" style={{ columnGap: 8 }}>
-        <Button testID="rossi-plugin-store" variant="tonal" size="small" disabled={pending()}
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel={tr("rossi.plugin_title")}>
+        <ButtonGroupItem
+          testID="rossi-plugin-store"
+          selected={Boolean(store())}
+          disabled={pending()}
           label={pending() ? tr("rossi.busy") : store() ? tr("rossi.close_store") : tr("rossi.store")}
-          onPress={() => { if (store()) {store.set(null); choice.set("");} else void browse(); }} />
-        <Button
+          onPress={() => { if (store()) {store.set(null); choice.set("");} else void browse(); }}
+        />
+        <ButtonGroupItem
           testID="rossi-plugin-install-toggle"
-          variant="filled"
-          size="small"
+          selected={installOpen()}
           label={installOpen() ? tr("rossi.hide_install") : tr("rossi.local")}
           onPress={() => installOpen.update((v) => !v)}
         />
-        <Button variant="outlined" size="small" label={tr("rossi.refresh")} onPress={reload} />
-      </View>
+        <ButtonGroupItem
+          label={tr("rossi.refresh")}
+          onPress={reload}
+        />
+      </ButtonGroup>
     </View>
   );
   return (

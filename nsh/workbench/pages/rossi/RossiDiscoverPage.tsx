@@ -248,8 +248,6 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
       {props.pages ? <SiteTitle><View class="flex-row items-center px-[12px]">
         <Text class="flex-1 font-bold" style={{color:c().onSurface}}>{tr("rossi.home")}</Text>
         {props.bubbleSlot?.()}
-        {props.onOpenTopBarCustomizer ? <PageAction icon={TUNE} testID="rossi-empty-customize"
-          label={tr("rossi.customize_bar")} onPress={props.onOpenTopBarCustomizer} /> : null}
       </View></SiteTitle> : null}
       {props.belowHeader?.()}{renderEmptyPlugins()}
     </View>;

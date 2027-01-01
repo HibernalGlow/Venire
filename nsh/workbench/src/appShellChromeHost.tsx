@@ -2,15 +2,15 @@
  * App-level shell host wiring Venire window chrome and notification scopes
  * into the live `App.tsx` render tree.
  */
+import { supportsSidebarMaterial } from "./sidebarMaterial";
 import { bindDesktopReload } from "./devReload";
 import { computed, effect, platform, type JSX } from "nsh";
-import { currentWindow, isAvailable as isDesktopAvailable } from "nsh/desktop";
+import { currentWindow, isAvailable as isDesktopAvailable, type WindowAttributes } from "nsh/desktop";
 import {
   VENIRE_ZERO_SIZE,
   VenireWindowChromeMetrics,
   VenireWindowChromeScope,
   hidesNativeTitleBar,
-  isVenireWindowMaterialSupported,
   reservesTrafficLightInset,
   type VenireTitleBarStyle,
 } from "../../packages/venire-ui/src/components/chrome/venire_window_chrome_parity";
@@ -81,7 +81,7 @@ export function AppShellChromeScope(props: AppShellChromeScopeProps): JSX.Elemen
     targetPlatform === "macos" ||
     targetPlatform === "windows" ||
     targetPlatform === "linux";
-  const materialSupported = isVenireWindowMaterialSupported(targetPlatform);
+  const materialSupported = supportsSidebarMaterial();
   const compact = () =>
     typeof props.isCompact === "function" ? props.isCompact() : props.isCompact;
   const style = computed<VenireTitleBarStyle>(() => {
@@ -126,15 +126,7 @@ export function AppShellChromeScope(props: AppShellChromeScopeProps): JSX.Elemen
         const currentStyle = style();
         const hides = hidesNativeTitleBar(currentStyle);
         const title = resolvedWindowTitle();
-        const attrs: {
-          titleBar: {
-            style: "default" | "hidden";
-            height?: number;
-            controls?: "system";
-          };
-          backdrop?: "sidebar" | "none";
-          title?: string;
-        } = {
+        const attrs: Partial<WindowAttributes> = {
           titleBar: hides
             ? {
                 style: "hidden",
@@ -144,7 +136,11 @@ export function AppShellChromeScope(props: AppShellChromeScopeProps): JSX.Elemen
             : { style: "default" },
         };
         if (materialSupported) {
-          attrs.backdrop = sidebarMaterialEnabled() ? "sidebar" : "none";
+          // GPUI's main surface paints an opaque quad unless transparent is set,
+          // even when the native window already has a blurred backdrop.
+          const enabled = sidebarMaterialEnabled();
+          attrs.transparent = enabled;
+          attrs.backdrop = enabled ? "sidebar" : "none";
         }
         if (title) {
           attrs.title = title;

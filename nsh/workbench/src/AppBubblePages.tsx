@@ -9,6 +9,7 @@ import { DownloadNovelExport, NovelDownloadButton } from "./DownloadNovelExport"
 import { PtiloArtistBubbleHost } from "./PtiloArtistBubbleHost";
 import type { AppBubblesController } from "./appBubblesController";
 import { PtiloDetailViewHost, type PtiloDetailViewHostProps } from "./DesktopDetailSidebarHost";
+import { detailContext } from "./detailPanel";
 import { createImageDetail } from "./ptilo/imageDetail";
 import { resolveCachedImageUrl, type ArtworkDetailReply, type LivePtiloArtwork } from "./ptiloBackend";
 import { mapIllustSummary, type RawIllustSummary } from "./ptiloBackendCodec";
@@ -212,7 +213,10 @@ export function AppBubblePages(props: PageProps) {
     }}</Each>
     {detailId() ? <View class="absolute inset-0" style={{backgroundColor: theme().colors.surface}}>
       {failed() ? <Retry retry={() => void present(detailId())} /> : inspector.art() ?
-        <PtiloDetailViewHost {...props.detail} onPopDetail={undefined} inspector={inspector} artwork={inspector.art} detailData={inspector.data}
+        <PtiloDetailViewHost {...props.detail} contextId={() => {
+            const owner = b.activeItem();
+            return detailContext(owner?.kind === "artist" ? "artist" : owner?.route ?? owner?.customKind ?? "other");
+          }} onPopDetail={undefined} inspector={inspector} artwork={inspector.art} detailData={inspector.data}
           activePage={inspector.page} selectedTags={inspector.tags} onSelectPage={inspector.select}
           onSearchTagFromMenu={tag => {
             if (props.detail.onSearchTagFromMenu) props.detail.onSearchTagFromMenu(tag);

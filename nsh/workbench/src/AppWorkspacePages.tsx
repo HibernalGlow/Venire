@@ -365,15 +365,37 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
       ) : props.selectedNav() === "library" ? (
         <PtiloLibraryPage
           sharedStore={props.sharedStore}
+          liveBackend={true}
+          accountId={props.activeAccountId}
+          backendReady={props.backendReady}
+          bookmarkedIds={props.bookmarkedIds}
+          keptIds={props.keptIds}
           isCompact={compact}
           isDark={props.isDark()}
           viewportWidth={pageViewportWidth()}
+          onBack={props.onBubbleBack}
           onOpenDetail={art => props.onOpenDetail(art.id, {
             ...art,
             artistRelation: art.authorFollowed ? "followed" : "neutral",
             tags: art.tags?.map(({name}) => ({name})),
           })}
-          onToggleBookmark={(art) => props.onToggleBookmark(art.id)}
+          onOpenReader={(art, page) => void openImage({
+            ...art,
+            artistRelation: art.authorFollowed ? "followed" : "neutral",
+            tags: art.tags?.map(({name}) => ({name})),
+          }, page)}
+          onOpenArtist={props.onBubbleArtist ?? ((_, name) => searchFor(name))}
+          onOpenTagSearch={searchFor}
+          onToggleBookmark={(art) => props.onToggleBookmark(art.id, {
+            ...art,
+            artistRelation: art.authorFollowed ? "followed" : "neutral",
+            tags: art.tags?.map(({name}) => ({name})),
+          })}
+          onToggleKeep={(art) => props.onToggleKeep({
+            ...art,
+            artistRelation: art.authorFollowed ? "followed" : "neutral",
+            tags: art.tags?.map(({name}) => ({name})),
+          })}
           onRefresh={() => props.onLoadFeed("library", { refresh: true })}
           onNavigateTab={(tab) => props.onSelectNav(tab)}
           onOpenSettings={() => openPanel("settings")}

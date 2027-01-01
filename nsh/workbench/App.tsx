@@ -13,6 +13,7 @@ import {
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/expressive/expressive_theme";
+import { VenireShapeScope } from "../packages/venire-ui/src/components/expressive/expressive_shapes";
 import { bindAppRootBackHandler, createAppMobileSafeArea, shouldHideMobileBottomDock } from "./src/appMobileShell";
 import {
   VenireWorkspaceSwitcherStage,
@@ -21,8 +22,10 @@ import {
 import {
   type PtiloDetailSidebarMode,
 } from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
+import { createDetailPresentation } from "./src/detailPanel";
 import { MobileSiteChrome } from "./src/MobileSiteChrome";
 import { VenireSidebar } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
+import { createSidebarMaterial } from "./src/sidebarMaterial";
 import { AppNavCustomizationHost } from "./src/AppNavCustomizationHost";
 import {
   K_PTILO_TOP_BAR_EDITOR_MODE_KEY,
@@ -63,11 +66,20 @@ import {
   normalizeRossiNavId,
 } from "./src/rossiContract";
 import {
+  X_DEFAULT_TAB,
+  buildXMobileDockTabs,
+  buildXSidebarDestinations,
+  isXNavId,
+  isXWorkspaceId,
+} from "./src/xContract";
+import {
   AppFloatingNotificationsOverlay,
   AppShellChromeScope,
   createAppNotificationCenter,
+  normalizeVenireTitleBarStyle,
   publishAppShellErrorNotification,
 } from "./src/appShellChromeHost";
+import { VenireWindowChromeMetrics } from "../packages/venire-ui/src/components/chrome/venire_window_chrome_parity";
 
 export function App() {
   setBreezeFacadeForRuntime(BreezeFacade);
@@ -87,6 +99,7 @@ export function App() {
   const isTelegramWorkspace = () =>
     !isMobileOs && activeWorkspaceId().trim().toLowerCase() === "telegram";
   const isRossiWorkspace = () => isRossiWorkspaceId(activeWorkspaceId());
+  const isXWorkspace = () => isXWorkspaceId(activeWorkspaceId());
   const quillPendingCommand = signal<{
     readonly seq: number;
     readonly command: QuillNativeCommand;
@@ -111,11 +124,16 @@ export function App() {
   };
   const topCustomizerOpen = signal(false); const navCustomizerOpen = signal(false);
   const closeTopBarEditor = () => { sharedStore.topBarDraft.set(null); topCustomizerOpen.set(false); };
-  const detailSidebarModeOverride = signal<PtiloDetailSidebarMode | null>(null);
-  const detailSidebarMode = computed<PtiloDetailSidebarMode>(() =>
-    detailSidebarModeOverride() ?? sharedStore.detailSidebarMode());
+  const presentation = createDetailPresentation(sharedStore, selectedNav, err => reportShellError("detail", err));
+  const detailSidebarMode = presentation.mode;
   const detailSidebarExpanded = signal(true);
-  const detailSidebarWidth = signal<number | null>(null);
+  const isSettingsRoute = computed(() => {
+    const nav = selectedNav();
+    return nav === "settings" || nav === "x:settings";
+  });
+  const effectiveDetailSidebarExpanded = computed(() =>
+    detailSidebarExpanded() && !isSettingsRoute());
+
 
   let userSelectedTab = false;
 
@@ -147,29 +165,42 @@ export function App() {
     return source ? rossiLayouts.read(source).fullscreen
       : isRossiWorkspace() && selectedNav() === ROSSI_DEFAULT_TAB && rossiDiscover.fullscreenDetail();
   });
+  const { enabled: sidebarMaterialEnabled, opacity: sidebarMaterialOpacity } =
+    createSidebarMaterial(sharedStore, () => !isCompact() && !rossiFull());
   const bubbleShell = createBubbleShell({
     rossi: {pages:rossiDiscover, active:isRossiWorkspace, selectedNav},
     bubbles, store: sharedStore, shell: mobileShell, compact: isCompact, isDark, sidebarExpanded,
     width: viewportWidth, height: viewportHeight, enabled: () => !isTelegramWorkspace(),
+    translucent: sidebarMaterialEnabled,
   });
   const { Scope: BubbleScope, Rail: BubbleRail, Stage: BubbleStage } = bubbleShell;
   backend.bootOriginalRustBackend();
 
   const bg = () => (isDark() ? "#000000" : "#FFFFFF");
   const panelBg = () => (isDark() ? "#0D0E10" : "#F7F8FA");
-
+  const desktopTitleBarStyle = () =>
+    isCompact() || isMobileOs
+      ? "native"
+      : normalizeVenireTitleBarStyle(
+          sharedStore.stringValue("appearance.desktopTitleBarMode", "fused"),
+          "fused",
+        );
   const desktopDestinations = () =>
     isTelegramWorkspace()
       ? buildQuillSidebarDestinations()
-      : isRossiWorkspace()
-        ? buildRossiSidebarDestinations(skwirEnabled())
-        : sharedStore.resolveDesktopDestinations(undefined, false);
+      : isXWorkspace()
+        ? buildXSidebarDestinations()
+        : isRossiWorkspace()
+          ? buildRossiSidebarDestinations(skwirEnabled())
+          : sharedStore.resolveDesktopDestinations(undefined, false);
   const mobileDockTabs = () =>
     isTelegramWorkspace()
       ? buildQuillSidebarDestinations().slice(0, 3).map(tab => ({ ...tab, family: "blue" as const }))
-      : isRossiWorkspace()
-      ? buildRossiMobileDockTabs(skwirEnabled())
-      : sharedStore.resolveMobileDockTabs(undefined, false);
+      : isXWorkspace()
+        ? buildXMobileDockTabs()
+        : isRossiWorkspace()
+          ? buildRossiMobileDockTabs(skwirEnabled())
+          : sharedStore.resolveMobileDockTabs(undefined, false);
   const topTabs = () => sharedStore.resolveTopBarTabs();
   const topBarBubblePlacement = (): PtiloMobileBubblePlacement =>
     parseMobileBubblePlacement(
@@ -214,6 +245,11 @@ export function App() {
       if (command) {
         quillPendingCommand.set({ seq: ++quillCmdSeq, command });
       }
+      return;
+    }
+    if (isXWorkspace()) {
+      bubbleShell.collapse();
+      selectedNav.set(isXNavId(id) ? id : X_DEFAULT_TAB);
       return;
     }
     if (isRossiWorkspace()) {
@@ -262,6 +298,8 @@ export function App() {
     const switched = sharedStore.switchActiveWorkspace(targetWorkspaceId, { activeTab: previousTab });
     if (isTelegramWorkspace()) {
       handleSelectNav("tg:chats");
+    } else if (isXWorkspace()) {
+      selectedNav.set(X_DEFAULT_TAB);
     } else if (isRossiWorkspace()) {
       selectedNav.set(ROSSI_DEFAULT_TAB);
     } else {
@@ -269,7 +307,7 @@ export function App() {
     }
     void switched.then((res) => {
         if (generation !== switchGeneration || res.workspace.id !== activeWorkspaceId()) return;
-        if (isTelegramWorkspace() || isRossiWorkspace()) return;
+        if (isTelegramWorkspace() || isXWorkspace() || isRossiWorkspace()) return;
         const siteCtx = sharedStore.activeSiteContext(res.workspace);
         const transition = coordinateSiteSwitch(
           { siteKey: siteCtx.canonicalKey, archetype: siteCtx.archetype },
@@ -294,6 +332,14 @@ export function App() {
     switcherOpen,
     activeDetailId: backend.activeDetailId,
     selectedNav,
+    rootNav: () =>
+      isTelegramWorkspace()
+        ? "tg:chats"
+        : isXWorkspace()
+          ? X_DEFAULT_TAB
+          : isRossiWorkspace()
+            ? ROSSI_DEFAULT_TAB
+            : "recommend",
     onCloseTopCustomizer: () => {
       if (navCustomizerOpen()) navCustomizerOpen.set(false);
       else closeTopBarEditor();
@@ -303,17 +349,9 @@ export function App() {
     onBubbleBack: () => (isRossiWorkspace() && rossiDiscover.reader.active() && rossiDiscover.back()) ||
       bubbleShell.back() || (isRossiWorkspace() && selectedNav() === ROSSI_DEFAULT_TAB &&
       !backend.activeDetailId() && rossiDiscover.back()),
+    onReturnRoot: (root) => handleSelectNav(root),
     onReturnRecommend: () => handleSelectNav("recommend"),
   });
-
-  const handleChangeDetailSidebarMode = (m: PtiloDetailSidebarMode) => {
-    detailSidebarModeOverride.set(m);
-    void sharedStore.setDetailSidebarMode(m).catch((err) => reportShellError("setDetailSidebarMode", err));
-  };
-  const handleChangeDetailSidebarWidth = (w: number) => {
-    detailSidebarWidth.set(w);
-    void sharedStore.setDetailSidebarWidthDp(w).catch((err) => reportShellError("setDetailSidebarWidthDp", err));
-  };
 
   const handleOpenDetail = (...args: Parameters<typeof backend.openDetail>) => {
     detailSidebarExpanded.set(true);
@@ -321,6 +359,9 @@ export function App() {
   };
 
   const detailHostProps = {
+    contextId: presentation.context,
+    editZone: presentation.edit,
+    detailStore: sharedStore,
     artwork: backend.activeDetailArtwork,
     detailData: backend.currentDetailData,
     activePage: backend.detailPage,
@@ -340,16 +381,12 @@ export function App() {
       closeDetail();
     },
     onOpenBubbleArtist: bubbles.openArtist,
+    onOpenBubbleNovel: bubbles.openNovel,
     onOpenLinkedArtwork: handleOpenDetail,
     moduleOrder: sharedStore.detailModuleOrder,
     moduleOrderJson: sharedStore.detailModuleOrderJson,
-    customizerConfig: sharedStore.detailCustomizerConfig,
-    onCustomizerChange: (next: Parameters<typeof sharedStore.setDetailCustomizerConfig>[0]) => {
-      void sharedStore.setDetailCustomizerConfig(next).catch((err) => reportShellError("setDetailCustomizerConfig", err));
-    },
-    onSaveModuleOrderJson: (json: string, modules: readonly { readonly id: string }[]) => {
-      void sharedStore.setDetailModuleOrderJson(json, modules.map((m) => m.id)).catch((err) => reportShellError("setDetailModuleOrderJson", err));
-    },
+    customizerConfig: presentation.config,
+    onCustomizerChange: presentation.save,
     artworkIndex: backend.activeDetailIndex,
     artworkCount: backend.activeDetailCount,
     onStepArtwork: backend.stepDetailArtwork,
@@ -387,7 +424,7 @@ export function App() {
     switcherOpen,
     skwirEnabled,
     isTelegramWorkspace,
-    isRossiWorkspace, rossiSearch,
+    isRossiWorkspace, isXWorkspace, rossiSearch,
     onOpenExternalDetail: (...args: Parameters<typeof backend.openExternalDetail>) => {
       if (isTelegramWorkspace() || isRossiWorkspace()) detailSidebarExpanded.set(true);
       backend.openExternalDetail(...args);
@@ -440,16 +477,20 @@ export function App() {
       customSeedColor={resolvedSeed().source === "customSeedColor" ? resolvedSeed().seed : null}
       amoledBlack={resolvedSeed().amoledBlack}
       appearanceOverride={isDark() ? "dark" : "light"}
-      containerColor="surface"
+      containerColor={null}
     >
+      <VenireShapeScope config={sharedStore.shapeConfig()}>
       <BubbleScope>
       <AppShellChromeScope
-        isCompact={isCompact()}
+        isCompact={isCompact}
         notificationCenter={notificationCenter}
+        styleOverride={desktopTitleBarStyle}
+        sidebarMaterialEnabled={sidebarMaterialEnabled}
+        windowTitle="Venire"
       >
       <View
         class="flex-1 relative"
-        style={{ backgroundColor: bg() }}
+        style={{ backgroundColor: sidebarMaterialEnabled() ? "transparent" : bg() }}
         onLayout={({ bounds }) => measure(bounds.size.width, bounds.size.height)}
       >
         {fullDetail() ? (
@@ -495,7 +536,19 @@ export function App() {
               : <AppWorkspacePages {...workspacePagesCommonProps} compact={true} />}
           </MobileSiteChrome>
         ) : (
-          <View class="flex-1 flex-row">
+          <View class="flex-1 flex-col">
+            {desktopTitleBarStyle() === "transparent" ? (
+              <View
+                testID="desktop-transparent-titlebar"
+                desktop={{ windowDrag: true }}
+                style={{
+                  height: VenireWindowChromeMetrics.titleBarHeight,
+                  width: "100%",
+                  flexShrink: 0,
+                }}
+              />
+            ) : null}
+            <View class="flex-1 flex-row">
             <View class="flex-col h-full" style={{display: rossiFull() ? "none" : undefined}} accessibilityElementsHidden={rossiFull()}>
               <View class="flex-1">
                 <VenireSidebar
@@ -504,14 +557,16 @@ export function App() {
                   onSelectWorkspace={handleSwitchWorkspace} onManageWorkspaces={openWorkspaceSwitcher}
                   expanded={sidebarExpanded} onToggleExpand={handleToggleSidebarExpanded}
                   onCustomize={() => navCustomizerOpen.set(true)}
-                  canRestoreDetail={() => !readerLayerVisible() && !detailSidebarExpanded() &&
+                  canRestoreDetail={() => !isSettingsRoute() && !readerLayerVisible() && !detailSidebarExpanded() &&
                     !!backend.currentDetailData() && !!backend.activeDetailArtwork() &&
                     (!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram")}
                   onRestoreDetail={() => detailSidebarExpanded.set(true)}
                   isDark={isDark} themeMode={() => sharedStore.uiThemeStyle()} backgroundShapes={() => true} layeredIcon={() => sharedStore.boolValue("navigation.layeredIcons", false)}
+                  materialTranslucent={sidebarMaterialEnabled}
+                  materialOpacity={sidebarMaterialOpacity}
+                  footer={<BubbleRail />}
                 />
               </View>
-              <BubbleRail />
             </View>
 
             {(!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram") && detailSidebarMode() === "dockedLeft" ? (
@@ -520,15 +575,22 @@ export function App() {
                 viewportWidth={viewportWidth}
                 viewportHeight={viewportHeight}
                 mode={detailSidebarMode}
-                expanded={detailSidebarExpanded}
-                sidebarWidth={() => detailSidebarWidth() ?? sharedStore.detailSidebarWidthDp()}
-                onChangeMode={handleChangeDetailSidebarMode}
+                expanded={effectiveDetailSidebarExpanded}
+                sidebarWidth={presentation.width}
+                onChangeMode={presentation.changeMode}
                 onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
-                onChangeSidebarWidth={handleChangeDetailSidebarWidth}
+                onChangeSidebarWidth={presentation.resize}
               />
             ) : null}
 
-            <View class="flex-1 flex-col overflow-hidden" style={{ backgroundColor: panelBg() }}>
+            <View
+              class="flex-1 flex-col overflow-hidden"
+              style={{
+                backgroundColor: panelBg(),
+                borderTopWidth: sidebarMaterialEnabled() ? 0.5 : 0,
+                borderTopColor: isDark() ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+              }}
+            >
               <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
             </View>
 
@@ -538,13 +600,14 @@ export function App() {
                 viewportWidth={viewportWidth}
                 viewportHeight={viewportHeight}
                 mode={detailSidebarMode}
-                expanded={detailSidebarExpanded}
-                sidebarWidth={() => detailSidebarWidth() ?? sharedStore.detailSidebarWidthDp()}
-                onChangeMode={handleChangeDetailSidebarMode}
+                expanded={effectiveDetailSidebarExpanded}
+                sidebarWidth={presentation.width}
+                onChangeMode={presentation.changeMode}
                 onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
-                onChangeSidebarWidth={handleChangeDetailSidebarWidth}
+                onChangeSidebarWidth={presentation.resize}
               />
             ) : null}
+            </View>
           </View>
         )}
 
@@ -608,11 +671,12 @@ export function App() {
             </Scroll>
           </View>
         ) : null}
-        <AppNavCustomizationHost open={navCustomizerOpen} onClose={() => navCustomizerOpen.set(false)} store={sharedStore} initialTab={() => (isCompact() ? "mobile" : "desktop")} isTelegramWorkspace={isTelegramWorkspace} isRossiWorkspace={isRossiWorkspace} skwirEnabled={skwirEnabled} />
+        <AppNavCustomizationHost open={navCustomizerOpen} onClose={() => navCustomizerOpen.set(false)} store={sharedStore} initialTab={() => (isCompact() ? "mobile" : "desktop")} isTelegramWorkspace={isTelegramWorkspace} isRossiWorkspace={isRossiWorkspace} isXWorkspace={isXWorkspace} skwirEnabled={skwirEnabled} />
         <AppFloatingNotificationsOverlay notificationCenter={notificationCenter} isCompact={isCompact()} sidebarExpanded={sidebarExpanded()} />
       </View>
       </AppShellChromeScope>
       </BubbleScope>
+      </VenireShapeScope>
     </VenireExpressiveThemeProvider>
   );
 }

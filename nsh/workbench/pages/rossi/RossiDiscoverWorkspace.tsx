@@ -43,7 +43,8 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
   const current = () => pages.page(id);
   const floating = computed(() => pages.view().floating === id);
   const visible = computed(() => floating() || pages.view().active === id);
-  const showHeader = computed(() => !content.viewport && !floating() && visible() && !(content.comic && pages.fullscreenDetail()));
+  const selfHeaded = Boolean(content.viewport || content.manage || content.search || content.comic);
+  const showHeader = computed(() => !selfHeaded && !floating() && visible());
   const interactive = () => visible() && (!pages.view().floating || floating());
   const cover = (url:string) => {
     if (current() && current()?.cover !== url) pages.send({op:"cover",id,url});
@@ -52,7 +53,7 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
   // panel's display mode and the title's intrinsic width cannot size the book.
   const chrome = SiteChrome();
   const collapsed = () => !!chrome?.topHidden();
-  const headerHeight = () => collapsed() ? 0 : 52;
+  const headerHeight = () => collapsed() ? 0 : 44;
   return <View testID={"rossi-panel-" + id} class="absolute overflow-hidden flex-col" role="tabpanel"
     accessibilityElementsHidden={!interactive()} accessibilityLabel={current()?.title}
     style={{flexDirection:"column",alignItems:"stretch",top:0,bottom:0,left:0,right:0,
@@ -64,8 +65,6 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
           overflow:"hidden",pointerEvents:collapsed()?"none":"auto"}}>
         <Text class="flex-1 truncate font-bold" style={{minWidth:0,color:theme().colors.onSurface}}>{current()?.title}</Text>
         {props.bubbleSlot?.()}
-        {props.onOpenTopBarCustomizer ? <PageAction icon={TUNE} label={tr("rossi.customize_bar")}
-          testID="rossi-page-customize" onPress={props.onOpenTopBarCustomizer} /> : null}
       </View> : null}
     <View testID="rossi-panel-body" class="absolute flex-col overflow-hidden"
       style={{top:showHeader()?headerHeight():0,left:0,right:0,bottom:0,flexDirection:"column",minWidth:0,minHeight:0}}>
@@ -137,7 +136,9 @@ export function RossiDiscoverWorkspace(props: Props) {
     width={width()} showSelectedClose={showSelectedClose()} />;
   const belowHeader = () => side()==="top" ? rail() : null;
   const bubbleSlot = () => <TopBarConfiguredActions zoneConfig={config} ruleSource="topBarActions"
-    size={()=>props.compact?34:36} testID="rossi-top-tools" showCustomizeInOverflow={false}
+    size={()=>props.compact?34:36} testID="rossi-top-tools"
+    showCustomizeInOverflow={Boolean(props.onOpenTopBarCustomizer)}
+    onCustomize={props.onOpenTopBarCustomizer}
     actions={[
       {id:"bubble",label:tr("bubble.list",{count:pages.view().bubbles.length}),
         renderIcon:()=>null,renderSlot:props.bubbleSlot ?? (()=>null),

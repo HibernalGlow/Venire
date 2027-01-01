@@ -5,7 +5,7 @@ import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import { cleanup, signal, Text, View } from "nsh";
-import { Button, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   normalizeComicSummary, checkBreezeUpdates, subscribeBreezeShelf,
@@ -59,27 +59,27 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
             borderBottomColor: c().outlineVariant,
           }}
         >
-          <View class="flex-row items-center" style={{ columnGap: 8 }}>
-            <Chip
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="追更与订阅">
+            <ButtonGroupItem
               label={`追更漫画 (${follows().length})`}
               selected={viewMode() === "follows"}
               onPress={() => viewMode.set("follows")}
             />
-            <Chip
+            <ButtonGroupItem
               testID="rossi-updates-subscriptions"
               label={`搜索订阅 (${subscriptions().length})`}
               selected={viewMode() === "subscriptions"}
               onPress={() => viewMode.set("subscriptions")}
             />
-          </View>
-          <Button
-            variant="tonal"
-            size="small"
-            testID="rossi-check-updates"
-            disabled={busy()}
-            label={busy() ? tr("rossi.checking") : tr("rossi.refresh_updates")}
-            onPress={() => void refresh()}
-          />
+          </ButtonGroup>
+          <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
+            <ButtonGroupItem
+              testID="rossi-check-updates"
+              disabled={busy()}
+              label={busy() ? tr("rossi.checking") : tr("rossi.refresh_updates")}
+              onPress={() => void refresh()}
+            />
+          </ButtonGroup>
         </View>
       </SiteTitle>
 

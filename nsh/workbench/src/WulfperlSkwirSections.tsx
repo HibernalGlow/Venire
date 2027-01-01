@@ -6,6 +6,7 @@
 
 import { Image, Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
+import { Button, ButtonGroup } from "nsh-m3";
 import { SiteScroll, SiteTitle, SiteTitleWorkspaceAnchor } from "./MobileSiteChrome";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../packages/venire-ui/src/tokens/venire_theme";
@@ -320,7 +321,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
       <View
         class={props.compact ? "px-[12px] py-[8px] flex-row items-center justify-between gap-[8px] flex-wrap" : "px-[14px] py-[10px] flex-row items-center justify-between gap-[10px] flex-wrap"}
         style={{
-          backgroundColor: colors.cardBg,
+          backgroundColor: "transparent",
           borderBottomWidth: 1,
           borderColor: colors.borderColor,
         }}
@@ -353,71 +354,51 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
           </View>
         </View>
 
-        <View class="flex-row items-center gap-[6px] flex-wrap">
+        <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
           {props.parentDir ? (
-            <View
-              role="button"
+            <Button
+              variant="tonal"
+              size="extraSmall"
+              label={WULFPERL_LABELS.browser.goParent}
               accessibilityLabel={buildWulfperlToolbarActionA11yLabel("goParent")}
               onPress={() => props.onGoParent(props.parentDir!)}
-              class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
-              style={{ backgroundColor: colors.surfaceHigh }}
-            >
-              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: colors.textPrimary }}>
-                {WULFPERL_LABELS.browser.goParent}
-              </Text>
-            </View>
+            />
           ) : null}
           {hasImagesInDir() && props.currentDir ? (
-            <View
-              role="button"
+            <Button
+              variant="filled"
+              size="extraSmall"
+              label={WULFPERL_LABELS.browser.readCurrentDir}
               accessibilityLabel={buildWulfperlToolbarActionA11yLabel("readCurrentDir")}
               onPress={() => props.onReadCurrentDir(props.currentDir)}
-              class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
-              style={{ backgroundColor: colors.accentSoft }}
-            >
-              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: colors.accent }}>
-                {WULFPERL_LABELS.browser.readCurrentDir}
-              </Text>
-            </View>
+            />
           ) : null}
           {props.demoArchivePath ? (
-            <View
-              role="button"
+            <Button
+              variant="tonal"
+              size="extraSmall"
+              label={WULFPERL_LABELS.browser.openDemoCbz}
               accessibilityLabel={buildWulfperlToolbarActionA11yLabel("openDemoCbz")}
               onPress={() => props.onOpenDemoArchive(props.demoArchivePath!)}
-              class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
-              style={{ backgroundColor: colors.accentSoft }}
-            >
-              <Text class="text-[12px] leading-[16px] font-bold" style={{ color: colors.accent }}>
-                {WULFPERL_LABELS.browser.openDemoCbz}
-              </Text>
-            </View>
+            />
           ) : null}
-          <View
-            role="button"
+          <Button
+            variant="tonal"
+            size="extraSmall"
+            label={getViewSwitchLabel(isGrid())}
             accessibilityLabel={buildWulfperlViewSwitchA11yLabel(isGrid())}
             accessibilityState={{ selected: !isGrid() }}
             onPress={props.onToggleViewMode}
-            class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
-            style={{ backgroundColor: colors.surfaceHigh }}
-          >
-            <Text class="text-[12px] leading-[16px] font-bold" style={{ color: colors.textPrimary }}>
-              {getViewSwitchLabel(isGrid())}
-            </Text>
-          </View>
-          <View
-            role="button"
+          />
+          <Button
+            variant="tonal"
+            size="extraSmall"
+            label={getThemeToggleLabel(props.isDark)}
             accessibilityLabel={buildWulfperlThemeToggleA11yLabel(props.isDark)}
             accessibilityState={{ checked: props.isDark }}
             onPress={props.onToggleTheme}
-            class="h-[30px] px-[10px] rounded-[9px] items-center justify-center"
-            style={{ backgroundColor: colors.surfaceHigh }}
-          >
-            <Text class="text-[12px] leading-[16px] font-bold" style={{ color: colors.textPrimary }}>
-              {getThemeToggleLabel(props.isDark)}
-            </Text>
-          </View>
-        </View>
+          />
+        </ButtonGroup>
       </View>
       </SiteTitle>
 

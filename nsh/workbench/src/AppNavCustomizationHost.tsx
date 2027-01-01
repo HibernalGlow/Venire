@@ -4,8 +4,8 @@
  * wired directly to `FreyaSharedStore` (`~/.freya/`).
  */
 
-import { platform } from "os";
-import { signal, Text, View } from "nsh";
+import { createSidebarMaterial, supportsSidebarMaterial } from "./sidebarMaterial";
+import { Text, View } from "nsh";
 import { Divider, Slider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
@@ -98,26 +98,7 @@ function SidebarMaterialFooter(props: {
   readonly en: boolean;
 }) {
   const theme = useVenireExpressiveTheme();
-  const materialEnabled = signal(
-    props.store.boolValue(
-      "appearance.sidebarMaterial",
-      FREYA_PTILO_DEFAULTS.appearance.sidebarMaterial,
-    ),
-  );
-  const opacity = signal(
-    Math.max(
-      0,
-      Math.min(
-        100,
-        Math.round(
-          props.store.numberValue(
-            "appearance.sidebarMaterialOpacity",
-            FREYA_PTILO_DEFAULTS.appearance.sidebarMaterialOpacity,
-          ),
-        ),
-      ),
-    ),
-  );
+  const { enabled: materialEnabled, opacity } = createSidebarMaterial(props.store);
 
   return (
     <View testID="nav-sidebar-material-footer" style={{ rowGap: 8, paddingTop: 4 }}>
@@ -137,7 +118,6 @@ function SidebarMaterialFooter(props: {
           testID="nav-sidebar-material-switch"
           checked={materialEnabled()}
           onChange={({ checked }) => {
-            materialEnabled.set(checked);
             void props.store.setSettingValue("appearance.sidebarMaterial", checked);
           }}
         />
@@ -171,7 +151,6 @@ function SidebarMaterialFooter(props: {
             onChange={(e) => {
               const raw = Array.isArray(e.value) ? e.value[0] : e.value;
               const snapped = Math.max(0, Math.min(100, Math.round(raw / 5) * 5));
-              opacity.set(snapped);
               void props.store.setSettingValue("appearance.sidebarMaterialOpacity", snapped);
             }}
           />
@@ -433,8 +412,7 @@ function AppNavCustomizationModalContent(props: {
     }
   };
 
-  const currentPlatform = platform();
-  const showMaterialFooter = currentPlatform === "macos" || currentPlatform === "darwin" || currentPlatform === "windows" || currentPlatform === "win32";
+  const showMaterialFooter = supportsSidebarMaterial();
 
   return (
     <View
