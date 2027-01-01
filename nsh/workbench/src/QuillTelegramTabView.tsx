@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 /**
  * Standalone Telegram site view hosting `HibernalGlow/quill` directly inside
  * Venire's content area while preserving the Venire Telegram sidebar (`NSH-88`).
@@ -112,7 +113,8 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
   const expressiveTheme = useVenireExpressiveTheme();
   const c = () => expressiveTheme().colors;
   const dark = () => props.isDark();
-  const bg = () => (dark() && props.amoledBlack ? "#000000" : c().surface);
+  const material = SystemMaterial();
+  const bg = () => material.content(dark() && props.amoledBlack ? "#000000" : c().surface);
   const cardBg = () => c().surfaceContainerLow;
   const panelBg = () => c().surfaceContainerLowest;
   const borderColor = () => c().outlineVariant;

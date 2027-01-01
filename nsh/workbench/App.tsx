@@ -1,3 +1,4 @@
+import { DesktopMaterialGround } from "./src/DesktopMaterialGround";
 /** Responsive Venire shell. Detail windows and attached Rossi tabs share Freya layout preferences. */
 import { readerLayerVisible } from "./src/readerLayer";
 import { accentColor, computed, mount, Scroll, signal, View } from "nsh";
@@ -25,7 +26,8 @@ import {
 import { createDetailPresentation } from "./src/detailPanel";
 import { MobileSiteChrome } from "./src/MobileSiteChrome";
 import { VenireSidebar } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
-import { createSidebarMaterial } from "./src/sidebarMaterial";
+import { createSystemMaterial, MaterialPreferences } from "./src/systemMaterial";
+import { SystemMaterial } from "../packages/venire-ui/src/components/chrome/system_material";
 import { AppNavCustomizationHost } from "./src/AppNavCustomizationHost";
 import {
   K_PTILO_TOP_BAR_EDITOR_MODE_KEY,
@@ -165,8 +167,17 @@ export function App() {
     return source ? rossiLayouts.read(source).fullscreen
       : isRossiWorkspace() && selectedNav() === ROSSI_DEFAULT_TAB && rossiDiscover.fullscreenDetail();
   });
-  const { enabled: sidebarMaterialEnabled, opacity: sidebarMaterialOpacity } =
-    createSidebarMaterial(sharedStore, () => !isCompact() && !rossiFull());
+  const desktopTitleBarStyle = () =>
+    isCompact() || isMobileOs
+      ? "native"
+      : normalizeVenireTitleBarStyle(
+          sharedStore.stringValue("appearance.desktopTitleBarMode", "fused"),
+          "fused",
+        );
+  const material = createSystemMaterial(sharedStore, () => !isCompact(), () => !rossiFull(),
+    () => rossiFull() || (effectiveDetailSidebarExpanded() && !!backend.activeDetailArtwork()), desktopTitleBarStyle);
+  const surfaces = material.surfaces;
+  const sidebarMaterialEnabled = () => surfaces.active("sidebar");
   const bubbleShell = createBubbleShell({
     rossi: {pages:rossiDiscover, active:isRossiWorkspace, selectedNav},
     bubbles, store: sharedStore, shell: mobileShell, compact: isCompact, isDark, sidebarExpanded,
@@ -178,13 +189,6 @@ export function App() {
 
   const bg = () => (isDark() ? "#000000" : "#FFFFFF");
   const panelBg = () => (isDark() ? "#0D0E10" : "#F7F8FA");
-  const desktopTitleBarStyle = () =>
-    isCompact() || isMobileOs
-      ? "native"
-      : normalizeVenireTitleBarStyle(
-          sharedStore.stringValue("appearance.desktopTitleBarMode", "fused"),
-          "fused",
-        );
   const desktopDestinations = () =>
     isTelegramWorkspace()
       ? buildQuillSidebarDestinations()
@@ -359,6 +363,7 @@ export function App() {
   };
 
   const detailHostProps = {
+    backendReady: backend.backendReady,
     contextId: presentation.context,
     editZone: presentation.edit,
     detailStore: sharedStore,
@@ -399,6 +404,7 @@ export function App() {
       void sharedStore.setDetailKeepPlaceholder(enabled).catch((err) => reportShellError("setDetailKeepPlaceholder", err));
     },
     onSelectPage: backend.inspector.select,
+    tabScope: () => activeWorkspaceId() + "/" + selectedNav(),
     onSelectArtworkId: backend.openDetail,
     onToggleBookmark: backend.handleToggleBookmark,
     onToggleFollow: backend.handleToggleFollow,
@@ -480,17 +486,20 @@ export function App() {
       containerColor={null}
     >
       <VenireShapeScope config={sharedStore.shapeConfig()}>
+      <MaterialPreferences.Provider value={material}>
+      <SystemMaterial.Provider value={surfaces}>
       <BubbleScope>
       <AppShellChromeScope
         isCompact={isCompact}
         notificationCenter={notificationCenter}
         styleOverride={desktopTitleBarStyle}
         sidebarMaterialEnabled={sidebarMaterialEnabled}
+        windowMaterialEnabled={material.windowEnabled}
         windowTitle="Venire"
       >
       <View
         class="flex-1 relative"
-        style={{ backgroundColor: sidebarMaterialEnabled() ? "transparent" : bg() }}
+        style={{ backgroundColor: material.windowEnabled() ? "transparent" : bg() }}
         onLayout={({ bounds }) => measure(bounds.size.width, bounds.size.height)}
       >
         {fullDetail() ? (
@@ -543,6 +552,7 @@ export function App() {
                 desktop={{ windowDrag: true }}
                 style={{
                   height: VenireWindowChromeMetrics.titleBarHeight,
+                  backgroundColor: surfaces.paint("window", bg()),
                   width: "100%",
                   flexShrink: 0,
                 }}
@@ -563,7 +573,7 @@ export function App() {
                   onRestoreDetail={() => detailSidebarExpanded.set(true)}
                   isDark={isDark} themeMode={() => sharedStore.uiThemeStyle()} backgroundShapes={() => true} layeredIcon={() => sharedStore.boolValue("navigation.layeredIcons", false)}
                   materialTranslucent={sidebarMaterialEnabled}
-                  materialOpacity={sidebarMaterialOpacity}
+                  materialOpacity={() => surfaces.opacity("sidebar")}
                   footer={<BubbleRail />}
                 />
               </View>
@@ -586,11 +596,12 @@ export function App() {
             <View
               class="flex-1 flex-col overflow-hidden"
               style={{
-                backgroundColor: panelBg(),
+                backgroundColor: surfaces.splitHeader() ? "transparent" : surfaces.paint("content", panelBg()),
                 borderTopWidth: sidebarMaterialEnabled() ? 0.5 : 0,
                 borderTopColor: isDark() ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
               }}
             >
+              {surfaces.splitHeader() ? <DesktopMaterialGround color={panelBg} windowColor={bg} /> : null}
               <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
             </View>
 
@@ -676,6 +687,8 @@ export function App() {
       </View>
       </AppShellChromeScope>
       </BubbleScope>
+      </SystemMaterial.Provider>
+      </MaterialPreferences.Provider>
       </VenireShapeScope>
     </VenireExpressiveThemeProvider>
   );

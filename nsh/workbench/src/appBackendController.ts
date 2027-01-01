@@ -2,7 +2,10 @@ import { ROSSI_DEFAULT_TAB, isRossiWorkspaceId } from "./rossiContract";
 import { X_DEFAULT_TAB, isXWorkspaceId } from "./xContract";
 import { createImageDetail } from "./ptilo/imageDetail";
 import { createVenireStateBridge } from "./venireStateBridge";
-import { signal } from "nsh";
+import { batch, cleanup, signal } from "nsh";
+import { detailActions, type ActionPatch } from "./ptilo/detailActions";
+import { sharedReactionsBridge } from "./reactionsCruxBridge";
+import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
 import { FALLBACK_COVERS } from "./appFallbackData";
 import { fetchStartupCache, saveStartupCache } from "./appStartupCache";
@@ -20,9 +23,7 @@ import {
   prefetchRemoteImages,
   resolveCachedImageUrl,
   searchWorks,
-  setBookmark,
-  setFollow,
-  toggleKeep,
+  type AuthStatusResult,
   type AuthAccountSummary,
   type FeedTabKey,
   type LivePtiloArtwork,
@@ -92,6 +93,18 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
 
   let feedSeq = 0;
   let booted = false;
+  let disposed = false;
+  let authEpoch = 0;
+  let actionBinding: ReturnType<typeof detailActions.bind>;
+  cleanup(() => {
+    disposed = true;
+    authEpoch++;
+    feedSeq++;
+    if (actionBinding?.active()) {
+      actionBinding.dispose();
+      sharedReactionsBridge.bindAccount(0);
+    }
+  });
 
   const persistStartupCache = () => {
     if (!backendReady()) return;
@@ -106,8 +119,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       artworks: currentArtworks,
       artworksByTab: byTabSnapshot,
       trendingTags: currentTags,
-      bookmarkedIds: bookmarkedIds(),
-      followedArtists: followedArtists(),
+      // shell.v2 has no account column. Never use it as a personal library.
+      bookmarkedIds: [],
+      followedArtists: [],
       feedSourceBadge: feedSourceBadge(),
       recommendBatchId: recommendBatchId(),
     }).catch((err) => {
@@ -287,15 +301,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
           loadedTabsInSession.add(tab);
           artworks.set(items);
           feedSourceBadge.set(`${res.sourceMethod || "feed"} · ${items.length} 项`);
-          const bm = items.filter((i) => i.isBookmarked).map((i) => i.id);
-          if (bm.length > 0) {
-            ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
-            for (const id of bm) stateBridge.setBookmarked(id, true);
-          }
-          const fl = items.filter((i) => i.authorFollowed && i.artistName).map((i) => i.artistName);
-          if (fl.length > 0) {
-            followedArtists.update((prev) => Array.from(new Set([...prev, ...fl])));
-          }
+          detailActions.hints(items);
           persistStartupCache();
           hydrateArtworkCovers(items, artworks, () => seq === feedSeq, () => {
             if (seq === feedSeq) {
@@ -355,8 +361,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     authLabel.set("Rust 原版后端 · 已连接");
 
     // Hydrate the last persisted per-tab cache immediately so startup never flashes placeholder data.
+    const startupEpoch = authEpoch;
     void fetchStartupCache().then((cached) => {
-      if (!cached) return;
+      if (!cached || disposed || startupEpoch !== authEpoch) return;
       if (cached.artworksByTab) {
         for (const [tabKey, list] of Object.entries(cached.artworksByTab)) {
           if (Array.isArray(list) && list.length > 0 && !artworksByTab.has(tabKey as FeedTabKey)) {
@@ -369,18 +376,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         artworks.set(initialList);
         if (cached.feedSourceBadge) feedSourceBadge.set(cached.feedSourceBadge);
         if (cached.recommendBatchId) recommendBatchId.set(cached.recommendBatchId);
-        hydrateArtworkCovers(initialList, artworks, () => true);
+        hydrateArtworkCovers(initialList, artworks, () => startupEpoch === authEpoch);
       }
       if (trendingTags().length === 0 && cached.trendingTags.length > 0) {
         trendingTags.set(cached.trendingTags);
         hydrateTrendingCovers(cached.trendingTags);
-      }
-      if (bookmarkedIds().length === 0 && cached.bookmarkedIds.length > 0) {
-        ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
-        for (const id of cached.bookmarkedIds) stateBridge.setBookmarked(id, true);
-      }
-      if (followedArtists().length === 0 && cached.followedArtists.length > 0) {
-        followedArtists.set(cached.followedArtists);
       }
     });
 
@@ -396,28 +396,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         startupTab: deps.sharedStore.resolveStartupTab(),
       })),
     ]).then(([auth, hydratedState]) => {
-      if (auth?.authenticated && auth.activeAccount) {
-        activeAccount.set(auth.activeAccount);
-        activeAccountId.set(auth.activeAccount.userId);
-        authAuthenticated.set(true);
-        authSessionExpired.set(false);
-        authLabel.set(`Rust 原版后端 · ${auth.activeAccount.userName || "已登录"}`);
-        ensureStateAccount(
-          String(auth.activeAccount.userId),
-          auth.activeAccount.userName || auth.activeAccount.userAccount || "Pixiv",
-          "pixiv",
-        );
-      } else {
-        const expired = Boolean(auth?.activeAccount) || (auth?.totalAccounts ?? 0) > 0;
-        activeAccount.set(auth?.activeAccount ?? null);
-        activeAccountId.set(0);
-        authAuthenticated.set(false);
-        authSessionExpired.set(expired);
-        authLabel.set(expired ? "Rust 原版后端 · 登录态已失效" : "Rust 原版后端 · 游客模式");
-        ensureStateAccount("guest", "Guest", "local");
-      }
-      deps.onAccountReady?.(activeAccountId());
-
+      if (disposed || startupEpoch !== authEpoch) return;
+      bindAuth(auth);
       const workspace = deps.sharedStore.activeWorkspaceId();
       if (isRossiWorkspaceId(workspace) || workspace.toLowerCase() === "telegram" || isXWorkspaceId(workspace)) {
         if (!deps.hasUserSelectedTab()) {
@@ -495,61 +475,103 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     if (art) inspector.open(art, backendReady(), undefined, page);
   };
 
-  const handleToggleBookmark = (id: string, item?: LivePtiloArtwork) => {
-    if (typeof id !== "string" || id.trim().length === 0) return;
-    ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
-    const next = !bookmarkedIds().includes(id);
-    stateBridge.setBookmarked(id, next);
-    const art = item?.id === id ? item : findArtworkById(id);
-    if (!backendReady() || !art) return;
-    const novelId =
-      art.novelId && art.novelId > 0
-        ? art.novelId
-        : id.startsWith("novel:")
-          ? Number.parseInt(id.slice(6), 10) || 0
-          : 0;
-    if (novelId > 0) {
-      void dispatchRpc(
-        next ? "novel.bookmarks.add" : "novel.bookmarks.remove",
-        next ? { novelId, restrict: "public" } : { novelId },
-      ).catch(() => stateBridge.setBookmarked(id, !next));
-      return;
-    }
-    if (art.illustId > 0) {
-      void setBookmark(art.illustId, next).catch(() => stateBridge.setBookmarked(id, !next));
+  const actionFailed = () => feedError.set(tr("detail.action_failed"));
+
+  const applyAction = ({action, key, selected}: ActionPatch) => {
+    if (action === "bookmark" && bookmarkedIds().includes(key) !== selected) {
+      stateBridge.setBookmarked(key, selected);
+    } else if (action === "keep" && keptIds().includes(key) !== selected) {
+      stateBridge.setKept(key, selected);
+    } else if (action === "follow" && stateBridge.followedArtistKeys().includes(key) !== selected) {
+      stateBridge.setArtistFollow("pixiv", key.slice("pixiv:".length), selected);
     }
   };
 
-  const handleToggleFollow = (art: LivePtiloArtwork) => {
-    if (!art || typeof art.artistName !== "string" || art.artistName.trim().length === 0) return;
-    const next = !followedArtists().includes(art.artistName);
-    toggleIn(followedArtists, art.artistName);
-    const sourceId = (art.sourceLabel || "pixiv").toLowerCase();
-    if (art.authorId > 0) {
-      stateBridge.setArtistFollow(sourceId, String(art.authorId), next);
-    }
-    if (backendReady() && art.authorId > 0) {
-      void setFollow(art.authorId, next).catch(() => {
-        toggleIn(followedArtists, art.artistName);
-        stateBridge.setArtistFollow(sourceId, String(art.authorId), !next);
+  function bindAuth(auth: AuthStatusResult) {
+    const account = auth.authenticated ? auth.activeAccount : null;
+    const id = account?.userId ?? 0;
+    const expired = !account && (Boolean(auth.activeAccount) || auth.totalAccounts > 0);
+    const switching = !!actionBinding && activeAccountId() !== id;
+    batch(() => {
+      activeAccount.set(auth.activeAccount);
+      authAuthenticated.set(!!account);
+      authSessionExpired.set(expired);
+      authLabel.set(account ? `Rust 原版后端 · ${account.userName || "已登录"}`
+        : expired ? "Rust 原版后端 · 登录态已失效" : "Rust 原版后端 · 游客模式");
+      if (actionBinding && !switching) return;
+      if (switching) {
+        authEpoch++;
+        feedSeq++;
+        inspector.close();
+        externalDetailArtwork.set(null);
+        artworks.set([]);
+        searchArtworksCache.set([]);
+        loadedTabsInSession.clear();
+        artworksByTab.clear();
+        followingIllustItems = [];
+        followingNovelItems = [];
+        followingNextCursor = followingNovelNextCursor = null;
+        recommendBatchId.set(null);
+        recommendHasLoaded.set(false);
+        feedLoading.set(false);
+        feedError.set(null);
+        translatedIds.set([]);
+      }
+      // DetailPanel invalidates old tickets and returns rollbacks while the
+      // previous account still owns LibraryGuard. Translation jobs live on.
+      actionBinding = detailActions.bind({
+        accountId:id, rpc:dispatchRpc, apply:applyAction, verify:refreshAccount,
+        follow: names => followedArtists.set(names),
+        later: ids => watchLaterIds.set(ids),
+        failed:actionFailed,
+        bookmarked: key => bookmarkedIds().includes(key),
+        bookmarkPrefs: () => ({
+          privateStar: deps.sharedStore.boolValue("bookmark.privateStar",
+            deps.sharedStore.boolValue("bookmark.privateByDefault", false)),
+          allowUnbookmark: deps.sharedStore.boolValue("bookmark.allowUnbookmark", true),
+        }),
+        refreshKeep: subjectKey => sharedReactionsBridge.hydrateSubjectFromBackend("artwork", subjectKey),
       });
-    }
+      // ArtistWorkspace is global, unlike LibraryGuard.
+      for (const key of stateBridge.followedArtistKeys()) {
+        if (key.startsWith("pixiv:")) stateBridge.setArtistFollow("pixiv", key.slice(6), false);
+      }
+      followedArtists.set([]);
+      watchLaterIds.set([]);
+      activeAccountId.set(id);
+      ensureStateAccount(id ? String(id) : "guest", account?.userName || account?.userAccount || "Guest",
+        id ? "pixiv" : "local");
+      const session = actionBinding;
+      sharedReactionsBridge.bindAccount(activeAccountId(),
+        (subjectKey:string, kept:boolean) => session?.reaction(subjectKey, kept),
+        (subjectKey:string) => session?.autoBookmark(subjectKey));
+      deps.onAccountReady?.(id);
+      if (switching) triggerTabFeed(deps.selectedNav(), {refresh:true});
+    });
+  }
+
+  // Verify the backend's actual session before a side effect, including when
+  // another window has changed the active Pixiv account since startup.
+  async function refreshAccount() {
+    const previous = actionBinding;
+    const auth = await fetchAuthStatus();
+    if (disposed || previous !== actionBinding) return false;
+    bindAuth(auth);
+    return previous === actionBinding && !!previous?.active();
+  }
+
+  const handleToggleBookmark = (id: string, item?: LivePtiloArtwork) => {
+    const art = item?.id === id ? item : findArtworkById(id);
+    if (!art || !actionBinding?.active()) return actionFailed();
+    return detailActions.run("bookmark", art, bookmarkedIds().includes(id));
   };
 
-  const handleToggleKeep = (art: LivePtiloArtwork) => {
-    if (!art || typeof art.id !== "string" || art.id.trim().length === 0) return;
-    ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
-    const next = !keptIds().includes(art.id);
-    stateBridge.setKept(art.id, next);
-    if (backendReady() && art.illustId > 0) {
-      void toggleKeep(art.illustId).catch(() => stateBridge.setKept(art.id, !next));
-    }
-  };
-
-  const handleToggleWatchLater = (art: LivePtiloArtwork) => {
-    if (!art || typeof art.id !== "string" || art.id.trim().length === 0) return;
-    toggleIn(watchLaterIds, art.id);
-  };
+  const handleToggleFollow = (art: LivePtiloArtwork) =>
+    detailActions.run("follow", art, stateBridge.followedArtistKeys().includes(`pixiv:${art.authorId}`));
+  const handleToggleKeep = (art: LivePtiloArtwork) =>
+    detailActions.run("keep", art, keptIds().includes(art.id));
+  const handleToggleWatchLater = (art: LivePtiloArtwork) =>
+    detailActions.run("later", art, watchLaterIds().includes(art.id));
 
   const handleToggleTranslate = (art: LivePtiloArtwork) => {
     if (!art || typeof art.id !== "string" || art.id.trim().length === 0) return;
@@ -682,10 +704,13 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   };
 
   const handleSearchRemote = async (opts: RemoteSearchOptions) => {
+    const epoch = authEpoch;
     const rawItems = await searchWorks(opts, FALLBACK_COVERS);
+    if (epoch !== authEpoch) return [];
     const items = Array.isArray(rawItems) ? rawItems : [];
+    detailActions.hints(items);
     searchArtworksCache.set(items);
-    hydrateArtworkCovers(items, searchArtworksCache);
+    hydrateArtworkCovers(items, searchArtworksCache, () => epoch === authEpoch);
     return items;
   };
 
@@ -733,6 +758,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     loadFeed,
     triggerTabFeed,
     bootOriginalRustBackend,
+    refreshAccount,
     openDetail,
     openExternalDetail,
     closeDetail: inspector.close,

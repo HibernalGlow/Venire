@@ -4,8 +4,9 @@
  * wired directly to `FreyaSharedStore` (`~/.freya/`).
  */
 
-import { createSidebarMaterial, supportsSidebarMaterial } from "./sidebarMaterial";
-import { Text, View } from "nsh";
+import { MaterialPreferences } from "./systemMaterial";
+import { supportsSidebarMaterial } from "./sidebarMaterial";
+import { cleanup, Text, View } from "nsh";
 import { Divider, Slider, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
@@ -98,7 +99,14 @@ function SidebarMaterialFooter(props: {
   readonly en: boolean;
 }) {
   const theme = useVenireExpressiveTheme();
-  const { enabled: materialEnabled, opacity } = createSidebarMaterial(props.store);
+  const material = MaterialPreferences();
+  if (!material) return null;
+  const materialEnabled = () => material.view().profile.enabled && material.view().zones.sidebar.mode !== "opaque";
+  const opacity = () => material.view().effective.sidebar;
+  const write = (key: string, value: unknown) => {
+    void props.store.setSettingValue(key, value).catch(error => console.warn("[sidebar material]", error));
+  };
+  cleanup(() => material.preview(null));
 
   return (
     <View testID="nav-sidebar-material-footer" style={{ rowGap: 8, paddingTop: 4 }}>
@@ -118,7 +126,7 @@ function SidebarMaterialFooter(props: {
           testID="nav-sidebar-material-switch"
           checked={materialEnabled()}
           onChange={({ checked }) => {
-            void props.store.setSettingValue("appearance.sidebarMaterial", checked);
+            material.edit(material.current(), { op: "sidebar", enabled: checked }, write);
           }}
         />
       </View>
@@ -151,7 +159,11 @@ function SidebarMaterialFooter(props: {
             onChange={(e) => {
               const raw = Array.isArray(e.value) ? e.value[0] : e.value;
               const snapped = Math.max(0, Math.min(100, Math.round(raw / 5) * 5));
-              void props.store.setSettingValue("appearance.sidebarMaterialOpacity", snapped);
+              material.preview({ brightness: material.current(), target: "sidebar", opacity: snapped });
+            }}
+            onChangeEnd={(e) => {
+              const raw = Array.isArray(e.value) ? e.value[0] : e.value;
+              material.edit(material.current(), { op: "opacity", zone: "sidebar", opacity: Math.round(raw) }, write);
             }}
           />
         </View>

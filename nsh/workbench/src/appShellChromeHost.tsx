@@ -69,6 +69,7 @@ export interface AppShellChromeScopeProps {
   readonly isCompact: boolean | (() => boolean);
   readonly notificationCenter: VenireNotificationCenter;
   readonly styleOverride?: VenireTitleBarStyle | (() => VenireTitleBarStyle);
+  readonly windowMaterialEnabled?: () => boolean;
   readonly sidebarMaterialEnabled?: boolean | (() => boolean);
   readonly windowTitle?: string | (() => string);
   readonly children?: JSX.Element;
@@ -138,7 +139,7 @@ export function AppShellChromeScope(props: AppShellChromeScopeProps): JSX.Elemen
         if (materialSupported) {
           // GPUI's main surface paints an opaque quad unless transparent is set,
           // even when the native window already has a blurred backdrop.
-          const enabled = sidebarMaterialEnabled();
+          const enabled = props.windowMaterialEnabled?.() ?? sidebarMaterialEnabled();
           attrs.transparent = enabled;
           attrs.backdrop = enabled ? "sidebar" : "none";
         }

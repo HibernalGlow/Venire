@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../../venire-ui/src/components/chrome/system_material";
 /**
  * Non-generated NSH 1:1 port of Flutter's:
  * - `vendor/ptilo/flutter/lib/shell/ptilo_top_bar_customizer.dart`
@@ -291,6 +292,7 @@ export function PtiloTopBarShapeToggleStrip(props: {
 }
 
 export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProps) {
+  const material = SystemMaterial();
   const draft = signal<PtiloTopBarCustomization>(props.customization());
   const draftBubble = signal<PtiloMobileBubblePlacement>(props.bubblePlacement());
   const scope = signal<"currentPage" | "globalDefault">(
@@ -430,6 +432,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
       variant="outlined"
       radius={22}
       containerColor="surfaceContainerLow"
+      style={{ backgroundColor: material.paint("overlay", palette().surfaceContainerLow) }}
       class="w-full"
     >
       <View class="w-full px-[16px] py-[14px]" style={{ gap: 10 }}>

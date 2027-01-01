@@ -94,6 +94,17 @@ function formatInitError(error: unknown): string {
   return "阅读状态暂时不可用";
 }
 
+function readerLaunchIdentity(launch: ReaderLaunch): string {
+  const src = launch.source;
+  if (src.kind === "breezeComic") {
+    return `breezeComic:${src.pluginId}:${src.comicId}:${src.chapterId}`;
+  }
+  if (src.kind === "ptilo") {
+    return `ptilo:${src.sourceId}:${src.artworkId}`;
+  }
+  return `local:${src.path}`;
+}
+
 /** Only the overlay is removed on exit. The launching scroll view and detail
  * controls stay mounted and keep their native scroll position and focus. */
 export function PtiloReaderHost(props: PtiloReaderHostProps) {
@@ -105,10 +116,12 @@ export function PtiloReaderHost(props: PtiloReaderHostProps) {
   const loading = signal(hasReadableContent(props.launch));
   let active = true;
   let requestId = 0;
+  let lastLaunchKey: string | null = null;
   cleanup(() => { active = false; });
 
   const loadProgress = () => {
-    if (!hasReadableContent(props.launch)) {
+    const currentLaunch = props.launch;
+    if (!hasReadableContent(currentLaunch)) {
       loading.set(false);
       errorMessage.set(null);
       return;
@@ -116,7 +129,7 @@ export function PtiloReaderHost(props: PtiloReaderHostProps) {
     const currentRequest = ++requestId;
     loading.set(true);
     errorMessage.set(null);
-    void restoreReaderProgress(StateFacade, props.launch, Storage, () => active && currentRequest === requestId)
+    void restoreReaderProgress(StateFacade, currentLaunch, Storage, () => active && currentRequest === requestId)
       .then(value => {
         if (!active || currentRequest !== requestId) return;
         if (value) {
@@ -134,9 +147,13 @@ export function PtiloReaderHost(props: PtiloReaderHostProps) {
       });
   };
 
-  if (hasReadableContent(props.launch)) {
+  effect(() => {
+    const nextKey = readerLaunchIdentity(props.launch);
+    if (lastLaunchKey === nextKey) return;
+    lastLaunchKey = nextKey;
+    progress.set(null);
     loadProgress();
-  }
+  });
 
   const closeOverlay = () => {
     props.onClose();

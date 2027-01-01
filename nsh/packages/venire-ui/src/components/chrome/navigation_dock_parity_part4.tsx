@@ -1,3 +1,4 @@
+import { SystemMaterial } from "./system_material";
 /**
  * 1:1 Flutter -> NSH parity port (part 4: navigation customization dialog):
  * - `venire_navigation_customization_dialog.dart` (`VenireNavigationCustomizationLabels`,
@@ -201,6 +202,7 @@ export function VenireNavigationCustomizationDialog(
 ) {
   const theme = useVenireExpressiveTheme();
   const labels = props.labels ?? VenireNavigationCustomizationLabels.defaults();
+  const material = SystemMaterial();
   const minMainPages = props.minMainPages ?? 1;
   const hasActionEntries =
     props.showActionsSection !== false && props.availableEntries.some((entry) => entry.isAction);
@@ -481,7 +483,7 @@ export function VenireNavigationCustomizationDialog(
           padding: 20,
           rowGap: 12,
           borderRadius: 28,
-          backgroundColor: theme().colors.surfaceContainerHigh,
+          backgroundColor: material.paint("overlay", theme().colors.surfaceContainerHigh),
           borderWidth: 1,
           borderColor: theme().colors.outlineVariant,
         }}
@@ -676,7 +678,7 @@ export function VenireNavigationCustomizationDialog(
         padding: 22,
         rowGap: 10,
         borderRadius: 28,
-        backgroundColor: theme().colors.surfaceContainerHigh,
+        backgroundColor: material.paint("overlay", theme().colors.surfaceContainerHigh),
         borderWidth: 1,
         borderColor: theme().colors.outlineVariant,
       }}
