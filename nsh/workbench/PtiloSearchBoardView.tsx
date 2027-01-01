@@ -21,6 +21,7 @@ import {
   executeLocalRankingSearch,
   executeNovelsSearch,
   executeWorksSearch,
+  fetchSearchAutocomplete,
   formatSearchErrorMessage,
   isBackendAvailable,
   loadSearchHistory,
@@ -32,6 +33,7 @@ import {
   SOURCE_OPTIONS,
   sourceToProviderId,
   togglePinHistoryTerm,
+  type AutocompleteTagItem,
   type GroupMode,
   type HistoryGroup,
   type PresetGroup,
@@ -67,6 +69,8 @@ export interface PtiloSearchBoardViewProps {
   sharedStore?: import("./src/freyaSharedStore").FreyaSharedStore;
   onToggleTheme: () => void;
   onPressBack?: () => void;
+  onOpenSettings?: () => void;
+  topBarBubble?: () => import("nsh").JSX.Element | null;
   onOpenTopBarCustomizer?: () => void;
   artworks: () => readonly PtiloOverlayArtworkData[];
   bookmarkedIds: () => readonly string[];
@@ -153,13 +157,32 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const searching = signal(false);
   const loadingMore = signal(false);
   const smartRouteHint = signal<{ kind: string; id: string } | null>(null);
+  const autocompleteItems = signal<readonly AutocompleteTagItem[]>([]);
   const preview = signal<{id: string; page: number} | null>(null);
   const selectPreview = (id: string, page: number) => preview.set({id, page});
 
   let searchSeq = 0;
   let historySeq = 0;
   let presetsSeq = 0;
+  let autocompleteSeq = 0;
   const hydrated = signal(false);
+
+  const handleQueryDraftChange = (val: string) => {
+    queryDraft.set(val);
+    const trimmed = val.trim();
+    const seq = ++autocompleteSeq;
+    if (!trimmed || !backendStatus().ok) {
+      autocompleteItems.set([]);
+      return;
+    }
+    void fetchSearchAutocomplete(trimmed, currentSource(), 8)
+      .then((items) => {
+        if (seq === autocompleteSeq) autocompleteItems.set(items);
+      })
+      .catch(() => {
+        if (seq === autocompleteSeq) autocompleteItems.set([]);
+      });
+  };
   const backendStatus = signal<{ ok: boolean; error?: string }>(isBackendAvailable());
 
   const currentSource = (): SearchSource => SOURCE_OPTIONS[sourceIdx()];
@@ -546,9 +569,14 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 props.onPressBack();
               }
             }}
+            customizing={customizing()}
             zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("search")}
+            topBarBubble={props.topBarBubble}
+            onOpenSettings={props.onOpenSettings}
             onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
+            onToggleCustomizing={() => customizing.update((v) => !v)}
             onToggleTheme={props.onToggleTheme}
+            onRefreshBoard={recheckBackendAndRefresh}
             onSwitchHeaderMode={switchHeaderMode}
             onToggleFilter={() => filterOpen.update((v) => !v)}
             onOpenFilter={() => filterOpen.set(true)}
@@ -559,7 +587,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
 
         {/* Scrollable Content */}
         <SiteScroll class="flex-1">
-          <PageTopBoard page="search" />
+          <PageTopBoard page="search" hideTriggerWhenEmpty={true} />
           <View class="px-[16px] pb-[28px] gap-[14px]">
             {showResults() || headerMode() === "local" ? (
               <SearchResultsPane
@@ -584,6 +612,9 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 bookmarkedIds={props.bookmarkedIds}
                 mobileCardWidth={props.mobileCardWidth}
                 mobileCardHeight={props.mobileCardHeight}
+                cardMinWidthDp={props.sharedStore?.cardMinWidthDp()}
+                gridSpacing={props.sharedStore?.cardGridSpacingDp()}
+                densityOffset={props.sharedStore?.cardDensityOffset()}
                 colors={{
                   pillBg: pillBg(),
                   pillBorder: pillBorder(),
@@ -615,16 +646,21 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
               />
             ) : (
               <SearchBoardMainContent
+                compact={props.compact}
                 customizing={customizing()}
                 backendStatus={backendStatus()}
                 categoryTab={categoryTab()}
                 queryDraft={queryDraft()}
                 inputModeIdx={inputModeIdx()}
                 currentSource={currentSource()}
+                filters={filters()}
+                activeFilterCount={activeFilterCount()}
+                autocompleteItems={autocompleteItems()}
                 presetGroupMode={presetGroupMode()}
                 presetsLoading={presetsLoading()}
                 presetsError={presetsError()}
                 presetGroups={presetGroups()}
+                activePresetId={activeLocalPresetId()}
                 historyGroupMode={historyGroupMode()}
                 historyHidden={historyHidden()}
                 historyLoading={historyLoading()}
@@ -646,9 +682,14 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 onToggleCustomizing={() => customizing.update((v) => !v)}
                 onRecheckBackend={recheckBackendAndRefresh}
                 onSelectCategoryTab={selectCategoryTab}
-                onQueryDraftChange={(v) => queryDraft.set(v)}
-                onRunSearch={(v) => runSearch(v, false)}
+                onQueryDraftChange={handleQueryDraftChange}
+                onRunSearch={(v) => {
+                  autocompleteItems.set([]);
+                  runSearch(v, false);
+                }}
                 onSelectInputMode={(idx) => inputModeIdx.set(idx)}
+                onResetFilters={resetFilters}
+                onOpenFilter={() => filterOpen.set(true)}
                 onTogglePresetGroupMode={() =>
                   presetGroupMode.update((m) => (m === "grouped" ? "timeline" : "grouped"))
                 }

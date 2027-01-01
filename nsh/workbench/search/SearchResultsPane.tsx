@@ -10,6 +10,13 @@ import {
   type PtiloOverlayArtworkData,
 } from "../../packages/venire-ui/src/components/cards";
 import {
+  PTILO_MASONRY_MAX_COLUMNS,
+  PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
+  PTILO_WATERFALL_SPACING_DEFAULT,
+  resolvePtiloGridSpacing,
+  resolvePtiloWaterfallColumns,
+} from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import {
   createLoadMoreThrottleGuard,
   formatPaginationEndLabel,
   resolvePaginationFooterMode,
@@ -46,6 +53,9 @@ export interface SearchResultsPaneProps {
   bookmarkedIds: () => readonly string[];
   mobileCardWidth: () => number;
   mobileCardHeight: () => number;
+  cardMinWidthDp?: number;
+  gridSpacing?: number;
+  densityOffset?: number;
   colors: {
     pillBg: string;
     pillBorder: string;
@@ -77,7 +87,30 @@ export interface SearchResultsPaneProps {
 export function SearchResultsPane(props: SearchResultsPaneProps) {
   const c = () => props.colors;
   const width = signal(0);
-  const columns = () => props.compact ? 2 : Math.max(1, Math.floor((width() + 12) / 222));
+  const spacing = () =>
+    resolvePtiloGridSpacing(props.gridSpacing ?? PTILO_WATERFALL_SPACING_DEFAULT);
+  const effectiveWidth = () =>
+    width() || (props.compact ? Math.max(300, props.mobileCardWidth() * 2 + spacing()) : 1080);
+  const columns = () =>
+    Math.min(
+      PTILO_MASONRY_MAX_COLUMNS,
+      resolvePtiloWaterfallColumns({
+        width: effectiveWidth(),
+        layoutMode: "masonry",
+        densityOffset: props.densityOffset ?? 0,
+        cardMinWidthDp: props.cardMinWidthDp ?? PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
+        spacing: spacing(),
+      }),
+    );
+  const cardWidth = () => {
+    if (props.compact && width() <= 0) return props.mobileCardWidth();
+    const cols = columns();
+    return Math.max(120, Math.floor((effectiveWidth() - spacing() * (cols - 1)) / cols));
+  };
+  const cardHeight = () =>
+    props.compact && width() <= 0
+      ? props.mobileCardHeight()
+      : Math.max(168, Math.round(cardWidth() * 1.28));
   const loadMoreGuard = createLoadMoreThrottleGuard(props.loadMoreThrottleMs);
 
   const currentItemCount = () => {
@@ -432,12 +465,12 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
       ) : (
         <List viewport="parent" each={props.workResults} keyExtractor={row => row.id}
           onLayout={e => { if (e.bounds.size.width > 0) width.set(e.bounds.size.width); }}
-          numColumns={columns()} contentClass="gap-[12px]" estimatedItemSize={props.compact ? props.mobileCardHeight() : 270}>
+          numColumns={columns()} contentStyle={{ gap: spacing() }} estimatedItemSize={cardHeight()}>
           {art => (
             <PtiloOverlayArtworkCard
               artwork={art()}
-              width={props.compact ? props.mobileCardWidth() : 210}
-              height={props.compact ? props.mobileCardHeight() : 270}
+              width={cardWidth()}
+              height={cardHeight()}
               isDark={props.isDark}
               bookmarked={() => props.bookmarkedIds().includes(art().id)}
               onToggleBookmark={() => props.onToggleBookmark(art().id)}

@@ -8,18 +8,29 @@ export type SearchIconKind =
   | "clover"
   | "search"
   | "local"
+  | "listLocal"
   | "translate"
   | "chevron"
   | "user"
   | "sliders"
   | "grid"
+  | "dashboard"
   | "moreH"
+  | "moreV"
   | "back"
   | "image"
+  | "palette"
+  | "book"
+  | "bolt"
   | "sparkle"
   | "tune"
   | "globe"
   | "bookmark"
+  | "bookmarkFilled"
+  | "category"
+  | "timeline"
+  | "refresh"
+  | "check"
   | "close"
   | "eyeOff"
   | "hash"
@@ -42,7 +53,7 @@ export function SearchIcon(props: {
         const h = sz.height;
         ctx.strokeStyle = props.color;
         ctx.fillStyle = props.color;
-        ctx.lineWidth = Math.max(1.4, w * 0.11);
+        ctx.lineWidth = Math.max(1.4, w * 0.105);
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         const cx = w / 2;
@@ -76,6 +87,15 @@ export function SearchIcon(props: {
           ctx.stroke();
           return;
         }
+        if (k === "listLocal") {
+          for (const y of [0.28, 0.5, 0.72]) {
+            ctx.beginPath();
+            ctx.moveTo(w * 0.2, h * y);
+            ctx.lineTo(w * 0.8, h * y);
+            ctx.stroke();
+          }
+          return;
+        }
         if (k === "local") {
           ctx.beginPath();
           ctx.arc(cx, h * 0.42, w * 0.24, 0, Math.PI * 2);
@@ -86,6 +106,78 @@ export function SearchIcon(props: {
           ctx.beginPath();
           ctx.moveTo(cx, h * 0.66);
           ctx.lineTo(cx, h * 0.86);
+          ctx.stroke();
+          return;
+        }
+        if (k === "bolt") {
+          ctx.beginPath();
+          ctx.moveTo(w * 0.56, h * 0.14);
+          ctx.lineTo(w * 0.26, h * 0.54);
+          ctx.lineTo(w * 0.5, h * 0.54);
+          ctx.lineTo(w * 0.44, h * 0.86);
+          ctx.lineTo(w * 0.74, h * 0.46);
+          ctx.lineTo(w * 0.5, h * 0.46);
+          ctx.closePath();
+          ctx.fill();
+          return;
+        }
+        if (k === "palette" || k === "image") {
+          ctx.beginPath();
+          ctx.roundRect(w * 0.16, h * 0.18, w * 0.68, h * 0.64, w * 0.12);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(w * 0.36, h * 0.38, w * 0.07, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(w * 0.24, h * 0.72);
+          ctx.lineTo(w * 0.46, h * 0.5);
+          ctx.lineTo(w * 0.6, h * 0.62);
+          ctx.lineTo(w * 0.74, h * 0.46);
+          ctx.lineTo(w * 0.82, h * 0.72);
+          ctx.stroke();
+          return;
+        }
+        if (k === "book") {
+          ctx.beginPath();
+          ctx.moveTo(cx, h * 0.24);
+          ctx.lineTo(w * 0.18, h * 0.2);
+          ctx.lineTo(w * 0.18, h * 0.76);
+          ctx.lineTo(cx, h * 0.82);
+          ctx.lineTo(w * 0.82, h * 0.76);
+          ctx.lineTo(w * 0.82, h * 0.2);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(cx, h * 0.24);
+          ctx.lineTo(cx, h * 0.82);
+          ctx.stroke();
+          return;
+        }
+        if (k === "category") {
+          const r = w * 0.14;
+          ctx.beginPath();
+          ctx.moveTo(cx, h * 0.18);
+          ctx.lineTo(w * 0.66, h * 0.44);
+          ctx.lineTo(w * 0.34, h * 0.44);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(w * 0.32, h * 0.7, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeRect(w * 0.56, h * 0.56, w * 0.26, h * 0.26);
+          return;
+        }
+        if (k === "timeline") {
+          ctx.beginPath();
+          ctx.moveTo(w * 0.16, h * 0.74);
+          ctx.lineTo(w * 0.38, h * 0.52);
+          ctx.lineTo(w * 0.56, h * 0.62);
+          ctx.lineTo(w * 0.84, h * 0.28);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(w * 0.66, h * 0.28);
+          ctx.lineTo(w * 0.84, h * 0.28);
+          ctx.lineTo(w * 0.84, h * 0.46);
           ctx.stroke();
           return;
         }
@@ -109,12 +201,31 @@ export function SearchIcon(props: {
           ctx.stroke();
           return;
         }
+        if (k === "check") {
+          ctx.beginPath();
+          ctx.moveTo(w * 0.22, h * 0.52);
+          ctx.lineTo(w * 0.42, h * 0.72);
+          ctx.lineTo(w * 0.8, h * 0.28);
+          ctx.stroke();
+          return;
+        }
         if (k === "close") {
           ctx.beginPath();
           ctx.moveTo(w * 0.26, h * 0.26);
           ctx.lineTo(w * 0.74, h * 0.74);
           ctx.moveTo(w * 0.74, h * 0.26);
           ctx.lineTo(w * 0.26, h * 0.74);
+          ctx.stroke();
+          return;
+        }
+        if (k === "refresh") {
+          ctx.beginPath();
+          ctx.arc(cx, cy, w * 0.28, Math.PI * 0.25, Math.PI * 1.85);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(w * 0.68, h * 0.2);
+          ctx.lineTo(w * 0.78, h * 0.34);
+          ctx.lineTo(w * 0.6, h * 0.36);
           ctx.stroke();
           return;
         }
@@ -134,7 +245,7 @@ export function SearchIcon(props: {
           }
           return;
         }
-        if (k === "bookmark") {
+        if (k === "bookmark" || k === "bookmarkFilled") {
           ctx.beginPath();
           ctx.moveTo(w * 0.28, h * 0.18);
           ctx.lineTo(w * 0.72, h * 0.18);
@@ -142,7 +253,8 @@ export function SearchIcon(props: {
           ctx.lineTo(cx, h * 0.64);
           ctx.lineTo(w * 0.28, h * 0.84);
           ctx.closePath();
-          ctx.stroke();
+          if (k === "bookmarkFilled") ctx.fill();
+          else ctx.stroke();
           return;
         }
         if (k === "hash") {
@@ -167,7 +279,7 @@ export function SearchIcon(props: {
           ctx.stroke();
           return;
         }
-        if (k === "grid") {
+        if (k === "grid" || k === "dashboard") {
           const pad = w * 0.18;
           const box = w * 0.26;
           ctx.strokeRect(pad, pad, box, box);
@@ -180,6 +292,14 @@ export function SearchIcon(props: {
           for (const x of [0.24, 0.5, 0.76]) {
             ctx.beginPath();
             ctx.arc(w * x, cy, w * 0.08, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          return;
+        }
+        if (k === "moreV") {
+          for (const y of [0.24, 0.5, 0.76]) {
+            ctx.beginPath();
+            ctx.arc(cx, h * y, w * 0.08, 0, Math.PI * 2);
             ctx.fill();
           }
           return;
@@ -211,7 +331,6 @@ export function SearchIcon(props: {
           ctx.stroke();
           return;
         }
-        // Fallback dot for translate / image / sparkle / design / tag
         ctx.beginPath();
         ctx.arc(cx, cy, w * 0.22, 0, Math.PI * 2);
         ctx.stroke();
