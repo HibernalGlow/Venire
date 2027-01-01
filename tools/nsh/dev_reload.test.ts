@@ -2,6 +2,7 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import { DICT_SETTINGS_EN, DICT_SETTINGS_ZH_CN } from "../../nsh/packages/venire-ui/src/i18n/dict_settings";
 
+let desktopAvailable = true;
 let development = true;
 let supervised = true;
 let action: string | null = null;
@@ -21,6 +22,12 @@ mock.module("nsh", () => ({
     },
     label: () => "⇧⌘R",
   },
+  signal<T>(initial: T) {
+    let value = initial;
+    const fn = () => value;
+    fn.set = (next: T) => { value = next; };
+    return fn;
+  },
 }));
 mock.module("nsh-m3", () => ({ Button: "Button" }));
 mock.module("nsh/base", () => ({
@@ -30,7 +37,8 @@ mock.module("nsh/base", () => ({
   } },
 }));
 mock.module("nsh/desktop", () => ({
-  isAvailable: true, Application: { quit: () => events.push("quit") },
+  get isAvailable() { return desktopAvailable; },
+  Application: { quit: () => events.push("quit") },
 }));
 mock.module("venire-state-nshm", () => ({
   DevLauncher: { available: () => supervised, async requestReload() {
@@ -41,47 +49,72 @@ mock.module("venire-state-nshm", () => ({
 mock.module("../../nsh/packages/venire-ui/src/i18n/nsh_i18n", () => ({
   tr: (key: string) => DICT_SETTINGS_ZH_CN[key] ?? key,
 }));
-const { bindDesktopReload, DevReloadButton } = await import("../../nsh/workbench/src/devReload");
+const {
+  bindDesktopReload,
+  canReloadDesktop,
+  desktopReloadStatus,
+  DevReloadButton,
+  getDesktopReloadAvailability,
+} = await import("../../nsh/workbench/src/devReload");
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 
 beforeEach(() => {
-  development = supervised = armed = true;
+  desktopAvailable = development = supervised = armed = true;
   action = null;
   shortcut = undefined;
   events.length = 0;
 });
 
-test("release and unsupervised sessions offer neither button nor shortcut", () => {
-  for (const flags of [[false, true], [true, false]]) {
-    [development, supervised] = flags;
+test("non-desktop, release, and unsupervised sessions report availability reason and hide controls", () => {
+  expect(getDesktopReloadAvailability({ isAvailable: false, development: true, supervised: true })).toBe("non_desktop");
+  const cases: Array<[boolean, boolean, string]> = [
+    [false, true, "release"],
+    [true, false, "unsupervised"],
+  ];
+  for (const [isDev, isSup, expected] of cases) {
+    development = isDev;
+    supervised = isSup;
+    expect(getDesktopReloadAvailability()).toBe(expected);
+    expect(canReloadDesktop()).toBe(false);
     expect(DevReloadButton()).toBeNull();
     bindDesktopReload();
     expect(shortcut).toBeUndefined();
   }
+  desktopAvailable = development = supervised = true;
+  expect(getDesktopReloadAvailability()).toBe("ready");
+  expect(canReloadDesktop()).toBe(true);
 });
 
-test("button and shortcut share one confirmation, cancel or Escape preserves the host", async () => {
+test("button and shortcut share one confirmation, cancel or Escape preserves the host and resets status", async () => {
   bindDesktopReload();
   for (action of ["cancel", null]) {
     const button = DevReloadButton();
     expect(button.props.label).toBe("重新加载 TSX  ⇧⌘R");
+    expect(button.props.disabled).toBe(false);
     button.props.onPress();
+    expect(desktopReloadStatus()).toBe("confirming");
+    expect(DevReloadButton().props.disabled).toBe(true);
     shortcut!();
     await flush();
+    expect(desktopReloadStatus()).toBe("idle");
   }
   expect(events).toEqual(["从磁盘重新加载界面？", "从磁盘重新加载界面？"]);
 });
 
-test("a failed request leaves the window open and a confirmed retry arms before quit", async () => {
+test("a failed request sets failed status and keeps the window open; confirmed retry sets reloading before quit", async () => {
   bindDesktopReload();
   action = "reload";
   armed = false;
   DevReloadButton().props.onPress();
   await flush();
+  expect(desktopReloadStatus()).toBe("failed");
+  expect(DevReloadButton().props.label).toBe("无法请求重载 · ⇧⌘R");
   expect(events).toEqual(["从磁盘重新加载界面？", "request", "无法请求重载"]);
   armed = true;
   shortcut!();
   await flush();
+  expect(desktopReloadStatus()).toBe("reloading");
+  expect(DevReloadButton().props.disabled).toBe(true);
   expect(events.slice(3)).toEqual(["从磁盘重新加载界面？", "request", "quit"]);
 });
 
