@@ -7,6 +7,7 @@ export type TranslationModel = "Index-Translate-2B" | "Index-Translate-9B" | "In
 
 export interface DetailTranslationPreferences {
   automatic?: boolean;
+  enableThinking?: boolean;
   display?: TranslationDisplay;
   engine?: string;
   model?: TranslationModel;
@@ -30,7 +31,17 @@ export interface DetailTranslationOrigin {
   readonly provider?: string | null;
 }
 
+export type TranslationCloudProvider = "baidu" | "microsoft";
+export interface DetailTranslationCapabilities {
+  apple: boolean;
+  cloud: boolean;
+  baidu: boolean;
+  microsoft: boolean;
+}
+
 export interface DetailTranslation {
+  capabilities?: () => DetailTranslationCapabilities | undefined;
+  configure?: (provider: TranslationCloudProvider, account: string, key: string, activate: boolean) => Promise<boolean>;
   displayed: () => PtiloArtworkDetailData | undefined;
   busy: () => boolean;
   failed: () => boolean;

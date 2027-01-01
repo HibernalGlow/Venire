@@ -20,6 +20,7 @@ import {
 import { BUBBLES_EN, BUBBLES_ZH } from "./dict_bubbles";
 import { DICT_CORE_EN, DICT_CORE_ZH_CN } from "./dict_core";
 import { DICT_ROSSI_EN, DICT_ROSSI_ZH_CN } from "./dict_rossi";
+import { DICT_DETAIL_TRANSLATION_EN, DICT_DETAIL_TRANSLATION_ZH_CN } from "./dict_detail_translation";
 import { DICT_DETAIL_EN, DICT_DETAIL_ZH_CN } from "./dict_detail";
 import { DICT_DISCOVER_EN, DICT_DISCOVER_ZH_CN } from "./dict_discover";
 import { DICT_INGEST_EN, DICT_INGEST_ZH_CN } from "./dict_ingest";
@@ -68,6 +69,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
     ...DICT_CORE_EN,
     ...BUBBLES_EN,
     ...DICT_DETAIL_EN,
+    ...DICT_DETAIL_TRANSLATION_EN,
     ...DICT_ROSSI_EN,
     ...DICT_DISCOVER_EN,
     ...DICT_RECOMMEND_EN,
@@ -78,6 +80,7 @@ export const VENIRE_I18N_DICTIONARY: Readonly<
     ...DICT_CORE_ZH_CN,
     ...BUBBLES_ZH,
     ...DICT_DETAIL_ZH_CN,
+    ...DICT_DETAIL_TRANSLATION_ZH_CN,
     ...DICT_ROSSI_ZH_CN,
     ...DICT_DISCOVER_ZH_CN,
     ...DICT_RECOMMEND_ZH_CN,

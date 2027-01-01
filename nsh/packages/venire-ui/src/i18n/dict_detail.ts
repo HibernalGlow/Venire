@@ -3,6 +3,12 @@
  */
 
 export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
+  "detail.unbookmark": "Remove bookmark",
+  "detail.unkeep": "Remove from Keep",
+  "detail.remove_later": "Remove from Watch later",
+  "detail.no_tag_meaning": "No definition available",
+  "detail.tag_lookup_failed": "Could not look up the tag",
+  "detail.emoji_image": "Image URL or local path (optional)",
   "detail.close_right": "Close tabs to the right",
   "detail.close_all": "Close all tabs",
   "detail.add_reaction": "Add reaction",
@@ -289,6 +295,12 @@ export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
 };
 
 export const DICT_DETAIL_ZH_CN: Readonly<Record<string, string>> = {
+  "detail.unbookmark": "取消收藏",
+  "detail.unkeep": "取消暂存",
+  "detail.remove_later": "从稍后查看移除",
+  "detail.no_tag_meaning": "暂无更多释义",
+  "detail.tag_lookup_failed": "查询标签释义失败",
+  "detail.emoji_image": "图片网址或本地路径（可选）",
   "detail.close_right": "关闭右侧标签页",
   "detail.close_all": "关闭全部标签页",
   "detail.add_reaction": "添加评价",
