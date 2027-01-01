@@ -1,4 +1,4 @@
-import { computed, effect, Image, List, Scroll, signal, Text, View, type ListRef } from "nsh";
+import { computed, effect, Image, List, Scroll, signal, Text, View, type ImageAsset, type ListRef, type WheelEvent } from "nsh";
 import { ContextMenu, MenuItem, MenuSeparator } from "nsh/base";
 import { Icon, IconButton } from "nsh-m3";
 import {
@@ -22,7 +22,7 @@ export interface VenireBubbleTabItem {
   readonly title: string;
   readonly subtitle?: string;
   readonly tooltip?: string;
-  readonly cover?: string | null;
+  readonly cover?: string | ImageAsset | null;
   readonly fallbackIcon?: string;
   readonly fallbackLabel?: string;
   readonly badge?: RossiPageBadge;
@@ -39,6 +39,9 @@ export interface VenireBubbleTabRailProps {
   readonly mode?: VenireBubbleTabMode;
   readonly hidden?: boolean;
   readonly showSelectedClose?: boolean;
+  readonly showInlineClose?: boolean;
+  readonly flushLeading?: boolean;
+  readonly onVerticalWheel?: (e: WheelEvent) => void;
   readonly idPrefix?: string;
   readonly railTestID?: string;
   readonly listTestID?: string;
@@ -141,8 +144,8 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
     </View>
   );
 
-  const failedImage = signal("");
-  const image = () => props.item.cover || props.item.fallbackIcon || "";
+  const failedImage = signal<string | ImageAsset | null>(null);
+  const image = (): string | ImageAsset | null => props.item.cover || props.item.fallbackIcon || null;
   const drag = BubbleDragScope();
   const short = () =>
     props.item.fallbackLabel || (props.item.title.trim().slice(0, 1).toUpperCase() || "T");
@@ -178,7 +181,7 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
     workspaceId: id(),
     kind: "custom" as const,
     rossiBadge: props.item.badge ?? "favorite",
-    avatarUrl: image() || undefined,
+    avatarUrl: typeof image() === "string" ? (image() as string) || undefined : undefined,
     displayTitle: label(),
   });
   const dragEdge = () =>
@@ -286,7 +289,7 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
                   alignItems: "center",
                   height: 38,
                   paddingLeft: 6,
-                  paddingRight: connected() ? 6 : props.onClose ? 34 : 10,
+                  paddingRight: connected() ? 6 : props.onClose && props.showInlineClose !== false ? 34 : 10,
                   gap: 7,
                   overflow: "hidden",
                 }
@@ -325,7 +328,7 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
           >
             {image() && failedImage() !== image() ? (
               <Image
-                src={image()}
+                src={image()!}
                 onError={() => failedImage.set(image())}
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />
@@ -342,7 +345,7 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
           >
             {image() && failedImage() !== image() ? (
               <Image
-                src={image()}
+                src={image()!}
                 onError={() => failedImage.set(image())}
                 style={
                   props.item.cover
@@ -367,7 +370,7 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
             style={{
               minHeight: labelOnly() ? 38 : 48,
               paddingLeft: labelOnly() ? 12 : 8,
-              paddingRight: connected() ? 8 : props.onClose ? 42 : 12,
+              paddingRight: connected() ? 8 : props.onClose && props.showInlineClose !== false ? 42 : 12,
               paddingVertical: 4,
             }}
           >
@@ -381,7 +384,7 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
           </View>
         )}
       </View>
-      {circle() || connected() || !props.onClose ? null : (
+      {circle() || connected() || !props.onClose || props.showInlineClose === false ? null : (
         <View
           class="absolute right-0"
           style={labelOnly() || rowLayout() ? { top: 0, bottom: 0, justifyContent: "center" } : { bottom: 0 }}
@@ -470,7 +473,7 @@ function BubbleTabCard(props: VenireBubbleTabRailProps & { item: VenireBubbleTab
           style={{
             gap: 2,
             padding: 2,
-            width: props.horizontal ? horizontalWidth() : undefined,
+            width: props.horizontal && !circle() ? horizontalWidth() : undefined,
             borderRadius: circle() ? 24 : 16,
             borderCurve: "continuous",
             backgroundColor: c().secondaryContainer,
@@ -567,26 +570,31 @@ export function VenireBubbleTabRail(props: VenireBubbleTabRailProps) {
     if (props.hidden) return;
     props.expanded;
     const i = index();
-    if (i >= 0) list?.scrollToIndex({ index: i, viewPosition: 0.5, animated: false });
+    if (i >= 0) {
+      list?.scrollToIndex({ index: i, viewPosition: props.flushLeading ? 0 : 0.5, animated: false });
+    }
   });
 
   const shelf = () => props.horizontal && props.expanded && !rowLayout();
   const shortShelf = () => shelf() && !labelOnly() && (props.shelfCover ?? 96) < 68;
   const deck = () => shelf() && !shortShelf() && Boolean(props.header);
   const barHeight = () => {
-    if (labelOnly() || rowLayout()) return 54;
+    if (labelOnly() || rowLayout()) return props.flushLeading ? 46 : 54;
     if (shelf()) {
       const coverH = props.shelfCover ?? 96;
       if (deck()) return coverH + 120;
       return coverH + 68;
     }
-    return 56;
+    return props.flushLeading ? 52 : 56;
   };
 
   return (
     <View
       testID={props.railTestID ?? `${props.idPrefix ?? "bubble-tab"}-rail`}
       accessibilityElementsHidden={Boolean(props.hidden)}
+      onWheel={props.onVerticalWheel ? (e) => {
+        if (Math.abs(e.delta.y) > Math.abs(e.delta.x)) props.onVerticalWheel?.(e);
+      } : undefined}
       style={{
         flexDirection: deck()
           ? edge() === "bottom"
@@ -601,7 +609,7 @@ export function VenireBubbleTabRail(props: VenireBubbleTabRailProps) {
           ? { height: props.hidden ? 0 : barHeight(), flexShrink: 0, minWidth: 0 }
           : { flex: 1, minHeight: 0 }),
         alignItems: deck() ? "stretch" : "center",
-        backgroundColor: theme().colors.surfaceContainerLow,
+        backgroundColor: props.flushLeading ? "transparent" : theme().colors.surfaceContainerLow,
       }}
     >
       {deck()
@@ -624,13 +632,20 @@ export function VenireBubbleTabRail(props: VenireBubbleTabRailProps) {
         keyExtractor={(p) => p.id}
         initialScrollIndex={index() >= 0 ? index() : undefined}
         contentStyle={
-          circle()
+          props.flushLeading
             ? {
-                paddingHorizontal: props.horizontal ? 2 : 8,
-                paddingVertical: props.horizontal ? 6 : 2,
+                paddingLeft: 0,
+                paddingRight: 4,
+                paddingVertical: 4,
                 gap: 6,
               }
-            : { padding: 8, gap: 8 }
+            : circle()
+              ? {
+                  paddingHorizontal: props.horizontal ? 2 : 8,
+                  paddingVertical: props.horizontal ? 6 : 2,
+                  gap: 6,
+                }
+              : { padding: 8, gap: 8 }
         }
         estimatedItemSize={
           circle()

@@ -72,7 +72,7 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
     });
   });
 
-  const resolvedPadding = () => props.padding ?? (isCompact() ? 10 : 14);
+  const resolvedPadding = () => props.padding ?? (isCompact() ? 10 : 12);
   const resolvedCoverHeight = () => {
     if (props.coverHeight != null) return props.coverHeight;
     return isCompact() ? 108 : 156;
@@ -95,7 +95,7 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
             : undefined,
       }}
     >
-      <View style={{ gap: isCompact() ? 8 : 10 }}>
+      <View style={{ gap: isCompact() ? 6 : 8 }}>
         {props.authorHeader ? <View style={{ minWidth: 0, flexShrink: 1 }}>{props.authorHeader}</View> : null}
 
         <VenireSuperellipseSurface
@@ -214,16 +214,17 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
         ) : null}
 
         {props.actions && props.actions.length > 0 ? (
-          <ButtonGroup variant="connected" size="small" spacing={2}>
+          <ButtonGroup variant="connected" size="small" spacing={2} style={{ width: "100%" }}>
             {props.actions.map((action) => (
               <ButtonGroupItem
                 label={action.label ?? ""}
                 leadingIcon={
-                  action.iconSource ? <Icon source={action.iconSource} size={16} /> : undefined
+                  action.iconSource ? <Icon source={action.iconSource} size={15} /> : undefined
                 }
                 selected={Boolean(action.selected)}
                 disabled={Boolean(action.disabled)}
                 onPress={action.onPress}
+                style={{ flex: 1 }}
               />
             ))}
           </ButtonGroup>

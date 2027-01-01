@@ -530,6 +530,7 @@ export interface VenireExpressiveThemeProviderProps {
   readonly typography?: Typography | null;
   readonly extraColors?: ColorOverrides | null;
   readonly components?: ComponentDefaults | null;
+  /** Explicit null leaves the host clear. An omitted role uses the M3 surface. */
   readonly containerColor?: ColorRole | null;
   /** Optional explicit brightness override for deterministic dual-theme testing. */
   readonly appearanceOverride?: "light" | "dark";
@@ -606,7 +607,9 @@ export function VenireExpressiveThemeProvider(props: VenireExpressiveThemeProvid
           shapes={options().shapes ?? null}
           typography={options().typography ?? null}
           components={options().components ?? null}
-          containerColor={props.containerColor === undefined ? "surface" : props.containerColor}
+          containerColor={props.containerColor ?? "surface"}
+          // M3 resolves a null role to surface. Override only the host, never child colors.
+          style={props.containerColor === null ? { backgroundColor: "transparent" } : undefined}
         >
           {props.children}
         </ThemeProvider>

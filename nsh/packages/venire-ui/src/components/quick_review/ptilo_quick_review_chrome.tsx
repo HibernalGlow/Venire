@@ -1,6 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_chrome.dart
 import { Scroll, Text, View, type JSX } from "nsh";
-import { Badge, Button, Card, IconButton } from "nsh-m3";
+import { Badge, Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface QuickReviewHeaderActionSpec {
@@ -126,12 +126,10 @@ export function Tree__QuickReviewExpressiveHeader_build(
   const actions = props.actions ?? [];
 
   const renderActionButtons = () => (
-    <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
+    <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="快速回顾操作">
       {actions.map((action) => (
-        <Button
+        <ButtonGroupItem
           testID={`quick-review-action-${action.id}`}
-          variant="tonal"
-          size="extraSmall"
           label={action.label}
           disabled={action.enabled === false}
           accessibilityLabel={action.label}
@@ -139,16 +137,14 @@ export function Tree__QuickReviewExpressiveHeader_build(
         />
       ))}
       {props.onOpenCustomize ? (
-        <Button
+        <ButtonGroupItem
           testID="quick-review-customize"
-          variant="outlined"
-          size="extraSmall"
           label="定制"
           accessibilityLabel="定制快速回顾顶栏"
           onPress={props.onOpenCustomize}
         />
       ) : null}
-    </View>
+    </ButtonGroup>
   );
 
   const renderIdentity = () => (

@@ -172,6 +172,28 @@ function MiniFilledHeart(props: { readonly color: () => string }) {
   );
 }
 
+function ResolvedCoverImage(props: {
+  readonly cover: string | ImageAsset;
+  readonly resolve?: PreviewResolver;
+  readonly source?: string;
+  readonly onLoad?: (event: { size: { width: number; height: number } }) => void;
+}) {
+  const src = props.cover;
+  const isRemote = typeof src === "string" && /^https?:/.test(src) && Boolean(props.resolve);
+  const resolved = signal<string | ImageAsset | null>(isRemote ? null : src);
+  if (isRemote && typeof src === "string" && props.resolve) {
+    void props.resolve(src, props.source).then(
+      (uri) => {
+        if (uri) resolved.set(uri);
+      },
+      () => {},
+    );
+  }
+  const current = resolved();
+  if (!current) return null;
+  return <Image src={current} onLoad={props.onLoad} class="absolute inset-0 w-full h-full" style={{ objectFit: "cover" }} />;
+}
+
 export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
@@ -374,7 +396,12 @@ export function PtiloOverlayArtworkCard(props: PtiloOverlayArtworkCardProps) {
           />
         </View>
       ) : (
-        <Image src={art.cover} onLoad={props.onCoverLoad} class="absolute inset-0 w-full h-full" style={{ objectFit: "cover" }} />
+        <ResolvedCoverImage
+          cover={art.cover}
+          resolve={props.resolvePreview}
+          source={props.previewSource}
+          onLoad={props.onCoverLoad}
+        />
       )}
 
       {/* Layer 2: Bottom Dark Gradient Scrim (exact 3-stop Dart match) */}

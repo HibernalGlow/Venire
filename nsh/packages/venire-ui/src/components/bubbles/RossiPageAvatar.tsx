@@ -1,4 +1,4 @@
-import { Image, signal, View } from "nsh";
+import { Image, signal, View, type ImageAsset } from "nsh";
 import { Icon } from "nsh-m3";
 import { APPS, BOOK, EMOJI_EVENTS, EXPLORE, FAVORITE, HISTORY, LANGUAGE,
   SEARCH, SETTINGS, UPDATE } from "nsh-m3/icons/rounded";
@@ -17,21 +17,21 @@ export function RossiPageAvatar(props:{
   size:number;
   selected:()=>boolean;
   badge:RossiPageBadge;
-  cover?:string | null;
-  fallback?:string;
+  cover?:string | ImageAsset | null;
+  fallback?:string | ImageAsset;
 }) {
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
   const glyph = () => pageIcons[props.badge] ?? EXPLORE;
-  const failedCover = signal("");
-  const failedIcon = signal("");
+  const failedCover = signal<string | ImageAsset | null>(null);
+  const failedIcon = signal<string | ImageAsset | null>(null);
   const image = () => {
     if (props.cover && props.cover !== failedCover()) return props.cover;
     if (props.fallback && props.fallback !== failedIcon()) return props.fallback;
   };
   const onError = () => {
-    const url = image();
-    if (url) (url === props.cover ? failedCover : failedIcon).set(url);
+    const src = image();
+    if (src) (src === props.cover ? failedCover : failedIcon).set(src);
   };
   const size = props.size;
   const marker = Math.max(15, Math.round(size * 0.43));
@@ -39,7 +39,7 @@ export function RossiPageAvatar(props:{
     <View class="items-center justify-center overflow-hidden" testID={"rossi-circle-" + props.id}
       style={{height:size,width:size,borderWidth:props.selected()?3:1,borderRadius:size/2,
         borderColor:props.selected()?colors().primary:colors().outlineVariant,backgroundColor:colors().surfaceContainerHigh}}>
-      {image() ? <Image src={image()} onError={onError}
+      {image() ? <Image src={image()!} onError={onError}
         style={{width:"100%",height:"100%",borderRadius:size/2,objectFit:"cover"}} /> :
         <Icon source={glyph()} size={Math.round(size*0.52)} color="onSurfaceVariant" />}
     </View>
