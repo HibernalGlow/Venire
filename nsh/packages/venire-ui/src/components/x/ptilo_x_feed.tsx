@@ -665,9 +665,13 @@ export function Tree__PtiloXFeedViews__buildTimelineTab(
           <Card
             variant="filled"
             shape="large"
-            containerColor={props.errorCode ? "errorContainer" : "primaryContainer"}
+            containerColor={props.errorCode ? "surfaceContainer" : "primaryContainer"}
             accessibilityLabel={props.errorCode ? `错误 ${props.errorCode}` : props.notice ?? ""}
-            style={{ padding: 12 }}
+            style={{
+              padding: 12,
+              borderWidth: props.errorCode ? 1 : 0,
+              borderColor: props.errorCode ? scheme().error : "transparent",
+            }}
           >
             <Text
               style={{

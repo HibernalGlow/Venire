@@ -125,15 +125,22 @@ export interface XUserProfileOpenProps {
   readonly displayName?: string;
   readonly bio?: string;
   readonly avatarUrl?: string;
+  readonly bannerUrl?: string;
+  readonly verified?: boolean;
+  readonly embedded?: boolean;
   readonly followingCount?: number;
   readonly followersCount?: number;
   readonly statusesCount?: number;
   readonly isFollowing?: boolean;
   readonly isMuted?: boolean;
   readonly isBlocked?: boolean;
+  readonly loading?: boolean;
+  readonly hasMore?: boolean;
+  readonly loadingMore?: boolean;
   readonly errorMessage?: string | null;
   readonly posts?: readonly XFeedPostItem[];
   readonly onRefresh?: () => void;
+  readonly onLoadMore?: () => void;
   readonly onToggleFollow?: (nextFollowing: boolean) => void;
   readonly onSendDm?: (userId: string, handle: string) => void;
   readonly onToggleMute?: (nextMuted: boolean) => void;
@@ -434,39 +441,38 @@ export function Tree__PtiloXFlareHome__openUserProfile(
       <Divider orientation="horizontal" inset="fullWidth" color="outlineVariant" />
 
       <Tree__XUserProfileViewState_build
+        userId={resolvedUserId}
         name={name}
         handle={handle || "user"}
         bio={props.bio}
         avatarUrl={props.avatarUrl}
+        bannerUrl={props.bannerUrl}
+        verified={props.verified}
+        embedded={props.embedded ?? true}
         followingCount={props.followingCount}
         followersCount={props.followersCount}
         statusesCount={props.statusesCount ?? profilePosts.length}
         isFollowing={isFollowing()}
         isMuted={isMuted()}
         isBlocked={isBlocked()}
+        loading={props.loading}
+        hasMore={props.hasMore}
+        loadingMore={props.loadingMore}
         errorMessage={props.errorMessage ?? undefined}
-        posts={profilePosts.map((p) => ({ id: p.id, text: p.text ?? "" }))}
+        posts={profilePosts}
         onRefresh={props.onRefresh}
+        onLoadMore={props.onLoadMore}
         onToggleFollow={toggleFollow}
         onSendDm={props.onSendDm ? () => props.onSendDm?.(resolvedUserId, handle) : undefined}
+        onHandoffPosts={
+          props.onHandoffPosts
+            ? (uid, title, handedPosts) => props.onHandoffPosts?.(uid, title, handedPosts)
+            : undefined
+        }
+        onOpenPost={props.onOpenPost}
         onToggleMute={toggleMute}
         onToggleBlock={toggleBlock}
       />
-
-      {props.onOpenPost && profilePosts.length > 0 ? (
-        <View testID="x_user_profile_post_actions" style={{ rowGap: 6 }}>
-          {profilePosts.map((post) => (
-            <Button
-              testID={`x_user_profile_open_post_${post.id}`}
-              variant="text"
-              size="extraSmall"
-              label={`查看帖子 #${post.id}`}
-              accessibilityLabel={`打开帖子 ${post.id}`}
-              onPress={() => props.onOpenPost?.(post)}
-            />
-          ))}
-        </View>
-      ) : null}
     </Card>
   );
 }

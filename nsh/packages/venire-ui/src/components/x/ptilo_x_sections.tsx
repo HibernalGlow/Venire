@@ -1,5 +1,6 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/x/ptilo_x_sections.dart
-import { Input, Scroll, signal, Text, View, type VNode } from "nsh";
+import { Scroll, signal, Text, View, type VNode } from "nsh";
+import { Input } from "nsh/base";
 import { Badge, Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
@@ -348,9 +349,9 @@ export function Tree__PtiloXSections__buildOverviewTab(
                 value={cookieVal()}
                 placeholder="粘贴浏览器导出的 Cookie JSON"
                 accessibilityLabel="输入 Cookie JSON"
-                onChange={(v) => {
-                  localCookie.set(v);
-                  props.onCookieInputChange?.(v);
+                onChange={(e) => {
+                  localCookie.set(e.value);
+                  props.onCookieInputChange?.(e.value);
                 }}
                 style={{
                   minHeight: 72,
@@ -627,9 +628,9 @@ export function Tree__PtiloXSections__buildSearchTab(
                 value={query()}
                 placeholder={mode() === "timeline" ? "输入用户 ID" : "输入搜索关键词"}
                 accessibilityLabel="搜索输入框"
-                onChange={(v) => {
-                  localQuery.set(v);
-                  props.onQueryChange?.(v);
+                onChange={(e) => {
+                  localQuery.set(e.value);
+                  props.onQueryChange?.(e.value);
                 }}
                 style={{
                   borderRadius: 10,
