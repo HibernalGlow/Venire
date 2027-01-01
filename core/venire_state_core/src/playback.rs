@@ -132,9 +132,10 @@ mod tests {
         // Reader switches to video B / next chapter (opens B, replaces owner).
         assert_eq!(p.update(show(4, "vid-b", true)), Open(4));
         assert_eq!(p.update(Unmount(3)), Keep);
-        // Closing Reader unmounts B and removes reader visibility.
-        assert_eq!(p.update(Unmount(4)), Open(1));
-        assert_eq!(p.update(ReaderVisible(false)), Keep);
+        // The detail must stay suspended until the Reader itself is dismissed.
+        assert_eq!(p.update(Unmount(4)), Suspend);
+        assert!(p.owner().is_none());
+        assert_eq!(p.update(ReaderVisible(false)), Open(1));
         assert_eq!(p.update(Unmount(1)), Suspend);
         assert_eq!(p.update(Expire), Close);
     }
