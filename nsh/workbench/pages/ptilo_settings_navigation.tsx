@@ -1,6 +1,5 @@
 import { APPS } from "nsh-m3/icons/rounded";
 import { PtiloCustomizableActionGroup, buildPtiloCustomizeActionSpec, type PtiloTopBarActionSpec } from "../../packages/site-shell/src/shell/ptilo_top_bar";
-import { VenireExpressiveAvatar } from "../../packages/venire-ui/src/components/expressive/VenireExpressiveAvatar";
 import { View } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { VenireSidebar } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
@@ -30,14 +29,17 @@ export function sidebarOrder(raw: string) {
   return [...new Set([...saved, ...defaults])];
 }
 
+const SETTINGS_RAIL_FAMILIES = ["blue", "yellow", "red", "cyan", "violet", "green"] as const;
+
 export function SettingsRail(props: Navigation & { expand: () => void; customize: () => void }) {
   const store = props.store;
   const rail = () => {
     const sections = sidebarOrder(store.stringValue(orderKey, ""));
     return <VenireSidebar
-      destinations={sections.map(id => ({
+      destinations={sections.map((id, idx) => ({
         id, label: SECTION_BY_ID[id].title, glyph: SECTION_BY_ID[id].glyph,
-        family: "blue" as const, group: "", testID: "settings-rail-" + id,
+        family: SETTINGS_RAIL_FAMILIES[idx % SETTINGS_RAIL_FAMILIES.length],
+        group: "", testID: "settings-rail-" + id,
       }))}
       selectedId={props.selected}
       onSelect={id => props.select(id as PtiloSettingSectionId)}
@@ -120,12 +122,6 @@ export function SettingsBrandActions(props: Pick<PtiloSettingsPageProps,
     id: "workspaces", label: tr("sidebar.manage_workspaces"), icon: APPS,
     onPress: props.onOpenWorkspaces, testID: "settings-home-workspaces",
   });
-  return <View class="flex-row items-center gap-[6px]">
-    {props.onOpenProfile ? <View testID="settings-home-profile" role="button" onPress={props.onOpenProfile}
-      accessibilityLabel={props.account?.userName || tr("settings.open_profile")}>
-      <VenireExpressiveAvatar kind="person" label={props.account?.userName || "Ptilo"}
-        src={props.account?.avatarUrl} size={34} />
-    </View> : null}
-    {actions.length ? <PtiloCustomizableActionGroup actions={actions} size="small" /> : null}
-  </View>;
+  if (actions.length === 0) return null;
+  return <PtiloCustomizableActionGroup actions={actions} size={34} />;
 }

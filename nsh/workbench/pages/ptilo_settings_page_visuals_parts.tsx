@@ -367,7 +367,7 @@ export function renderFushiMediaSection(ctx: SettingsSectionRenderCtx) {
 }
 
 export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
-  const { store, scheme, tc, writeSetting, toggleBool, onOpenTopBarCustomizer, Pill, Chip, Card, TwoColStage } = ctx;
+  const { store, scheme, tc, writeSetting, toggleBool, onOpenTopBarCustomizer, onOpenNavCustomizer, Pill, Chip, Card, TwoColStage } = ctx;
   const sc = scheme();
   const activeWorkspace = store.stringValue("navigation.activeWorkspace", "ptilo");
   const dockStyle = store.stringValue("navigation.dockStyle", "pill");
@@ -449,6 +449,20 @@ export function renderNavigationSection(ctx: SettingsSectionRenderCtx) {
           {renderA11yPill(Pill, { group: "导航形态", testID: "nav-dock-rail", label: "侧边导轨", active: dockStyle === "rail", onPress: () => writeSetting("navigation.dockStyle", "rail") })}
           {renderA11yPill(Pill, { group: "导航形态", testID: "nav-dock-minimal", label: "极简底栏", active: dockStyle === "minimal", onPress: () => writeSetting("navigation.dockStyle", "minimal") })}
         </View>
+        {onOpenNavCustomizer ? (
+          <View style={{ alignSelf: "flex-start" }} accessibilityState={{ selected: false }}>
+            <Button
+              testID="open-dock-customizer"
+              label="自定义侧栏与底栏顺序"
+              accessibilityLabel="自定义侧栏与底栏顺序，调整桌面侧栏与移动端 Dock 显示项及排序"
+              variant="tonal"
+              size="small"
+              shape="round"
+              leadingIcon={<VenireGlyph name="sliders" size={13} color={() => sc.onPrimaryContainer} />}
+              onPress={onOpenNavCustomizer}
+            />
+          </View>
+        ) : null}
       </Card>
       ) },
       { id: "glyphs", title: "统一单色 Glyph 图标", content: (

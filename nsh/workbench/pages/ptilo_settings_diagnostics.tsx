@@ -1,4 +1,5 @@
 import { Clipboard, Scroll, signal, View } from "nsh";
+import { DevReloadButton } from "../src/devReload";
 import { Button } from "nsh-m3";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { Tree__PtiloPerformanceSettingsState_build as PerformanceSettings } from "../../packages/venire-ui/src/components/settings/ptilo_performance_settings";
@@ -94,7 +95,8 @@ export function SettingsDiagnostics(props: {
         onCopyText={async text => {
           if (await Clipboard.writeText(text) === "failed") throw new Error(tr("settings.copy_failed"));
         }}
-        headerExtra={<View style={{ alignItems: "flex-start" }}>
+        headerExtra={<View class="flex-row flex-wrap gap-2">
+          <DevReloadButton />
           <Button testID="diag-open-network" variant="outlined" label={tr("settings.open_network")}
             onPress={() => direct.set(true)} />
         </View>}

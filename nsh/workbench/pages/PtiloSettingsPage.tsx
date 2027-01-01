@@ -47,6 +47,7 @@ import {
   VenireSettingSearchResultsList,
   type VenireSettingSearchCategory,
 } from "../../packages/venire-ui/src/components/settings/settings_kit_search_parity";
+import { canReloadDesktop } from "../src/devReload";
 import { SettingsDiagnostics } from "./ptilo_settings_diagnostics";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
@@ -90,7 +91,9 @@ const SETTINGS_SEARCH_CATEGORIES: readonly VenireSettingSearchCategory<PtiloSett
     title: s.title,
     subtitle: s.subtitle,
     icon: s.badge,
-    keywords: s.keywords,
+    keywords: s.id === "diagnostics" && canReloadDesktop()
+      ? [...s.keywords, "tsx", "reload", "重载", "重新加载", "热更新"]
+      : s.keywords,
   }));
 
 function createViewport(initial?: PtiloSettingSectionId) {
@@ -255,6 +258,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     setPlayingSource: v => playingSource.set(v),
     setMediaUrlInput: (v) => mediaUrlInput.set(v),
     onOpenTopBarCustomizer: props.onOpenTopBarCustomizer,
+    onOpenNavCustomizer: props.onOpenNavCustomizer,
     Pill,
     Chip,
     Stepper,

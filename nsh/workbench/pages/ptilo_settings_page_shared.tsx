@@ -73,6 +73,7 @@ export interface PtiloSettingsPageProps {
   /** Optional back-press interceptor; return `true` when consumed internally. */
   readonly onBackPress?: () => boolean;
   readonly onOpenTopBarCustomizer?: () => void;
+  readonly onOpenNavCustomizer?: () => void;
   readonly testID?: string;
 }
 
@@ -166,6 +167,7 @@ export interface SettingsSectionRenderCtx {
   readonly setPlayingSource: (v: string) => void;
   readonly setMediaUrlInput: (v: string) => void;
   readonly onOpenTopBarCustomizer?: () => void;
+  readonly onOpenNavCustomizer?: () => void;
   readonly Pill: (opt: { label: string; active: boolean; onPress: () => void; testID?: string }) => any;
   readonly Chip: (opt: { label: string; active: boolean; onPress: () => void; testID?: string; glyph?: VenireGlyphName }) => any;
   readonly Stepper: (opt: { label: string; valueText: string; value: number; min: number; max: number; step: number; onValue: (n: number) => void; onDec: () => void; onInc: () => void; testID?: string }) => any;
