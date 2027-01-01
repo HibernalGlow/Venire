@@ -7065,6 +7065,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "venire-cli-core",
+ "venire-translation-core",
  "venire_source_core",
 ]
 

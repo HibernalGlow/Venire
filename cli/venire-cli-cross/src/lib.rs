@@ -1,5 +1,6 @@
 mod log_commands;
 mod source_commands;
+mod translate_commands;
 
 use std::path::Path;
 
@@ -203,6 +204,7 @@ impl CliModule for CrossCliModule {
             Box::new(CrossSourceLayoutHandler),
             Box::new(CrossSourceExportHandler),
             Box::new(CrossSourceExportBatchHandler),
+            Box::new(translate_commands::CrossTranslateHandler),
         ]
     }
 }
