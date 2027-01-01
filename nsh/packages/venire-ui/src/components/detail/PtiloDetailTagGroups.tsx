@@ -57,6 +57,7 @@ export interface PtiloDetailTagGroupsProps {
   readonly favoriteTags?: readonly string[] | ReadonlySet<string>;
   readonly mutedTags?: readonly string[] | ReadonlySet<string>;
   readonly displayMode?: TagDisplayMode;
+  readonly languageLocked?: boolean;
   readonly groupByCategory?: boolean;
   readonly initialCollapsed?: boolean;
   readonly multiSelectMode?: boolean;
@@ -91,7 +92,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
   const localDisplayMode = signal<TagDisplayMode>(
     props.displayMode ?? "translated",
   );
-  const localGrouped = signal<boolean>(props.groupByCategory ?? false);
+  const localGrouped = signal<boolean | undefined>(undefined);
   const localCardCollapsed = signal<boolean>(props.initialCollapsed ?? false);
   const localMultiSelect = signal<boolean>(props.multiSelectMode ?? false);
   const localCollapsedGroups = signal<ReadonlySet<TagGroupCategory>>(
@@ -104,7 +105,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
   const localFeedback = signal<string | null>(null);
 
   const displayMode = () => props.displayMode ?? localDisplayMode();
-  const grouped = () => localGrouped();
+  const grouped = () => localGrouped() ?? props.groupByCategory ?? false;
   const multiSelectActive = () =>
     props.multiSelectMode !== undefined
       ? props.multiSelectMode
@@ -312,7 +313,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
               isDark={() => themeState().isDark}
               onPress={handleToggleMultiSelect}
             />
-            {props.displayMode !== undefined || props.onDisplayModeChange !== undefined ? (
+            {!props.languageLocked && (props.displayMode !== undefined || props.onDisplayModeChange !== undefined) ? (
               <VenireDetailMiniPill
                 testID="detail-tags-lang-toggle"
                 label={

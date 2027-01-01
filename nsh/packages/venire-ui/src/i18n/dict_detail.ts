@@ -3,6 +3,8 @@
  */
 
 export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
+  "detail.comment_next": "Next comment",
+  "detail.comment_no_text": "No text · View comment",
   "detail.load_title": "Image loading progress",
   "detail.load_border": "Show loading border",
   "detail.load_show_percentage": "Show percentage",
@@ -311,6 +313,8 @@ export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
 };
 
 export const DICT_DETAIL_ZH_CN: Readonly<Record<string, string>> = {
+  "detail.comment_next": "下一条评论",
+  "detail.comment_no_text": "无文字内容 · 查看评论",
   "detail.load_title": "图片加载进度",
   "detail.load_border": "显示加载边框",
   "detail.load_show_percentage": "显示百分比",

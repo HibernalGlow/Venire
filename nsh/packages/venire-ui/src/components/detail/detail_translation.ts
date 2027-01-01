@@ -56,6 +56,9 @@ export interface DetailTranslation {
   choice?: () => DetailEngineChoice | undefined;
   preferences?: () => DetailTranslationPreferences;
   original?: () => void;
+  dictionary?: import("./detail_dictionary").DictionaryDispatch;
   dictionaryStatus?: () => Promise<{siteCount: number; sites: readonly {rowCount: number}[]}>;
+  tagsTranslated?: () => boolean;
+  toggleTags?: () => void;
   tagOrigin?: (index: number) => DetailTranslationOrigin | undefined;
 }

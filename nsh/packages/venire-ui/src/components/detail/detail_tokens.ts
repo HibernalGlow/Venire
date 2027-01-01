@@ -500,6 +500,8 @@ export interface DetailStatItem {
 }
 
 export interface DetailCommentItem {
+  readonly authorId?: number;
+  readonly parentCommentId?: string;
   readonly replies?: readonly DetailCommentItem[];
   readonly id: string;
   readonly author: string;

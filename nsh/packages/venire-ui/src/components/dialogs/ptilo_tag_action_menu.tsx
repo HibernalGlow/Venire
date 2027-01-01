@@ -1,7 +1,7 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_tag_action_menu.dart
 // Generic customizable tag action menu reusing nsh-m3 Menu/MenuItem and VenireContextMenuGuard (NSH-118).
 
-import { Clipboard, Text, View, signal } from "nsh";
+import { Clipboard, Text, View, signal, type JSX } from "nsh";
 import { Menu, MenuDivider, MenuItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
@@ -48,6 +48,7 @@ function mapDialogIconToGlyph(icon?: PtiloDialogIconName): VenireGlyphName | nul
 }
 
 export {
+  createVenireContextMenuGuard,
   VenireContextMenuGuard,
   cleanTagName,
   defaultTagCopyUrl,
@@ -79,8 +80,8 @@ export interface VenireTagActionMenuProps {
   readonly buildCopyUrl?: (cleanTag: string, siteId?: string) => string | null;
   readonly items?: readonly PtiloTagActionMenuItemSpec[];
   readonly extraItems?: readonly PtiloTagActionMenuItemSpec[];
-  readonly children?: unknown;
-  readonly renderTrigger?: (ctx: VenireTagActionMenuTriggerContext) => unknown;
+  readonly children?: JSX.Element;
+  readonly renderTrigger?: (ctx: VenireTagActionMenuTriggerContext) => JSX.Element;
   readonly onTapDirect?: (tag: string) => void;
   readonly onShowMeaning?: (tag: string) => void;
   readonly onInspectMeaning?: (tag: string) => void;

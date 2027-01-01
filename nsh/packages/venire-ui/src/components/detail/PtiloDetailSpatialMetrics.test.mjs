@@ -15,7 +15,7 @@ const signal = value => {
   return read;
 };
 const symbols = new Proxy({}, {get: (_, key) => key});
-const stage = {side: () => false, expanded: () => true, artistOpen: () => false, mediaVisible: () => true};
+const stage = {compactComments:()=>false,side: () => false, expanded: () => true, artistOpen: () => false, mediaVisible: () => true};
 const scheme = () => symbols;
 const modules = {
   nsh: {...Object.fromEntries(["View","Text","Image","Scroll","List","Canvas"].map(k => [k,k])),
@@ -231,4 +231,37 @@ test("comment rows defer rendering, reuse the current row and dispatch separate 
   current = 997;
   for (const node of actions) node.onPress();
   assert.deepEqual(calls, [[998,"User 997"],"comments"]);
+});
+
+test("compact Flutter teaser keeps a 48dp lane and the next action uses actual author ids",()=>{
+  stage.compactComments=()=>true;
+  try{
+    const calls=[];
+    const tree=PtiloDetailModuleCard({moduleId:"comments",scheme,artwork:{comments:[
+      {author:"A",authorId:43,text:"hello"},{author:"B",authorId:57,text:"second"}]},
+      onOpenCommentUser:(id,name)=>calls.push([id,name]),onOpenCommentsInspector:()=>calls.push("all")});
+    const teaser=find(tree,"ptilo_detail_comment_teaser");
+    assert.equal(teaser.style.height,48);
+    teaser.children[0].onPress();
+    find(tree,"ptilo-comment-next").onPress();
+    teaser.children[0].onPress();
+    teaser.children[1].onPress();
+    assert.deepEqual(calls,[[43,"A"],[57,"B"],"all"]);
+  }finally{stage.compactComments=()=>false;}
+});
+
+test("full comments recycle rows and a rejected post retains the draft for retry",async()=>{
+  const {PtiloDetailCommentsPane}=load("./PtiloDetailCommentsAndSwipe.tsx");
+  const rows=Array.from({length:10000},(_,id)=>({id:String(id),content:"test",userId:id+1,userName:"A"}));
+  const calls=[];
+  const tree=PtiloDetailCommentsPane({comments:rows,onSendComment:async text=>{calls.push(text);return calls.length>1;}});
+  const list=find(tree,"ptilo-comments-floors");
+  assert.equal(list.each,rows);
+  assert.ok([...nodes(tree)].length<30);
+  assert.equal(list.children[0](()=>rows[88],()=>88).comment.userId,89);
+  const input=[...nodes(tree)].find(node=>node.type==="TextField");
+  input.onChange({value:" posted "});
+  const send=find(tree,"ptilo-comments-send-btn");
+  await send.onPress();await send.onPress();await send.onPress();
+  assert.deepEqual(calls,["posted","posted"]);
 });

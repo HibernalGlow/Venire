@@ -2,7 +2,7 @@
 // NSH-53 Core: Full comments pane + horizontal swipe gesture state machine & container
 // ([V28-NSH53-COMMENTS-SWIPE-R47]).
 
-import { Scroll, signal, Text, View } from "nsh";
+import { List, computed, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
@@ -67,7 +67,7 @@ export interface PtiloDetailCommentsPaneProps {
   /** Callback invoked when tapping bottom-left Back capsule or Escape. */
   onBack?: () => void;
   /** Callback invoked when sending a new comment. */
-  onSendComment?: (text: string) => void;
+  onSendComment?: (text: string) => void | Promise<boolean>;
   /** Callback invoked when toggling like on a comment or reply. */
   onToggleLike?: (commentId: string, nextLiked: boolean) => void;
   /** Callback invoked when expanding replies on a floor item. */
@@ -91,7 +91,8 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
 
   const allLocal = () => [...localPosted(), ...(props.localComments ?? [])];
   const remoteComments = () => props.comments ?? [];
-  const totalCount = () => allLocal().length + remoteComments().length;
+  const rows = computed(() => allLocal().length ? [...allLocal(), ...remoteComments()] : remoteComments());
+  const totalCount = () => rows().length;
 
   const isLiked = (id: string, fallback: boolean) => {
     const ov = localLikedOverrides()[id];
@@ -116,11 +117,13 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
     if (!wasExpanded) props.onLoadReplies?.(commentId);
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     const text = draft().trim();
-    if (!text) return;
+    if (!text || props.isSending) return;
     if (props.onSendComment) {
-      props.onSendComment(text);
+      const original = draft();
+      const result = await props.onSendComment(text);
+      if (result === false || draft() !== original) return;
     } else {
       localPosted.set([buildLocalCommentEntry(text), ...localPosted()]);
     }
@@ -151,8 +154,8 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
         <Divider />
 
         {/* Body */}
-        <Scroll style={{ flex: 1 }}>
-          {props.isLoading ? (
+        <View style={{ flex: 1, minHeight: 0 }}>
+          {props.isLoading && !totalCount() ? (
             <View
               class="w-full items-center justify-center p-[28px] gap-[8px]"
               accessibilityLabel={tr("detail.loading_comments")}
@@ -163,7 +166,8 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                 {tr("detail.loading_comments")}
               </Text>
             </View>
-          ) : props.errorMessage && props.errorMessage.trim().length > 0 ? (
+          ) : null}
+          {props.errorMessage && props.errorMessage.trim().length > 0 ? (
             <Card variant="filled" radius={16} containerColor="surfaceContainerHigh">
               <View class="p-[18px] items-center gap-[8px]">
                 <Text
@@ -185,7 +189,8 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
                 ) : null}
               </View>
             </Card>
-          ) : totalCount() === 0 ? (
+          ) : null}
+          {totalCount() === 0 ? props.isLoading || props.errorMessage ? null : (
             <Card variant="filled" radius={16} containerColor="surfaceContainerLow">
               <View
                 class="w-full items-center justify-center p-[28px] gap-[4px]"
@@ -200,31 +205,20 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               </View>
             </Card>
           ) : (
-            <View class="flex-col gap-[8px] py-[4px]">
-              {allLocal().map((item) => (
-                <PtiloCommentFloorCard
-                  comment={item}
-                  isLocal={true}
+            <View style={{flex:1,minHeight:0}}>
+              <List<PtiloCommentFloorItem> each={rows()} testID="ptilo-comments-floors" estimatedItemSize={86}
+                style={{flex:1,minHeight:0}} contentStyle={{gap:8,paddingVertical:4}}>
+                {(item,index)=><PtiloCommentFloorCard
+                  comment={item()}
+                  isLocal={index()<allLocal().length}
                   isLiked={isLiked}
                   effectiveLikeCount={effectiveLikeCount}
                   isExpanded={isExpanded}
                   onToggleLike={handleToggleLike}
                   onToggleExpand={handleToggleExpand}
                   onOpenUser={props.onOpenUser}
-                />
-              ))}
-              {remoteComments().map((item) => (
-                <PtiloCommentFloorCard
-                  comment={item}
-                  isLocal={false}
-                  isLiked={isLiked}
-                  effectiveLikeCount={effectiveLikeCount}
-                  isExpanded={isExpanded}
-                  onToggleLike={handleToggleLike}
-                  onToggleExpand={handleToggleExpand}
-                  onOpenUser={props.onOpenUser}
-                />
-              ))}
+                />}
+              </List>
               {props.hasMore ? (
                 <View class="items-center pt-[4px]">
                   <Button
@@ -246,7 +240,7 @@ export function PtiloDetailCommentsPane(props: PtiloDetailCommentsPaneProps = {}
               ) : null}
             </View>
           )}
-        </Scroll>
+        </View>
 
         {/* Bottom input bar with left-aligned Back capsule */}
         <View

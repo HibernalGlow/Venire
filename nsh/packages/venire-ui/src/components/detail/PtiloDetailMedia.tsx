@@ -3,7 +3,7 @@ import { SystemMaterial } from "../chrome/system_material";
 // Source: ptilo_detail_illust_modes.dart:574 + venire_detail_media_view.dart + venire_detail_thumbnail_strip.dart:239
 import { Button } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
-import { computed, effect, Image, List, signal, Text, View, type ImageAsset, type ListRef } from "nsh";
+import { computed, effect, Image, List, Scroll, signal, Text, View, type ImageAsset, type ListRef, type ScrollRef } from "nsh";
 import { createHorizontalListMouseDrag, fitDetailMediaFrame, imageRatio, type VenireCarouselSwipeConfig } from "../carousel/venire_carousel_layout";
 import { VenireExpressiveCarousel } from "../carousel/VenireExpressiveCarousel";
 import { VENIRE_SHAPE_TOKENS } from "../expressive/VenireSuperellipse";

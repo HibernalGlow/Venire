@@ -67,8 +67,10 @@ export {
   type PtiloDetailCommentsListProps,
 } from "./PtiloDetailMediaModulesParts";
 
-function toTagGroupInputs(artwork: PtiloArtworkDetailData): DetailTagInput[] {
-  return artwork.tags.map((t) => ({
+function toTagGroupInputs(artwork: PtiloArtworkDetailData, translation?: import("./detail_translation").DetailTranslation): DetailTagInput[] {
+  return artwork.tags.map((t,index) => ({
+    origin: translation?.tagOrigin?.(index)?.source,
+    provider: translation?.tagOrigin?.(index)?.provider ?? undefined,
     name: t.label,
     translatedName: t.translatedLabel,
   }));
@@ -99,7 +101,7 @@ export interface PtiloDetailModuleCardProps {
   readonly hasMoreComments?: () => boolean;
   readonly isLoadingMoreComments?: () => boolean;
   readonly isSendingComment?: () => boolean;
-  readonly onSendComment?: (text: string) => void;
+  readonly onSendComment?: (text: string) => void | Promise<boolean>;
   readonly onToggleCommentLike?: (commentId: string, nextLiked: boolean) => void;
   readonly onLoadCommentReplies?: (commentId: string) => void;
   readonly onLoadMoreComments?: () => void;
@@ -236,16 +238,19 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
       return (
         <PtiloDetailTagGroups tagProjection={props.tagProjection}
           title={tr("detail.tags")}
-          tags={toTagGroupInputs(display())} groupByCategory={props.groupTags}
+          tags={toTagGroupInputs(display(),props.translation)} groupByCategory={props.groupTags}
           siteId={artwork.breezePluginId ? artwork.breezePluginId : artwork.sourceLabel}
           favoriteTags={artwork.breezePluginId ? artwork.tags.filter(t => t.tone === "favorite").map(t => t.label) : props.favoriteTags}
           mutedTags={props.mutedTags}
-          displayMode={props.isTranslated ? props.isTranslated() ? "translated" : "original" : undefined}
+          displayMode={props.translation?.mode() === "originalOnly" ? "original" :
+            props.translation?.tagsTranslated ? props.translation.tagsTranslated() ? "translated" : "original" :
+            props.isTranslated ? props.isTranslated() ? "translated" : "original" : undefined}
+          languageLocked={props.translation?.mode() === "originalOnly"}
           selectedTags={props.selectedTags?.()}
           buildCopyUrl={props.buildTagCopyUrl}
           customTagMenuItems={props.customTagMenuItems}
           extraTagMenuItems={props.extraTagMenuItems}
-          onDisplayModeChange={() => props.onToggleTranslate?.()}
+          onDisplayModeChange={props.translation?.toggleTags ?? props.onToggleTranslate}
           onInspectTagMeaning={props.onInspectTagMeaning}
           onToggleFavoriteTag={props.onToggleFavoriteTag}
           onToggleMuteTag={props.onToggleMuteTag}
@@ -266,7 +271,40 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
       const count = () => previewItems().length;
       const errText = () => props.commentsError?.();
       const stage = DetailStageContext();
-      return (
+      const cursor = signal(0);
+      const teaser = () => {
+        const list = previewItems();
+        return list[cursor() % list.length];
+      };
+      const openAuthor = (cm: PtiloCommentFloorItem | DetailCommentItem, author:string) => {
+        const id = "userId" in cm ? cm.userId : cm.authorId;
+        if (id && id > 0 && props.onOpenCommentUser) props.onOpenCommentUser(id,author);
+        else props.onOpenCommentsInspector();
+      };
+      const teaserAuthor = () => {
+        const cm = teaser();
+        return "userName" in cm ? cm.userName : cm.author;
+      };
+      const teaserText = () => {
+        const cm = teaser();
+        return ("content" in cm ? cm.content : cm.text).replaceAll("\n"," ").trim() || tr("detail.comment_no_text");
+      };
+      return <>{stage.compactComments() && count() ? (
+        <View testID="ptilo_detail_comment_teaser" class="flex-row items-center gap-[8px] rounded-[16px] px-[10px]"
+          style={{height:48,backgroundColor:props.scheme().surfaceContainerLow}}>
+          <View role="button" accessibilityLabel={teaserAuthor()} onPress={()=>openAuthor(teaser(),teaserAuthor())}
+            class="items-center justify-center rounded-full" style={{width:28,height:28,backgroundColor:props.scheme().primaryContainer}}>
+            <Text style={{color:props.scheme().onPrimaryContainer}}>{teaserAuthor().slice(0,1)}</Text>
+          </View>
+          <View role="button" style={{flex:1,minWidth:0}} onPress={props.onOpenCommentsInspector}>
+            <Text class="truncate" style={{color:props.scheme().onSurface}}>{teaserText()}</Text>
+          </View>
+          {count()>1 ? <IconButton size="small" testID="ptilo-comment-next" accessibilityLabel={tr("detail.comment_next")}
+            onPress={()=>cursor.update(n=>(n+1)%count())}>
+            <DetailGlyph name="chevronRight" size={16} color={()=>props.scheme().primary}/>
+          </IconButton> : null}
+        </View>
+      ) : (
         <VenireDetailBentoSurface
           variant="comments"
           padding={14}
@@ -333,7 +371,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
                 };
                 const body = () => {
                   const cm = item();
-                  return "userId" in cm ? cm.content : cm.text;
+                  return ("userId" in cm ? cm.content : cm.text) || tr("detail.comment_no_text");
                 };
                 return (
                   <View
@@ -347,9 +385,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
                       role="button" focusable accessibilityLabel={author()}
                       onPress={() => {
                         const cm = item();
-                        if ("userId" in cm && cm.userId > 0 && props.onOpenCommentUser) {
-                          props.onOpenCommentUser(cm.userId, author());
-                        } else props.onOpenCommentsInspector();
+                        openAuthor(cm,author());
                       }}
                       class="w-[26px] h-[26px] rounded-full items-center justify-center"
                       style={{ flexShrink: 0, backgroundColor: props.scheme().primaryContainer }}
@@ -389,7 +425,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
             </List>
           )}
         </VenireDetailBentoSurface>
-      );
+      )}</>;
     }
     case "artistMore": {
       const openArtist = props.onOpenPixivArtist ?? props.onOpenBubbleArtist;

@@ -156,7 +156,7 @@ export interface PtiloImageDetailPageProps {
   readonly hasMoreComments?: () => boolean;
   readonly isLoadingMoreComments?: () => boolean;
   readonly isSendingComment?: () => boolean;
-  readonly onSendComment?: (text: string) => void;
+  readonly onSendComment?: (text: string) => void | Promise<boolean>;
   readonly onToggleCommentLike?: (commentId: string, nextLiked: boolean) => void;
   readonly onLoadCommentReplies?: (commentId: string) => void;
   readonly onLoadMoreComments?: () => void;

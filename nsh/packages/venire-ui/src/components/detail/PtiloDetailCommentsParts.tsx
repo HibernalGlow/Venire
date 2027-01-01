@@ -265,21 +265,21 @@ export interface PtiloCommentFloorCardProps {
 
 export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
   const theme = useVenireExpressiveTheme();
-  const cm = props.comment;
-  const isLocal = props.isLocal;
-  const liked = () => props.isLiked(cm.id, cm.liked);
-  const likes = () => props.effectiveLikeCount(cm.id, cm.likeCount, cm.liked);
-  const expanded = () => props.isExpanded(cm.id);
-  const replyCount = cm.replyCount ?? cm.replies?.length ?? 0;
-  const canOpenUser = Boolean(props.onOpenUser && cm.userId > 0);
-  const displayName = cm.userName.trim() || tr("detail.comment_user_fallback", { id: cm.userId });
+  const cm = () => props.comment;
+  const isLocal = () => props.isLocal;
+  const liked = () => props.isLiked(cm().id, cm().liked);
+  const likes = () => props.effectiveLikeCount(cm().id, cm().likeCount, cm().liked);
+  const expanded = () => props.isExpanded(cm().id);
+  const replyCount = () => cm().replyCount ?? cm().replies?.length ?? 0;
+  const canOpenUser = () => Boolean(props.onOpenUser && cm().userId > 0);
+  const displayName = () => cm().userName.trim() || tr("detail.comment_user_fallback", { id: cm().userId });
 
   return (
     <Card
-      testID={`ptilo-comment-floor-${cm.id}`}
+      testID={`ptilo-comment-floor-${cm().id}`}
       variant="outlined"
       radius={14}
-      containerColor={isLocal ? "secondaryContainer" : "surfaceContainerLow"}
+      containerColor={isLocal() ? "secondaryContainer" : "surfaceContainerLow"}
     >
       <View class="p-[12px] gap-[6px]">
         <View class="flex-row items-center justify-between gap-[8px]">
@@ -287,44 +287,44 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
             class="flex-row items-center gap-[6px]"
             style={{ cursor: "pointer", flex: 1, minWidth: 0 }}
             accessibilityLabel={
-              canOpenUser
-                ? `${displayName}${cm.createdAtLabel ? ` · ${cm.createdAtLabel}` : ""}`
+              canOpenUser()
+                ? `${displayName()}${cm().createdAtLabel ? ` · ${cm().createdAtLabel}` : ""}`
                 : undefined
             }
-            onPress={canOpenUser ? () => props.onOpenUser?.(cm.userId, displayName) : undefined}
+            onPress={canOpenUser() ? () => props.onOpenUser?.(cm().userId, displayName()) : undefined}
           >
             <Text
               class="text-[13px] font-bold truncate"
               style={{
-                color: isLocal
+                color: isLocal()
                   ? theme().colors.onSecondaryContainer
                   : theme().colors.onSurface,
               }}
             >
-              {displayName}
+              {displayName()}
             </Text>
-            {cm.createdAtLabel ? (
+            {cm().createdAtLabel ? (
               <Text
                 class="text-[11px]"
                 style={{
-                  color: isLocal
+                  color: isLocal()
                     ? theme().colors.onSecondaryContainer
                     : theme().colors.onSurfaceVariant,
                 }}
               >
-                {cm.createdAtLabel}
+                {cm().createdAtLabel}
               </Text>
             ) : null}
           </View>
 
           <View class="flex-row items-center gap-[2px]">
             <IconButton
-              testID={`ptilo-comment-like-${cm.id}`}
+              testID={`ptilo-comment-like-${cm().id}`}
               size="small"
               accessibilityLabel={liked() ? tr("detail.comment_unlike") : tr("detail.comment_like")}
               accessibilityState={{ selected: liked() }}
               tooltip={liked() ? tr("detail.comment_unlike") : tr("detail.comment_like")}
-              onPress={() => props.onToggleLike(cm.id, cm.liked)}
+              onPress={() => props.onToggleLike(cm().id, cm().liked)}
             >
               <Icon
                 source={FAVORITE}
@@ -332,7 +332,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
                 color={
                   liked()
                     ? "primary"
-                    : isLocal
+                    : isLocal()
                       ? "onSecondaryContainer"
                       : "onSurfaceVariant"
                 }
@@ -343,7 +343,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
               style={{
                 color: liked()
                   ? theme().colors.primary
-                  : isLocal
+                  : isLocal()
                     ? theme().colors.onSecondaryContainer
                     : theme().colors.onSurfaceVariant,
               }}
@@ -356,37 +356,37 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
         <Text
           class="text-[13px]"
           style={{
-            color: isLocal
+            color: isLocal()
               ? theme().colors.onSecondaryContainer
               : theme().colors.onSurface,
             lineHeight: 20,
           }}
         >
-          {cm.content}
+          {cm().content}
         </Text>
 
-        {replyCount > 0 ? (
+        {replyCount() > 0 ? (
           <View class="flex-col gap-[6px] pt-[2px]">
             <View class="flex-row items-center">
               <Chip
                 variant="assist"
-                label={expanded() ? tr("detail.replies_collapse") : tr("detail.replies_expand", { count: replyCount })}
-                accessibilityLabel={expanded() ? tr("detail.replies_collapse") : tr("detail.replies_expand", { count: replyCount })}
+                label={expanded() ? tr("detail.replies_collapse") : tr("detail.replies_expand", { count: replyCount() })}
+                accessibilityLabel={expanded() ? tr("detail.replies_collapse") : tr("detail.replies_expand", { count: replyCount() })}
                 accessibilityState={{ expanded: expanded() }}
-                onPress={() => props.onToggleExpand(cm.id)}
+                onPress={() => props.onToggleExpand(cm().id)}
               />
             </View>
-            {expanded() && cm.replies && cm.replies.length > 0 ? (
+            {expanded() && (cm().replies?.length ?? 0) > 0 ? (
               <View
                 class="flex-col gap-[6px] pl-[12px]"
                 style={{
                   borderLeftWidth: 2,
-                  borderLeftColor: isLocal
+                  borderLeftColor: isLocal()
                     ? theme().colors.onSecondaryContainer
                     : theme().colors.outlineVariant,
                 }}
               >
-                {cm.replies.map((r) => {
+                {(cm().replies ?? []).map((r) => {
                   const replyLiked = () => props.isLiked(r.id, r.liked);
                   const replyLikes = () => props.effectiveLikeCount(r.id, r.likeCount, r.liked);
                   return (
@@ -395,7 +395,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
                         <Text
                           class="text-[12px] font-semibold truncate"
                           style={{
-                            color: isLocal
+                            color: isLocal()
                               ? theme().colors.onSecondaryContainer
                               : theme().colors.onSurface,
                             flex: 1,
@@ -419,7 +419,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
                               color={
                                 replyLiked()
                                   ? "primary"
-                                  : isLocal
+                                  : isLocal()
                                     ? "onSecondaryContainer"
                                     : "onSurfaceVariant"
                               }
@@ -431,7 +431,7 @@ export function PtiloCommentFloorCard(props: PtiloCommentFloorCardProps) {
                       <Text
                         class="text-[12px]"
                         style={{
-                          color: isLocal
+                          color: isLocal()
                             ? theme().colors.onSecondaryContainer
                             : theme().colors.onSurfaceVariant,
                         }}

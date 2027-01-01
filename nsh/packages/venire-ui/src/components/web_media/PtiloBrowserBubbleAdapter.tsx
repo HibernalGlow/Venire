@@ -7,6 +7,7 @@
  */
 
 import { signal, Text, View } from "nsh";
+import { Toast } from "nsh/base";
 import { DownloadGlyph } from "../downloads/DownloadGlyph";
 import { getDownloadScheme } from "../downloads/ptilo_download_models";
 import {
@@ -149,8 +150,12 @@ export function PtiloBrowserBubbleAdapter(props: PtiloBrowserBubbleAdapterProps)
       ) : null}
 
       {toastMessage() ? (
-        <View
+        <Toast
           testID="ptilo_browser_download_toast"
+          role={toastIsSuccess() ? "status" : "alert"}
+          accessibilityLabel={toastMessage() ?? ""}
+          swipeDirection="right"
+          onDismissRequest={() => toastMessage.set(null)}
           style={{
             paddingHorizontal: 10,
             paddingVertical: 6,
@@ -167,7 +172,7 @@ export function PtiloBrowserBubbleAdapter(props: PtiloBrowserBubbleAdapterProps)
           >
             {toastMessage() ?? ""}
           </Text>
-        </View>
+        </Toast>
       ) : null}
 
       <PtiloWebMediaRejectionDialogAdapter

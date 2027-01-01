@@ -1,22 +1,46 @@
 // Rewritten from vendor/ptilo/flutter/lib/core/ptilo_native_drag.dart
-import { type JSX, Text, View } from "nsh";
+// NSH-70: Adopts native NSH `dragValue` / `canDrop` / `onDragOver` / `onDrop`
+// while keeping UI hover feedback local and committing only on drop.
+import { type JSX, signal, Text, View } from "nsh";
 import { Icon } from "nsh-m3";
 import { DOWNLOAD, SEARCH } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../components/expressive/expressive_theme";
 
+export interface PtiloNativeDragPayload {
+  readonly kind: "artwork" | "download" | "widget";
+  readonly id: string;
+  readonly label?: string;
+}
+
 export interface NativeDragWrapperProps {
   readonly enabled?: () => boolean;
   readonly label?: string;
+  readonly dragPayload?: PtiloNativeDragPayload | string;
   readonly onDragStart?: () => void;
+  readonly testID?: string;
   readonly children?: JSX.Element;
 }
 
+function normalizeDragPayload(
+  fallbackKind: "artwork" | "download",
+  props: NativeDragWrapperProps,
+): PtiloNativeDragPayload {
+  if (props.dragPayload && typeof props.dragPayload === "object") {
+    return props.dragPayload;
+  }
+  const raw = typeof props.dragPayload === "string" ? props.dragPayload : (props.label ?? fallbackKind);
+  return { kind: fallbackKind, id: raw, label: props.label ?? raw };
+}
+
 export function Tree_wrapArtworkDrag(props: NativeDragWrapperProps) {
+  const isEnabled = () => props.enabled?.() !== false;
   return (
     <View
+      testID={props.testID}
       accessibilityLabel={props.label}
       class="relative"
-      onPress={props.enabled?.() === false ? undefined : props.onDragStart}
+      dragValue={isEnabled() ? normalizeDragPayload("artwork", props) : undefined}
+      onPress={isEnabled() ? props.onDragStart : undefined}
     >
       {props.children ?? null}
     </View>
@@ -26,12 +50,15 @@ export function Tree_wrapArtworkDrag(props: NativeDragWrapperProps) {
 export function Tree_wrapDownloadDrag(props: NativeDragWrapperProps) {
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
+  const isEnabled = () => props.enabled?.() !== false;
 
   return (
     <View
+      testID={props.testID}
       accessibilityLabel={props.label ?? "拖拽下载项"}
       class="relative flex-row items-center gap-[6px]"
-      onPress={props.enabled?.() === false ? undefined : props.onDragStart}
+      dragValue={isEnabled() ? normalizeDragPayload("download", props) : undefined}
+      onPress={isEnabled() ? props.onDragStart : undefined}
     >
       <Icon source={DOWNLOAD} size={14} color={colors().onSurfaceVariant} />
       {props.children ?? null}
@@ -42,19 +69,47 @@ export function Tree_wrapDownloadDrag(props: NativeDragWrapperProps) {
 export interface PtiloSearchDropProps {
   readonly active?: () => boolean;
   readonly hint?: string;
+  readonly testID?: string;
+  readonly canDropPayload?: (value: unknown) => boolean;
   readonly onDrop?: (payload: string) => void;
   readonly children?: JSX.Element;
+}
+
+function extractDropPayloadText(value: unknown): string | null {
+  if (typeof value === "string" && value.trim().length > 0) return value.trim();
+  if (value && typeof value === "object") {
+    const rec = value as Record<string, unknown>;
+    if (typeof rec.id === "string" && rec.id.trim().length > 0) return rec.id.trim();
+    if (typeof rec.label === "string" && rec.label.trim().length > 0) return rec.label.trim();
+  }
+  return null;
 }
 
 export function Tree_PtiloSearchDrop_build(props: PtiloSearchDropProps) {
   const theme = useVenireExpressiveTheme();
   const colors = () => theme().colors;
-  const isActive = () => (props.active ? props.active() : false);
+  const localDragOver = signal(false);
+  const isActive = () => (props.active ? props.active() : false) || localDragOver();
+
+  const canDrop = (value: unknown): boolean => {
+    if (props.canDropPayload) return props.canDropPayload(value);
+    return extractDropPayloadText(value) !== null;
+  };
 
   return (
     <View
+      testID={props.testID}
       accessibilityLabel={props.hint ?? "拖入图片或标签以搜索"}
       class="relative rounded-[16px]"
+      canDrop={canDrop}
+      onDragOver={() => {
+        if (!localDragOver()) localDragOver.set(true);
+      }}
+      onDrop={(e) => {
+        localDragOver.set(false);
+        const payload = extractDropPayloadText(e.value);
+        if (payload) props.onDrop?.(payload);
+      }}
       style={{
         borderWidth: isActive() ? 2 : 0,
         borderColor: isActive() ? colors().primary : "transparent",

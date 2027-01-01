@@ -106,6 +106,8 @@ export function PtiloDetailSpatialLayout(props: {
     side,
     expanded: computed(() => !side() && axes().show_restore),
     artistOpen: computed(() => !side() && axes().x >= 0.1),
+    compactComments: computed(() => !side() && geometry().bottomPanelRect.height < 340 &&
+      geometry().stage !== "thumbnail" && !foldComments()),
     mediaVisible: computed(() => viewport() > 0),
   };
   const drawerWidth = computed(() => side() ? 0 : geometry().sidePanelRect.width);

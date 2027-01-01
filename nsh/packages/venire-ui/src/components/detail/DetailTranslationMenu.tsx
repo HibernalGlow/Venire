@@ -1,5 +1,6 @@
 // Flutter references: ptilo_detail_translation_action.dart, _settings.dart
 // and ptilo_translation_route_editor.dart. The identity card owns the overlay.
+import {DetailDictionaryManager} from "./DetailDictionaryManager";
 import {cleanup, effect, signal, Text, View} from "nsh";
 import {Button, Chip, Divider, Icon, IconButton, ListItem, Select, Switch, TextField} from "nsh-m3";
 import {ARROW_BACK, ARROW_DOWNWARD, ARROW_UPWARD, CHECK, CHEVRON_RIGHT, CLOSE, SETTINGS} from "nsh-m3/icons/rounded";
@@ -237,10 +238,12 @@ function PriorityInput(props:{items:readonly string[];name:(id:string)=>string;c
 }
 
 function DictionaryStatus(props:{translation:DetailTranslation}) {
+  const managing = signal(false);
   const summary = signal<{sites:number;rows:number}|null|undefined>(undefined);
   let disposed = false;
   cleanup(()=>{disposed=true;});
   effect(()=>{
+    if (managing()) return;
     const request = props.translation.dictionaryStatus;
     if (!request) return;
     void request().then(report=>{
@@ -248,10 +251,14 @@ function DictionaryStatus(props:{translation:DetailTranslation}) {
     }).catch(()=>{if (!disposed) summary.set(null);});
   });
   return <View class="flex-col gap-[4px]">
+    {props.translation.dictionary && managing() ? <DetailDictionaryManager
+      dispatch={props.translation.dictionary} close={()=>managing.set(false)}/> : null}
     <Note text={label("tagDictionaryTitle")} heading/>
     <Note text={label("tagDictionaryHint")}/>
     {summary()===undefined ? null : <Note text={summary()===null ? label("lookupFailed") :
       summary()?.sites ? label("tagDictionaryStatus",summary()!) : label("tagDictionaryEmpty")}/>}
+    {props.translation.dictionary ? <Button testID="detail-dictionary-manage" variant="tonal" size="small"
+      label={label("tagDictionaryManage")} onPress={()=>managing.set(true)}/> : null}
   </View>;
 }
 

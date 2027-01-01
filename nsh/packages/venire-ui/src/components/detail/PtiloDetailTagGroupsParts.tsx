@@ -2,7 +2,8 @@
 // vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
 import { Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
-import { Button, IconButton } from "nsh-m3";
+import { Button, IconButton, Icon } from "nsh-m3";
+import {MENU_BOOK,VERIFIED,LANGUAGE,AUTO_AWESOME,MEMORY,TRANSLATE,CLOUD_QUEUE} from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 
@@ -22,6 +23,7 @@ export interface DetailTagInput {
   readonly category?: TagGroupCategory;
   readonly categoryTokens?: readonly string[];
   readonly origin?: string;
+  readonly provider?: string;
 }
 
 export interface ClassifiedDetailTag {
@@ -31,6 +33,7 @@ export interface ClassifiedDetailTag {
   readonly category: TagGroupCategory;
   readonly kind: TagHighlightKind;
   readonly origin?: string;
+  readonly provider?: string;
 }
 
 export interface DetailTagGroupSection {
@@ -191,6 +194,7 @@ export function groupDetailTags(
       category,
       kind,
       origin: entry.origin,
+      provider: entry.provider,
     });
   }
 
@@ -265,9 +269,15 @@ export function DetailTagChip(props: DetailTagChipProps) {
     if (isBlocked) return props.isSelected() ? 3 : 5;
     return props.isSelected() ? 6 : 8;
   };
+  const showOrigin = () => props.displayMode() === "translated" && !!item.translatedName && !!item.origin;
+  const originIcon = () => item.origin === "dictionary" ? MENU_BOOK : item.origin === "official" ? VERIFIED
+    : item.provider === "google" ? LANGUAGE : item.provider === "index_translate" ? AUTO_AWESOME
+    : item.provider === "local_model" ? MEMORY : item.provider === "apple" ? TRANSLATE : CLOUD_QUEUE;
   const chipA11yLabel = () => {
     const groupText = tr(`detail.tag_group_${item.category}`);
-    const base = `${label()} (${groupText})`;
+    const source = item.origin === "engine" ? "routeEngine" : item.origin;
+    const base = `${label()} (${groupText})` + (showOrigin()
+      ? " · "+tr("detail.translation."+source)+(item.provider ? " · "+item.provider : "") : "");
     return props.isSelected()
       ? `${base}, ${tr("detail.tags_selected_count", { count: 1 })}`
       : base;
@@ -305,6 +315,7 @@ export function DetailTagChip(props: DetailTagChipProps) {
       >
         {label()}
       </Text>
+      {showOrigin() ? <Icon source={originIcon()} color="onSurfaceVariant" size={13}/> : null}
       {props.isSelected() ? (
         <VenireGlyph name="check" size={12} color={fg} />
       ) : null}

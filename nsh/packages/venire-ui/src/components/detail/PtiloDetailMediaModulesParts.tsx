@@ -42,14 +42,15 @@ export function formatCompactCount(n: number): string {
 function toCommentFloors(artwork: PtiloArtworkDetailData): PtiloCommentFloorItem[] {
   return (artwork.comments ?? []).map((c, idx) => ({
     id: c.id || `c_${idx}`,
-    userId: idx + 1,
+    userId: c.authorId ?? 0,
     userName: c.author,
-    content: c.text,
+    content: c.text || tr("detail.comment_no_text"),
     createdAtLabel: c.timestamp,
     likeCount: 0,
     liked: false,
-    replyCount: 0,
-    replies: [],
+    replyCount: c.replies?.length ?? 0,
+    replies: c.replies?.map(r=>({id:r.id,userId:r.authorId??0,userName:r.author,
+      content:r.text || tr("detail.comment_no_text"),createdAtLabel:r.timestamp,liked:false,likeCount:0})) ?? [],
   }));
 }
 
@@ -81,7 +82,7 @@ export interface PtiloDetailCommentsListProps {
   readonly hasMoreComments?: () => boolean;
   readonly isLoadingMoreComments?: () => boolean;
   readonly isSendingComment?: () => boolean;
-  readonly onSendComment?: (text: string) => void;
+  readonly onSendComment?: (text: string) => void | Promise<boolean>;
   readonly onToggleCommentLike?: (commentId: string, nextLiked: boolean) => void;
   readonly onLoadCommentReplies?: (commentId: string) => void;
   readonly onLoadMoreComments?: () => void;
