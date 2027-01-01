@@ -3,6 +3,10 @@
 import { Image, Scroll, Text, View, type ImageAsset } from "nsh";
 import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../expressive/VenireSuperellipseButtons";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import {
   detailSchemeFromExpressiveColors,
@@ -84,7 +88,7 @@ export function PtiloArtistWorkspaceHeader(
   const renderLeading = () => (
     <View
       style={{
-        maxWidth: 142,
+        maxWidth: props.showBack && props.onBack ? 182 : 142,
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
@@ -92,6 +96,23 @@ export function PtiloArtistWorkspaceHeader(
         minWidth: 0,
       }}
     >
+      {props.showBack && props.onBack ? (
+        <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+          <VenireSuperellipseConnectedItem
+            testID="ptilo_artist_header_back"
+            index={0}
+            count={1}
+            size={32}
+            outerRadius={16}
+            label=""
+            leadingIcon={
+              <VenireGlyph name="arrowBack" size={15} color={() => s().onSurface} />
+            }
+            accessibilityLabel="返回"
+            onPress={props.onBack}
+          />
+        </VenireSuperellipseConnectedGroup>
+      ) : null}
       <View
         style={{
           width: 32,
@@ -156,18 +177,8 @@ export function PtiloArtistWorkspaceHeader(
             return (
               <ButtonGroupItem
                 testID={`ptilo_artist_tab_${tab.id}`}
-                selected={selected}
-                accessibilityLabel={labelText}
-                accessibilityState={{ selected }}
-                onPress={() => props.onSelectTab?.(tab.id)}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
+                label={labelText}
+                leadingIcon={
                   <VenireGlyph
                     name={iconName}
                     size={wide() ? 15 : 14}
@@ -175,142 +186,129 @@ export function PtiloArtistWorkspaceHeader(
                       selected ? s().onSecondaryContainer : s().onSurfaceVariant
                     }
                   />
-                  <Text
-                    style={{
-                      fontSize: wide() ? 13 : 12,
-                      fontWeight: selected ? "700" : "500",
-                      color: selected
-                        ? s().onSecondaryContainer
-                        : s().onSurface,
-                    }}
-                  >
-                    {labelText}
-                  </Text>
-                </View>
-              </ButtonGroupItem>
+                }
+                selected={selected}
+                accessibilityLabel={labelText}
+                accessibilityState={{ selected }}
+                onPress={() => props.onSelectTab?.(tab.id)}
+              />
             );
           })}
         </ButtonGroup>
       </Scroll>
     ) : null;
 
-  const renderActions = () => (
-    <View style={{ flexShrink: 0 }}>
-      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-        {props.onCycleLayout ? (
-          <ButtonGroupItem
-            accessibilityLabel="切换作品布局"
-            onPress={props.onCycleLayout}
-          >
-            <VenireGlyph
-              name={layoutIcon()}
-              size={15}
-              color={() => s().onSurfaceVariant}
-            />
-          </ButtonGroupItem>
-        ) : null}
-        {props.onToggleFilter ? (
-          <ButtonGroupItem
-            selected={Boolean(props.filterActive)}
-            accessibilityLabel="筛选作品"
-            onPress={props.onToggleFilter}
-          >
-            <VenireGlyph
-              name="filter"
-              size={15}
-              color={() =>
-                props.filterActive
-                  ? s().onSecondaryContainer
-                  : s().onSurfaceVariant
+  const actionItems = () => {
+    const list: Array<{
+      id: string;
+      icon: VenireGlyphName;
+      label: string;
+      selected?: boolean;
+      onPress: () => void;
+    }> = [];
+    if (props.onCycleLayout) {
+      list.push({
+        id: "layout",
+        icon: layoutIcon(),
+        label: "切换作品布局",
+        onPress: props.onCycleLayout,
+      });
+    }
+    if (props.onToggleFilter) {
+      list.push({
+        id: "filter",
+        icon: "filter",
+        label: "筛选作品",
+        selected: Boolean(props.filterActive),
+        onPress: props.onToggleFilter,
+      });
+    }
+    if (props.hasWorks && props.onQuickReview) {
+      list.push({
+        id: "review",
+        icon: "play",
+        label: "快速回顾",
+        onPress: props.onQuickReview,
+      });
+    }
+    if (props.onToggleSelect) {
+      list.push({
+        id: "select",
+        icon: "check",
+        label: "多选管理",
+        selected: Boolean(props.selecting),
+        onPress: props.onToggleSelect,
+      });
+    }
+    if (props.showScopedSearch && props.onScopedSearch) {
+      list.push({
+        id: "search",
+        icon: "search",
+        label: "画师内搜索",
+        onPress: props.onScopedSearch,
+      });
+    }
+    if (props.onOpenRelated) {
+      list.push({
+        id: "related",
+        icon: "sparkle",
+        label: "相关画师",
+        onPress: props.onOpenRelated,
+      });
+    }
+    if (props.onOpenExternal) {
+      list.push({
+        id: "external",
+        icon: "openExternal",
+        label: "在浏览器中打开",
+        onPress: props.onOpenExternal,
+      });
+    }
+    if (props.onToggleFollow) {
+      list.push({
+        id: "follow",
+        icon: props.isFollowing ? "check" : "person",
+        label: props.isFollowing ? "取消关注" : "关注画师",
+        selected: Boolean(props.isFollowing),
+        onPress: props.onToggleFollow,
+      });
+    }
+    return list;
+  };
+
+  const renderActions = () => {
+    const items = actionItems();
+    if (items.length === 0) return null;
+    return (
+      <View style={{ flexShrink: 0 }}>
+        <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+          {items.map((item, idx) => (
+            <VenireSuperellipseConnectedItem
+              index={idx}
+              count={items.length}
+              size={32}
+              outerRadius={16}
+              selected={item.selected}
+              label=""
+              accessibilityLabel={item.label}
+              leadingIcon={
+                <VenireGlyph
+                  name={item.icon}
+                  size={15}
+                  color={() =>
+                    item.selected
+                      ? s().onSecondaryContainer
+                      : s().onSurfaceVariant
+                  }
+                />
               }
+              onPress={item.onPress}
             />
-          </ButtonGroupItem>
-        ) : null}
-        {props.hasWorks && props.onQuickReview ? (
-          <ButtonGroupItem
-            accessibilityLabel="快速回顾"
-            onPress={props.onQuickReview}
-          >
-            <VenireGlyph
-              name="play"
-              size={15}
-              color={() => s().onSurfaceVariant}
-            />
-          </ButtonGroupItem>
-        ) : null}
-        {props.onToggleSelect ? (
-          <ButtonGroupItem
-            selected={Boolean(props.selecting)}
-            accessibilityLabel="多选管理"
-            onPress={props.onToggleSelect}
-          >
-            <VenireGlyph
-              name="check"
-              size={15}
-              color={() =>
-                props.selecting
-                  ? s().onSecondaryContainer
-                  : s().onSurfaceVariant
-              }
-            />
-          </ButtonGroupItem>
-        ) : null}
-        {props.showScopedSearch && props.onScopedSearch ? (
-          <ButtonGroupItem
-            accessibilityLabel="画师内搜索"
-            onPress={props.onScopedSearch}
-          >
-            <VenireGlyph
-              name="search"
-              size={15}
-              color={() => s().onSurfaceVariant}
-            />
-          </ButtonGroupItem>
-        ) : null}
-        {props.onOpenRelated ? (
-          <ButtonGroupItem
-            accessibilityLabel="相关画师"
-            onPress={props.onOpenRelated}
-          >
-            <VenireGlyph
-              name="sparkle"
-              size={15}
-              color={() => s().onSurfaceVariant}
-            />
-          </ButtonGroupItem>
-        ) : null}
-        {props.onOpenExternal ? (
-          <ButtonGroupItem
-            accessibilityLabel="在浏览器中打开"
-            onPress={props.onOpenExternal}
-          >
-            <VenireGlyph
-              name="openExternal"
-              size={15}
-              color={() => s().onSurfaceVariant}
-            />
-          </ButtonGroupItem>
-        ) : null}
-        {props.onToggleFollow ? (
-          <ButtonGroupItem
-            selected={Boolean(props.isFollowing)}
-            accessibilityLabel={props.isFollowing ? "取消关注" : "关注画师"}
-            onPress={props.onToggleFollow}
-          >
-            <VenireGlyph
-              name={props.isFollowing ? "check" : "person"}
-              size={15}
-              color={() =>
-                props.isFollowing
-                  ? s().onSecondaryContainer
-                  : s().onSurfaceVariant
-              }
-            />
-          </ButtonGroupItem>
-        ) : null}
-      </ButtonGroup>
-    </View>
-  );
+          ))}
+        </VenireSuperellipseConnectedGroup>
+      </View>
+    );
+  };
 
   // Adaptive merge bar: single-row on wide (>= 920), 2-row compact layout on narrow
   return (

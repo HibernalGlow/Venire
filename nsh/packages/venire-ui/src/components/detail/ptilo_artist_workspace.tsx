@@ -3,7 +3,7 @@
 // + flutter/packages/venire_workspace_bubbles/lib/src/workspace_context_bottom_bar.dart
 
 import { Scroll, Text, View, signal, type ImageAsset } from "nsh";
-import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
+import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 import { detailHexAlpha } from "./detail_tokens";
@@ -135,14 +135,60 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
 
+  const items = () => {
+    const list: Array<{
+      id: string;
+      icon: "back" | "refresh" | "maximize" | "close";
+      label: string;
+      size?: number;
+      disabled?: boolean;
+      destructive?: boolean;
+      onPress?: () => void;
+    }> = [
+      {
+        id: "back",
+        icon: "back",
+        label: "返回",
+        onPress: () => props.onBack?.(),
+      },
+    ];
+    if (!props.hosted) {
+      list.push({
+        id: "refresh",
+        icon: "refresh",
+        label: "刷新画师工作台",
+        disabled: Boolean(props.loading),
+        onPress: () => props.onRefresh?.(),
+      });
+    }
+    if (props.showFloatingAction && props.onToggleFloating) {
+      list.push({
+        id: "float",
+        icon: "maximize",
+        label: "切换浮动窗口",
+        size: 16,
+        onPress: () => props.onToggleFloating?.(),
+      });
+    }
+    list.push({
+      id: "close",
+      icon: "close",
+      label: "关闭画师工作台",
+      destructive: true,
+      onPress: () => props.onClose?.(),
+    });
+    return list;
+  };
+
   return (
     <View
       testID="ptilo_artist_workspace_dock"
       style={{
         flexDirection: "row",
         alignItems: "center",
-        paddingHorizontal: 8,
-        paddingVertical: 6,
+        gap: 2,
+        paddingHorizontal: 6,
+        paddingVertical: 5,
         borderRadius: 999,
         borderCurve: "continuous",
         borderWidth: 1,
@@ -150,50 +196,45 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
         backgroundColor: detailHexAlpha(c().surfaceContainerLow, 0.94),
       }}
     >
-      <ButtonGroup variant="connected" size="small" spacing={2}>
-        <ButtonGroupItem
-          accessibilityLabel="返回"
-          onPress={() => props.onBack?.()}
-        >
-          <DetailGlyph name="back" size={17} color={() => c().onSurface} />
-        </ButtonGroupItem>
-
-        {!props.hosted ? (
-          <ButtonGroupItem
-            disabled={Boolean(props.loading)}
-            accessibilityLabel="刷新画师工作台"
-            onPress={() => props.onRefresh?.()}
+      {items().map((item, idx) => {
+        const all = items();
+        const isFirst = idx === 0;
+        const isLast = idx === all.length - 1;
+        return (
+          <View
+            accessibilityLabel={item.label}
+            disabled={item.disabled}
+            onPress={item.onPress}
+            style={{
+              width: 40,
+              height: 36,
+              alignItems: "center",
+              justifyContent: "center",
+              borderTopLeftRadius: isFirst ? 999 : 8,
+              borderBottomLeftRadius: isFirst ? 999 : 8,
+              borderTopRightRadius: isLast ? 999 : 8,
+              borderBottomRightRadius: isLast ? 999 : 8,
+              borderCurve: "continuous",
+              backgroundColor: item.destructive
+                ? detailHexAlpha(c().errorContainer, 0.42)
+                : detailHexAlpha(c().surfaceContainerHigh, 0.9),
+              opacity: item.disabled ? 0.45 : 1,
+            }}
           >
             <DetailGlyph
-              name="refresh"
-              size={17}
+              name={item.icon}
+              size={item.size ?? 17}
               color={() =>
-                props.loading ? c().onSurfaceVariant : c().onSurface
+                item.destructive
+                  ? c().error
+                  : item.disabled
+                    ? c().onSurfaceVariant
+                    : c().onSurface
               }
             />
-          </ButtonGroupItem>
-        ) : null}
-
-        {props.showFloatingAction && props.onToggleFloating ? (
-          <ButtonGroupItem
-            accessibilityLabel="切换浮动窗口"
-            onPress={() => props.onToggleFloating?.()}
-          >
-            <DetailGlyph
-              name="maximize"
-              size={16}
-              color={() => c().onSurface}
-            />
-          </ButtonGroupItem>
-        ) : null}
-
-        <ButtonGroupItem
-          accessibilityLabel="关闭画师工作台"
-          onPress={() => props.onClose?.()}
-        >
-          <DetailGlyph name="close" size={17} color={() => c().error} />
-        </ButtonGroupItem>
-      </ButtonGroup>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -311,10 +352,19 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
   const subtitle = () => {
     const p = props.profile;
     const parts: string[] = [];
-    if (p?.account?.trim()) parts.push(`@${p.account.trim()}`);
-    const uid = p?.id ? String(p.id) : props.artistId?.replace(/^artist:/, "");
+    if (typeof p?.account === "string" && p.account.trim()) {
+      parts.push(`@${p.account.trim()}`);
+    }
+    const uid =
+      p?.id != null
+        ? String(p.id)
+        : props.artistId != null
+          ? String(props.artistId).replace(/^artist:/, "")
+          : "";
     if (uid) parts.push(`UID ${uid}`);
-    if (p?.region?.trim()) parts.push(p.region.trim());
+    if (typeof p?.region === "string" && p.region.trim()) {
+      parts.push(p.region.trim());
+    }
     return parts.join(" · ");
   };
 

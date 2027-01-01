@@ -1,6 +1,6 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_novel_inspector.dart
 
-import { Show, signal, Text, View } from "nsh";
+import { Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -8,6 +8,7 @@ import { DetailGlyph } from "./DetailGlyph";
 export interface NovelInspectorProps {
   readonly id?: string;
   readonly title?: string;
+  readonly coverUrl?: string | null;
   readonly artistName?: string;
   readonly seriesTitle?: string;
   readonly caption?: string;
@@ -69,25 +70,41 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
           <View
             accessibilityLabel="小说封面"
             style={() => ({
+              position: "relative",
               width: 72,
               height: 96,
               flexShrink: 0,
               borderRadius: 18,
+              borderCurve: "continuous",
+              overflow: "hidden",
               alignItems: "center",
               justifyContent: "flex-end",
-              paddingBottom: 6,
               backgroundColor: theme().scheme.secondaryContainer,
             })}
           >
+            {props.coverUrl?.trim() ? (
+              <Image
+                src={props.coverUrl!}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                }}
+              />
+            ) : null}
             <View
               style={() => ({
+                marginBottom: 6,
                 paddingHorizontal: 8,
                 paddingVertical: 2,
                 borderRadius: 999,
-                backgroundColor: theme().scheme.inverseSurface,
+                backgroundColor: "rgba(0, 0, 0, 0.56)",
               })}
             >
-              <Text style={() => ({ fontSize: 10, fontWeight: "600", color: theme().scheme.inverseOnSurface })}>
+              <Text style={{ fontSize: 10, fontWeight: "600", color: "#FFFFFF" }}>
                 封面
               </Text>
             </View>
@@ -119,7 +136,7 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
           </View>
         </View>
 
-        <Show when={() => Boolean(seriesTitle)}>
+        {seriesTitle ? (
           <View
             accessibilityLabel={`查看系列：${seriesTitle}`}
             accessibilityState={{ disabled: false }}
@@ -160,14 +177,14 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
               color={() => theme().scheme.onTertiaryContainer}
             />
           </View>
-        </Show>
+        ) : null}
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
           <Chip variant="assist" label={textLength > 0 ? `${textLength} 字` : "字数未知"} />
           <Chip variant="assist" label={`收藏 ${bookmarkCount()}`} />
-          <Show when={() => Boolean(props.id)}>
+          {props.id ? (
             <Chip variant="assist" label={`作品 #${props.id}`} />
-          </Show>
+          ) : null}
         </View>
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, minWidth: 0 }}>
@@ -179,11 +196,11 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
           <Button variant="tonal" onPress={handleToggleBookmark}>
             {bookmarked() ? "已收藏" : "收藏"}
           </Button>
-          <Show when={() => Boolean(props.onPinToBubble)}>
+          {props.onPinToBubble ? (
             <Button variant="outlined" onPress={() => props.onPinToBubble?.()}>
               气泡
             </Button>
-          </Show>
+          ) : null}
         </View>
       </View>
     </Card>
@@ -200,26 +217,23 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
           <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
             标签
           </Text>
-          <Show when={() => tags.length > 0}>
+          {tags.length > 0 ? (
             <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
               {`${tags.length} 个`}
             </Text>
-          </Show>
+          ) : null}
         </View>
-        <Show
-          when={() => tags.length > 0}
-          fallback={
-            <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-              暂无标签
-            </Text>
-          }
-        >
+        {tags.length > 0 ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, minWidth: 0 }}>
             {tags.map((tag) => (
               <Chip variant="assist" label={tag} onPress={() => props.onTapTag?.(tag)} />
             ))}
           </View>
-        </Show>
+        ) : (
+          <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
+            暂无标签
+          </Text>
+        )}
       </View>
     </Card>
   );
@@ -235,49 +249,49 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
           <Text style={() => ({ fontSize: 13, fontWeight: "700", color: theme().scheme.onSurface })}>
             简介
           </Text>
-          <Show when={() => Boolean(rawCaption)}>
+          {rawCaption ? (
             <Text style={() => ({ fontSize: 11, color: theme().scheme.onSurfaceVariant })}>
               {`${rawCaption.length} 字`}
             </Text>
-          </Show>
+          ) : null}
         </View>
-        <Show
-          when={() => Boolean(rawCaption)}
-          fallback={
-            <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
-              暂无简介
-            </Text>
-          }
-        >
+        {rawCaption ? (
           <Text style={() => ({ fontSize: 13, flexShrink: 1, color: theme().scheme.onSurface })}>
             {rawCaption}
           </Text>
-        </Show>
+        ) : (
+          <Text style={() => ({ fontSize: 12, color: theme().scheme.onSurfaceVariant })}>
+            暂无简介
+          </Text>
+        )}
       </View>
     </Card>
   );
 
   return (
-    <View
-      style={() => ({
-        padding: 14,
-        flexDirection: "column",
-        gap: 10,
-        minWidth: 0,
-        backgroundColor: theme().scheme.surface,
-      })}
-    >
-      <Show when={() => Boolean(props.onClose)}>
-        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-          <Button variant="text" onPress={() => props.onClose?.()}>
-            返回
-          </Button>
-        </View>
-      </Show>
-      {heroCard}
-      {tagsCard}
-      {captionCard}
-    </View>
+    <Scroll style={{ flex: 1, minHeight: 0, backgroundColor: theme().scheme.surface }}>
+      <View
+        testID="ptilo_novel_inspector_pane"
+        style={() => ({
+          padding: 14,
+          flexDirection: "column",
+          gap: 10,
+          minWidth: 0,
+          backgroundColor: theme().scheme.surface,
+        })}
+      >
+        {props.onClose ? (
+          <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+            <Button variant="text" onPress={() => props.onClose?.()}>
+              返回
+            </Button>
+          </View>
+        ) : null}
+        {heroCard}
+        {tagsCard}
+        {captionCard}
+      </View>
+    </Scroll>
   );
 }
 

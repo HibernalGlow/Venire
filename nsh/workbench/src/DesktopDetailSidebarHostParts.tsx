@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { Button } from "nsh-m3";
+import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import {
   DetailBentoSectionHeader,
   DetailMiniPill,
@@ -140,34 +140,23 @@ export function DesktopDetailDockedHeader(props: DesktopDetailDockedHeaderProps)
           marginLeft: "auto",
         }}
       >
-        <View
-          accessibilityState={{
-            expanded: props.orderEditorOpen,
-            selected: props.orderEditorOpen,
-          }}
-          style={{ flexShrink: 0 }}
-        >
-          <Button
+        <ButtonGroup variant="connected" size="extraSmall" accessibilityLabel="详情侧栏操作">
+          <ButtonGroupItem
             testID="desktop_detail_module_order_toggle"
-            variant={props.orderEditorOpen ? "filled" : "tonal"}
-            size="extraSmall"
+            selected={props.orderEditorOpen}
             accessibilityLabel={
               props.orderEditorOpen ? "完成模块排序并收起面板" : "打开模块排序面板"
             }
             label={props.orderEditorOpen ? "完成排序" : "模块排序"}
             onPress={props.onToggleOrderEditor}
           />
-        </View>
-        <View accessibilityState={{ expanded: true }} style={{ flexShrink: 0 }}>
-          <Button
+          <ButtonGroupItem
             testID="desktop_detail_sidebar_close"
-            variant="text"
-            size="extraSmall"
             accessibilityLabel="关闭详情侧栏"
             label="关闭"
             onPress={props.onClose}
           />
-        </View>
+        </ButtonGroup>
       </View>
     </View>
   );
@@ -181,6 +170,8 @@ export interface DesktopDetailTabStripSectionProps {
   readonly onSelectTab: (tabId: string) => void;
   readonly onCloseTab: (tabId: string) => void;
   readonly onCloseAllTabs: () => void;
+  readonly onMoveTab?: (fromId: string, targetId: string, after: boolean) => void;
+  readonly onCloseOtherTabs?: (keepId: string) => void;
 }
 
 export function DesktopDetailTabStripSection(props: DesktopDetailTabStripSectionProps) {
@@ -209,6 +200,8 @@ export function DesktopDetailTabStripSection(props: DesktopDetailTabStripSection
           onSelectTab={props.onSelectTab}
           onCloseTab={props.onCloseTab}
           onCloseAllTabs={props.onCloseAllTabs}
+          onMoveTab={props.onMoveTab}
+          onCloseOtherTabs={props.onCloseOtherTabs}
         />
       </VenireSideDetailTabStyleScope>
     </View>
