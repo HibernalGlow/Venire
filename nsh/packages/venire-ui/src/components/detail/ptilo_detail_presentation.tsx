@@ -97,13 +97,17 @@ export function PtiloDockedDetailRow(props: PtiloDockedDetailRowProps) {
   const showRight = showSidebar && placement === "dockedRight";
 
   const sideBox = (
-    <View style={{ width, flexDirection: "row" }}>
+    <View style={{ width, position: "relative" }}>
+      <View style={{ flex: 1, width: "100%", height: "100%" }}>{props.detail}</View>
       <Show when={() => placement === "dockedRight" && Boolean(props.onCollapseSidebar)}>
-        <PtiloSidebarResizeHandle onCollapse={props.onCollapseSidebar} />
+        <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, zIndex: 30 }}>
+          <PtiloSidebarResizeHandle onCollapse={props.onCollapseSidebar} />
+        </View>
       </Show>
-      <View style={{ flex: 1 }}>{props.detail}</View>
       <Show when={() => placement === "dockedLeft" && Boolean(props.onCollapseSidebar)}>
-        <PtiloSidebarResizeHandle onCollapse={props.onCollapseSidebar} />
+        <View style={{ position: "absolute", top: 0, bottom: 0, right: 0, zIndex: 30 }}>
+          <PtiloSidebarResizeHandle onCollapse={props.onCollapseSidebar} />
+        </View>
       </Show>
     </View>
   );

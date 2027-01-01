@@ -8,6 +8,7 @@ import { DetailGlyph } from "./DetailGlyph";
 import { PtiloDetailModuleOrderEditor } from "./ptilo_detail_module_order_editor";
 import { PtiloImageLoadFrameSettingsCard } from "./ptilo_image_load_frame_settings_card";
 import { PtiloUgoiraSettings } from "./ptilo_ugoira_settings";
+import { VenireSideDetailCustomizeSheet } from "./venire_side_detail_customize_sheet";
 
 const LAYOUT_CHOICES = [
   { id: "sideLeft", labelKey: "detail.layout_side_left" },
@@ -51,6 +52,7 @@ export function PtiloDetailLiveSettingsBody(
   const compactToolbar = signal(false);
   const showDragHandle = signal(true);
   const danmakuEnabled = signal(false);
+  const showMediaAppearance = signal(false);
   const playerBackend = signal("rossi");
   const moduleOrder = signal<string[]>([
     "identity",
@@ -215,6 +217,54 @@ export function PtiloDetailLiveSettingsBody(
                 onChange={(event) => pinSidebar.set(event.checked)}
               />
             </View>
+          </Show>
+        </View>
+      </Card>
+
+      <Card
+        variant="filled"
+        radius={20}
+        containerColor={theme().scheme.surfaceContainerLow}
+      >
+        <View style={{ padding: 14, gap: 10, minWidth: 0 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text
+                style={() => ({
+                  fontSize: 13,
+                  fontWeight: "700",
+                  color: theme().scheme.onSurface,
+                })}
+              >
+                多图切换区外观
+              </Text>
+              <Text
+                style={() => ({
+                  fontSize: 11,
+                  color: theme().scheme.onSurfaceVariant,
+                })}
+              >
+                切换模式、缩略条风格/形状/尺寸、页码角标与滑动切页阈值
+              </Text>
+            </View>
+            <Button
+              size="extraSmall"
+              variant={showMediaAppearance() ? "filled" : "tonal"}
+              label={showMediaAppearance() ? "收起" : "自定义"}
+              onPress={() => showMediaAppearance.update((v) => !v)}
+            />
+          </View>
+          <Show when={() => showMediaAppearance()}>
+            <VenireSideDetailCustomizeSheet
+              onDone={() => showMediaAppearance.set(false)}
+            />
           </Show>
         </View>
       </Card>

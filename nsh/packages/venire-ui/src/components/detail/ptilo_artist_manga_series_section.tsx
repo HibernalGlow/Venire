@@ -1,11 +1,12 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_manga_series_section.dart
 
-import { Show, Text, View } from "nsh";
-import { Badge, Card } from "nsh-m3";
+import { Image, Scroll, Text, View } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
+import { detailHexAlpha } from "./detail_tokens";
 
 export interface ArtistMangaSeriesGroup {
+  readonly seriesId?: number | null;
   readonly title: string;
   readonly workCount: number;
   readonly totalPages: number;
@@ -14,170 +15,229 @@ export interface ArtistMangaSeriesGroup {
 
 export interface PtiloArtistMangaSeriesSectionProps {
   readonly groups?: readonly ArtistMangaSeriesGroup[];
-  readonly onOpenSeries?: (group: ArtistMangaSeriesGroup, index: number) => void;
+  readonly showEmptyFallback?: boolean;
+  readonly onOpenSeries?: (
+    group: ArtistMangaSeriesGroup,
+    index: number,
+  ) => void;
 }
 
 export function PtiloArtistMangaSeriesSection(
   props: PtiloArtistMangaSeriesSectionProps,
 ) {
   const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
   const groups = () => props.groups ?? [];
 
-  return (
-    <Show
-      when={() => groups().length > 0}
-      fallback={
-        <View
-          accessibilityLabel="暂无漫画系列"
-          style={() => ({
-            marginHorizontal: 12,
-            marginVertical: 8,
-            paddingHorizontal: 14,
-            paddingVertical: 14,
-            borderRadius: 16,
-            backgroundColor: theme().scheme.surfaceContainerLow,
-            alignItems: "center",
-            justifyContent: "center",
-          })}
+  if (groups().length === 0) {
+    if (props.showEmptyFallback !== true) return null;
+    return (
+      <View
+        accessibilityLabel="暂无漫画系列"
+        style={{
+          marginHorizontal: 12,
+          marginVertical: 8,
+          paddingHorizontal: 14,
+          paddingVertical: 14,
+          borderRadius: 16,
+          borderCurve: "continuous",
+          backgroundColor: c().surfaceContainerLow,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 13,
+            color: c().onSurfaceVariant,
+            flexShrink: 1,
+          }}
         >
-          <Text
-            style={() => ({
-              fontSize: 13,
-              color: theme().scheme.onSurfaceVariant,
-              flexShrink: 1,
-            })}
-          >
-            暂无漫画系列
-          </Text>
-        </View>
-      }
+          暂无漫画系列
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      style={{
+        flexDirection: "column",
+        gap: 8,
+        paddingHorizontal: 12,
+        paddingTop: 6,
+        paddingBottom: 10,
+        minWidth: 0,
+      }}
     >
       <View
         style={{
-          flexDirection: "column",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
           gap: 8,
-          paddingHorizontal: 12,
-          paddingVertical: 8,
           minWidth: 0,
-          flexShrink: 1,
         }}
       >
+        <Text
+          style={{
+            fontSize: 15,
+            fontWeight: "800",
+            color: c().onSurface,
+            flexShrink: 1,
+          }}
+        >
+          漫画系列
+        </Text>
         <View
           style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-            minWidth: 0,
+            paddingHorizontal: 9,
+            paddingVertical: 3,
+            borderRadius: 999,
+            backgroundColor: c().secondaryContainer,
           }}
         >
           <Text
-            style={() => ({
-              fontSize: 15,
-              fontWeight: "800",
-              color: theme().scheme.onSurface,
-              flexShrink: 1,
-            })}
+            style={{
+              fontSize: 11,
+              fontWeight: "700",
+              color: c().onSecondaryContainer,
+            }}
           >
-            漫画系列
+            {`${groups().length} 个系列`}
           </Text>
-          <Badge
-            inline
-            label={() => `${groups().length} 个系列`}
-            containerColor={theme().scheme.secondaryContainer}
-            contentColor={theme().scheme.onSecondaryContainer}
-          />
         </View>
+      </View>
 
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, minWidth: 0 }}>
+      <Scroll horizontal scrollbar={false}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           {groups().map((group, idx) => (
-              <Card
-                variant="filled"
-                radius={18}
-                containerColor={theme().scheme.surfaceContainer}
+            <View
+              accessibilityLabel={`打开漫画系列：${group.title}，共 ${group.workCount} 话${group.totalPages > 0 ? `，${group.totalPages} 页` : ""}`}
+              onPress={() => props.onOpenSeries?.(group, idx)}
+              style={{
+                width: 262,
+                height: 112,
+                padding: 10,
+                borderRadius: 18,
+                borderCurve: "continuous",
+                backgroundColor: c().surfaceContainer,
+                borderWidth: 1,
+                borderColor: detailHexAlpha(c().outlineVariant, 0.25),
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 58,
+                  height: 82,
+                  borderRadius: 12,
+                  borderCurve: "continuous",
+                  overflow: "hidden",
+                  flexShrink: 0,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: c().secondaryContainer,
+                }}
               >
-                <View
-                  accessibilityLabel={`打开漫画系列：${group.title}，共 ${group.workCount} 话${group.totalPages > 0 ? `，${group.totalPages} 页` : ""}`}
-                  onClick={() => props.onOpenSeries?.(group, idx)}
+                {group.coverUrl ? (
+                  <Image
+                    src={group.coverUrl}
+                    class="w-full h-full"
+                    style={{ objectFit: "cover" }}
+                  />
+                ) : (
+                  <DetailGlyph
+                    name="openBook"
+                    size={22}
+                    color={() => c().onSecondaryContainer}
+                  />
+                )}
+              </View>
+
+              <View
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  flexDirection: "column",
+                  gap: 6,
+                }}
+              >
+                <Text
                   style={{
-                    cursor: "pointer",
-                    width: 262,
-                    maxWidth: "100%",
-                    flexShrink: 1,
-                    padding: 10,
+                    fontSize: 13,
+                    fontWeight: "800",
+                    lineHeight: 18,
+                    color: c().onSurface,
+                    maxLines: 2,
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {group.title}
+                </Text>
+                <View
+                  style={{
                     flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
+                    flexWrap: "wrap",
+                    gap: 5,
                     minWidth: 0,
                   }}
                 >
                   <View
-                    style={() => ({
-                      width: 44,
-                      height: 44,
-                      borderRadius: 12,
-                      flexShrink: 0,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: theme().scheme.secondaryContainer,
-                    })}
-                  >
-                    <DetailGlyph
-                      name="openBook"
-                      size={20}
-                      color={() => theme().scheme.onSecondaryContainer}
-                    />
-                  </View>
-                  <View
                     style={{
-                      flex: 1,
-                      minWidth: 0,
-                      flexShrink: 1,
-                      flexDirection: "column",
-                      gap: 5,
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      backgroundColor: c().primaryContainer,
                     }}
                   >
                     <Text
-                      style={() => ({
-                        fontSize: 13,
-                        fontWeight: "800",
-                        color: theme().scheme.onSurface,
-                        flexShrink: 1,
-                      })}
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "700",
+                        color: c().onPrimaryContainer,
+                      }}
                     >
-                      {group.title}
+                      {`共 ${group.workCount} 话`}
                     </Text>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, minWidth: 0 }}>
-                      <Badge
-                        inline
-                        label={`共 ${group.workCount} 话`}
-                        containerColor={theme().scheme.primaryContainer}
-                        contentColor={theme().scheme.onPrimaryContainer}
-                      />
-                      <Show when={() => group.totalPages > 0}>
-                        <Badge
-                          inline
-                          label={`${group.totalPages}P`}
-                          containerColor={theme().scheme.surfaceContainerHigh}
-                          contentColor={theme().scheme.onSurfaceVariant}
-                        />
-                      </Show>
+                  </View>
+                  {group.totalPages > 0 ? (
+                    <View
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                        borderRadius: 999,
+                        backgroundColor: c().surfaceContainerHigh,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "600",
+                          color: c().onSurfaceVariant,
+                        }}
+                      >
+                        {`${group.totalPages}P`}
+                      </Text>
                     </View>
-                  </View>
-                  <View style={{ flexShrink: 0 }}>
-                    <DetailGlyph
-                      name="chevronRight"
-                      size={16}
-                      color={() => theme().scheme.onSurfaceVariant}
-                    />
-                  </View>
+                  ) : null}
                 </View>
-              </Card>
+              </View>
+
+              <View style={{ flexShrink: 0 }}>
+                <DetailGlyph
+                  name="chevronRight"
+                  size={16}
+                  color={() => c().onSurfaceVariant}
+                />
+              </View>
+            </View>
           ))}
         </View>
-      </View>
-    </Show>
+      </Scroll>
+    </View>
   );
 }
 

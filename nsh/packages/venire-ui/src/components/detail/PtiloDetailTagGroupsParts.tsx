@@ -228,7 +228,7 @@ export interface DetailTagChipProps {
   readonly item: ClassifiedDetailTag;
   readonly isSelected: () => boolean;
   readonly displayMode: () => TagDisplayMode;
-  readonly onPress: (item: ClassifiedDetailTag) => void;
+  readonly onPress?: (item: ClassifiedDetailTag) => void;
 }
 
 export function DetailTagChip(props: DetailTagChipProps) {
@@ -278,7 +278,7 @@ export function DetailTagChip(props: DetailTagChipProps) {
       testID={`detail-tag-chip-${item.key}`}
       accessibilityLabel={chipA11yLabel()}
       accessibilityState={{ selected: props.isSelected() }}
-      onPress={() => props.onPress(item)}
+      onPress={props.onPress ? () => props.onPress!(item) : undefined}
       style={{ cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
@@ -375,6 +375,7 @@ export interface DetailTagGroupSectionCardProps {
   readonly displayMode: () => TagDisplayMode;
   readonly onToggleCollapse: (category: TagGroupCategory) => void;
   readonly onPressChip: (item: ClassifiedDetailTag) => void;
+  readonly renderChip?: (item: ClassifiedDetailTag) => unknown;
 }
 
 export function DetailTagGroupSectionCard(
@@ -463,14 +464,18 @@ export function DetailTagGroupSectionCard(
             gap: 6,
           }}
         >
-          {sec.items.map((item) => (
-            <DetailTagChip
-              item={item}
-              isSelected={() => props.selectedSet().has(item.key)}
-              displayMode={props.displayMode}
-              onPress={props.onPressChip}
-            />
-          ))}
+          {sec.items.map((item) =>
+            props.renderChip ? (
+              props.renderChip(item)
+            ) : (
+              <DetailTagChip
+                item={item}
+                isSelected={() => props.selectedSet().has(item.key)}
+                displayMode={props.displayMode}
+                onPress={props.onPressChip}
+              />
+            ),
+          )}
         </View>
       ) : null}
     </View>

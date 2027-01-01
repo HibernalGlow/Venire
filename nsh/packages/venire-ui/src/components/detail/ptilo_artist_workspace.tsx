@@ -1,13 +1,46 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace.dart
+// + flutter/packages/venire_design_system/lib/src/ui/venire_creator_profile_workspace.dart
+// + flutter/packages/venire_workspace_bubbles/lib/src/workspace_context_bottom_bar.dart
 
-import { Scroll, Text, View } from "nsh";
-import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
+import { Scroll, Text, View, signal, type ImageAsset } from "nsh";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
+import { detailHexAlpha } from "./detail_tokens";
+import {
+  PtiloArtistHeroBanner,
+  Tree__PtiloArtistImageViewerDialogState_build,
+  type ArtistHeroMetric,
+} from "./ptilo_artist_hero_banner";
+import {
+  PtiloArtistMangaSeriesSection,
+  type ArtistMangaSeriesGroup,
+} from "./ptilo_artist_manga_series_section";
+import {
+  PtiloArtistExpressiveNovelTile,
+  PtiloArtistNovelSeriesSection,
+  type ArtistNovelItem,
+  type ArtistNovelSeriesGroup,
+} from "./ptilo_artist_novel_series_section";
+import {
+  PtiloArtistTagFilterBar,
+  PtiloRelatedArtistsSheet,
+  type PtiloArtistTagFacet,
+  type RelatedArtistSummary,
+} from "./ptilo_artist_related_sheet";
 import {
   PtiloArtistSelectionBar,
   type PtiloArtistSelectionBarProps,
 } from "./ptilo_artist_selection_bar";
+import {
+  PtiloArtistWorkspaceHeader,
+  type ArtistLayoutMode,
+  type ArtistWorkspaceTabOption,
+} from "./ptilo_artist_workspace_header";
+import {
+  PtiloArtistWorkspaceProfile,
+  type PtiloArtistProfileData,
+} from "./ptilo_artist_workspace_profile";
 
 export type ArtistWorkspaceTabId =
   | "all"
@@ -42,56 +75,43 @@ export function PtiloArtistWorkspaceStatus(
   props: PtiloArtistWorkspaceStatusProps,
 ) {
   const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
 
   return (
-    <View style={{ padding: 24, alignItems: "center", gap: 10 }}>
-      {() =>
-        props.loading ? (
-          <Text
-            style={() => ({
-              fontSize: 13,
-              color: theme().scheme.onSurfaceVariant,
-            })}
-          >
-            正在加载画师内容…
+    <View style={{ padding: 28, alignItems: "center", gap: 10 }}>
+      {props.loading ? (
+        <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
+          正在加载画师内容…
+        </Text>
+      ) : (
+        <View style={{ alignItems: "center", gap: 8 }}>
+          <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
+            {props.failed ? "加载画师内容失败" : "暂无作品"}
           </Text>
-        ) : (
-          <View style={{ alignItems: "center", gap: 8 }}>
-            <Text
-              style={() => ({
-                fontSize: 13,
-                color: theme().scheme.onSurfaceVariant,
-              })}
+          {props.failed && props.onRetry ? (
+            <View
+              accessibilityLabel="重试加载画师内容"
+              onPress={() => props.onRetry?.()}
+              style={{
+                paddingHorizontal: 14,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: c().secondaryContainer,
+              }}
             >
-              {props.failed ? "加载画师内容失败" : "暂无作品"}
-            </Text>
-            {() =>
-              props.failed && props.onRetry ? (
-                <View
-                  accessibilityLabel="重试加载画师内容"
-                  onClick={() => props.onRetry?.()}
-                  style={() => ({ cursor: "pointer",
-                    paddingHorizontal: 14,
-                    paddingVertical: 6,
-                    borderRadius: 999,
-                    backgroundColor: theme().scheme.secondaryContainer,
-                  })}
-                >
-                  <Text
-                    style={() => ({
-                      fontSize: 12,
-                      fontWeight: "700",
-                      color: theme().scheme.onSecondaryContainer,
-                    })}
-                  >
-                    重试
-                  </Text>
-                </View>
-              ) : null
-            }
-          </View>
-        )
-      }
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: "700",
+                  color: c().onSecondaryContainer,
+                }}
+              >
+                重试
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      )}
     </View>
   );
 }
@@ -106,113 +126,74 @@ export interface PtiloArtistWorkspaceDockProps {
   readonly onClose?: () => void;
 }
 
+/**
+ * 1:1 port of Flutter `WorkspaceContextBottomBar`:
+ * Centered superellipse pill dock at `bottom: 18` with a single ConnectedButtonGroup
+ * (`height: 38`, `spacing: 2`): back, refresh, optional float toggle, and close (error tint).
+ */
 export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
   const theme = useVenireExpressiveTheme();
+  const c = () => theme().colors;
 
   return (
     <View
-      style={() => ({
+      testID="ptilo_artist_workspace_dock"
+      style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 6,
-        paddingHorizontal: 10,
+        paddingHorizontal: 8,
         paddingVertical: 6,
         borderRadius: 999,
+        borderCurve: "continuous",
         borderWidth: 1,
-        borderColor: theme().scheme.outlineVariant,
-        backgroundColor: theme().scheme.surfaceContainerHigh,
-      })}
+        borderColor: detailHexAlpha(c().outlineVariant, 0.55),
+        backgroundColor: detailHexAlpha(c().surfaceContainerLow, 0.94),
+      }}
     >
-      <View
-        accessibilityLabel="返回"
-        onClick={() => props.onBack?.()}
-        style={() => ({ cursor: "pointer",
-          width: 34,
-          height: 34,
-          borderRadius: 999,
-          flexShrink: 0,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: theme().scheme.secondaryContainer,
-        })}
-      >
-        <DetailGlyph
-          name="back"
-          size={17}
-          color={() => theme().scheme.onSecondaryContainer}
-        />
-      </View>
+      <ButtonGroup variant="connected" size="small" spacing={2}>
+        <ButtonGroupItem
+          accessibilityLabel="返回"
+          onPress={() => props.onBack?.()}
+        >
+          <DetailGlyph name="back" size={17} color={() => c().onSurface} />
+        </ButtonGroupItem>
 
-      {() =>
-        !props.hosted ? (
-          <View
+        {!props.hosted ? (
+          <ButtonGroupItem
+            disabled={Boolean(props.loading)}
             accessibilityLabel="刷新画师工作台"
-            accessibilityState={() => ({ disabled: Boolean(props.loading) })}
-            disabled={() => Boolean(props.loading)}
-            onClick={() => props.onRefresh?.()}
-            style={() => ({ cursor: "pointer",
-              width: 34,
-              height: 34,
-              borderRadius: 999,
-              flexShrink: 0,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: theme().scheme.surfaceContainerHighest,
-              opacity: props.loading ? 0.5 : 1,
-            })}
+            onPress={() => props.onRefresh?.()}
           >
             <DetailGlyph
               name="refresh"
               size={17}
-              color={() => theme().scheme.onSurface}
+              color={() =>
+                props.loading ? c().onSurfaceVariant : c().onSurface
+              }
             />
-          </View>
-        ) : null
-      }
+          </ButtonGroupItem>
+        ) : null}
 
-      {() =>
-        props.showFloatingAction && props.onToggleFloating ? (
-          <View
+        {props.showFloatingAction && props.onToggleFloating ? (
+          <ButtonGroupItem
             accessibilityLabel="切换浮动窗口"
-            onClick={() => props.onToggleFloating?.()}
-            style={() => ({ cursor: "pointer",
-              width: 34,
-              height: 34,
-              borderRadius: 999,
-              flexShrink: 0,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: theme().scheme.surfaceContainerHighest,
-            })}
+            onPress={() => props.onToggleFloating?.()}
           >
             <DetailGlyph
               name="maximize"
               size={16}
-              color={() => theme().scheme.onSurface}
+              color={() => c().onSurface}
             />
-          </View>
-        ) : null
-      }
+          </ButtonGroupItem>
+        ) : null}
 
-      <View
-        accessibilityLabel="关闭画师工作台"
-        onClick={() => props.onClose?.()}
-        style={() => ({ cursor: "pointer",
-          width: 34,
-          height: 34,
-          borderRadius: 999,
-          flexShrink: 0,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: theme().scheme.error,
-        })}
-      >
-        <DetailGlyph
-          name="close"
-          size={17}
-          color={() => theme().scheme.onError}
-        />
-      </View>
+        <ButtonGroupItem
+          accessibilityLabel="关闭画师工作台"
+          onPress={() => props.onClose?.()}
+        >
+          <DetailGlyph name="close" size={17} color={() => c().error} />
+        </ButtonGroupItem>
+      </ButtonGroup>
     </View>
   );
 }
@@ -220,17 +201,66 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
 export interface PtiloArtistWorkspaceProps {
   readonly artistName?: string;
   readonly artistId?: string;
+  readonly profile?: PtiloArtistProfileData | null;
+  readonly avatar?: string | ImageAsset;
+  readonly backgroundImage?: string | ImageAsset;
+  readonly isFollowing?: boolean;
+  readonly isMuted?: boolean;
   readonly activeTab?: ArtistWorkspaceTabId;
   readonly tabs?: readonly ArtistWorkspaceTabId[];
+  readonly layoutMode?: ArtistLayoutMode;
   readonly loading?: boolean;
   readonly failed?: boolean;
   readonly selecting?: boolean;
   readonly selectedCount?: number;
   readonly totalCount?: number;
+  readonly filterOpen?: boolean;
+  readonly activeTag?: string | null;
+  readonly tagFacets?: readonly PtiloArtistTagFacet[];
+  readonly filteredCount?: number;
+  readonly unfilteredCount?: number;
+  readonly mangaSeries?: readonly ArtistMangaSeriesGroup[];
+  readonly novelSeries?: readonly ArtistNovelSeriesGroup[];
+  readonly novels?: readonly ArtistNovelItem[];
+  readonly hasMoreWorks?: boolean;
+  readonly loadingMoreWorks?: boolean;
+  readonly relatedSheetOpen?: boolean;
+  readonly relatedArtists?: readonly RelatedArtistSummary[];
+  readonly relatedLoading?: boolean;
   readonly hosted?: boolean;
   readonly hostedContent?: unknown;
   readonly children?: unknown;
   readonly onSelectTab?: (tab: ArtistWorkspaceTabId) => void;
+  readonly onToggleFollow?: () => void;
+  readonly onToggleMute?: (nextMuted: boolean) => void;
+  readonly onCycleLayout?: () => void;
+  readonly onToggleFilter?: () => void;
+  readonly onSelectTag?: (tag: string | null) => void;
+  readonly onClearFilter?: () => void;
+  readonly onQuickReview?: () => void;
+  readonly onToggleSelect?: () => void;
+  readonly onScopedSearch?: () => void;
+  readonly onOpenExternal?: () => void;
+  readonly onOpenRelated?: () => void;
+  readonly onCloseRelated?: () => void;
+  readonly onRefreshRelated?: () => void;
+  readonly onOpenRelatedArtist?: (artistId: string, name: string) => void;
+  readonly onToggleRelatedFollow?: (artistId: string, name: string) => void;
+  readonly onOpenMangaSeries?: (
+    group: ArtistMangaSeriesGroup,
+    index: number,
+  ) => void;
+  readonly onOpenNovelSeries?: (
+    group: ArtistNovelSeriesGroup,
+    index: number,
+  ) => void;
+  readonly onOpenNovelSeriesByTitle?: (
+    title: string,
+    seriesId?: number | null,
+  ) => void;
+  readonly onOpenNovel?: (novel: ArtistNovelItem) => void;
+  readonly onMergeNovelDownload?: () => void;
+  readonly onLoadMoreWorks?: () => void;
   readonly onRetry?: () => void;
   readonly onRefresh?: () => void;
   readonly onBack?: () => void;
@@ -245,14 +275,102 @@ export interface PtiloArtistWorkspaceProps {
 
 export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
   const theme = useVenireExpressiveTheme();
-  const availableTabs = () =>
+  const c = () => theme().colors;
+
+  const viewportWidth = signal(1280);
+  const viewerImage = signal<{
+    title: string;
+    image?: string | ImageAsset;
+  } | null>(null);
+
+  const wideHeader = () => viewportWidth() >= 920;
+  const wideHero = () => viewportWidth() >= 720;
+
+  const availableTabs = (): readonly ArtistWorkspaceTabId[] =>
     props.tabs ??
     (["all", "illustrations", "manga", "novels", "bookmarks", "info"] as const);
   const currentTab = () => props.activeTab ?? availableTabs()[0];
 
-  return () =>
-    props.hosted && props.hostedContent ? (
-      <View style={{ flex: 1, minWidth: 0, position: "relative" }}>
+  const tabOptions = (): ArtistWorkspaceTabOption[] => {
+    const p = props.profile;
+    return availableTabs().map((id) => {
+      let count: number | undefined;
+      if (p) {
+        if (id === "illustrations") count = p.totalIllusts;
+        else if (id === "manga") count = p.totalManga;
+        else if (id === "novels") count = p.totalNovels;
+        else if (id === "bookmarks") count = p.totalIllustBookmarksPublic;
+      }
+      return { id, label: TAB_LABELS[id] ?? id, count };
+    });
+  };
+
+  const displayName = () =>
+    props.profile?.name?.trim() || props.artistName?.trim() || "未知画师";
+
+  const subtitle = () => {
+    const p = props.profile;
+    const parts: string[] = [];
+    if (p?.account?.trim()) parts.push(`@${p.account.trim()}`);
+    const uid = p?.id ? String(p.id) : props.artistId?.replace(/^artist:/, "");
+    if (uid) parts.push(`UID ${uid}`);
+    if (p?.region?.trim()) parts.push(p.region.trim());
+    return parts.join(" · ");
+  };
+
+  const heroMetrics = (): ArtistHeroMetric[] => {
+    const p = props.profile;
+    if (!p) return [];
+    const list: ArtistHeroMetric[] = [];
+    if ((p.totalIllusts ?? 0) > 0) {
+      list.push({
+        label: "插画",
+        count: p.totalIllusts ?? 0,
+        highlighted: true,
+      });
+    }
+    if ((p.totalManga ?? 0) > 0) {
+      list.push({ label: "漫画", count: p.totalManga ?? 0 });
+    }
+    if ((p.totalNovels ?? 0) > 0) {
+      list.push({ label: "小说", count: p.totalNovels ?? 0 });
+    }
+    if ((p.totalFollowUsers ?? 0) > 0) {
+      list.push({ label: "关注", count: p.totalFollowUsers ?? 0 });
+    }
+    if ((p.totalIllustBookmarksPublic ?? 0) > 0) {
+      list.push({ label: "收藏", count: p.totalIllustBookmarksPublic ?? 0 });
+    }
+    return list;
+  };
+
+  const hasFilterActive = () =>
+    Boolean(props.activeTag && props.activeTag.trim().length > 0);
+
+  const showMangaSeries = () =>
+    (currentTab() === "all" || currentTab() === "manga") &&
+    (props.mangaSeries?.length ?? 0) > 0;
+
+  const showNovels = () =>
+    (currentTab() === "all" || currentTab() === "novels") &&
+    ((props.novelSeries?.length ?? 0) > 0 || (props.novels?.length ?? 0) > 0);
+
+  const hasBodyContent = () =>
+    currentTab() === "info" ||
+    Boolean(props.children) ||
+    showMangaSeries() ||
+    showNovels();
+
+  if (props.hosted && props.hostedContent) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          position: "relative",
+          backgroundColor: c().surface,
+        }}
+      >
         <View style={{ flex: 1 }}>{props.hostedContent as any}</View>
         <View
           style={{
@@ -273,106 +391,344 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
           />
         </View>
       </View>
-    ) : (
-      <View style={{ flex: 1, minWidth: 0, position: "relative" }}>
-        <Scroll>
-          <View style={{ padding: 12, gap: 10, paddingBottom: 88 }}>
-            {() =>
-              props.artistName ? (
-                <View style={{ gap: 2, minWidth: 0 }}>
-                  <Text
-                    style={() => ({
-                      fontSize: 18,
-                      fontWeight: "800",
-                      flexShrink: 1,
-                      color: theme().scheme.onSurface,
-                    })}
-                  >
-                    {props.artistName ?? ""}
+    );
+  }
+
+  return (
+    <View
+      testID="ptilo_artist_workspace"
+      onLayout={(e) => {
+        if (e.bounds.size.width > 0) viewportWidth.set(e.bounds.size.width);
+      }}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        position: "relative",
+        flexDirection: "column",
+        backgroundColor: c().surface,
+      }}
+    >
+      {/* Top Adaptive Header Bar */}
+      <PtiloArtistWorkspaceHeader
+        artistName={displayName()}
+        avatar={props.avatar}
+        tabs={tabOptions()}
+        activeTabId={currentTab()}
+        wide={wideHeader()}
+        isFollowing={props.isFollowing}
+        layoutMode={props.layoutMode}
+        filterActive={hasFilterActive() || Boolean(props.filterOpen)}
+        selecting={props.selecting}
+        hasWorks={Boolean(props.children)}
+        showScopedSearch={Boolean(props.onScopedSearch)}
+        onSelectTab={(id) => props.onSelectTab?.(id as ArtistWorkspaceTabId)}
+        onToggleFollow={props.onToggleFollow}
+        onCycleLayout={props.onCycleLayout}
+        onToggleFilter={props.onToggleFilter}
+        onQuickReview={props.onQuickReview}
+        onToggleSelect={props.onToggleSelect}
+        onScopedSearch={props.onScopedSearch}
+        onOpenRelated={props.onOpenRelated}
+        onOpenExternal={props.onOpenExternal}
+      />
+
+      {/* Thin top progress hairline when refreshing existing content */}
+      {props.loading && hasBodyContent() ? (
+        <View
+          style={{
+            height: 2,
+            width: "100%",
+            backgroundColor: c().primaryContainer,
+          }}
+        >
+          <View
+            style={{
+              height: 2,
+              width: "45%",
+              backgroundColor: c().primary,
+            }}
+          />
+        </View>
+      ) : null}
+
+      {/* Main Scrollable Content */}
+      <Scroll class="flex-1">
+        <View style={{ flexDirection: "column", paddingBottom: 96 }}>
+          {/* Hero Banner */}
+          <PtiloArtistHeroBanner
+            artistName={displayName()}
+            artistSubtitle={subtitle()}
+            bio={props.profile?.comment}
+            avatar={props.avatar}
+            backgroundImage={props.backgroundImage}
+            isPro={props.profile?.isPremium}
+            isFollowing={props.isFollowing}
+            metrics={heroMetrics()}
+            wide={wideHero()}
+            onToggleFollow={props.onToggleFollow}
+            onPressBio={() => props.onSelectTab?.("info")}
+            onPressAvatar={
+              props.avatar
+                ? () =>
+                    viewerImage.set({
+                      title: `${displayName()} · 头像`,
+                      image: props.avatar,
+                    })
+                : undefined
+            }
+            onPressBackground={
+              props.backgroundImage
+                ? () =>
+                    viewerImage.set({
+                      title: `${displayName()} · 背景图`,
+                      image: props.backgroundImage,
+                    })
+                : undefined
+            }
+          />
+
+          {/* Tag Filter Bar (when filter open or active) */}
+          {props.filterOpen || hasFilterActive() ? (
+            <View style={{ flexDirection: "column", gap: 4, paddingBottom: 6 }}>
+              {hasFilterActive() &&
+              props.filteredCount !== undefined &&
+              props.unfilteredCount !== undefined ? (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingHorizontal: 14,
+                  }}
+                >
+                  <Text style={{ fontSize: 12, color: c().onSurfaceVariant }}>
+                    {`已筛选 ${props.filteredCount} / ${props.unfilteredCount}（#${props.activeTag}）`}
                   </Text>
-                  {() =>
-                    props.artistId ? (
-                      <Text
-                        style={() => ({
-                          fontSize: 12,
-                          flexShrink: 1,
-                          color: theme().scheme.onSurfaceVariant,
-                        })}
-                      >
-                        {`ID ${props.artistId ?? ""}`}
-                      </Text>
-                    ) : null
-                  }
-                </View>
-              ) : null
-            }
-
-            <Scroll horizontal={true}>
-              <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                {availableTabs().map((tab) => {
-                  const tabLabel = TAB_LABELS[tab] ?? "分页";
-                  return (
-                    <ButtonGroupItem
-                      selected={currentTab() === tab}
-                      accessibilityLabel={tabLabel}
-                      onPress={() => props.onSelectTab?.(tab)}
+                  <View onPress={() => props.onClearFilter?.()}>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "700",
+                        color: c().primary,
+                      }}
                     >
-                      {tabLabel}
-                    </ButtonGroupItem>
-                  );
-                })}
-              </ButtonGroup>
-            </Scroll>
+                      清除筛选
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+              <PtiloArtistTagFilterBar
+                facets={props.tagFacets}
+                activeTag={props.activeTag}
+                onSelectTag={props.onSelectTag}
+              />
+            </View>
+          ) : null}
 
-            {() =>
-              props.selecting ? (
-                <PtiloArtistSelectionBar
-                  selectedCount={props.selectedCount}
-                  totalCount={props.totalCount}
-                  onSelectAll={props.onSelectAll}
-                  onBatchBookmark={props.onBatchBookmark}
-                  onBatchKeep={props.onBatchKeep}
-                  onBatchDownload={props.onBatchDownload}
-                  onExitSelection={props.onExitSelection}
+          {/* Multi-select Bar */}
+          {props.selecting ? (
+            <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}>
+              <PtiloArtistSelectionBar
+                selectedCount={props.selectedCount}
+                totalCount={props.totalCount}
+                onSelectAll={props.onSelectAll}
+                onBatchBookmark={props.onBatchBookmark}
+                onBatchKeep={props.onBatchKeep}
+                onBatchDownload={props.onBatchDownload}
+                onExitSelection={props.onExitSelection}
+              />
+            </View>
+          ) : null}
+
+          {/* Tab Body */}
+          {currentTab() === "info" ? (
+            <PtiloArtistWorkspaceProfile
+              profile={props.profile}
+              artistId={props.artistId}
+              displayName={displayName()}
+              showHeaderCard={false}
+              isMuted={props.isMuted}
+              onToggleMute={props.onToggleMute}
+            />
+          ) : !hasBodyContent() ? (
+            <PtiloArtistWorkspaceStatus
+              loading={props.loading}
+              failed={props.failed}
+              onRetry={props.onRetry ?? props.onRefresh}
+            />
+          ) : (
+            <View style={{ flexDirection: "column", gap: 4 }}>
+              {/* Manga Series Shelf */}
+              {showMangaSeries() ? (
+                <PtiloArtistMangaSeriesSection
+                  groups={props.mangaSeries}
+                  onOpenSeries={props.onOpenMangaSeries}
                 />
-              ) : null
-            }
+              ) : null}
 
-            {() =>
-              !props.loading && !props.failed && Boolean(props.children) ? (
-                <View>{props.children as any}</View>
-              ) : (
-                <PtiloArtistWorkspaceStatus
-                  loading={props.loading}
-                  failed={props.failed}
-                  onRetry={props.onRetry ?? props.onRefresh}
-                />
-              )
-            }
-          </View>
-        </Scroll>
+              {/* Works Grid Slot */}
+              {props.children ? (
+                <View style={{ paddingHorizontal: 12 }}>
+                  {props.children as any}
+                </View>
+              ) : null}
 
+              {/* Load More Works Tonal Button */}
+              {props.hasMoreWorks && props.onLoadMoreWorks ? (
+                <View
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingTop: 14,
+                    paddingBottom: 8,
+                    alignItems: "center",
+                  }}
+                >
+                  <Button
+                    variant="tonal"
+                    size="small"
+                    disabled={Boolean(props.loadingMoreWorks)}
+                    label={
+                      props.loadingMoreWorks ? "正在加载更多…" : "加载更多作品"
+                    }
+                    onPress={props.onLoadMoreWorks}
+                  />
+                </View>
+              ) : null}
+
+              {/* Novel Series Shelf & Novel List */}
+              {showNovels() ? (
+                <View style={{ flexDirection: "column", gap: 8 }}>
+                  {(props.novelSeries?.length ?? 0) > 0 ? (
+                    <PtiloArtistNovelSeriesSection
+                      groups={props.novelSeries}
+                      onOpenSeries={props.onOpenNovelSeries}
+                      onMergeDownload={props.onMergeNovelDownload}
+                    />
+                  ) : null}
+
+                  {(props.novels?.length ?? 0) > 0 ? (
+                    <View
+                      style={{
+                        flexDirection: "column",
+                        gap: 8,
+                        paddingHorizontal: 12,
+                        paddingTop: 4,
+                      }}
+                    >
+                      {currentTab() === "all" ? (
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 15,
+                              fontWeight: "800",
+                              color: c().onSurface,
+                            }}
+                          >
+                            小说
+                          </Text>
+                          <View
+                            style={{
+                              paddingHorizontal: 9,
+                              paddingVertical: 3,
+                              borderRadius: 999,
+                              backgroundColor: c().secondaryContainer,
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 11,
+                                fontWeight: "700",
+                                color: c().onSecondaryContainer,
+                              }}
+                            >
+                              {`${props.novels?.length ?? 0} 篇`}
+                            </Text>
+                          </View>
+                        </View>
+                      ) : null}
+                      {(props.novels ?? []).map((novel) => (
+                        <PtiloArtistExpressiveNovelTile
+                          novel={novel}
+                          onOpenNovel={props.onOpenNovel}
+                          onOpenSeries={props.onOpenNovelSeriesByTitle}
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
+      </Scroll>
+
+      {/* Centered Floating Context Bottom Dock */}
+      <View
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 18,
+          alignItems: "center",
+        }}
+      >
+        <PtiloArtistWorkspaceDock
+          loading={props.loading}
+          hosted={false}
+          showFloatingAction={Boolean(props.onToggleFloating)}
+          onBack={props.onBack}
+          onRefresh={props.onRefresh}
+          onToggleFloating={props.onToggleFloating}
+          onClose={props.onClose}
+        />
+      </View>
+
+      {/* Related Artists Modal Overlay */}
+      {props.relatedSheetOpen ? (
         <View
           style={{
             position: "absolute",
+            top: 0,
             left: 0,
             right: 0,
-            bottom: 18,
+            bottom: 0,
+            backgroundColor: detailHexAlpha(c().scrim, 0.54),
             alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
           }}
         >
-          <PtiloArtistWorkspaceDock
-            loading={props.loading}
-            hosted={false}
-            showFloatingAction={Boolean(props.onToggleFloating)}
-            onBack={props.onBack}
-            onRefresh={props.onRefresh}
-            onToggleFloating={props.onToggleFloating}
-            onClose={props.onClose}
-          />
+          <View style={{ width: "100%", maxWidth: 520 }}>
+            <PtiloRelatedArtistsSheet
+              artistName={displayName()}
+              items={props.relatedArtists}
+              loading={props.relatedLoading}
+              onRefresh={props.onRefreshRelated}
+              onClose={props.onCloseRelated}
+              onOpenArtist={props.onOpenRelatedArtist}
+              onToggleFollow={props.onToggleRelatedFollow}
+            />
+          </View>
         </View>
-      </View>
-    );
+      ) : null}
+
+      {/* Fullscreen Avatar / Background Image Viewer */}
+      {viewerImage() ? (
+        <Tree__PtiloArtistImageViewerDialogState_build
+          visible={true}
+          title={viewerImage()!.title}
+          image={viewerImage()!.image}
+          onClose={() => viewerImage.set(null)}
+        />
+      ) : null}
+    </View>
+  );
 }
 
 export function Tree__PtiloArtistWorkspaceState__hostCreatorPage(

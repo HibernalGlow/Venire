@@ -342,6 +342,10 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       zoom={effectiveZoom}
       rotationDeg={effectiveRotation}
       imageLoadFrame={() => currentConfig().imageLoadFrame ?? PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME}
+      carouselSwipeConfig={() => ({
+        distancePaging: interaction().carouselDistancePaging,
+        distanceThresholdPercent: interaction().carouselDistanceThresholdPercent,
+      })}
       coverLoadError={props.coverLoadError}
       onRetryCover={props.onRetryCover}
       onSelectPage={props.onSelectPage}
@@ -458,6 +462,13 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onOpenInBrowser={props.onOpenInBrowser}
           onToggleTranslate={props.onToggleTranslate}
           onToggleTag={props.onToggleTag}
+          onInspectTagMeaning={props.onInspectTagMeaning}
+          onToggleFavoriteTag={props.onToggleFavoriteTag}
+          onToggleMuteTag={props.onToggleMuteTag}
+          onSearchTagFromMenu={props.onSearchTagFromMenu}
+          buildTagCopyUrl={props.buildTagCopyUrl}
+          customTagMenuItems={props.customTagMenuItems}
+          extraTagMenuItems={props.extraTagMenuItems}
           onCopyTag={props.onCopyTag}
           onBatchSearchTags={props.onBatchSearchTags}
           onBatchFavoriteTags={props.onBatchFavoriteTags}
@@ -513,6 +524,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const mainStage = (
     <View testID="detail-page-root" class="flex-1 relative" style={{backgroundColor: scheme().surface}}
+      onContextMenu={handleBackClose}
       onMouseMove={props.wideLayout ? hoverBackReveal.onHostMouseMove : undefined}
       onMouseLeave={props.wideLayout ? hoverBackReveal.onHostMouseLeave : undefined}
       focusable onKeyDown={e => {
@@ -529,7 +541,9 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         projection={projection}
         restore={() => (
           <VenireDetailCollapsePill
-            label={axes().flip > 0.12 ? tr("detail.restore_image") : tr("detail.collapse_detail")}
+            label={axes().flip > 0.12 ? tr("detail.restore_image") : tr("detail.collapse")}
+            icon="chevronDown"
+            elevated={true}
             isDark={props.isDark} themeMode={mode} onPress={gestures.collapse}
           />
         )}
@@ -541,6 +555,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         scheme={scheme}
         renderCard={renderCard}
         renderMedia={mediaStage}
+        onOpenArtist={props.onOpenBubbleArtist ?? props.onOpenPixivArtist}
         compactSheet={() => !props.wideLayout && currentConfig().layout.mobileMode === "compactSheet"}
         immersive={() => !props.wideLayout && currentConfig().layout.mobileMode === "immersive"}
         swap={() => ["dockedLeft", "floatingLeft"].includes(currentConfig().layout.desktopMode)}
@@ -582,17 +597,6 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
               onCycleLayout={cycleLayoutMode}
             />
           )
-        }
-        footer={
-          <View class="items-center">
-            <VenireDetailCollapsePill
-              label={tr("detail.collapse_detail")}
-              elevated={true}
-              isDark={props.isDark}
-              themeMode={mode}
-              onPress={handleBackClose}
-            />
-          </View>
         }
       />
       {props.wideLayout ? (

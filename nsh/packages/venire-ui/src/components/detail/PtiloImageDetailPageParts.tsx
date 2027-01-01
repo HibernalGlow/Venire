@@ -124,6 +124,17 @@ export interface PtiloImageDetailPageProps {
   // NSH-67 real wiring extensions (all optional for backwards compatibility)
   readonly favoriteTags?: readonly string[];
   readonly mutedTags?: readonly string[];
+  readonly onInspectTagMeaning?: (tag: string) => void;
+  readonly onToggleFavoriteTag?: (tag: string) => void;
+  readonly onToggleMuteTag?: (tag: string) => void;
+  readonly onSearchTagFromMenu?: (tag: string) => void;
+  readonly buildTagCopyUrl?: (cleanTag: string, siteId?: string) => string | null;
+  readonly customTagMenuItems?: (
+    tag: import("./PtiloDetailTagGroups").ClassifiedDetailTag,
+  ) => readonly import("../dialogs/ptilo_dialog_models").PtiloTagActionMenuItemSpec[];
+  readonly extraTagMenuItems?: (
+    tag: import("./PtiloDetailTagGroups").ClassifiedDetailTag,
+  ) => readonly import("../dialogs/ptilo_dialog_models").PtiloTagActionMenuItemSpec[];
   readonly onCopyTag?: (tagText: string) => void;
   readonly onBatchSearchTags?: (query: string) => void;
   readonly onBatchFavoriteTags?: (tags: string[]) => void;
@@ -170,35 +181,35 @@ export interface PtiloImageDetailPageProps {
 export function sideDrawerVariantLabel(variant: string): string {
   switch (variant) {
     case "standard":
-      return "标准";
+      return tr("detail.variant_standard");
     case "modal":
-      return "模态";
+      return tr("detail.variant_modal");
     case "dismissible":
-      return "可收起";
+      return tr("detail.variant_dismissible");
     case "floating":
-      return "悬浮";
+      return tr("detail.variant_floating");
     case "docked":
-      return "停靠";
+      return tr("detail.variant_docked");
     case "overlay":
-      return "浮层";
+      return tr("detail.variant_overlay");
     default:
-      return "侧边抽屉";
+      return tr("detail.variant_side_drawer");
   }
 }
 
 export const PTILO_DETAIL_DIAL_ACTION_SPECS: readonly VenireControlDialActionSpec<PtiloDetailDialActionId>[] = [
-  { id: "bookmark", label: "收藏", iconSvg: FAVORITE },
-  { id: "follow", label: "关注", iconSvg: PERSON },
-  { id: "download", label: "下载", iconSvg: FOLDER },
-  { id: "keep", label: "暂存", iconSvg: BOOKMARK },
-  { id: "watchLater", label: "稍后看", iconSvg: SCHEDULE },
-  { id: "translate", label: "翻译", iconSvg: TAG },
-  { id: "reader", label: "阅读", iconSvg: VIEW_AGENDA },
-  { id: "comments", label: "评论", iconSvg: LIST },
-  { id: "customize", label: "自定义", iconSvg: TUNE },
-  { id: "toggleLayout", label: "布局", iconSvg: LAYERS },
-  { id: "openExternal", label: "外链", iconSvg: DASHBOARD },
-  { id: "share", label: "精选", iconSvg: STAR },
+  { id: "bookmark", label: tr("detail.bookmark"), iconSvg: FAVORITE },
+  { id: "follow", label: tr("detail.follow"), iconSvg: PERSON },
+  { id: "download", label: tr("detail.download"), iconSvg: FOLDER },
+  { id: "keep", label: tr("detail.keep"), iconSvg: BOOKMARK },
+  { id: "watchLater", label: tr("detail.watch_later"), iconSvg: SCHEDULE },
+  { id: "translate", label: tr("detail.translate"), iconSvg: TAG },
+  { id: "reader", label: tr("detail.read"), iconSvg: VIEW_AGENDA },
+  { id: "comments", label: tr("detail.comments"), iconSvg: LIST },
+  { id: "customize", label: tr("detail.customize"), iconSvg: TUNE },
+  { id: "toggleLayout", label: tr("detail.layout"), iconSvg: LAYERS },
+  { id: "openExternal", label: tr("detail.external_link"), iconSvg: DASHBOARD },
+  { id: "share", label: tr("detail.featured"), iconSvg: STAR },
 ];
 
 interface DetailDownloadAction {
@@ -261,14 +272,12 @@ export function PtiloDetailToolbar(props: PtiloDetailToolbarProps) {
         />
         {props.onDownload ? <DetailDownloadButton onDownload={props.onDownload} downloadState={props.downloadState} /> : null}
         <ButtonGroup variant="connected" size="small" spacing={2}>
-        {props.onPopDetail ? <IconButton testID="detail-toolbar-pop-bubble" variant="tonal" size="small"
-          accessibilityLabel={tr("detail.pop_bubble")} onPress={props.onPopDetail}>
-          <Icon source={PICTURE_IN_PICTURE} size={17} color="onSecondaryContainer" />
-        </IconButton> : null}
-        <IconButton testID="detail-comments-toggle" variant="text" size="small"
-          accessibilityLabel={tr("detail.full_comments")} onPress={() => props.onOpenInspector("comments")}>
-          <Icon source={LIST} size={16} color={props.scheme().onSurfaceVariant} />
-        </IconButton>
+        {props.onPopDetail ? <ButtonGroupItem testID="detail-toolbar-pop-bubble" label=""
+          leadingIcon={<Icon source={PICTURE_IN_PICTURE} size={17} color="onSecondaryContainer" />}
+          accessibilityLabel={tr("detail.pop_bubble")} onPress={props.onPopDetail} /> : null}
+        <ButtonGroupItem testID="detail-comments-toggle" label=""
+          leadingIcon={<Icon source={LIST} size={16} color="onSurfaceVariant" />}
+          accessibilityLabel={tr("detail.full_comments")} onPress={() => props.onOpenInspector("comments")} />
         </ButtonGroup>
         {props.primaryActions.some(rule => rule.id === "layout") ? (
           <IconButton accessibilityLabel={tr("detail.toggle_layout")} variant="text" size="small"
@@ -379,7 +388,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
         {/* Left: [👤 作者·推荐 >] subtle tonal pill */}
         <View
           testID="detail-quick-strip-author-pill"
-          accessibilityLabel={inspectorActive() ? "收起侧边面板" : "作者与推荐"}
+          accessibilityLabel={inspectorActive() ? tr("detail.collapse_panel") : tr("detail.author_and_related")}
           class="flex-row items-center gap-[5px] px-[11px] h-[34px]"
           style={{
             cursor: "pointer",
@@ -418,7 +427,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               minWidth: 0,
             }}
           >
-            {inspectorActive() ? "收起面板" : "作者·推荐"}
+            {inspectorActive() ? tr("detail.collapse_panel") : tr("detail.author_and_related")}
           </Text>
           {!inspectorActive() ? (
             <Icon source={CHEVRON_RIGHT} size={14} color={s().onSurfaceVariant} />
@@ -437,7 +446,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
             {props.onToggleSidebarExpanded ? (
               <View
                 testID="detail-quick-strip-collapse-btn"
-                accessibilityLabel="收起侧栏"
+                accessibilityLabel={tr("detail.sidebar_collapse")}
                 class="w-[32px] h-[34px] items-center justify-center"
                 style={{
                   cursor: "pointer",
@@ -457,7 +466,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
             ) : null}
             <View
               testID="detail-quick-strip-layout-btn"
-              accessibilityLabel="切换停靠与悬浮布局"
+              accessibilityLabel={tr("detail.switch_dock_floating")}
               class="w-[32px] h-[34px] items-center justify-center"
               style={{
                 cursor: "pointer",
@@ -489,7 +498,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
             {props.onOpenReader ? (
               <View
                 testID="detail-quick-strip-reader-btn"
-                accessibilityLabel="打开阅读器"
+                accessibilityLabel={tr("detail.open_reader")}
                 class="flex-row items-center justify-center gap-[4px] px-[11px] h-[34px]"
                 style={{
                   cursor: "pointer",
@@ -503,13 +512,13 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               >
                 <DetailGlyph name="openBook" size={15} color={() => s().onPrimaryContainer} />
                 <Text class="text-[12px] font-bold" style={{ color: s().onPrimaryContainer }}>
-                  阅读
+                  {tr("detail.read")}
                 </Text>
               </View>
             ) : null}
             <View
               testID="detail-quick-strip-more-toggle"
-              accessibilityLabel={moreMenuOpen() ? "收起更多菜单" : "展开更多菜单"}
+              accessibilityLabel={moreMenuOpen() ? tr("detail.collapse_more_menu") : tr("detail.expand_more_menu")}
               accessibilityState={{ expanded: moreMenuOpen() }}
               class="flex-row items-center justify-center gap-[3px] px-[11px] h-[34px]"
               style={{
@@ -526,7 +535,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
                 class="text-[12px] font-semibold"
                 style={{ color: moreMenuOpen() ? s().onTertiaryContainer : s().onSurface }}
               >
-                {moreMenuOpen() ? "收起" : "更多"}
+                {moreMenuOpen() ? tr("detail.collapse") : tr("detail.more")}
               </Text>
               <DetailGlyph
                 name={moreMenuOpen() ? "chevronDown" : "chevronUp"}
@@ -577,7 +586,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
           {props.onSidebarModeChange ? (
             <View class="flex-col gap-[6px]">
               <Text class="text-[11px] font-semibold" style={{ color: s().onSurfaceVariant }}>
-                停靠与悬浮模式
+                {tr("detail.dock_floating_mode")}
               </Text>
               <PtiloSidebarModeSwitcher
                 mode={currentMode()}
@@ -596,7 +605,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               testID="detail-more-comments-btn"
               variant={props.commentsActive ? "filled" : "tonal"}
               size="extraSmall"
-              label={`全部评论 (${props.commentsCount})`}
+              label={tr("detail.all_comments", { count: props.commentsCount })}
               onPress={() => {
                 moreMenuOpen.set(false);
                 props.onOpenInspector("comments");
@@ -606,7 +615,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               testID="detail-more-customize-btn"
               variant={props.customizeActive ? "filled" : "tonal"}
               size="extraSmall"
-              label="自定义详情页与工具区"
+              label={tr("detail.live_settings_title")}
               onPress={() => {
                 moreMenuOpen.set(false);
                 props.onOpenInspector("customize");
@@ -617,7 +626,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
                 testID="detail-more-module-order-btn"
                 variant="tonal"
                 size="extraSmall"
-                label="模块排序"
+                label={tr("detail.sidebar_module_order")}
                 onPress={() => {
                   moreMenuOpen.set(false);
                   props.onToggleModuleOrder?.();
@@ -628,7 +637,7 @@ export function PtiloDetailQuickStripToolbar(props: PtiloDetailQuickStripToolbar
               testID="detail-more-close-btn"
               variant="outlined"
               size="extraSmall"
-              label="关闭详情"
+              label={tr("detail.close_detail")}
               onPress={() => {
                 moreMenuOpen.set(false);
                 props.onClose();

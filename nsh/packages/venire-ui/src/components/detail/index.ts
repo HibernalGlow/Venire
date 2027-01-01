@@ -48,3 +48,20 @@ export {
   PtiloImageDetailPage,
   type PtiloImageDetailPageProps,
 } from "./PtiloImageDetailPage";
+export {
+  VenireSideDetailCustomizeSheet,
+  showVenireSideDetailCustomizeSheet,
+  type VenireSideDetailCustomizeSheetProps,
+} from "./venire_side_detail_customize_sheet";
+export {
+  PtiloArtistWorkspace,
+  type PtiloArtistWorkspaceProps,
+  type ArtistWorkspaceTabId,
+} from "./ptilo_artist_workspace";
+export type { ArtistLayoutMode } from "./ptilo_artist_workspace_header";
+export type {
+  ArtistNovelItem,
+  ArtistNovelSeriesGroup,
+} from "./ptilo_artist_novel_series_section";
+export type { PtiloArtistProfileData } from "./ptilo_artist_workspace_profile";
+export type { RelatedArtistSummary } from "./ptilo_artist_related_sheet";

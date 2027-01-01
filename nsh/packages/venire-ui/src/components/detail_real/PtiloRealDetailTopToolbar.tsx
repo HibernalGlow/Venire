@@ -15,6 +15,10 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../expressive/VenireSuperellipseButtons";
+import {
   detailHexAlpha,
   detailSchemeFromExpressiveColors,
   type VenireDetailPalette,
@@ -97,122 +101,105 @@ export function PtiloRealDetailTopToolbar(
 
         {/* Right: ConnectedButtonGroup + circular ⋮ */}
         <View class="flex-row items-center gap-[6px]">
-          <View class="flex-row items-center gap-[2px]">
+          <VenireSuperellipseConnectedGroup
+            perItemContours
+            spacing={2}
+          >
             {/* Bubble slot */}
-            <View
-              role="button"
+            <VenireSuperellipseConnectedItem
+              index={0}
+              count={4}
+              size={34}
+              outerRadius={17}
+              label=""
+              accessibilityLabel="悬浮气泡"
+              leadingIcon={
+                <DetailGlyph
+                  name="layers"
+                  size={15}
+                  color={() => scheme().onSurfaceVariant}
+                />
+              }
               onPress={() => props.onPinBubble?.()}
-              class="w-[34px] h-[34px] items-center justify-center"
-              style={{
-                borderTopLeftRadius: 999,
-                borderBottomLeftRadius: 999,
-                borderTopRightRadius: 8,
-                borderBottomRightRadius: 8,
-                backgroundColor: scheme().surfaceContainerHigh,
-              }}
-            >
-              <DetailGlyph
-                name="layers"
-                size={15}
-                color={() => scheme().onSurfaceVariant}
-              />
-            </View>
+            />
 
             {/* Layout switcher (dock-to-right split panel icon, 1:1 with real Ptilo) */}
-            <View
-              role="button"
-              onPress={() => props.onChangeLayout?.()}
-              class="w-[34px] h-[34px] items-center justify-center"
-              style={{
-                borderRadius: 8,
-                backgroundColor: scheme().surfaceContainerHigh,
-              }}
-            >
-              <View
-                class="flex-row items-stretch"
-                style={{
-                  width: 15,
-                  height: 13,
-                  borderRadius: 3,
-                  borderWidth: 1.5,
-                  borderColor: scheme().onSurfaceVariant,
-                  overflow: "hidden",
-                }}
-              >
-                <View class="flex-1" />
+            <VenireSuperellipseConnectedItem
+              index={1}
+              count={4}
+              size={34}
+              outerRadius={17}
+              label=""
+              accessibilityLabel="切换布局"
+              leadingIcon={
                 <View
+                  class="flex-row items-stretch"
                   style={{
-                    width: 4.5,
-                    borderLeftWidth: 1.5,
-                    borderLeftColor: scheme().onSurfaceVariant,
-                    backgroundColor: detailHexAlpha(
-                      scheme().onSurfaceVariant,
-                      0.22,
-                    ),
+                    width: 15,
+                    height: 13,
+                    borderRadius: 3,
+                    borderWidth: 1.5,
+                    borderColor: scheme().onSurfaceVariant,
+                    overflow: "hidden",
                   }}
-                />
-              </View>
-            </View>
+                >
+                  <View class="flex-1" />
+                  <View
+                    style={{
+                      width: 4.5,
+                      borderLeftWidth: 1.5,
+                      borderLeftColor: scheme().onSurfaceVariant,
+                      backgroundColor: detailHexAlpha(
+                        scheme().onSurfaceVariant,
+                        0.22,
+                      ),
+                    }}
+                  />
+                </View>
+              }
+              onPress={() => props.onChangeLayout?.()}
+            />
 
             {/* Reader primary highlight pill */}
-            <View
-              role="button"
+            <VenireSuperellipseConnectedItem
+              index={2}
+              count={4}
+              size={34}
+              outerRadius={17}
+              label="阅读"
+              selected
+              leadingIcon={
+                <DetailGlyph
+                  name="openBook"
+                  size={14}
+                  color={() => scheme().onPrimaryContainer}
+                />
+              }
               onPress={() => props.onOpenReader?.()}
-              class="h-[34px] px-[12px] flex-row items-center justify-center gap-[5px]"
-              style={{
-                borderRadius: 8,
-                backgroundColor: scheme().primaryContainer,
-              }}
-            >
-              <DetailGlyph
-                name="openBook"
-                size={14}
-                color={() => scheme().onPrimaryContainer}
-              />
-              <Text
-                class="text-[12px] leading-[16px] font-bold"
-                style={{ color: scheme().onPrimaryContainer }}
-              >
-                阅读
-              </Text>
-            </View>
+            />
 
             {/* 更多 ∧ / 收起 ∨ */}
-            <View
-              role="button"
+            <VenireSuperellipseConnectedItem
+              index={3}
+              count={4}
+              size={34}
+              outerRadius={17}
+              label={isExpanded() ? "收起" : "更多"}
+              selected={isExpanded()}
+              leadingIcon={
+                <DetailGlyph
+                  name={isExpanded() ? "chevronDown" : "chevronUp"}
+                  size={13}
+                  color={() =>
+                    isExpanded()
+                      ? scheme().onTertiaryContainer
+                      : scheme().onSurfaceVariant
+                  }
+                />
+              }
               onPress={() => props.onToggleExpand?.()}
-              class="h-[34px] px-[12px] flex-row items-center justify-center gap-[4px]"
-              style={{
-                borderTopLeftRadius: 8,
-                borderBottomLeftRadius: 8,
-                borderTopRightRadius: 999,
-                borderBottomRightRadius: 999,
-                backgroundColor: isExpanded()
-                  ? scheme().tertiaryContainer
-                  : scheme().surfaceContainerHigh,
-              }}
-            >
-              <Text
-                class="text-[12px] leading-[16px] font-bold"
-                style={{
-                  color: isExpanded()
-                    ? scheme().onTertiaryContainer
-                    : scheme().onSurface,
-                }}
-              >
-                {isExpanded() ? "收起" : "更多"}
-              </Text>
-              <DetailGlyph
-                name={isExpanded() ? "chevronDown" : "chevronUp"}
-                size={13}
-                color={() =>
-                  isExpanded()
-                    ? scheme().onTertiaryContainer
-                    : scheme().onSurfaceVariant
-                }
-              />
-            </View>
-          </View>
+            />
+          </VenireSuperellipseConnectedGroup>
 
           {/* Standalone circular more button (⋮) */}
           <View

@@ -8,13 +8,14 @@
  * - `PtiloDetailArtworkShelf` (+ props)
  */
 
-import { Image, Text, View } from "nsh";
+import { Image, signal, Text, View } from "nsh";
 import { VenireExpressiveCarousel } from "../carousel/VenireExpressiveCarousel";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Card, Icon, LoadingIndicator } from "nsh-m3";
 import { LAYERS } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import type { VenireCarouselItem } from "../carousel/VenireGlobalCarousel";
+import { DetailGlyph } from "./DetailGlyph";
 import {
   detailHexAlpha,
   getDetailThumbnailFallbackTints,
@@ -29,6 +30,7 @@ import {
 import {
   VenireDetailBentoSectionHeader,
   VenireDetailBentoSurface,
+  VenireDetailMiniPill,
 } from "./VenireDetailBentoSurface";
 
 export function formatCompactCount(n: number): string {
@@ -210,6 +212,13 @@ function renderCommentRows(props: PtiloDetailCommentsListProps) {
   );
 }
 
+const PREVIEW_TILE_PRESETS = [
+  { label: "小", size: 64 },
+  { label: "中", size: 96 },
+  { label: "大", size: 136 },
+  { label: "超大", size: 176 },
+] as const;
+
 export interface PtiloDetailArtworkShelfProps {
   readonly title: string;
   readonly items: readonly DetailRelatedArtworkItem[];
@@ -217,6 +226,9 @@ export interface PtiloDetailArtworkShelfProps {
   readonly errorText?: string | null;
   readonly onRetry?: () => void;
   readonly onOpenArtwork?: (item: DetailRelatedArtworkItem) => void;
+  readonly trailingAction?: string;
+  readonly onOpenTrailing?: () => void;
+  readonly showExpandControls?: boolean;
   readonly scheme: () => VenireDetailScheme;
   readonly isDark: () => boolean;
   readonly themeMode: () => VenireThemeMode;
@@ -224,6 +236,46 @@ export interface PtiloDetailArtworkShelfProps {
 
 export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
   const tints = () => getDetailThumbnailFallbackTints(props.scheme());
+  const manualTileSize = signal<number | null>(null);
+  const showSizeBar = signal(false);
+  const expandedGrid = signal(false);
+  const tileExtent = () => manualTileSize() ?? 96;
+
+  const renderMiniTile = (item: DetailRelatedArtworkItem, idx: number, extent: number) => (
+    <View
+      testID={`detail-shelf-item-${item.id}`}
+      accessibilityLabel={tr("detail.open_artwork_a11y", { title: item.title })}
+      accessibilityState={{ disabled: false }}
+      onPress={() => props.onOpenArtwork?.(item)}
+      class="overflow-hidden rounded-[14px] items-center justify-center relative"
+      style={{
+        cursor: "pointer",
+        width: extent,
+        height: extent,
+        flexShrink: 0,
+        backgroundColor: item.tintHex ?? tints()[idx % tints().length],
+        borderWidth: 1,
+        borderColor: detailHexAlpha(props.scheme().outlineVariant, 0.25),
+      }}
+    >
+      {item.coverUrl ? (
+        <Image src={item.coverUrl} class="w-full h-full object-cover" />
+      ) : (
+        <Icon source={LAYERS} size={20} color={props.scheme().onSurfaceVariant} />
+      )}
+      {item.pageCount && item.pageCount > 1 ? (
+        <View
+          class="absolute right-[6px] top-[6px] px-[6px] py-[2px] rounded-full"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.56)" }}
+        >
+          <Text class="text-[10px] leading-[12px] font-bold" style={{ color: "#FFFFFF" }}>
+            {`${item.pageCount}P`}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
   return (
     <VenireDetailBentoSurface
       variant="extension"
@@ -237,7 +289,63 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
         accentColor={props.scheme().secondary}
         isDark={props.isDark}
         themeMode={props.themeMode}
+        trailing={
+          <View class="flex-row items-center gap-[6px]">
+            <VenireDetailMiniPill
+              label={manualTileSize() === null ? tr("detail.tile_size_auto") : `${manualTileSize()}dp`}
+              highlighted={() => showSizeBar() || manualTileSize() !== null}
+              isDark={props.isDark}
+              themeMode={props.themeMode}
+              onPress={() => showSizeBar.update((v) => !v)}
+            />
+            {props.showExpandControls ? (
+              <VenireDetailMiniPill
+                label={expandedGrid() ? tr("detail.collapse") : tr("detail.expand")}
+                trailingIcon={expandedGrid() ? "chevronUp" : "chevronDown"}
+                highlighted={() => expandedGrid()}
+                isDark={props.isDark}
+                themeMode={props.themeMode}
+                onPress={() => expandedGrid.update((v) => !v)}
+              />
+            ) : props.trailingAction && props.onOpenTrailing ? (
+              <View
+                accessibilityLabel={props.trailingAction}
+                onPress={props.onOpenTrailing}
+                class="flex-row items-center gap-[2px] px-[4px] py-[2px]"
+                style={{ cursor: "pointer", flexShrink: 0 }}
+              >
+                <Text
+                  class="text-[12px] leading-[16px] font-bold"
+                  style={{ color: props.scheme().primary }}
+                >
+                  {props.trailingAction}
+                </Text>
+                <DetailGlyph name="chevronRight" size={14} color={() => props.scheme().primary} />
+              </View>
+            ) : null}
+          </View>
+        }
       />
+      {showSizeBar() ? (
+        <View class="mt-[8px] flex-row flex-wrap items-center gap-[6px]">
+          <VenireDetailMiniPill
+            label={tr("detail.tile_size_auto")}
+            highlighted={() => manualTileSize() === null}
+            isDark={props.isDark}
+            themeMode={props.themeMode}
+            onPress={() => manualTileSize.set(null)}
+          />
+          {PREVIEW_TILE_PRESETS.map((preset) => (
+            <VenireDetailMiniPill
+              label={`${preset.label} ${preset.size}`}
+              highlighted={() => manualTileSize() === preset.size}
+              isDark={props.isDark}
+              themeMode={props.themeMode}
+              onPress={() => manualTileSize.set(preset.size)}
+            />
+          ))}
+        </View>
+      ) : null}
       {props.errorText ? (
         <View class="mt-[10px] flex-row items-center justify-between gap-[8px]">
           <Text class="text-[12px]" style={{ color: props.scheme().error, flex: 1, minWidth: 0, flexShrink: 1 }}>
@@ -257,61 +365,16 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
         <Text class="mt-[10px] text-[12px]" style={{ color: props.scheme().onSurfaceVariant }}>
           {props.emptyLabel}
         </Text>
+      ) : props.showExpandControls && expandedGrid() ? (
+        <View class="mt-[10px] flex-row flex-wrap gap-[8px]" accessibilityLabel={props.title}>
+          {props.items.slice(0, 12).map((item, idx) => renderMiniTile(item, idx, tileExtent()))}
+        </View>
       ) : (
-        <View class="mt-[10px] w-full" style={{ height: 132 }} accessibilityLabel={props.title}
+        <View class="mt-[10px] w-full" style={{ height: tileExtent() }} accessibilityLabel={props.title}
           onTouchStart={e => e.stopPropagation()}
           onWheel={() => { /* Native horizontal list owns wheel input inside its bounds. */ }}>
-          <VenireExpressiveCarousel layout="uncontained" embedded itemExtent={124} radius={12}
-            count={Math.min(props.items.length, 12)} renderPage={idx => {
-              const item = props.items[idx];
-              return (
-                <View
-                  testID={`detail-shelf-item-${item.id}`}
-                  accessibilityLabel={tr("detail.open_artwork_a11y", { title: item.title })}
-                  accessibilityState={{ disabled: false }}
-                  onPress={() => props.onOpenArtwork?.(item)}
-                  style={{ cursor: "pointer", width: 124, gap: 4, flexShrink: 0 }}
-                >
-                  <View
-                    class="w-full overflow-hidden rounded-[12px] items-center justify-center relative"
-                    style={{
-                      height: 92,
-                      backgroundColor: item.tintHex ?? tints()[idx % tints().length],
-                      borderWidth: 1,
-                      borderColor: detailHexAlpha(props.scheme().outlineVariant, 0.25),
-                    }}
-                  >
-                    {item.coverUrl ? (
-                      <Image src={item.coverUrl} class="w-full h-full object-cover" />
-                    ) : (
-                      <Icon source={LAYERS} size={20} color={props.scheme().onSurfaceVariant} />
-                    )}
-                    {item.pageCount && item.pageCount > 1 ? (
-                      <View
-                        class="absolute right-[4px] top-[4px] px-[5px] py-[1px] rounded-full"
-                        style={{ backgroundColor: detailHexAlpha(props.scheme().surfaceContainerHighest, 0.88) }}
-                      >
-                        <Text class="text-[10px] font-bold" style={{ color: props.scheme().onSurface }}>
-                          {`${item.pageCount}P`}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <Text
-                    class="text-[11px] leading-[15px] font-semibold"
-                    style={{ color: props.scheme().onSurface, textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}
-                  >
-                    {item.title}
-                  </Text>
-                  <Text
-                    class="text-[10px] leading-[13px]"
-                    style={{ color: props.scheme().onSurfaceVariant, textOverflow: "ellipsis", minWidth: 0, flexShrink: 1 }}
-                  >
-                    {item.artistName}
-                  </Text>
-                </View>
-              );
-            }} />
+          <VenireExpressiveCarousel layout="uncontained" embedded itemExtent={tileExtent()} radius={14}
+            count={Math.min(props.items.length, 12)} renderPage={idx => renderMiniTile(props.items[idx], idx, tileExtent())} />
         </View>
       )}
     </VenireDetailBentoSurface>

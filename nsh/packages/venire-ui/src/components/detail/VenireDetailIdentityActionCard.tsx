@@ -17,6 +17,10 @@ import { Button, Icon } from "nsh-m3";
 import { PICTURE_IN_PICTURE } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../expressive/VenireSuperellipseButtons";
 import { VenireReactionInlineRow, type ReactionController } from "../reactions";
 import { DetailGlyph } from "./DetailGlyph";
 import { VenireDetailBentoSurface } from "./VenireDetailBentoSurface";
@@ -111,25 +115,6 @@ export function VenireDetailIdentityActionCard(
     if (props.onPopDetail) ids.push("bubble");
     if (props.onOpenInBrowser) ids.push("openBrowser");
     return ids;
-  };
-
-  const connectedSlotRadii = (index: number, total: number, selected: boolean) => {
-    if (selected) {
-      return {
-        borderTopLeftRadius: 999,
-        borderBottomLeftRadius: 999,
-        borderTopRightRadius: 999,
-        borderBottomRightRadius: 999,
-      };
-    }
-    const isFirst = index === 0;
-    const isLast = index === total - 1;
-    return {
-      borderTopLeftRadius: isFirst ? 19 : 6,
-      borderBottomLeftRadius: isFirst ? 19 : 6,
-      borderTopRightRadius: isLast ? 19 : 6,
-      borderBottomRightRadius: isLast ? 19 : 6,
-    };
   };
 
   return (
@@ -231,227 +216,210 @@ export function VenireDetailIdentityActionCard(
       {/* ConnectedButtonGroup (Download · Bookmark · WatchLater · Keep · Reader · External)
           + Connected Translate Split Pill (`文A | ∨`) + Rating Star (`☆`) + `+ 添加评价` */}
       <View class="mt-[10px] flex-row flex-wrap items-center gap-[8px]">
-        <View
+        <VenireSuperellipseConnectedGroup
           testID="detail-action-connected-group"
-          class="flex-row items-center gap-[2px] p-[2px]"
-          style={{
-            borderRadius: 21,
-            backgroundColor: scheme().surfaceContainer,
-          }}
+          perItemContours
+          spacing={2}
         >
           {connectedActionIds().map((actionId, idx) => {
             const total = connectedActionIds().length;
             if (actionId === "bubble") {
-              return <View testID="detail-action-pop-bubble" role="button" focusable
-                accessibilityLabel={tr("detail.pop_bubble")} tooltip={tr("detail.pop_bubble")}
-                class="w-[38px] h-[38px] items-center justify-center" onPress={props.onPopDetail}
-                style={{...connectedSlotRadii(idx,total,false),backgroundColor:scheme().surfaceContainerHigh}}>
-                <Icon source={PICTURE_IN_PICTURE} size={18} color="onSurfaceVariant" />
-              </View>;
+              return (
+                <VenireSuperellipseConnectedItem
+                  index={idx}
+                  count={total}
+                  size={38}
+                  outerRadius={19}
+                  testID="detail-action-pop-bubble"
+                  label=""
+                  accessibilityLabel={tr("detail.pop_bubble")}
+                  leadingIcon={<Icon source={PICTURE_IN_PICTURE} size={18} color="onSurfaceVariant" />}
+                  onPress={props.onPopDetail}
+                />
+              );
             }
             if (actionId === "download") {
               const ready = props.downloadState?.() === "ready";
               return (
-                <View
+                <VenireSuperellipseConnectedItem
+                  index={idx}
+                  count={total}
+                  size={38}
+                  outerRadius={19}
                   testID="detail-action-download-btn"
+                  label=""
                   accessibilityLabel={tr("detail.download_work")}
+                  selected={ready}
                   disabled={props.downloadState?.() === "pending"}
+                  leadingIcon={
+                    <DetailGlyph
+                      name="download"
+                      size={17}
+                      color={() => (ready ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
+                    />
+                  }
                   onPress={props.onDownload}
-                  class="w-[38px] h-[38px] items-center justify-center"
-                  style={{
-                    cursor: "pointer",
-                    flexShrink: 0,
-                    ...connectedSlotRadii(idx, total, ready),
-                    backgroundColor: ready
-                      ? scheme().secondaryContainer
-                      : scheme().surfaceContainerHigh,
-                  }}
-                >
-                  <DetailGlyph
-                    name="download"
-                    size={17}
-                    color={() => (ready ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
-                  />
-                </View>
+                />
               );
             }
             if (actionId === "bookmark") {
               const selected = props.isBookmarked();
               return (
-                <View
+                <VenireSuperellipseConnectedItem
+                  index={idx}
+                  count={total}
+                  size={38}
+                  outerRadius={19}
                   testID="detail-action-bookmark-btn"
+                  label=""
                   accessibilityLabel={selected ? "取消收藏" : "收藏作品"}
-                  accessibilityState={{ selected }}
+                  selected={selected}
+                  leadingIcon={
+                    <View style={{ transform: [{ scale: heartScale() }] }}>
+                      <DetailGlyph
+                        name={selected ? "heartFilled" : "heart"}
+                        size={17}
+                        color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
+                      />
+                    </View>
+                  }
                   onPress={props.onToggleBookmark}
-                  class="w-[38px] h-[38px] items-center justify-center"
-                  style={{
-                    cursor: "pointer",
-                    flexShrink: 0,
-                    ...connectedSlotRadii(idx, total, selected),
-                    backgroundColor: selected
-                      ? scheme().secondaryContainer
-                      : scheme().surfaceContainerHigh,
-                  }}
-                >
-                  <View style={{ transform: [{ scale: heartScale() }] }}>
-                    <DetailGlyph
-                      name={selected ? "heartFilled" : "heart"}
-                      size={17}
-                      color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
-                    />
-                  </View>
-                </View>
+                />
               );
             }
             if (actionId === "watchLater") {
               const selected = watchLater();
               return (
-                <View
+                <VenireSuperellipseConnectedItem
+                  index={idx}
+                  count={total}
+                  size={38}
+                  outerRadius={19}
                   testID="detail-action-watch-later-btn"
+                  label=""
                   accessibilityLabel={selected ? "从稍后查看移除" : "加入稍后查看"}
-                  accessibilityState={{ selected }}
+                  selected={selected}
+                  leadingIcon={
+                    <DetailGlyph
+                      name="clock"
+                      size={17}
+                      color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
+                    />
+                  }
                   onPress={handleToggleWatchLater}
-                  class="w-[38px] h-[38px] items-center justify-center"
-                  style={{
-                    cursor: "pointer",
-                    flexShrink: 0,
-                    ...connectedSlotRadii(idx, total, selected),
-                    backgroundColor: selected
-                      ? scheme().secondaryContainer
-                      : scheme().surfaceContainerHigh,
-                  }}
-                >
-                  <DetailGlyph
-                    name="clock"
-                    size={17}
-                    color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
-                  />
-                </View>
+                />
               );
             }
             if (actionId === "keep") {
               const selected = kept();
               return (
-                <View
+                <VenireSuperellipseConnectedItem
+                  index={idx}
+                  count={total}
+                  size={38}
+                  outerRadius={19}
                   testID="detail-action-keep-btn"
+                  label=""
                   accessibilityLabel={selected ? "取消保留" : "保留作品"}
-                  accessibilityState={{ selected }}
+                  selected={selected}
+                  leadingIcon={
+                    <DetailGlyph
+                      name={selected ? "bookmarkFilled" : "bookmark"}
+                      size={17}
+                      color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
+                    />
+                  }
                   onPress={handleToggleKeep}
-                  class="w-[38px] h-[38px] items-center justify-center"
-                  style={{
-                    cursor: "pointer",
-                    flexShrink: 0,
-                    ...connectedSlotRadii(idx, total, selected),
-                    backgroundColor: selected
-                      ? scheme().secondaryContainer
-                      : scheme().surfaceContainerHigh,
-                  }}
-                >
-                  <DetailGlyph
-                    name={selected ? "bookmarkFilled" : "bookmark"}
-                    size={17}
-                    color={() => (selected ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
-                  />
-                </View>
+                />
               );
             }
             if (actionId === "reader") {
               return (
-                <View
+                <VenireSuperellipseConnectedItem
+                  index={idx}
+                  count={total}
+                  size={38}
+                  outerRadius={19}
                   testID="detail-action-reader-btn"
+                  label=""
                   accessibilityLabel="在阅读器中打开"
+                  leadingIcon={
+                    <DetailGlyph
+                      name="openBook"
+                      size={17}
+                      color={() => scheme().onSurfaceVariant}
+                    />
+                  }
                   onPress={() => props.onOpenReader?.()}
-                  class="w-[38px] h-[38px] items-center justify-center"
-                  style={{
-                    cursor: "pointer",
-                    flexShrink: 0,
-                    ...connectedSlotRadii(idx, total, false),
-                    backgroundColor: scheme().surfaceContainerHigh,
-                  }}
-                >
-                  <DetailGlyph
-                    name="openBook"
-                    size={17}
-                    color={() => scheme().onSurfaceVariant}
-                  />
-                </View>
+                />
               );
             }
             return (
-              <View
+              <VenireSuperellipseConnectedItem
+                index={idx}
+                count={total}
+                size={38}
+                outerRadius={19}
                 testID="detail-action-external-btn"
+                label=""
                 accessibilityLabel="在浏览器中打开"
+                leadingIcon={
+                  <DetailGlyph
+                    name="openExternal"
+                    size={16}
+                    color={() => scheme().onSurfaceVariant}
+                  />
+                }
                 onPress={() => props.onOpenInBrowser?.()}
-                class="w-[38px] h-[38px] items-center justify-center"
-                style={{
-                  cursor: "pointer",
-                  flexShrink: 0,
-                  ...connectedSlotRadii(idx, total, false),
-                  backgroundColor: scheme().surfaceContainerHigh,
-                }}
-              >
-                <DetailGlyph
-                  name="openExternal"
-                  size={16}
-                  color={() => scheme().onSurfaceVariant}
-                />
-              </View>
+              />
             );
           })}
-        </View>
+        </VenireSuperellipseConnectedGroup>
 
         {/* Connected Split Button for Translate (`文A | ∨`, 1:1 with Flutter baseline) */}
-        <View
+        <VenireSuperellipseConnectedGroup
           testID="detail-action-translate-split"
-          class="flex-row items-center gap-[2px]"
-          style={{ flexShrink: 0 }}
+          perItemContours
+          spacing={2}
         >
-          <View
+          <VenireSuperellipseConnectedItem
+            index={0}
+            count={2}
+            size={38}
+            outerRadius={19}
             testID="detail-action-translate-btn"
+            label=""
             accessibilityLabel={translated() ? "切换为原文" : "翻译作品信息"}
-            accessibilityState={{ selected: translated() }}
+            selected={translated()}
+            leadingIcon={
+              <DetailGlyph
+                name="translate"
+                size={16}
+                color={() =>
+                  translated() ? scheme().onPrimaryContainer : scheme().onSecondaryContainer
+                }
+              />
+            }
             onPress={handleToggleTranslate}
-            class="h-[38px] px-[12px] items-center justify-center"
-            style={{
-              cursor: "pointer",
-              borderTopLeftRadius: 19,
-              borderBottomLeftRadius: 19,
-              borderTopRightRadius: 6,
-              borderBottomRightRadius: 6,
-              backgroundColor: translated()
-                ? scheme().primaryContainer
-                : scheme().secondaryContainer,
-            }}
-          >
-            <DetailGlyph
-              name="translate"
-              size={16}
-              color={() =>
-                translated() ? scheme().onPrimaryContainer : scheme().onSecondaryContainer
-              }
-            />
-          </View>
-          <View
+          />
+          <VenireSuperellipseConnectedItem
+            index={1}
+            count={2}
+            size={38}
+            outerRadius={19}
             testID="detail-action-translate-menu"
+            label=""
             accessibilityLabel="翻译选项"
+            leadingIcon={
+              <DetailGlyph
+                name="chevronDown"
+                size={14}
+                color={() => scheme().onSurfaceVariant}
+              />
+            }
             onPress={handleToggleTranslate}
-            class="w-[32px] h-[38px] items-center justify-center"
-            style={{
-              cursor: "pointer",
-              borderTopLeftRadius: 6,
-              borderBottomLeftRadius: 6,
-              borderTopRightRadius: 19,
-              borderBottomRightRadius: 19,
-              backgroundColor: scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name="chevronDown"
-              size={14}
-              color={() => scheme().onSurfaceVariant}
-            />
-          </View>
-        </View>
+          />
+        </VenireSuperellipseConnectedGroup>
 
         {/* Rating Star Badge (`☆`) + `+ 添加评价` Radial Wheel (Crux-backed Keep upgrade) */}
         {props.reactionController ? (

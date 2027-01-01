@@ -103,7 +103,9 @@ export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
 }
 
 export interface VenireDetailMiniPillProps {
+  readonly testID?: string;
   readonly label: string;
+  readonly leadingIcon?: DetailGlyphName;
   readonly trailingIcon?: DetailGlyphName;
   readonly highlighted?: () => boolean;
   readonly isDark: () => boolean;
@@ -123,6 +125,7 @@ export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
     );
   return (
     <View
+      testID={props.testID}
       accessibilityLabel={props.label}
       accessibilityState={{ selected: hl() }}
       onPress={() => props.onPress?.()}
@@ -135,6 +138,17 @@ export function VenireDetailMiniPill(props: VenireDetailMiniPillProps) {
           : scheme().surfaceContainerHigh,
       }}
     >
+      {props.leadingIcon ? (
+        <View style={{ flexShrink: 0 }}>
+          <DetailGlyph
+            name={props.leadingIcon}
+            size={12}
+            color={() =>
+              hl() ? scheme().onPrimaryContainer : scheme().onSurfaceVariant
+            }
+          />
+        </View>
+      ) : null}
       <Text
         class={`text-[11px] leading-[15px] truncate ${hl() ? "font-bold" : "font-semibold"}`}
         style={{
@@ -167,6 +181,7 @@ export interface VenireDetailBentoSectionHeaderProps {
   readonly countText?: string;
   readonly accentColor?: string;
   readonly leadingShape?: DetailSectionLeadingShape;
+  readonly trailing?: any;
   readonly trailingLabel?: string;
   readonly trailingIcon?: DetailGlyphName;
   readonly trailingHighlighted?: () => boolean;
@@ -241,7 +256,9 @@ export function VenireDetailBentoSectionHeader(
         ) : null}
       </View>
 
-      {props.trailingLabel ? (
+      {props.trailing ? (
+        props.trailing
+      ) : props.trailingLabel ? (
         <VenireDetailMiniPill
           label={props.trailingLabel}
           trailingIcon={props.trailingIcon}

@@ -223,7 +223,7 @@ export function PtiloDetailSidebarModes(props: PtiloDetailSidebarModesProps) {
           backgroundColor: isDark() ? c().surfaceContainerLow : c().surface,
           borderLeftWidth: side === "right" ? 1 : 0,
           borderRightWidth: side === "left" ? 1 : 0,
-          borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.44 : 0.72),
+          borderColor: detailHexAlpha(c().outlineVariant, isDark() ? 0.24 : 0.48),
           ...resolveDetailSidebarTransitionStyle(activeMotionSpec()),
         }}
       >

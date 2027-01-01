@@ -1,24 +1,43 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_artist_hero_banner.dart
-import { Image, Text, View, type ImageAsset } from "nsh";
-import { Button, Card, IconButton } from "nsh-m3";
-import { DetailGlyph } from "./DetailGlyph";
+// + flutter/packages/venire_design_system/lib/src/ui/venire_profile_hero_banner.dart
+
+import { Canvas, Image, Scroll, Text, View, type ImageAsset, type JSX } from "nsh";
+import { IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { detailHexAlpha, detailSchemeFromExpressiveColors, type VenireDetailScheme } from "./detail_tokens";
+import { DetailGlyph } from "./DetailGlyph";
+import {
+  detailHexAlpha,
+  detailSchemeFromExpressiveColors,
+  type VenireDetailScheme,
+} from "./detail_tokens";
+
+export interface ArtistHeroMetric {
+  readonly label: string;
+  readonly count: number;
+  readonly highlighted?: boolean;
+}
 
 export interface PtiloArtistHeroBannerProps {
   readonly artistName?: string;
   readonly artistSubtitle?: string;
+  readonly bio?: string;
   readonly backgroundImage?: string | ImageAsset;
   readonly avatar?: string | ImageAsset;
   readonly isPro?: boolean;
   readonly isFollowing?: boolean;
   readonly followLabel?: string;
   readonly platformHint?: string;
+  readonly metrics?: readonly ArtistHeroMetric[];
+  readonly wide?: boolean;
+  readonly embedded?: boolean;
+  readonly badge?: JSX.Element;
+  readonly actions?: JSX.Element;
   readonly scheme?: VenireDetailScheme;
   readonly onOpenExternal?: () => void;
   readonly onToggleFollow?: () => void;
   readonly onPressAvatar?: () => void;
   readonly onPressBackground?: () => void;
+  readonly onPressBio?: () => void;
 }
 
 export interface PtiloArtistImageViewerProps {
@@ -30,109 +49,217 @@ export interface PtiloArtistImageViewerProps {
   readonly onClose?: () => void;
 }
 
-export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerProps) {
+export function PtiloArtistHeroBanner(props: PtiloArtistHeroBannerProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
+
   const name = () => props.artistName?.trim() || "未知画师";
+  const wide = () => props.wide ?? true;
   const hasBg = () => Boolean(props.backgroundImage);
-  const cardBg = () => (s().isDark ? s().surfaceContainerHigh : s().surfaceContainerLow);
-  const cardBorder = () => detailHexAlpha(s().outlineVariant, s().isDark ? 0.34 : 0.26);
-  const coverOverlay = () =>
-    hasBg()
-      ? detailHexAlpha(s().isDark ? s().surfaceContainerLowest : s().surface, s().isDark ? 0.68 : 0.74)
-      : detailHexAlpha(s().primaryContainer, s().isDark ? 0.2 : 0.28);
-  const fallbackBadgeBg = () => detailHexAlpha(s().surfaceContainerHighest, s().isDark ? 0.76 : 0.9);
-  const fallbackBadgeBorder = () => detailHexAlpha(s().outlineVariant, s().isDark ? 0.38 : 0.28);
-  const avatarBorder = () => (hasBg() ? detailHexAlpha(s().surface, s().isDark ? 0.88 : 0.96) : s().surface);
-  const followText = () => props.followLabel ?? (props.isFollowing ? "已关注" : "关注");
+  const minHeight = () => (wide() ? 214 : 176);
+  const topInset = () => (hasBg() ? (wide() ? 96 : 74) : wide() ? 54 : 40);
+  const avatarSize = () => (wide() ? 58 : 50);
+  const followText = () =>
+    props.followLabel ?? (props.isFollowing ? "已关注" : "关注");
   const followA11yLabel = () =>
-    props.followLabel ?? (props.isFollowing ? `已关注 ${name()}，点击取消关注` : `关注 ${name()}`);
+    props.followLabel ??
+    (props.isFollowing ? `已关注 ${name()}，点击取消关注` : `关注 ${name()}`);
+  const metrics = () => props.metrics ?? [];
+  const bio = () => (props.bio ?? "").trim();
 
   return (
-    <Card
-      testID="ptilo_artist_hero_banner"
-      variant="filled"
-      class="w-full relative overflow-hidden"
+    <View
       style={{
-        minHeight: 164,
-        borderRadius: 24,
-        backgroundColor: cardBg(),
-        borderWidth: 1,
-        borderColor: cardBorder(),
+        width: "100%",
+        paddingLeft: props.embedded ? 0 : 12,
+        paddingTop: props.embedded ? 0 : 4,
+        paddingRight: props.embedded ? 0 : 12,
+        paddingBottom: props.embedded ? 4 : 8,
       }}
     >
-      {/* Background image or tonal surface */}
       <View
-        accessibilityLabel={hasBg() ? `${name()} 背景封面` : `${name()} 默认背景封面，暂无封面图片`}
-        accessibilityState={{ disabled: !props.onPressBackground }}
-        onClick={props.onPressBackground}
-        class="absolute top-0 left-0 right-0 bottom-0"
-       style={{ cursor: "pointer" }} >
-        {props.backgroundImage ? (
-          <Image src={props.backgroundImage} class="w-full h-full" style={{ objectFit: "cover" }} />
-        ) : (
-          <View
-            class="w-full h-full items-end justify-start"
+        testID="ptilo_artist_hero_banner"
+        style={{
+          width: "100%",
+          minHeight: minHeight(),
+          position: "relative",
+          overflow: "hidden",
+          borderRadius: 24,
+          borderCurve: "continuous",
+          backgroundColor: s().surfaceContainerLow,
+          borderWidth: 1,
+          borderColor: detailHexAlpha(s().outlineVariant, 0.35),
+        }}
+      >
+        {/* Backdrop: real image or 3-stop diagonal tonal gradient + 4-stop vertical scrim */}
+        <View
+          accessibilityLabel={
+            hasBg()
+              ? `${name()} 背景封面`
+              : `${name()} 默认背景封面，暂无封面图片`
+          }
+          disabled={!props.onPressBackground}
+          onPress={() => props.onPressBackground?.()}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+          }}
+        >
+          {props.backgroundImage ? (
+            <Image
+              src={props.backgroundImage}
+              class="w-full h-full"
+              style={{ objectFit: "cover" }}
+            />
+          ) : (
+            <Canvas
+              class="w-full h-full"
+              draw={(cx, size) => {
+                const sc = s();
+                const grad = cx.createLinearGradient(
+                  0,
+                  0,
+                  size.width,
+                  size.height,
+                );
+                grad.addColorStop(0, detailHexAlpha(sc.primaryContainer, 0.55));
+                grad.addColorStop(
+                  0.5,
+                  detailHexAlpha(sc.tertiaryContainer, 0.35),
+                );
+                grad.addColorStop(1, sc.surfaceContainerHigh);
+                cx.fillStyle = grad;
+                cx.fillRect(0, 0, size.width, size.height);
+              }}
+            />
+          )}
+
+          {/* 4-stop vertical scrim matching VenireProfileHeroBanner */}
+          <Canvas
             style={{
-              padding: 12,
-              backgroundColor: s().surfaceContainer,
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+            }}
+            draw={(cx, size) => {
+              const sc = s();
+              const bg = hasBg();
+              const scrimColor = expressiveTheme().colors.scrim;
+              const scrim = cx.createLinearGradient(0, 0, 0, size.height);
+              scrim.addColorStop(
+                0,
+                detailHexAlpha(scrimColor, bg ? 0.14 : 0.08),
+              );
+              scrim.addColorStop(0.38, detailHexAlpha(sc.surface, 0.24));
+              scrim.addColorStop(0.72, detailHexAlpha(sc.surface, 0.86));
+              scrim.addColorStop(1, detailHexAlpha(sc.surface, 0.97));
+              cx.fillStyle = scrim;
+              cx.fillRect(0, 0, size.width, size.height);
+            }}
+          />
+        </View>
+
+        {/* Top-right "查看背景图" pill when real backdrop is present */}
+        {hasBg() && props.onPressBackground ? (
+          <View
+            accessibilityLabel="查看背景图"
+            onPress={() => props.onPressBackground?.()}
+            style={{
+              position: "absolute",
+              top: 10,
+              right: 10,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              paddingHorizontal: wide() ? 11 : 9,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor: detailHexAlpha(
+                expressiveTheme().colors.scrim,
+                0.48,
+              ),
+            }}
+          >
+            <DetailGlyph
+              name="maximize"
+              size={14}
+              color={() => s().onPrimary}
+            />
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: "600",
+                color: s().onPrimary,
+              }}
+            >
+              查看背景图
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Foreground hero content */}
+        <View
+          style={{
+            width: "100%",
+            position: "relative",
+            flexDirection: "column",
+            paddingLeft: 14,
+            paddingTop: topInset(),
+            paddingRight: 14,
+            paddingBottom: 12,
+            gap: 8,
+          }}
+        >
+          {/* Top identity row: Avatar + Name/PRO/Subtitle + Follow Action */}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              minWidth: 0,
             }}
           >
             <View
-              class="flex-row items-center rounded-full"
+              accessibilityLabel={
+                props.avatar ? `查看 ${name()} 头像` : `查看 ${name()} 默认头像`
+              }
+              disabled={!props.onPressAvatar}
+              onPress={() => props.onPressAvatar?.()}
               style={{
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                backgroundColor: fallbackBadgeBg(),
-                borderWidth: 1,
-                borderColor: fallbackBadgeBorder(),
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 11,
-                  fontWeight: "bold",
-                  color: s().onSurfaceVariant,
-                }}
-              >
-                暂无封面
-              </Text>
-            </View>
-          </View>
-        )}
-        <View
-          class="absolute top-0 left-0 right-0 bottom-0"
-          style={{ backgroundColor: coverOverlay() }}
-        />
-      </View>
-
-      {/* Foreground hero content */}
-      <View
-        class="flex-col justify-end w-full relative"
-        style={{ padding: 16, rowGap: 12, minHeight: 164 }}
-      >
-        <View class="flex-row items-end justify-between" style={{ columnGap: 12 }}>
-          <View class="flex-row items-center flex-1" style={{ columnGap: 12, minWidth: 0 }}>
-            <View
-              accessibilityLabel={props.avatar ? `查看 ${name()} 头像` : `查看 ${name()} 默认头像`}
-              accessibilityState={{ disabled: !props.onPressAvatar }}
-              onClick={props.onPressAvatar}
-              class="relative rounded-full overflow-hidden items-center justify-center"
-              style={{ cursor: "pointer",
-                width: 60,
-                height: 60,
+                width: avatarSize(),
+                height: avatarSize(),
+                borderRadius: 999,
+                overflow: "hidden",
+                flexShrink: 0,
+                alignItems: "center",
+                justifyContent: "center",
                 backgroundColor: s().primaryContainer,
-                borderWidth: 2,
-                borderColor: avatarBorder(),
+                borderWidth: 2.5,
+                borderColor: s().surface,
               }}
             >
               {props.avatar ? (
-                <Image src={props.avatar} class="w-full h-full" style={{ objectFit: "cover" }} />
+                <Image
+                  src={props.avatar}
+                  class="w-full h-full"
+                  style={{ objectFit: "cover" }}
+                />
               ) : (
                 <Text
                   style={{
-                    fontSize: 22,
-                    fontWeight: "bold",
+                    fontSize: wide() ? 20 : 18,
+                    fontWeight: "700",
                     color: s().onPrimaryContainer,
                   }}
                 >
@@ -141,99 +268,241 @@ export function Tree__PtiloArtistHeroBanner_build(props: PtiloArtistHeroBannerPr
               )}
             </View>
 
-            <View class="flex-1" style={{ minWidth: 0, rowGap: 4 }}>
-              <View class="flex-row items-center flex-wrap" style={{ columnGap: 6 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 6,
+                  minWidth: 0,
+                }}
+              >
                 <Text
-                  class="overflow-hidden"
-                  style={{ fontSize: 18, fontWeight: "bold", color: s().onSurface }}
+                  style={{
+                    fontSize: wide() ? 22 : 16,
+                    fontWeight: "800",
+                    lineHeight: wide() ? 28 : 22,
+                    color: s().onSurface,
+                    maxLines: 1,
+                    textOverflow: "ellipsis",
+                    flexShrink: 1,
+                  }}
                 >
                   {name()}
                 </Text>
                 {props.isPro ? (
                   <View
-                    class="flex-row items-center rounded-full"
                     style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 3,
                       paddingHorizontal: 6,
                       paddingVertical: 2,
-                      columnGap: 3,
-                      backgroundColor: s().tertiaryContainer,
-                      borderWidth: 1,
-                      borderColor: detailHexAlpha(s().onTertiaryContainer, s().isDark ? 0.22 : 0.16),
+                      borderRadius: 999,
+                      backgroundColor: s().primaryContainer,
                     }}
                   >
-                    <DetailGlyph name="sparkle" size={10} color={s().onTertiaryContainer} />
+                    <DetailGlyph
+                      name="sparkle"
+                      size={11}
+                      color={() => s().onPrimaryContainer}
+                    />
                     <Text
                       style={{
                         fontSize: 10,
-                        fontWeight: "bold",
-                        color: s().onTertiaryContainer,
+                        fontWeight: "800",
+                        color: s().onPrimaryContainer,
                       }}
                     >
                       PRO
                     </Text>
                   </View>
                 ) : null}
+                {props.badge ?? null}
               </View>
+
               {props.artistSubtitle ? (
                 <Text
-                  class="overflow-hidden"
-                  style={{ fontSize: 12, color: s().onSurfaceVariant }}
+                  style={{
+                    fontSize: 11,
+                    lineHeight: 15,
+                    color: s().onSurfaceVariant,
+                    maxLines: 1,
+                    textOverflow: "ellipsis",
+                    flexShrink: 1,
+                  }}
                 >
                   {props.artistSubtitle}
                 </Text>
               ) : null}
+
               {props.platformHint ? (
-                <Text style={{ fontSize: 11, color: s().primary }}>{props.platformHint}</Text>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    lineHeight: 15,
+                    color: s().primary,
+                    maxLines: 1,
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {props.platformHint}
+                </Text>
+              ) : null}
+            </View>
+
+            {/* Trailing follow button (Flutter FilledButton.tonalIcon stadium pill) */}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                flexShrink: 0,
+              }}
+            >
+              {props.actions ?? null}
+              {props.onOpenExternal ? (
+                <IconButton
+                  accessibilityLabel={`打开 ${name()} 的外部画师主页`}
+                  variant="tonal"
+                  size="small"
+                  onPress={props.onOpenExternal}
+                >
+                  <DetailGlyph
+                    name="openExternal"
+                    size={16}
+                    color={() => s().onSecondaryContainer}
+                  />
+                </IconButton>
+              ) : null}
+              {props.onToggleFollow ? (
+                <View
+                  accessibilityLabel={followA11yLabel()}
+                  accessibilityState={{ selected: Boolean(props.isFollowing) }}
+                  onPress={() => props.onToggleFollow?.()}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    paddingHorizontal: 14,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    backgroundColor: props.isFollowing
+                      ? s().surfaceContainerHighest
+                      : s().primaryContainer,
+                  }}
+                >
+                  <DetailGlyph
+                    name={props.isFollowing ? "check" : "heart"}
+                    size={15}
+                    color={() =>
+                      props.isFollowing
+                        ? s().onSurface
+                        : s().onPrimaryContainer
+                    }
+                  />
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "600",
+                      color: props.isFollowing
+                        ? s().onSurface
+                        : s().onPrimaryContainer,
+                    }}
+                  >
+                    {followText()}
+                  </Text>
+                </View>
               ) : null}
             </View>
           </View>
 
-          <View class="flex-row items-center" style={{ columnGap: 8 }}>
-            {props.onOpenExternal ? (
-              <IconButton
-                accessibilityLabel={`打开 ${name()} 的外部画师主页`}
-                variant="tonal"
-                size="small"
-                onPress={props.onOpenExternal}
+          {/* 2-line bio preview (tapping opens info tab) */}
+          {bio().length > 0 ? (
+            <View
+              accessibilityLabel="查看画师简介"
+              disabled={!props.onPressBio}
+              onPress={() => props.onPressBio?.()}
+            >
+              <Text
+                style={{
+                  fontSize: 12,
+                  lineHeight: 16,
+                  color: s().onSurfaceVariant,
+                  maxLines: 2,
+                  textOverflow: "ellipsis",
+                }}
               >
-                <DetailGlyph name="openExternal" size={16} color={s().onSecondaryContainer} />
-              </IconButton>
-            ) : null}
-            {props.onToggleFollow ? (
-              <Button
-                variant={props.isFollowing ? "tonal" : "filled"}
-                size="small"
-                accessibilityLabel={followA11yLabel()}
-                accessibilityState={{ selected: Boolean(props.isFollowing) }}
-                label={followText()}
-                leadingIcon={
-                  <DetailGlyph
-                    name={props.isFollowing ? "check" : "heart"}
-                    size={14}
-                    color={props.isFollowing ? s().onSecondaryContainer : s().onPrimary}
-                  />
-                }
-                onPress={props.onToggleFollow}
-              />
-            ) : null}
-          </View>
+                {bio()}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* Horizontal scrollable metrics pills */}
+          {metrics().length > 0 ? (
+            <Scroll horizontal scrollbar={false}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                {metrics().map((m) => (
+                  <View
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: m.highlighted
+                        ? detailHexAlpha(s().primaryContainer, 0.9)
+                        : detailHexAlpha(s().surfaceContainerHigh, 0.85),
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "600",
+                        color: m.highlighted
+                          ? s().onPrimaryContainer
+                          : s().onSurfaceVariant,
+                      }}
+                    >
+                      {`${m.label} ${m.count}`}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </Scroll>
+          ) : null}
         </View>
       </View>
-    </Card>
+    </View>
   );
+}
+
+export function Tree__PtiloArtistHeroBanner_build(
+  props: PtiloArtistHeroBannerProps,
+) {
+  return <PtiloArtistHeroBanner {...props} />;
 }
 
 export function Tree__PtiloArtistImageViewerDialogState_build(
   props: PtiloArtistImageViewerProps,
 ) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const s = () => props.scheme ?? detailSchemeFromExpressiveColors(expressiveTheme().colors, expressiveTheme().isDark, expressiveTheme().amoledBlack);
+  const s = () =>
+    props.scheme ??
+    detailSchemeFromExpressiveColors(
+      expressiveTheme().colors,
+      expressiveTheme().isDark,
+      expressiveTheme().amoledBlack,
+    );
   if (props.visible === false) return null;
 
   const viewerTitle = () => props.title?.trim() || "图片预览";
-  const backdropBg = () => detailHexAlpha(s().surfaceContainerLowest, s().isDark ? 0.94 : 0.96);
-  const titlePillBg = () => detailHexAlpha(s().surfaceContainerHigh, s().isDark ? 0.88 : 0.94);
-  const panelBorder = () => detailHexAlpha(s().outlineVariant, s().isDark ? 0.34 : 0.26);
+  const backdropBg = () =>
+    detailHexAlpha(s().surfaceContainerLowest, s().isDark ? 0.94 : 0.96);
+  const titlePillBg = () =>
+    detailHexAlpha(s().surfaceContainerHigh, s().isDark ? 0.88 : 0.94);
+  const panelBorder = () =>
+    detailHexAlpha(s().outlineVariant, s().isDark ? 0.34 : 0.26);
 
   return (
     <View
@@ -243,13 +512,17 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
     >
       <View
         accessibilityLabel="点击关闭大图预览"
-        accessibilityState={{ disabled: !props.onClose }}
-        onClick={props.onClose}
+        disabled={!props.onClose}
+        onPress={() => props.onClose?.()}
         class="flex-1 w-full h-full items-center justify-center"
-        style={{ cursor: "pointer", padding: 20 }}
+        style={{ padding: 20 }}
       >
         {props.image ? (
-          <Image src={props.image} class="w-full h-full" style={{ objectFit: "contain" }} />
+          <Image
+            src={props.image}
+            class="w-full h-full"
+            style={{ objectFit: "contain" }}
+          />
         ) : (
           <View
             class="items-center justify-center rounded-2xl"
@@ -261,7 +534,9 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
               borderColor: panelBorder(),
             }}
           >
-            <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>暂无可预览图片</Text>
+            <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>
+              暂无可预览图片
+            </Text>
           </View>
         )}
       </View>
@@ -294,7 +569,11 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
             size="small"
             onPress={props.onSave}
           >
-            <DetailGlyph name="download" size={16} color={s().onPrimary} />
+            <DetailGlyph
+              name="download"
+              size={16}
+              color={() => s().onPrimary}
+            />
           </IconButton>
         ) : null}
         <IconButton
@@ -303,13 +582,20 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
           size="small"
           onPress={props.onClose}
         >
-          <DetailGlyph name="close" size={16} color={s().onPrimary} />
+          <DetailGlyph name="close" size={16} color={() => s().onPrimary} />
         </IconButton>
       </View>
     </View>
   );
 }
 
-export function Tree__showPtiloArtistImageViewer(props: PtiloArtistImageViewerProps) {
-  return <Tree__PtiloArtistImageViewerDialogState_build {...props} visible={props.visible ?? true} />;
+export function Tree__showPtiloArtistImageViewer(
+  props: PtiloArtistImageViewerProps,
+) {
+  return (
+    <Tree__PtiloArtistImageViewerDialogState_build
+      {...props}
+      visible={props.visible ?? true}
+    />
+  );
 }

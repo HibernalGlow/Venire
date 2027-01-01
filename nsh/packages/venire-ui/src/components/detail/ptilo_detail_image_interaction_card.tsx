@@ -24,7 +24,7 @@ export function PtiloDetailImageInteractionCard(
 ) {
   const theme = useVenireExpressiveTheme();
   const distancePaging = () => props.carouselDistancePaging ?? false;
-  const threshold = () => props.carouselDistanceThresholdPercent ?? 50;
+  const threshold = () => props.carouselDistanceThresholdPercent ?? 35;
 
   return (
     <Card

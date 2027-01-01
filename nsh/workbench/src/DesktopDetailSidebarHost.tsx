@@ -1,7 +1,7 @@
 import { StateFacade } from "venire-state-nshm";
 import type { createImageDetail } from "./ptilo/imageDetail";
 import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_defaults";
-import { cleanup, computed, linkedSignal, openUrl, signal, View } from "nsh";
+import { cleanup, computed, linkedSignal, openUrl, signal, Text, View } from "nsh";
 import {
   PtiloImageDetailPage,
   type PtiloArtworkDetailData,
@@ -48,6 +48,7 @@ import { PtiloReaderHost } from "./PtiloReaderHost";
 import { ReaderSeriesOverlay } from "./ReaderSeriesOverlay";
 import { artworkReaderLaunch, breezeComicReaderLaunch, type BreezeComicChapterRef, type ReaderLaunch } from "./ptilo/readerLaunch";
 import { downloadRequest } from "./downloadClient";
+import { maybeAutoBookmarkRossiDownload } from "./rossiDownloads";
 import { fetchBreezeChapterPages, mutateBookshelf, readBreezeRecord, setBreezeFavorite } from "./rossiBackend";
 import type { ComicChapterItem } from "../../packages/venire-ui/src/components/detail/PtiloComicChaptersModule";
 import {
@@ -116,6 +117,17 @@ export interface PtiloDetailViewHostProps {
   onToggleKeep: (art: LivePtiloArtwork) => void;
   onToggleWatchLater?: (art: LivePtiloArtwork) => void;
   onToggleTranslate?: (art: LivePtiloArtwork) => void;
+  favoriteTags?: () => readonly string[];
+  mutedTags?: () => readonly string[];
+  onInspectTagMeaning?: (tag: string) => void;
+  onToggleFavoriteTag?: (tag: string) => void;
+  onToggleMuteTag?: (tag: string) => void;
+  onSearchTagFromMenu?: (tag: string) => void;
+  buildTagCopyUrl?: (cleanTag: string, siteId?: string) => string | null;
+  onCopyTag?: (tagText: string) => void;
+  onBatchSearchTags?: (query: string) => void;
+  onBatchFavoriteTags?: (tags: string[]) => void;
+  onBatchMuteTags?: (tags: string[]) => void;
   onToggleTag: (tag: string) => void;
   onClose: () => void;
 }
@@ -139,6 +151,82 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   let generation = 0;
   let retryOpen: (() => void) | undefined;
   const favoriteRevision = signal(0);
+  const localFavoriteTags = signal<readonly string[]>([]);
+  const localMutedTags = signal<readonly string[]>([]);
+  const tagMeaningBanner = signal<string | null>(null);
+  const cleanTag = (raw: string) => raw.trim().replace(/^#+/, "").trim();
+  const effectiveFavoriteTags = () => props.favoriteTags ? props.favoriteTags() : localFavoriteTags();
+  const effectiveMutedTags = () => props.mutedTags ? props.mutedTags() : localMutedTags();
+  const handleFavoriteTag = (tag: string) => {
+    if (props.onToggleFavoriteTag) return props.onToggleFavoriteTag(tag);
+    const name = cleanTag(tag);
+    if (!name) return;
+    const prev = localFavoriteTags();
+    localFavoriteTags.set(prev.includes(name) ? prev.filter(t => t !== name) : [...prev, name]);
+    void dispatchRpc<{ tags?: unknown }>("tags.favorites.toggle", { tag: name })
+      .then(res => {
+        if (Array.isArray(res?.tags)) {
+          localFavoriteTags.set(res.tags.filter((t): t is string => typeof t === "string" && t.trim().length > 0));
+        }
+      })
+      .catch(() => localFavoriteTags.set(prev));
+  };
+  const handleMuteTag = (tag: string) => {
+    if (props.onToggleMuteTag) return props.onToggleMuteTag(tag);
+    const name = cleanTag(tag);
+    if (!name) return;
+    const prev = localMutedTags();
+    const wasMuted = prev.includes(name);
+    localMutedTags.set(wasMuted ? prev.filter(t => t !== name) : [...prev, name]);
+    void dispatchRpc(wasMuted ? "mute.tag.remove" : "mute.tag.add", { tag: name })
+      .catch(() => localMutedTags.set(prev));
+  };
+  const handleInspectTag = (tag: string) => {
+    if (props.onInspectTagMeaning) return props.onInspectTagMeaning(tag);
+    const name = cleanTag(tag);
+    if (!name) return;
+    const site = (props.artwork()?.sourceLabel || "pixiv").toLowerCase();
+    void dispatchRpc<Record<string, unknown>>("tags.lookup", { site, tag: name, locale: "zh-CN" })
+      .then(res => {
+        const meaning =
+          (typeof res?.description === "string" && res.description.trim()) ||
+          (typeof res?.meaning === "string" && res.meaning.trim()) ||
+          (typeof res?.translation === "string" && res.translation.trim()) ||
+          (typeof res?.translated === "string" && res.translated.trim()) ||
+          (typeof res?.label === "string" && res.label.trim()) ||
+          "暂无更多释义";
+        tagMeaningBanner.set(`${name}：${meaning}`);
+      })
+      .catch(() => tagMeaningBanner.set(`${name}：查询释义失败`));
+  };
+  const handleBatchFavorite = (tags: string[]) => {
+    if (props.onBatchFavoriteTags) return props.onBatchFavoriteTags(tags);
+    const cleaned = Array.from(new Set(tags.map(cleanTag).filter(Boolean)));
+    if (!cleaned.length) return;
+    void dispatchRpc("tags.plan_batch_actions", {
+      selectedTags: cleaned,
+      favoriteTags: [...effectiveFavoriteTags()],
+      mutedTags: [...effectiveMutedTags()],
+    }).finally(() => {
+      for (const name of cleaned) {
+        if (!effectiveFavoriteTags().includes(name)) handleFavoriteTag(name);
+      }
+    });
+  };
+  const handleBatchMute = (tags: string[]) => {
+    if (props.onBatchMuteTags) return props.onBatchMuteTags(tags);
+    const cleaned = Array.from(new Set(tags.map(cleanTag).filter(Boolean)));
+    if (!cleaned.length) return;
+    void dispatchRpc("tags.plan_batch_actions", {
+      selectedTags: cleaned,
+      favoriteTags: [...effectiveFavoriteTags()],
+      mutedTags: [...effectiveMutedTags()],
+    }).finally(() => {
+      for (const name of cleaned) {
+        if (!effectiveMutedTags().includes(name)) handleMuteTag(name);
+      }
+    });
+  };
   const favorite = (data: PtiloArtworkDetailData, op = "favorites.get") => {
     favoriteRevision();
     return !!readBreezeRecord(op, data.breezePluginId + ":" + data.comicId);
@@ -238,11 +326,25 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   const batchDownloadChapters = async (chapterIds?: readonly string[]) => {
     const data = props.detailData();
     if (!data?.breezePluginId || !data.comicId) throw Error(tr("downloads.unavailable"));
+    const book = {
+      ...data.breezeMetadata,
+      source: data.breezePluginId,
+      comicId: data.comicId,
+      title: data.title,
+      description: data.description,
+      chapterCount: data.chapters?.length ?? 0,
+      chapterTitle: data.chapters?.[0]?.title ?? "",
+    };
     const result = await downloadRequest<{count:number; errors:string[]}>({
       op: "chapters", selected: chapterIds, chapters: data.chapters,
       book: {...data.breezeMetadata, source: data.breezePluginId, comicId: data.comicId,
         title: data.title, description: data.description},
     });
+    if (result.count > 0) {
+      if (maybeAutoBookmarkRossiDownload({ ...book, action: "enqueue" })) {
+        favoriteRevision.update(value => value + 1);
+      }
+    }
     if (result.errors.length) throw Error(tr("downloads.partial"));
     return result.count;
   };
@@ -359,6 +461,17 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             }}
             onToggleWatchLater={props.onToggleWatchLater ? () => props.onToggleWatchLater!(art) : undefined}
             onToggleTranslate={props.onToggleTranslate ? () => props.onToggleTranslate!(art) : undefined}
+            favoriteTags={effectiveFavoriteTags()}
+            mutedTags={effectiveMutedTags()}
+            onInspectTagMeaning={handleInspectTag}
+            onToggleFavoriteTag={handleFavoriteTag}
+            onToggleMuteTag={handleMuteTag}
+            onSearchTagFromMenu={props.onSearchTagFromMenu}
+            buildTagCopyUrl={props.buildTagCopyUrl}
+            onCopyTag={props.onCopyTag}
+            onBatchSearchTags={props.onBatchSearchTags ?? props.onSearchTagFromMenu}
+            onBatchFavoriteTags={handleBatchFavorite}
+            onBatchMuteTags={handleBatchMute}
             onToggleTag={props.onToggleTag}
             onBackPress={() => {
               props.onClose();
@@ -368,6 +481,39 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
           />
         );
       })()}
+      {tagMeaningBanner() ? (
+        <View
+          testID="detail-tag-meaning-banner"
+          class="flex-row items-center justify-between gap-[8px] px-[12px] py-[8px]"
+          style={{
+            position: "absolute",
+            left: 12,
+            right: 12,
+            bottom: 12,
+            borderRadius: 12,
+            backgroundColor: props.isDark() ? "rgba(32,33,36,0.94)" : "rgba(255,255,255,0.96)",
+            zIndex: 60,
+          }}
+        >
+          <Text
+            class="text-[12px] leading-[17px]"
+            style={{
+              flex: 1,
+              color: props.isDark() ? "#e8eaed" : "#1f1f1f",
+            }}
+          >
+            {tagMeaningBanner()!}
+          </Text>
+          <Text
+            accessibilityLabel={tr("common.close")}
+            class="text-[12px] font-semibold px-[6px] py-[2px]"
+            style={{ color: props.isDark() ? "#a8c7fa" : "#0b57d0" }}
+            onPress={() => tagMeaningBanner.set(null)}
+          >
+            {tr("common.close")}
+          </Text>
+        </View>
+      ) : null}
       {series() ? <ReaderSeriesOverlay id={series()!} onClose={() => series.set(null)} /> : null}
       {launch() ? (
         <PtiloReaderHost
@@ -599,7 +745,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           borderWidth: isFloating() ? 1 : undefined,
           borderColor: detailHexAlpha(
             c().outlineVariant,
-            isFloating() ? (dark() ? 0.48 : 0.78) : dark() ? 0.44 : 0.72,
+            isFloating() ? (dark() ? 0.48 : 0.78) : dark() ? 0.24 : 0.48,
           ),
           boxShadow: isFloating()
             ? [
@@ -722,6 +868,17 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             onToggleKeep={props.onToggleKeep}
             onToggleWatchLater={props.onToggleWatchLater}
             onToggleTranslate={props.onToggleTranslate}
+            favoriteTags={props.favoriteTags}
+            mutedTags={props.mutedTags}
+            onInspectTagMeaning={props.onInspectTagMeaning}
+            onToggleFavoriteTag={props.onToggleFavoriteTag}
+            onToggleMuteTag={props.onToggleMuteTag}
+            onSearchTagFromMenu={props.onSearchTagFromMenu}
+            buildTagCopyUrl={props.buildTagCopyUrl}
+            onCopyTag={props.onCopyTag}
+            onBatchSearchTags={props.onBatchSearchTags}
+            onBatchFavoriteTags={props.onBatchFavoriteTags}
+            onBatchMuteTags={props.onBatchMuteTags}
             onToggleTag={props.onToggleTag}
             onClose={props.onClose}
           />

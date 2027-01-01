@@ -3,7 +3,7 @@
 import { Button } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import { computed, effect, Image, List, signal, Text, View, type ImageAsset, type ListRef } from "nsh";
-import { fitDetailMediaFrame, imageRatio } from "../carousel/venire_carousel_layout";
+import { createHorizontalListMouseDrag, fitDetailMediaFrame, imageRatio, type VenireCarouselSwipeConfig } from "../carousel/venire_carousel_layout";
 import { VenireExpressiveCarousel } from "../carousel/VenireExpressiveCarousel";
 import { VENIRE_SHAPE_TOKENS } from "../expressive/VenireSuperellipse";
 import {
@@ -43,11 +43,13 @@ export interface DetailMediaProps {
   readonly zoom?: () => number;
   readonly rotation?: () => number;
   readonly imageLoadFrame?: () => PtiloImageLoadFrameConfig;
+  readonly carouselSwipeConfig?: () => VenireCarouselSwipeConfig;
   readonly onDoubleTap?: () => void;
 }
 
 export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
   let scroll: ListRef | undefined;
+  const stripMouseDrag = createHorizontalListMouseDrag(() => scroll);
   const count = Math.max(0, Math.min(detailPageLimit, p.count));
   const indices = Array.from({ length: count }, (_, i) => i);
   const dim = Math.max(BASE_THUMB_SIZE - 2, 32);
@@ -151,6 +153,7 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
   return count > 1 ? (
       <View
         testID="venire_side_detail_thumbnail_strip"
+        onTouchStart={e => e.stopPropagation()}
         class="flex-row items-center rounded-full overflow-hidden"
         style={{
           paddingHorizontal: 8,
@@ -177,6 +180,7 @@ export function VenireDetailThumbnailStrip(p: DetailMediaProps) {
           ref={(ref) => {
             scroll = ref;
           }}
+          {...stripMouseDrag}
           onLayout={() => scroll?.scrollTo({ x: left(), animated: false })}
           style={{
             flexShrink: 1,
@@ -438,6 +442,7 @@ export function PtiloDetailMedia(p: DetailMediaProps) {
             layout={p.reader ? "fullScreen" : "centerAlignedHero"}
             axis="horizontal"
             embedded
+            swipeConfig={p.carouselSwipeConfig?.()}
             itemExtent={p.reader ? undefined : frame().imageWidth}
             gap={p.reader ? 0 : frame().gap}
             label={i => tr("detail.page_of_total_a11y", {page: i + 1, total: count})}

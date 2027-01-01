@@ -2,8 +2,13 @@
 // vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
 import { Clipboard, Text, View, signal } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
-import { Badge, Button, Card } from "nsh-m3";
+import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { VenireDetailMiniPill } from "./VenireDetailBentoSurface";
+import {
+  VenireTagActionMenu,
+  type PtiloTagActionMenuItemSpec,
+} from "../dialogs/ptilo_tag_action_menu";
 import {
   DetailTagChip,
   DetailTagCopyToast,
@@ -42,16 +47,29 @@ export type {
 export interface PtiloDetailTagGroupsProps {
   readonly title?: string;
   readonly tags: readonly (string | DetailTagInput)[];
+  readonly siteId?: string;
   readonly favoriteTags?: readonly string[] | ReadonlySet<string>;
   readonly mutedTags?: readonly string[] | ReadonlySet<string>;
   readonly displayMode?: TagDisplayMode;
   readonly groupByCategory?: boolean;
   readonly initialCollapsed?: boolean;
+  readonly multiSelectMode?: boolean;
   readonly selectedTags?: ReadonlySet<string> | readonly string[];
   readonly copiedTagHint?: string | null;
+  readonly buildCopyUrl?: (cleanTag: string, siteId?: string) => string | null;
+  readonly customTagMenuItems?: (
+    tag: ClassifiedDetailTag,
+  ) => readonly PtiloTagActionMenuItemSpec[];
+  readonly extraTagMenuItems?: (
+    tag: ClassifiedDetailTag,
+  ) => readonly PtiloTagActionMenuItemSpec[];
   readonly onDisplayModeChange?: (mode: TagDisplayMode) => void;
   readonly onSelectedTagsChange?: (keys: string[]) => void;
   readonly onTapTag?: (tag: ClassifiedDetailTag) => void;
+  readonly onInspectTagMeaning?: (tag: string) => void;
+  readonly onToggleFavoriteTag?: (tag: string) => void;
+  readonly onToggleMuteTag?: (tag: string) => void;
+  readonly onSearchTagFromMenu?: (tag: string) => void;
   readonly onCopyTag?: (tagText: string) => void;
   readonly onBatchSearch?: (query: string) => void;
   readonly onBatchFavorite?: (tags: string[]) => void;
@@ -67,8 +85,9 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
   const localDisplayMode = signal<TagDisplayMode>(
     props.displayMode ?? "translated",
   );
-  const localGrouped = signal<boolean>(props.groupByCategory ?? true);
+  const localGrouped = signal<boolean>(props.groupByCategory ?? false);
   const localCardCollapsed = signal<boolean>(props.initialCollapsed ?? false);
+  const localMultiSelect = signal<boolean>(props.multiSelectMode ?? false);
   const localCollapsedGroups = signal<ReadonlySet<TagGroupCategory>>(
     new Set<TagGroupCategory>(),
   );
@@ -80,6 +99,10 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
 
   const displayMode = () => props.displayMode ?? localDisplayMode();
   const grouped = () => localGrouped();
+  const multiSelectActive = () =>
+    props.multiSelectMode !== undefined
+      ? props.multiSelectMode
+      : localMultiSelect();
   const selectedSet = (): ReadonlySet<string> =>
     props.selectedTags ? new Set(props.selectedTags) : localSelected();
   const copiedHint = () =>
@@ -118,15 +141,25 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
     props.onClearSelection?.();
   };
 
+  const handleToggleMultiSelect = () => {
+    const next = !localMultiSelect();
+    localMultiSelect.set(next);
+    if (!next) {
+      handleClear();
+    }
+  };
+
   const handleCopyTag = (item: ClassifiedDetailTag) => {
     const text = item.name;
     localCopiedTag.set(text);
     props.onCopyTag?.(text);
   };
 
-  const handleChipPress = (item: ClassifiedDetailTag) => {
+  const handleSelectTagFromMenuOrMulti = (item: ClassifiedDetailTag) => {
+    if (!multiSelectActive()) {
+      localMultiSelect.set(true);
+    }
     handleToggleTagSelection(item);
-    if (props.onCopyTag) handleCopyTag(item);
     props.onTapTag?.(item);
   };
 
@@ -156,7 +189,10 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
   const handleBatchSearch = () => {
     const names = selectedNames();
     if (names.length === 0) return;
-    props.onBatchSearch?.(names.join(" "));
+    const query = names.join(" ");
+    localMultiSelect.set(false);
+    handleClear();
+    (props.onBatchSearch ?? props.onSearchTagFromMenu)?.(query);
   };
 
   const handleBatchFavorite = () => {
@@ -174,6 +210,35 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
     localFeedback.set(tr("detail.batch_muted_count", { count: names.length }));
     props.onBatchMute?.(names);
   };
+
+  const renderTagWithMenu = (item: ClassifiedDetailTag) => (
+    <VenireTagActionMenu
+      tag={item.name}
+      zhLabel={item.translatedName}
+      siteId={props.siteId}
+      isFavorite={item.kind === "favorite"}
+      isMuted={item.kind === "blocked"}
+      isSelected={selectedSet().has(item.key)}
+      multiSelectMode={multiSelectActive()}
+      openMenuOnTap={true}
+      buildCopyUrl={props.buildCopyUrl}
+      items={props.customTagMenuItems?.(item)}
+      extraItems={props.extraTagMenuItems?.(item)}
+      onInspectMeaning={props.onInspectTagMeaning}
+      onToggleFavorite={props.onToggleFavoriteTag}
+      onToggleMute={props.onToggleMuteTag}
+      onSearchTag={props.onSearchTagFromMenu}
+      onToggleSelection={() => handleSelectTagFromMenuOrMulti(item)}
+      onCopyTag={() => handleCopyTag(item)}
+      onCopiedFeedback={(msg) => localCopiedTag.set(msg)}
+    >
+      <DetailTagChip
+        item={item}
+        isSelected={() => selectedSet().has(item.key)}
+        displayMode={displayMode}
+      />
+    </VenireTagActionMenu>
+  );
 
   return (
     <Card
@@ -219,57 +284,49 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
             />
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <View
-              accessibilityState={{
-                selected: displayMode() === "translated",
-              }}
-            >
-              <Button
+            <VenireDetailMiniPill
+              testID="detail-tags-multiselect-toggle"
+              label={multiSelectActive() ? tr("detail.done") : tr("detail.multi_select")}
+              highlighted={multiSelectActive}
+              isDark={() => themeState().isDark}
+              onPress={handleToggleMultiSelect}
+            />
+            {props.displayMode !== undefined || props.onDisplayModeChange !== undefined ? (
+              <VenireDetailMiniPill
                 testID="detail-tags-lang-toggle"
-                variant="tonal"
-                size="small"
                 label={
                   displayMode() === "translated"
                     ? tr("detail.tag_mode_translated")
                     : tr("detail.tag_mode_original")
                 }
+                highlighted={() => displayMode() === "translated"}
+                isDark={() => themeState().isDark}
                 onPress={handleToggleDisplayMode}
               />
-            </View>
-            <View
-              accessibilityState={{
-                selected: grouped(),
-              }}
-            >
-              <Button
-                testID="detail-tags-group-toggle"
-                variant={grouped() ? "filled" : "outlined"}
-                size="small"
-                label={
-                  grouped()
-                    ? tr("detail.tag_view_grouped")
-                    : tr("detail.tag_view_flat")
-                }
-                onPress={() => localGrouped.set(!grouped())}
-              />
-            </View>
-            <View
-              accessibilityState={{
-                expanded: !localCardCollapsed(),
-              }}
-            >
-              <Button
-                testID="detail-tags-collapse-toggle"
-                variant="text"
-                size="small"
-                label={
-                  localCardCollapsed()
-                    ? tr("common.expand")
-                    : tr("common.collapse")
-                }
-                onPress={() => localCardCollapsed.set(!localCardCollapsed())}
-              />
-            </View>
+            ) : null}
+            <VenireDetailMiniPill
+              testID="detail-tags-group-toggle"
+              label={
+                grouped()
+                  ? tr("detail.tag_view_grouped")
+                  : tr("detail.tag_view_flat")
+              }
+              highlighted={grouped}
+              isDark={() => themeState().isDark}
+              onPress={() => localGrouped.set(!grouped())}
+            />
+            <VenireDetailMiniPill
+              testID="detail-tags-collapse-toggle"
+              label={
+                localCardCollapsed()
+                  ? tr("detail.expand")
+                  : tr("detail.collapse")
+              }
+              trailingIcon={localCardCollapsed() ? "chevronDown" : "chevronUp"}
+              highlighted={() => !localCardCollapsed()}
+              isDark={() => themeState().isDark}
+              onPress={() => localCardCollapsed.set(!localCardCollapsed())}
+            />
           </View>
         </View>
 
@@ -292,31 +349,29 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
                   selectedSet={selectedSet}
                   displayMode={displayMode}
                   onToggleCollapse={handleToggleGroup}
-                  onPressChip={handleChipPress}
+                  onPressChip={handleSelectTagFromMenuOrMulti}
+                  renderChip={renderTagWithMenu}
                 />
               ))}
             </View>
           ) : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {flatItems().map((item) => (
-                <DetailTagChip
-                  item={item}
-                  isSelected={() => selectedSet().has(item.key)}
-                  displayMode={displayMode}
-                  onPress={handleChipPress}
-                />
-              ))}
+              {flatItems().map((item) => renderTagWithMenu(item))}
             </View>
           )
         ) : null}
 
         {/* Selection status & batch actions + clear button */}
-        {selectedCount() > 0 ? (
+        {multiSelectActive() || selectedCount() > 0 ? (
           <DetailTagSelectionBar
             selectedCount={selectedCount()}
             feedback={localFeedback()}
             onClear={handleClear}
-            onBatchSearch={props.onBatchSearch ? handleBatchSearch : undefined}
+            onBatchSearch={
+              props.onBatchSearch || props.onSearchTagFromMenu
+                ? handleBatchSearch
+                : undefined
+            }
             onBatchFavorite={props.onBatchFavorite ? handleBatchFavorite : undefined}
             onBatchMute={props.onBatchMute ? handleBatchMute : undefined}
             onBatchCopy={handleBatchCopy}

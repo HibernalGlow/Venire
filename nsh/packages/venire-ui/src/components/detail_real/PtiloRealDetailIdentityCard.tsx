@@ -16,6 +16,10 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../expressive/VenireSuperellipseButtons";
+import {
   detailHexAlpha,
   detailSchemeFromExpressiveColors,
   type VenireDetailPalette,
@@ -172,166 +176,167 @@ export function PtiloRealDetailIdentityCard(
 
       {/* Row 2: 6-key ConnectedButtonGroup + split Translate [文A | ∨] + ☆ + 添加评价 */}
       <View class="flex-row flex-wrap items-center gap-[8px]">
-        {/* 6-key ConnectedButtonGroup (exact 42px height) */}
-        <View class="flex-row items-center gap-[2px]">
-          <View
-            role="button"
+        {/* 6-key ConnectedButtonGroup (per-item continuous-curvature superellipse corners) */}
+        <VenireSuperellipseConnectedGroup
+          perItemContours
+          spacing={2}
+        >
+          <VenireSuperellipseConnectedItem
+            index={0}
+            count={6}
+            size={42}
+            outerRadius={21}
+            label=""
+            accessibilityLabel="下载作品"
+            leadingIcon={
+              <DetailGlyph
+                name="download"
+                size={18}
+                color={() => scheme().onSurfaceVariant}
+              />
+            }
             onPress={() => props.onDownload?.()}
-            class="w-[42px] h-[42px] items-center justify-center"
-            style={{
-              borderTopLeftRadius: 21,
-              borderBottomLeftRadius: 21,
-              borderTopRightRadius: 8,
-              borderBottomRightRadius: 8,
-              backgroundColor: scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name="download"
-              size={18}
-              color={() => scheme().onSurfaceVariant}
-            />
-          </View>
-
-          <View
-            role="button"
+          />
+          <VenireSuperellipseConnectedItem
+            index={1}
+            count={6}
+            size={42}
+            outerRadius={21}
+            label=""
+            accessibilityLabel={props.isBookmarked() ? "取消收藏" : "收藏作品"}
+            selected={props.isBookmarked()}
+            leadingIcon={
+              <DetailGlyph
+                name={props.isBookmarked() ? "heartFilled" : "heart"}
+                size={18}
+                color={() =>
+                  props.isBookmarked()
+                    ? scheme().onSecondaryContainer
+                    : scheme().onSurfaceVariant
+                }
+              />
+            }
             onPress={props.onToggleBookmark}
-            class="w-[42px] h-[42px] items-center justify-center"
-            style={{
-              borderRadius: props.isBookmarked() ? 21 : 8,
-              backgroundColor: props.isBookmarked()
-                ? scheme().secondaryContainer
-                : scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name={props.isBookmarked() ? "heartFilled" : "heart"}
-              size={18}
-              color={() =>
-                props.isBookmarked()
-                  ? scheme().onSecondaryContainer
-                  : scheme().onSurfaceVariant
-              }
-            />
-          </View>
-
-          <View
-            role="button"
+          />
+          <VenireSuperellipseConnectedItem
+            index={2}
+            count={6}
+            size={42}
+            outerRadius={21}
+            label=""
+            accessibilityLabel={props.isWatchLater?.() ? "从稍后查看移除" : "加入稍后查看"}
+            selected={Boolean(props.isWatchLater?.())}
+            leadingIcon={
+              <DetailGlyph
+                name="clock"
+                size={18}
+                color={() =>
+                  props.isWatchLater?.()
+                    ? scheme().onSecondaryContainer
+                    : scheme().onSurfaceVariant
+                }
+              />
+            }
             onPress={() => props.onToggleWatchLater?.()}
-            class="w-[42px] h-[42px] items-center justify-center"
-            style={{
-              borderRadius: props.isWatchLater?.() ? 21 : 8,
-              backgroundColor: props.isWatchLater?.()
-                ? scheme().secondaryContainer
-                : scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name="clock"
-              size={18}
-              color={() =>
-                props.isWatchLater?.()
-                  ? scheme().onSecondaryContainer
-                  : scheme().onSurfaceVariant
-              }
-            />
-          </View>
-
-          <View
-            role="button"
+          />
+          <VenireSuperellipseConnectedItem
+            index={3}
+            count={6}
+            size={42}
+            outerRadius={21}
+            label=""
+            accessibilityLabel={props.isKept?.() ? "取消保留" : "保留作品"}
+            selected={Boolean(props.isKept?.())}
+            leadingIcon={
+              <DetailGlyph
+                name={props.isKept?.() ? "bookmarkFilled" : "bookmark"}
+                size={18}
+                color={() =>
+                  props.isKept?.()
+                    ? scheme().onSecondaryContainer
+                    : scheme().onSurfaceVariant
+                }
+              />
+            }
             onPress={() => props.onToggleKeep?.()}
-            class="w-[42px] h-[42px] items-center justify-center"
-            style={{
-              borderRadius: props.isKept?.() ? 21 : 8,
-              backgroundColor: props.isKept?.()
-                ? scheme().secondaryContainer
-                : scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name={props.isKept?.() ? "bookmarkFilled" : "bookmark"}
-              size={18}
-              color={() =>
-                props.isKept?.()
-                  ? scheme().onSecondaryContainer
-                  : scheme().onSurfaceVariant
-              }
-            />
-          </View>
-
-          <View
-            role="button"
+          />
+          <VenireSuperellipseConnectedItem
+            index={4}
+            count={6}
+            size={42}
+            outerRadius={21}
+            label=""
+            accessibilityLabel="在阅读器中打开"
+            leadingIcon={
+              <DetailGlyph
+                name="openBook"
+                size={18}
+                color={() => scheme().onSurfaceVariant}
+              />
+            }
             onPress={() => props.onOpenReader?.()}
-            class="w-[42px] h-[42px] items-center justify-center"
-            style={{
-              borderRadius: 8,
-              backgroundColor: scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name="openBook"
-              size={18}
-              color={() => scheme().onSurfaceVariant}
-            />
-          </View>
-
-          <View
-            role="button"
+          />
+          <VenireSuperellipseConnectedItem
+            index={5}
+            count={6}
+            size={42}
+            outerRadius={21}
+            label=""
+            accessibilityLabel="在浏览器中打开"
+            leadingIcon={
+              <DetailGlyph
+                name="openExternal"
+                size={17}
+                color={() => scheme().onSurfaceVariant}
+              />
+            }
             onPress={() => props.onOpenInBrowser?.()}
-            class="w-[42px] h-[42px] items-center justify-center"
-            style={{
-              borderTopLeftRadius: 8,
-              borderBottomLeftRadius: 8,
-              borderTopRightRadius: 21,
-              borderBottomRightRadius: 21,
-              backgroundColor: scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name="openExternal"
-              size={17}
-              color={() => scheme().onSurfaceVariant}
-            />
-          </View>
-        </View>
+          />
+        </VenireSuperellipseConnectedGroup>
 
-        {/* Split Translate Action: [文A (primaryContainer circle) | ∨] */}
-        <View class="flex-row items-center gap-[2px]">
-          <View
-            role="button"
+        {/* Split Translate Action: [文A | ∨] (per-item continuous-curvature superellipse corners) */}
+        <VenireSuperellipseConnectedGroup
+          perItemContours
+          spacing={2}
+        >
+          <VenireSuperellipseConnectedItem
+            index={0}
+            count={2}
+            size={42}
+            outerRadius={21}
+            label=""
+            accessibilityLabel={props.isTranslated?.() ? "切换为原文" : "翻译作品信息"}
+            selected={Boolean(props.isTranslated?.())}
+            leadingIcon={
+              <DetailGlyph
+                name="translate"
+                size={17}
+                color={() =>
+                  props.isTranslated?.()
+                    ? scheme().onPrimaryContainer
+                    : scheme().onSecondaryContainer
+                }
+              />
+            }
             onPress={() => props.onToggleTranslate?.()}
-            class="w-[42px] h-[42px] rounded-full items-center justify-center"
-            style={{
-              backgroundColor: props.isTranslated?.()
-                ? scheme().primaryContainer
-                : detailHexAlpha(scheme().primaryContainer, 0.72),
-            }}
-          >
-            <DetailGlyph
-              name="translate"
-              size={17}
-              color={() => scheme().onPrimaryContainer}
-            />
-          </View>
-          <View
-            role="button"
+          />
+          <VenireSuperellipseConnectedItem
+            index={1}
+            count={2}
+            size={42}
+            outerRadius={21}
+            label=""
+            accessibilityLabel="翻译选项"
+            leadingIcon={
+              <DetailGlyph
+                name="chevronDown"
+                size={15}
+                color={() => scheme().onSurfaceVariant}
+              />
+            }
             onPress={() => props.onOpenTranslateMenu?.()}
-            class="w-[34px] h-[42px] items-center justify-center"
-            style={{
-              borderTopLeftRadius: 8,
-              borderBottomLeftRadius: 8,
-              borderTopRightRadius: 21,
-              borderBottomRightRadius: 21,
-              backgroundColor: scheme().surfaceContainerHigh,
-            }}
-          >
-            <DetailGlyph
-              name="chevronDown"
-              size={15}
-              color={() => scheme().onSurfaceVariant}
-            />
-          </View>
-        </View>
+          />
+        </VenireSuperellipseConnectedGroup>
 
         {/* Reaction star badge + `+ 添加评价` capsule */}
         <View class="flex-row items-center gap-[6px]">
