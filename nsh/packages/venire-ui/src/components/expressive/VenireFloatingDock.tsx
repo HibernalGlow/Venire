@@ -16,6 +16,8 @@ import { Button } from "nsh/base";
 import { Icon, Toolbar } from "nsh-m3";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import { normalizeSafeAreaBottom } from "../mobile/VenireEnergyFloatingDock";
+import { ENERGY_FAMILIES, type EnergyFamilyName } from "../sidebar/VenireSidebarNavItem";
+import { VenireNavigationMark, type VenireNavigationLayersSpec } from "../sidebar/VenireNavigationMark";
 import { configureVenireLayoutSpring, useVenireMotion, useVenireMotionRole } from "./expressive_motion";
 import { useVenireExpressiveTheme } from "./expressive_theme";
 
@@ -33,6 +35,8 @@ export interface VenireDockDestination {
   readonly iconSource?: string;
   readonly selectedIconSource?: string;
   readonly glyph?: VenireGlyphName;
+  readonly family?: EnergyFamilyName;
+  readonly layers?: VenireNavigationLayersSpec;
   readonly disabled?: boolean;
 }
 
@@ -51,6 +55,7 @@ export interface VenireFloatingDockProps {
   readonly hub?: JSX.Element;
   readonly accessibilityLabel?: string;
   readonly testID?: string;
+  readonly layeredIcons?: () => boolean;
   /** Optional native bottom safe-area inset (px or reactive getter). */
   readonly safeAreaBottom?: number | (() => number);
 }
@@ -141,7 +146,16 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
                   opacity: disabled ? 0.38 : 1,
                 }}
               >
-                {dest.glyph ? (
+                {dest.glyph && props.layeredIcons?.() && dest.layers ? (
+                  <VenireNavigationMark
+                    layers={dest.layers}
+                    family={ENERGY_FAMILIES[dest.family ?? "blue"]}
+                    glyph={dest.glyph}
+                    selected={isSelected}
+                    isDark={() => theme().isDark}
+                    size={22}
+                  />
+                ) : dest.glyph ? (
                   <VenireGlyph name={dest.glyph} size={20} color={fg} filled={isSelected} />
                 ) : dest.iconSource ? (
                   <Icon

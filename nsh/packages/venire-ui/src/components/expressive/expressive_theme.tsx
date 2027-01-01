@@ -106,7 +106,7 @@ export const VENIRE_PALETTE_PRESET_ORDER: readonly VenirePalettePreset[] = [
   "system",
 ];
 
-/** Canonical corner scale aligned with `venire.DESIGN` `tokens.radius.*`. */
+/** Canonical corner scale aligned with `venire.DESIGN` `tokens.radius.*` + superellipse continuous curve. */
 export const VENIRE_EXPRESSIVE_SHAPES_SCALE: Shapes = {
   none: 0,
   extraSmall: 4,
@@ -118,6 +118,7 @@ export const VENIRE_EXPRESSIVE_SHAPES_SCALE: Shapes = {
   extraLargeIncreased: 28,
   extraExtraLarge: 48,
   full: 999,
+  curve: "continuous",
 };
 
 export interface ResolveVenireSeedInput {
@@ -540,37 +541,52 @@ export interface VenireExpressiveThemeProviderProps {
  * synchronized with `M3.theme()`, `accentColor()`, and `colorScheme()`.
  */
 export function VenireExpressiveThemeProvider(props: VenireExpressiveThemeProviderProps) {
+  // Memoize primitive/scalar inputs so unrelated `FreyaSharedStore` snapshot writes
+  // (e.g. dragging feed density sliders) do not recreate `options`/`resolved` or
+  // remount `<ThemeProvider>` and reset local page state.
+  const preset = computed<VenirePalettePreset>(() => props.preset ?? "ptiloSage");
+  const customSeedColor = computed<string | null>(() => props.customSeedColor ?? null);
+  const systemAccent = computed(() => accentColor());
+  const amoledBlack = computed<boolean>(() => props.amoledBlack ?? false);
+  const desktopFeel = computed<boolean>(() => props.desktopFeel !== false);
+  const contrast = computed<number>(() => props.contrast ?? 0);
+  const scheme = computed<SchemeVariant>(() => props.scheme ?? "tonalSpot");
+  const typography = computed(() => props.typography ?? null);
+  const extraColors = computed(() => props.extraColors ?? null);
+  const components = computed(() => props.components ?? null);
+
   const options = computed(() =>
     buildVenireM3ThemeOptions({
-      preset: props.preset ?? "ptiloSage",
-      customSeedColor: props.customSeedColor ?? null,
-      systemAccent: accentColor(),
-      amoledBlack: props.amoledBlack ?? false,
-      desktopFeel: props.desktopFeel !== false,
-      contrast: props.contrast ?? 0,
-      scheme: props.scheme ?? "tonalSpot",
-      typography: props.typography ?? null,
-      extraColors: props.extraColors ?? null,
-      components: props.components ?? null,
+      preset: preset(),
+      customSeedColor: customSeedColor(),
+      systemAccent: systemAccent(),
+      amoledBlack: amoledBlack(),
+      desktopFeel: desktopFeel(),
+      contrast: contrast(),
+      scheme: scheme(),
+      typography: typography(),
+      extraColors: extraColors(),
+      components: components(),
     }),
   );
 
   const resolved = computed(() => tryResolveM3Theme(options()));
+  const m3Available = computed(() => resolved().available);
   const appearance = computed<"light" | "dark">(
     () => props.appearanceOverride ?? colorScheme(),
   );
 
   const state = computed<VenireExpressiveThemeState>(() => {
-    const preset = props.preset ?? "ptiloSage";
+    const activePreset = preset();
     const mode = appearance();
     const opts = options();
     return {
-      preset,
-      isEnergy: preset === "energy",
+      preset: activePreset,
+      isEnergy: activePreset === "energy",
       appearance: mode,
       isDark: mode === "dark",
-      amoledBlack: props.amoledBlack ?? false,
-      desktopFeel: props.desktopFeel !== false,
+      amoledBlack: amoledBlack(),
+      desktopFeel: desktopFeel(),
       seed: opts.seed ?? VENIRE_PALETTE_PRESETS.ptiloSage.seed,
       colors: resolveVenireThemeColors(resolved().theme, mode),
     };
@@ -581,7 +597,7 @@ export function VenireExpressiveThemeProvider(props: VenireExpressiveThemeProvid
   // throws on render; falling back to `props.children` preserves reactive context.
   return (
     <VenireExpressiveThemeContext.Provider value={state}>
-      {resolved().available ? (
+      {m3Available() ? (
         <ThemeProvider
           seed={options().seed ?? null}
           scheme={options().scheme ?? "tonalSpot"}

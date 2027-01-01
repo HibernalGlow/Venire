@@ -168,11 +168,12 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
 
         <View style={{ gap: 3, minWidth: 0, flexShrink: 1 }}>
           <Text
+            class={isCompact() ? "line-clamp-2" : "line-clamp-1"}
             style={{
               color: palette().onSurface,
-              fontSize: isCompact() ? 14 : 16,
+              fontSize: isCompact() ? 13.5 : 16,
               fontWeight: "700",
-              lineHeight: isCompact() ? 19 : 22,
+              lineHeight: isCompact() ? 17 : 22,
               flexShrink: 1,
             }}
           >
@@ -181,10 +182,12 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
 
           {props.subtitle ? (
             <Text
+              class="line-clamp-1"
               style={{
                 color: palette().onSurfaceVariant,
                 fontSize: 12,
                 fontWeight: "500",
+                lineHeight: 15,
                 flexShrink: 1,
               }}
             >
