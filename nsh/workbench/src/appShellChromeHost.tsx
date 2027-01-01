@@ -2,6 +2,7 @@
  * App-level shell host wiring Venire window chrome and notification scopes
  * into the live `App.tsx` render tree.
  */
+import { bindDesktopReload } from "./devReload";
 import { platform, type JSX } from "nsh";
 import {
   VENIRE_ZERO_SIZE,
@@ -60,6 +61,7 @@ export interface AppShellChromeScopeProps {
 }
 
 export function AppShellChromeScope(props: AppShellChromeScopeProps): JSX.Element {
+  bindDesktopReload();
   const targetPlatform = platform.os;
   const isDesktopOs =
     targetPlatform === "macos" ||

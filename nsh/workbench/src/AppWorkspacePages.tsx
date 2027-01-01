@@ -1,9 +1,10 @@
+import { CardTagPreferencesContext } from "./cardTranslation";
 import { DownloadWorkspace } from "./DownloadWorkspace";
 import { quillMedia } from "./quillMedia";
-import { registerRossiDownloads } from "./rossiDownloads";
+import { bindRossiDownloadAutomationStore, registerRossiDownloads } from "./rossiDownloads";
 import { BoardSettings } from "./SettingWidgets";
 import { WidgetStatsPage } from "./WidgetStatsPage";
-import { cleanup, effect, signal, untracked, View } from "nsh";
+import { cleanup, computed, effect, platform, signal, untracked, View } from "nsh";
 import { PtiloReaderHost } from "./PtiloReaderHost";
 import { artworkReaderLaunch, type ReaderLaunch } from "./ptilo/readerLaunch";
 import { fetchArtworkDetail } from "./ptiloBackend";
@@ -15,7 +16,7 @@ import { PtiloMePage } from "../pages/PtiloMePage";
 import { PtiloRecommendPage } from "../pages/PtiloRecommendPage";
 import { PtiloQuickReviewShellPage } from "../pages/PtiloQuickReviewShellPage";
 import { PtiloSettingsPage } from "../pages/PtiloSettingsPage";
-import { WulfperlSkwirTabView } from "../WulfperlSkwirTabView";
+import { createSkwirMount, WulfperlSkwirTabView } from "../WulfperlSkwirTabView";
 import { QuillTelegramTabView } from "./QuillTelegramTabView";
 import type { QuillNativeCommand } from "./quillContract";
 import type { RossiSearchRequest } from "./rossiDetail";
@@ -64,6 +65,8 @@ export interface AppWorkspacePagesProps {
   bookmarkedIds: () => readonly string[];
   keptIds: () => readonly string[];
   followedArtists: () => readonly string[];
+  favoriteTags?: () => readonly string[];
+  mutedTags?: () => readonly string[];
   bubbleCount: () => number;
   backendReady: () => boolean;
   androidStorageMode?: () => "shared_authorized" | "private_sandbox" | "uninitialized";
@@ -86,6 +89,7 @@ export interface AppWorkspacePagesProps {
   ) => void;
   onSearchRemote?: (opts: RemoteSearchOptions) => Promise<readonly LivePtiloArtwork[]>;
   onOpenTopBarCustomizer: () => void;
+  onOpenNavCustomizer?: () => void;
   onToggleBubbles: () => void;
   onBubbleArtist?: (id: string | number, name: string, avatarUrl?: string) => void;
   onBubbleNovel?: (workspaceId: string, title: string) => void;
@@ -138,6 +142,8 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
     else props.onOpenDetail(art.id, art, page);
   };
   const compact = props.compact;
+  const skwir = createSkwirMount(props);
+  const seed = computed(() => props.sharedStore.resolveThemeSeedConfig());
   const pageViewportWidth = () =>
     compact ? Math.min(props.viewportWidth(), 759) : props.viewportWidth();
   const downloadSnapshot = signal<LiveDownloadQueueSnapshot>(EMPTY_DOWNLOAD_QUEUE_SNAPSHOT);
@@ -174,16 +180,38 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
         });
       });
   };
+  bindRossiDownloadAutomationStore(props.sharedStore);
   registerRossiDownloads();
   effect(() => {
     const nav = props.selectedNav();
     if ((nav === "me" || nav === "stats") && props.backendReady()) untracked(refreshDownloadQueue);
   });
 
+  const cardTagPrefs = {
+    favoriteTags: props.favoriteTags ?? (() => []),
+    mutedTags: props.mutedTags ?? (() => []),
+  };
+
   return (
+    <CardTagPreferencesContext.Provider value={cardTagPrefs}>
     <BoardSettings.Provider value={props.sharedStore}>
       {reader() ? <PtiloReaderHost launch={reader()!} onClose={() => reader.set(null)} /> : null}
-      {props.isTelegramWorkspace?.() && props.selectedNav() !== "downloads" ? (
+      {/* Only the first visit and explicit disable change the native view's lifetime. */}
+      <If when={skwir.mounted()}>
+        <WulfperlSkwirTabView
+          active={skwir.active}
+          compact={compact}
+          viewportWidth={pageViewportWidth}
+          switcherOpen={props.switcherOpen}
+          isDark={props.isDark}
+          locale={props.sharedStore.resolvedLocale() ?? undefined}
+          themeSeedColor={seed().seed}
+          amoledBlack={seed().amoledBlack}
+          isEnergy={seed().isEnergy}
+          onToggleTheme={props.onToggleDarkMode}
+        />
+      </If>
+      {skwir.active() ? null : props.isTelegramWorkspace?.() && props.selectedNav() !== "downloads" ? (
         <QuillTelegramTabView
           compact={compact}
           switcherOpen={props.switcherOpen}
@@ -239,6 +267,8 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           sharedStore={props.sharedStore}
           onToggleTheme={props.onToggleDarkMode}
           onPressBack={props.onBubbleBack ?? (() => props.onSelectNav(props.sharedStore.resolveStartupTab()))}
+          onOpenSettings={() => openPanel("settings")}
+          topBarBubble={props.rossiBubbleSlot}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           artworks={props.artworks}
           bookmarkedIds={props.bookmarkedIds}
@@ -265,6 +295,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenTagSearch={searchFor}
           onOpenSearch={() => openPanel("search")}
           onOpenSettings={() => openPanel("settings")}
+          topBarBubble={props.rossiBubbleSlot}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("discover", { refresh: true })}
           onToggleBookmark={props.onToggleBookmark}
@@ -285,6 +316,8 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onToggleBookmark={props.onToggleBookmark}
           onOpenQuickReview={() => openPanel("quickReview")}
           onOpenSearch={() => openPanel("search")}
+          onOpenSettings={() => openPanel("settings")}
+          topBarBubble={props.rossiBubbleSlot}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("following", { refresh: true })}
           onLoadMore={() => props.onLoadFeed("following", { refresh: false })}
@@ -304,6 +337,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onRefresh={() => props.onLoadFeed("library", { refresh: true })}
           onNavigateTab={(tab) => props.onSelectNav(tab)}
           onOpenSettings={() => openPanel("settings")}
+          topBarBubble={props.rossiBubbleSlot}
           onOpenQuickSettings={props.onOpenTopBarCustomizer}
           onToggleSidebarExpanded={props.onToggleSidebarExpanded ?? (() => {
             void props.sharedStore.setSidebarExpanded(!props.sharedStore.sidebarExpanded()).catch((err) => {
@@ -322,7 +356,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           authAuthenticated={props.authAuthenticated ? props.authAuthenticated() : undefined}
           authSessionExpired={props.authSessionExpired ? props.authSessionExpired() : undefined}
           backendReady={props.backendReady()}
-          freyaStorageMode={props.androidStorageMode}
+          freyaStorageMode={platform.os === "android" ? props.androidStorageMode : undefined}
           bookmarkItems={props.artworks().filter((a) => props.bookmarkedIds().includes(a.id))}
           historyItems={props.artworks().slice(0, 8)}
           bookmarkCount={props.bookmarkedIds().length}
@@ -338,9 +372,11 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onRetryAllFailedDownloads={retryFailedDownloads}
           onNavigateTab={(tab) => props.onSelectNav(tab)}
           onOpenAuth={() => openPanel("settings")}
-          onImportCredentials={() => openPanel("settings")}
+          onImportCredentials={platform.os === "android" ? () => openPanel("settings") : undefined}
           onOpenDetail={(item) => props.onOpenDetail(item.id)}
           onOpenLibrarySection={() => props.onSelectNav("library")}
+          onOpenSettings={() => openPanel("settings")}
+          topBarBubble={props.rossiBubbleSlot}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
         />
       ) : props.selectedNav() === "stats" ? (
@@ -363,6 +399,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           store={props.sharedStore}
           compact={compact}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
+          onOpenNavCustomizer={props.onOpenNavCustomizer}
         />
       ) : props.selectedNav() === "quickReview" ? (
         <PtiloQuickReviewShellPage
@@ -372,28 +409,23 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           bookmarkedIds={props.bookmarkedIds()}
           keptIds={props.keptIds()}
           bubbleCount={props.bubbleCount()}
-          onOpenDetail={props.onOpenDetail}
-          onToggleBookmark={props.onToggleBookmark}
+          accountId={props.activeAccountId}
+          hasAccount={props.authAuthenticated}
+          backendReady={props.backendReady}
+          isDark={props.isDark}
+          viewportWidth={pageViewportWidth}
+          onBack={
+            props.onBubbleBack ??
+            (() => props.onSelectNav(props.sharedStore.resolveStartupTab()))
+          }
+          onOpenDetail={(id, art, page) => props.onOpenDetail(id, art, page)}
+          onOpenReader={openImage}
+          onOpenArtist={props.onBubbleArtist ?? ((_, name) => searchFor(name))}
+          onToggleBookmark={(id, art) => props.onToggleBookmark(id, art)}
           onToggleKeep={props.onToggleKeep}
           onOpenBubbles={props.onToggleBubbles}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
         />
-      ) : props.isRossiWorkspace?.() && props.skwirEnabled() && props.selectedNav() === "wulfperl" ? (
-        (() => {
-          const seedCfg = props.sharedStore.resolveThemeSeedConfig();
-          return (
-            <WulfperlSkwirTabView
-              compact={compact}
-              viewportWidth={pageViewportWidth}
-              switcherOpen={props.switcherOpen}
-              isDark={props.isDark}
-              locale={props.sharedStore.resolvedLocale() ?? undefined}
-              themeSeedColor={seedCfg.seed}
-              amoledBlack={seedCfg.amoledBlack}
-              isEnergy={seedCfg.isEnergy}
-              onToggleTheme={props.onToggleDarkMode}
-            />
-          );
-        })()
       ) : (
         <PtiloRecommendPage
           onOpenReader={openImage}
@@ -418,11 +450,13 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
           onOpenQuickReview={() => openPanel("quickReview")}
           onOpenSearch={() => openPanel("search")}
           onOpenSettings={() => openPanel("settings")}
+          topBarBubble={props.rossiBubbleSlot}
           onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           onRefresh={() => props.onLoadFeed("recommend", { refresh: true })}
           onLoadMore={() => props.onLoadFeed("recommend", { refresh: false })}
         />
       )}
     </BoardSettings.Provider>
+    </CardTagPreferencesContext.Provider>
   );
 }

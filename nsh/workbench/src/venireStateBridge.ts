@@ -14,8 +14,10 @@
 import { signal } from "nsh";
 import { StateFacade } from "venire-state-nshm";
 import { registerRossiStateFacade } from "./rossiCruxBridge";
+import { registerFeedDensityStateFacade } from "./feedDensityCruxBridge";
 
 registerRossiStateFacade(StateFacade as unknown as StateFacadePort);
+registerFeedDensityStateFacade(StateFacade as unknown as StateFacadePort);
 
 export interface StateFacadePort {
   dispatch(eventJson: string): string;
@@ -191,6 +193,10 @@ export type VenireStateEvent =
             readonly following: boolean;
           }
         | Record<string, unknown>;
+    }
+  | {
+      readonly domain: "feed_density";
+      readonly payload: Record<string, unknown>;
     }
   | {
       readonly domain:

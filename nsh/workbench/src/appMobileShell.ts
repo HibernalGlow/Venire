@@ -123,6 +123,24 @@ export function createAppMobileSafeArea(
   };
 }
 
+export interface MobileDockHidePolicyInput {
+  readonly activeNav: string;
+  readonly dockTabIds: readonly string[];
+  readonly hideForExtraOverlay?: boolean;
+}
+
+/**
+ * 1:1 port of Flutter `shouldShowPtiloBottomDock` (inverted for `hidden` prop):
+ * - Always hide on `settings` (even if pinned) or when an overlay/reader/bubble hides the dock.
+ * - Automatically hide on secondary pages not pinned to the mobile dock (e.g. `quickReview`,
+ *   `downloads`, `stats`, unpinned `search`).
+ */
+export function shouldHideMobileBottomDock(input: MobileDockHidePolicyInput): boolean {
+  if (input.hideForExtraOverlay) return true;
+  if (input.activeNav === "settings") return true;
+  return !input.dockTabIds.includes(input.activeNav);
+}
+
 export function toPredictiveBackNavId(nav: string): PredictiveBackNavId {
   if (nav === "recommend" || nav === "discover" || nav === "search" || nav === "me") {
     return nav;

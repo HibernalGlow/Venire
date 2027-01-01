@@ -1,5 +1,6 @@
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { PtiloTopBarActionItem } from "../../packages/venire-ui/src/components/chrome";
+import type { VenireSegmentOption } from "../../packages/venire-ui/src/components/chrome/VenireSegmentedBar";
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import type { PtiloTopBarEditorActionMeta } from "../../packages/site-shell/src/shell/ptilo_top_bar_editor";
 import type { FeedTabKey } from "./ptiloBackend";
@@ -39,13 +40,97 @@ export const ROSSI_DISCOVER_PAGE_ACTION_METAS: readonly PtiloTopBarEditorActionM
   { id: "customize", label: "自定义顶部功能区", glyph: "settings", defaultPlacement: "overflow" },
 ];
 
+export const FOLLOWING_PAGE_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[] = [
+  { id: "quickReview", label: "快速回顾", glyph: "play", defaultPlacement: "visible" },
+  { id: "reorder", label: "定制小组件布局", glyph: "sliders", defaultPlacement: "overflow" },
+  { id: "refresh", label: "刷新", glyph: "refresh", defaultPlacement: "visible" },
+  { id: "filter", label: "筛选与更多", glyph: "more", defaultPlacement: "visible" },
+  { id: "customize", label: "自定义顶部功能区", glyph: "settings", defaultPlacement: "overflow" },
+];
+
+export const RECOMMEND_PAGE_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[] = [
+  { id: "quickReview", label: "快速回顾", glyph: "play", defaultPlacement: "visible" },
+  { id: "refresh", label: "刷新", glyph: "refresh", defaultPlacement: "visible" },
+  { id: "search", label: "搜索", glyph: "search", defaultPlacement: "overflow" },
+  { id: "customize", label: "自定义顶部功能区", glyph: "settings", defaultPlacement: "overflow" },
+];
+
+export const DISCOVER_PAGE_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[] = [
+  { id: "reorder", label: "定制小组件布局", glyph: "sliders", defaultPlacement: "visible" },
+  { id: "refresh", label: "刷新", glyph: "refresh", defaultPlacement: "visible" },
+  { id: "search", label: "搜索", glyph: "search", defaultPlacement: "overflow" },
+  { id: "customize", label: "自定义顶部功能区", glyph: "settings", defaultPlacement: "overflow" },
+];
+
+export const LIBRARY_PAGE_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[] = [
+  { id: "quickReview", label: "快速回顾", glyph: "play", defaultPlacement: "visible" },
+  { id: "refresh", label: "刷新", glyph: "refresh", defaultPlacement: "visible" },
+  { id: "search", label: "搜索", glyph: "search", defaultPlacement: "overflow" },
+  { id: "customize", label: "自定义顶部功能区", glyph: "settings", defaultPlacement: "overflow" },
+];
+
+export const QUICK_REVIEW_PAGE_ACTION_METAS: readonly PtiloTopBarEditorActionMeta[] = [
+  { id: "reviewUndo", label: "撤销", glyph: "history", defaultPlacement: "visible" },
+  { id: "reviewSettings", label: "回顾设置", glyph: "settings", defaultPlacement: "visible" },
+  { id: "layout", label: "视图布局", glyph: "layers", defaultPlacement: "visible" },
+  { id: "bubbles", label: "工作区气泡", glyph: "apps", defaultPlacement: "visible" },
+  { id: "customize", label: "自定义顶部功能区", glyph: "settings", defaultPlacement: "overflow" },
+];
+
 export function resolvePageActionMetasForNav(
   navId: string,
 ): readonly PtiloTopBarEditorActionMeta[] | undefined {
-  if (navId === "rossi:discover" || navId === "rossi:bookshelf") {
-    return ROSSI_DISCOVER_PAGE_ACTION_METAS;
+  switch (navId) {
+    case "rossi:discover":
+    case "rossi:bookshelf":
+      return ROSSI_DISCOVER_PAGE_ACTION_METAS;
+    case "following":
+      return FOLLOWING_PAGE_ACTION_METAS;
+    case "recommend":
+    case "ranking":
+      return RECOMMEND_PAGE_ACTION_METAS;
+    case "discover":
+      return DISCOVER_PAGE_ACTION_METAS;
+    case "library":
+      return LIBRARY_PAGE_ACTION_METAS;
+    case "quickReview":
+      return QUICK_REVIEW_PAGE_ACTION_METAS;
+    default:
+      return undefined;
   }
-  return undefined;
+}
+
+export function resolveSampleTabsForNav(
+  navId: string,
+): readonly VenireSegmentOption<string>[] {
+  switch (navId) {
+    case "following":
+      return [
+        { value: "all", label: "全部", glyph: "apps" },
+        { value: "illust", label: "插画·漫画", glyph: "sparkle" },
+        { value: "novel", label: "小说", glyph: "list" },
+      ];
+    case "recommend":
+      return [
+        { value: "illust", label: "插画", glyph: "sparkle" },
+        { value: "manga", label: "漫画", glyph: "layers" },
+        { value: "novel", label: "小说", glyph: "list" },
+      ];
+    case "discover":
+      return [
+        { value: "all", label: "全部", glyph: "apps" },
+        { value: "illust", label: "插画·漫画", glyph: "sparkle" },
+        { value: "novel", label: "小说", glyph: "list" },
+      ];
+    case "library":
+      return [
+        { value: "public", label: "公开收藏", glyph: "heart" },
+        { value: "private", label: "私密收藏", glyph: "layers" },
+        { value: "novel", label: "小说", glyph: "list" },
+      ];
+    default:
+      return [];
+  }
 }
 
 export function normalizeNavId(

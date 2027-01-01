@@ -107,8 +107,33 @@ interface MobileSiteProps {
  * Reads sync status from `SiteChrome` (mirroring `PtiloSyncStatusScope`) so it
  * appears in the top workspace bar on main pages and never on the detail page.
  */
+export function createSiteTopBarSyncActionSpec(
+  sync: MobileTopBarSyncConfig,
+  options: { readonly testID?: string; readonly iconSize?: number } = {},
+) {
+  return {
+    id: "sync",
+    testID: options.testID ?? "mobile-topbar-sync-btn",
+    label: "云同步",
+    accessibilityLabel: sync.errorMessage?.()
+      ? `${formatPtiloSyncSemanticsLabel({ phase: sync.phase(), pendingCount: sync.pendingCount() })}（${sync.errorMessage!()}）`
+      : formatPtiloSyncSemanticsLabel({ phase: sync.phase(), pendingCount: sync.pendingCount() }),
+    loading: sync.phase() === "syncing",
+    defaultPlacement: "visible" as const,
+    onPress: sync.onPress,
+    renderIcon: () => (
+      <PtiloSyncActionGlyph
+        phase={sync.phase()}
+        pendingCount={sync.pendingCount()}
+        size={options.iconSize ?? 17}
+      />
+    ),
+  };
+}
+
 export function SiteTopBarSyncButton(props: {
   readonly size?: number | "extraSmall" | "small";
+  readonly shape?: "round" | "square";
   readonly testID?: string;
 } = {}) {
   const chrome = SiteChrome();
@@ -117,6 +142,7 @@ export function SiteTopBarSyncButton(props: {
     <IconButton
       testID={props.testID ?? "mobile-topbar-sync-btn"}
       variant="tonal"
+      shape={props.shape}
       size={props.size ?? 34}
       accessibilityLabel={
         sync()!.errorMessage?.()
@@ -217,6 +243,7 @@ function MobileThemedFloatingDock(props: VenireEnergyFloatingDockProps) {
         selectedId={props.activeId()}
         onSelect={props.onSelect}
         labelMode="selectedOnly"
+        layeredIcons={props.layeredIcons}
         safeAreaBottom={0}
       />
       {props.bubbleSlot?.()}
@@ -332,7 +359,12 @@ function MobileSiteFrame(props: MobileSiteProps) {
 }
 
 /** Nested pages can replace a scroll owner without changing the shell route. */
-export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID" | "accessibilityLabel" | "children" | "contentStyle" | "contentOffset" | "onScroll">) {
+export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID" | "accessibilityLabel" | "children" | "contentStyle" | "contentOffset" |
+  "onScrollDragStart" | "onWheel" | "onScrollEnd" | "onMomentumEnd" | "onLayout"> & {
+  scrollRef?: ScrollProps["ref"];
+  /** Returning false excludes a synthetic or hidden scroll from the active chrome. */
+  onScroll?: (event: ScrollEvent) => unknown;
+}) {
   const chrome = SiteChrome();
   if (chrome) untracked(chrome.reset);
   const contentStyle = () => {
@@ -355,7 +387,9 @@ export function SiteScroll(props: Pick<ScrollProps, "class" | "style" | "testID"
     <Scroll class={props.class} style={props.style} testID={props.testID}
       accessibilityLabel={props.accessibilityLabel} contentStyle={contentStyle()}
       contentOffset={props.contentOffset}
-      onScroll={props.onScroll ? event => { chrome?.onScroll(event); props.onScroll?.(event); } : chrome?.onScroll}>
+      ref={props.scrollRef} onLayout={props.onLayout} onScrollDragStart={props.onScrollDragStart}
+      onWheel={props.onWheel} onScrollEnd={props.onScrollEnd} onMomentumEnd={props.onMomentumEnd}
+      onScroll={props.onScroll ? event => { if (props.onScroll?.(event) !== false) chrome?.onScroll(event); } : chrome?.onScroll}>
       {props.children}
     </Scroll>
   );

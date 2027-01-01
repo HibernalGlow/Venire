@@ -13,7 +13,7 @@ import {
   VenireExpressiveThemeProvider,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/expressive/expressive_theme";
-import { bindAppRootBackHandler, createAppMobileSafeArea } from "./src/appMobileShell";
+import { bindAppRootBackHandler, createAppMobileSafeArea, shouldHideMobileBottomDock } from "./src/appMobileShell";
 import {
   VenireWorkspaceSwitcherStage,
   type VenireWorkspaceSwitcherMode,
@@ -23,12 +23,15 @@ import {
 } from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import { MobileSiteChrome } from "./src/MobileSiteChrome";
 import { VenireSidebar } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
+import { AppNavCustomizationHost } from "./src/AppNavCustomizationHost";
 import {
+  K_PTILO_TOP_BAR_EDITOR_MODE_KEY,
   parseMobileBubblePlacement,
   saveTopBarCustomizationToStore,
   type PtiloMobileBubblePlacement,
 } from "../packages/site-shell/src/shell/ptilo_top_bar_config";
 import { PtiloTopBarCustomizerPanel } from "../packages/site-shell/src/shell/ptilo_top_bar_editor";
+import { parseActionRuleEditorMode } from "../packages/site-shell/src/shell/venire_top_workspace_rule_kernel";
 import { createFreyaSharedStore } from "./src/freyaSharedStore";
 import { createBubbleShell } from "./src/AppBubbleShell";
 import { getBackendStatus } from "./src/ptiloBackend";
@@ -37,6 +40,7 @@ import {
   TOP_CUSTOMIZER_ACTION_METAS, ROSSI_TOP_BAR_METAS,
   normalizeNavId,
   resolvePageActionMetasForNav,
+  resolveSampleTabsForNav,
 } from "./src/appNavHelpers";
 import { createAppBackendController } from "./src/appBackendController";
 import {
@@ -105,7 +109,7 @@ export function App() {
     switcherMode.set(viewportWidth() < 600 ? "mobileSheet" : "fullscreen");
     switcherOpen.set(true);
   };
-  const topCustomizerOpen = signal(false);
+  const topCustomizerOpen = signal(false); const navCustomizerOpen = signal(false);
   const closeTopBarEditor = () => { sharedStore.topBarDraft.set(null); topCustomizerOpen.set(false); };
   const detailSidebarModeOverride = signal<PtiloDetailSidebarMode | null>(null);
   const detailSidebarMode = computed<PtiloDetailSidebarMode>(() =>
@@ -286,11 +290,14 @@ export function App() {
   };
 
   bindAppRootBackHandler({
-    topCustomizerOpen,
+    topCustomizerOpen: () => topCustomizerOpen() || navCustomizerOpen(),
     switcherOpen,
     activeDetailId: backend.activeDetailId,
     selectedNav,
-    onCloseTopCustomizer: closeTopBarEditor,
+    onCloseTopCustomizer: () => {
+      if (navCustomizerOpen()) navCustomizerOpen.set(false);
+      else closeTopBarEditor();
+    },
     onCloseSwitcher: () => switcherOpen.set(false),
     onCloseDetail: closeDetail,
     onBubbleBack: () => (isRossiWorkspace() && rossiDiscover.reader.active() && rossiDiscover.back()) ||
@@ -306,6 +313,11 @@ export function App() {
   const handleChangeDetailSidebarWidth = (w: number) => {
     detailSidebarWidth.set(w);
     void sharedStore.setDetailSidebarWidthDp(w).catch((err) => reportShellError("setDetailSidebarWidthDp", err));
+  };
+
+  const handleOpenDetail = (...args: Parameters<typeof backend.openDetail>) => {
+    detailSidebarExpanded.set(true);
+    return backend.openDetail(...args);
   };
 
   const detailHostProps = {
@@ -328,7 +340,7 @@ export function App() {
       closeDetail();
     },
     onOpenBubbleArtist: bubbles.openArtist,
-    onOpenLinkedArtwork: backend.openDetail,
+    onOpenLinkedArtwork: handleOpenDetail,
     moduleOrder: sharedStore.detailModuleOrder,
     moduleOrderJson: sharedStore.detailModuleOrderJson,
     customizerConfig: sharedStore.detailCustomizerConfig,
@@ -396,6 +408,8 @@ export function App() {
     bookmarkedIds: backend.bookmarkedIds,
     keptIds: backend.keptIds,
     followedArtists: backend.followedArtists,
+    favoriteTags: backend.favoriteTags,
+    mutedTags: backend.mutedTags,
     bubbleCount: bubbleShell.count,
     backendReady: backend.backendReady,
     androidStorageMode: backend.androidStorageMode,
@@ -405,12 +419,13 @@ export function App() {
     mobileCardHeight,
     onToggleDarkMode: handleToggleDarkMode,
     onSelectNav: handleSelectNav,
-    onOpenDetail: backend.openDetail,
+    onOpenDetail: handleOpenDetail,
     onToggleBookmark: backend.handleToggleBookmark,
     onToggleKeep: backend.handleToggleKeep,
     onLoadFeed: backend.loadFeed,
     onSearchRemote: backend.handleSearchRemote,
     onOpenTopBarCustomizer: () => topCustomizerOpen.set(true),
+    onOpenNavCustomizer: () => navCustomizerOpen.set(true),
     onToggleBubbles: bubbleShell.toggleBarExpanded,
     onBubbleArtist: bubbles.openArtist, onBubbleNovel: bubbles.openNovel, onBubbleTag: bubbles.openTag,
     onOpenRecommendedArtists: () => bubbles.openSpecialPanel("recommendedArtists"),
@@ -453,8 +468,14 @@ export function App() {
           <MobileSiteChrome
             {...bubbleShell.chrome}
             bubbleHidesDock={(hidden) =>
-              rossiFull() || (isRossiWorkspace() && rossiDiscover.reader.active()) ||
-              !!bubbleShell.chrome.bubbleHidesDock?.(hidden)
+              shouldHideMobileBottomDock({
+                activeNav: selectedNav(),
+                dockTabIds: mobileDockTabs().map((t) => t.id),
+                hideForExtraOverlay:
+                  rossiFull() ||
+                  (isRossiWorkspace() && rossiDiscover.reader.active()) ||
+                  !!bubbleShell.chrome.bubbleHidesDock?.(hidden),
+              })
             }
             syncAction={isRossiWorkspace() ? undefined : bubbleShell.syncAction} shell={mobileShell} store={sharedStore} backgroundColor={panelBg}
             route={() => activeWorkspaceId() + "/" + selectedNav() + (isRossiWorkspace() && selectedNav() === ROSSI_DEFAULT_TAB
@@ -465,7 +486,7 @@ export function App() {
             }}
             dock={{
               bubbleSlot: bubbleShell.dockSlot, destinations: mobileDockTabs(), activeId: selectedNav, onSelect: handleSelectNav, isDark,
-              workspaceShort: () => activeWorkspace().icon,
+              workspaceShort: () => activeWorkspace().icon, layeredIcons: () => sharedStore.boolValue("navigation.layeredIcons", false),
               workspaceAccent: () => activeWorkspace().accentColorHex,
               onPressWorkspace: openWorkspaceSwitcher, safeAreaBottom: mobileShell.safeBottom,
             }}>
@@ -478,20 +499,16 @@ export function App() {
             <View class="flex-col h-full" style={{display: rossiFull() ? "none" : undefined}} accessibilityElementsHidden={rossiFull()}>
               <View class="flex-1">
                 <VenireSidebar
-                  destinations={desktopDestinations()}
-                  selectedId={selectedNav}
-                  onSelect={handleSelectNav}
-                  workspaces={sidebarWorkspaces()}
-                  activeWorkspaceId={activeWorkspaceId}
-                  onSelectWorkspace={handleSwitchWorkspace}
-                  onManageWorkspaces={openWorkspaceSwitcher}
-                  expanded={sidebarExpanded}
-                  onToggleExpand={handleToggleSidebarExpanded}
+                  destinations={desktopDestinations()} selectedId={selectedNav} onSelect={handleSelectNav}
+                  workspaces={sidebarWorkspaces()} activeWorkspaceId={activeWorkspaceId}
+                  onSelectWorkspace={handleSwitchWorkspace} onManageWorkspaces={openWorkspaceSwitcher}
+                  expanded={sidebarExpanded} onToggleExpand={handleToggleSidebarExpanded}
+                  onCustomize={() => navCustomizerOpen.set(true)}
                   canRestoreDetail={() => !readerLayerVisible() && !detailSidebarExpanded() &&
                     !!backend.currentDetailData() && !!backend.activeDetailArtwork() &&
                     (!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram")}
                   onRestoreDetail={() => detailSidebarExpanded.set(true)}
-                  isDark={isDark}
+                  isDark={isDark} themeMode={() => sharedStore.uiThemeStyle()} backgroundShapes={() => true} layeredIcon={() => sharedStore.boolValue("navigation.layeredIcons", false)}
                 />
               </View>
               <BubbleRail />
@@ -565,7 +582,16 @@ export function App() {
                 bubblePlacement={topBarBubblePlacement}
                 topBarActionMetas={selectedNav()===ROSSI_DEFAULT_TAB ? ROSSI_TOP_BAR_METAS : TOP_CUSTOMIZER_ACTION_METAS}
                 pageActionMetas={resolvePageActionMetasForNav(selectedNav())}
-                liveStage sampleTabs={[]}
+                liveStage
+                sampleTabs={resolveSampleTabsForNav(selectedNav())}
+                initialEditorMode={parseActionRuleEditorMode(
+                  sharedStore.stringValue(K_PTILO_TOP_BAR_EDITOR_MODE_KEY, "chips"),
+                )}
+                onEditorModeChange={(mode) => {
+                  void sharedStore
+                    .setSettingValue(K_PTILO_TOP_BAR_EDITOR_MODE_KEY, mode)
+                    .catch((err) => reportShellError("setTopBarEditorMode", err));
+                }}
                 stageTitle={() => {
                   const id=rossiDiscover.owner();
                   return selectedNav()===ROSSI_DEFAULT_TAB && id ? rossiDiscover.page(id)?.title : undefined;
@@ -582,11 +608,8 @@ export function App() {
             </Scroll>
           </View>
         ) : null}
-        <AppFloatingNotificationsOverlay
-          notificationCenter={notificationCenter}
-          isCompact={isCompact()}
-          sidebarExpanded={sidebarExpanded()}
-        />
+        <AppNavCustomizationHost open={navCustomizerOpen} onClose={() => navCustomizerOpen.set(false)} store={sharedStore} initialTab={() => (isCompact() ? "mobile" : "desktop")} isTelegramWorkspace={isTelegramWorkspace} isRossiWorkspace={isRossiWorkspace} skwirEnabled={skwirEnabled} />
+        <AppFloatingNotificationsOverlay notificationCenter={notificationCenter} isCompact={isCompact()} sidebarExpanded={sidebarExpanded()} />
       </View>
       </AppShellChromeScope>
       </BubbleScope>

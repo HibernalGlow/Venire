@@ -13,6 +13,7 @@ import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { signal, View } from "nsh";
 import {
   ButtonGroup,
+  ButtonGroupItem,
   Chip,
   Icon,
   IconButton,
@@ -48,6 +49,7 @@ export interface TopBarConfiguredActionSpec {
   readonly accessibilityLabel?: string;
   readonly selected?: boolean;
   readonly loading?: boolean;
+  readonly badgeCount?: number;
   readonly defaultPlacement?: PtiloHeaderItemPlacement;
   readonly testID?: string;
   readonly renderSlot?: () => JSX.Element;
@@ -71,7 +73,7 @@ function partitionConfiguredActionRuns(
     buf = [];
   };
   for (const entry of entries) {
-    if (entry.shaped && !entry.spec.renderSlot) {
+    if (!entry.spec.renderSlot) {
       buf.push(entry);
     } else {
       flush();
@@ -156,7 +158,7 @@ export function TopBarConfiguredActions(props: {
     return { visible, overflow };
   };
 
-  const renderBtn = (entry: ResolvedConfiguredAction) => {
+  const renderStandaloneBtn = (entry: ResolvedConfiguredAction) => {
     const spec = entry.spec;
     if (spec.renderSlot) return spec.renderSlot();
     const isSel = Boolean(spec.selected);
@@ -177,6 +179,25 @@ export function TopBarConfiguredActions(props: {
     );
   };
 
+  const renderConnectedItem = (entry: ResolvedConfiguredAction) => {
+    const spec = entry.spec;
+    const isSel = Boolean(spec.selected);
+    const badgeText = spec.badgeCount && spec.badgeCount > 0 ? String(spec.badgeCount) : "";
+    return (
+      <ButtonGroupItem
+        testID={spec.testID}
+        label={badgeText}
+        accessibilityLabel={spec.accessibilityLabel ?? spec.label}
+        accessibilityState={{ selected: isSel, busy: Boolean(spec.loading) }}
+        leadingIcon={spec.renderIcon(isSel)}
+        selected={isSel}
+        disabled={Boolean(spec.loading)}
+        style={badgeText ? { paddingHorizontal: 8 } : { width: props.size(), paddingHorizontal: 0 }}
+        onPress={spec.onPress}
+      />
+    );
+  };
+
   const gap = props.spacing ?? 2;
 
   return (
@@ -188,10 +209,10 @@ export function TopBarConfiguredActions(props: {
       {partitionConfiguredActionRuns(resolved().visible).map((run) =>
         run.connected ? (
           <ButtonGroup variant="connected" size={props.size()} spacing={gap}>
-            {run.entries.map((entry) => renderBtn(entry))}
+            {run.entries.map((entry) => renderConnectedItem(entry))}
           </ButtonGroup>
         ) : (
-          renderBtn(run.entries[0])
+          renderStandaloneBtn(run.entries[0])
         ),
       )}
       {resolved().overflow.length > 0 ? (

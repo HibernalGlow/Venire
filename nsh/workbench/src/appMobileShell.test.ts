@@ -16,6 +16,7 @@ import {
   createAppRootBackHandler,
   normalizeSafeAreaEdge,
   normalizeSafeAreaEdges,
+  shouldHideMobileBottomDock,
   toPredictiveBackNavId,
   type BackHandlerLike,
 } from "./appMobileShell";
@@ -249,4 +250,16 @@ test("root back consumes customizer, bubble layers, then the underlying detail",
   });
   for (let i = 0; i < 4; i++) expect(back()).toBe(true);
   expect(closed).toEqual(["modal","bubble","bubble","detail"]);
+});
+
+test("shouldHideMobileBottomDock hides dock on quickReview, settings, stats, downloads and unpinned tabs", () => {
+  const defaultDock = ["recommend", "discover", "following", "library", "me"];
+  expect(shouldHideMobileBottomDock({ activeNav: "recommend", dockTabIds: defaultDock })).toBe(false);
+  expect(shouldHideMobileBottomDock({ activeNav: "following", dockTabIds: defaultDock })).toBe(false);
+  expect(shouldHideMobileBottomDock({ activeNav: "quickReview", dockTabIds: defaultDock })).toBe(true);
+  expect(shouldHideMobileBottomDock({ activeNav: "downloads", dockTabIds: defaultDock })).toBe(true);
+  expect(shouldHideMobileBottomDock({ activeNav: "stats", dockTabIds: defaultDock })).toBe(true);
+  expect(shouldHideMobileBottomDock({ activeNav: "search", dockTabIds: defaultDock })).toBe(true);
+  expect(shouldHideMobileBottomDock({ activeNav: "settings", dockTabIds: [...defaultDock, "settings"] })).toBe(true);
+  expect(shouldHideMobileBottomDock({ activeNav: "recommend", dockTabIds: defaultDock, hideForExtraOverlay: true })).toBe(true);
 });

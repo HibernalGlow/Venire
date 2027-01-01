@@ -8,6 +8,7 @@ import { fetchStartupCache, saveStartupCache } from "./appStartupCache";
 import { normalizeNavId, toFeedTabKey } from "./appNavHelpers";
 import type { FreyaSharedStore, PtiloNavTabId } from "./freyaSharedStore";
 import {
+  dispatchRpc,
   fetchAuthStatus,
   fetchAuxiliaryRecommendations,
   fetchFeed,
@@ -72,6 +73,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   // Single-source-of-truth projections from core/venire_state_core (NSH-44, ADR-0028).
   const bookmarkedIds = () => stateBridge.bookmarkedIds();
   const keptIds = () => stateBridge.keptIds();
+  const mutedTags = () => stateBridge.mutedTags();
+  const favoriteTags = signal<readonly string[]>([]);
+  const tagMeaningNotice = signal<{ tag: string; summary: string } | null>(null);
   const followedArtists = signal<readonly string[]>([]);
   const watchLaterIds = signal<readonly string[]>([]);
   const translatedIds = signal<readonly string[]>([]);
@@ -375,6 +379,26 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         console.warn("[appBackendController] fetchTrendingTags failed; keeping cached tags:", msg);
         trendingTagsError.set(msg);
       });
+
+    void dispatchRpc<{ tags?: unknown }>("tags.favorites.list")
+      .then((res) => {
+        if (Array.isArray(res?.tags)) {
+          favoriteTags.set(res.tags.filter((t): t is string => typeof t === "string" && t.trim().length > 0));
+        }
+      })
+      .catch(() => {});
+
+    void dispatchRpc<{ tags?: unknown }>("mute.list")
+      .then((res) => {
+        if (Array.isArray(res?.tags)) {
+          for (const tag of res.tags) {
+            if (typeof tag === "string" && tag.trim().length > 0) {
+              stateBridge.addMutedTag(tag.trim());
+            }
+          }
+        }
+      })
+      .catch(() => {});
   };
 
   const openDetail = (id: string, item?: LivePtiloArtwork, page = 0) => {
@@ -429,6 +453,108 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const handleToggleTranslate = (art: LivePtiloArtwork) => {
     if (!art || typeof art.id !== "string" || art.id.trim().length === 0) return;
     toggleIn(translatedIds, art.id);
+  };
+
+  const normalizeCleanTag = (raw: string): string => raw.trim().replace(/^#+/, "").trim();
+
+  const handleToggleFavoriteTag = (tag: string) => {
+    const clean = normalizeCleanTag(tag);
+    if (!clean) return;
+    const prevList = favoriteTags();
+    const wasFav = prevList.includes(clean);
+    favoriteTags.set(wasFav ? prevList.filter((t) => t !== clean) : [...prevList, clean]);
+    if (backendReady()) {
+      void dispatchRpc<{ tags?: unknown }>("tags.favorites.toggle", { tag: clean })
+        .then((res) => {
+          if (Array.isArray(res?.tags)) {
+            favoriteTags.set(res.tags.filter((t): t is string => typeof t === "string" && t.trim().length > 0));
+          }
+        })
+        .catch(() => {
+          favoriteTags.set(prevList);
+        });
+    }
+  };
+
+  const handleToggleMuteTag = (tag: string) => {
+    const clean = normalizeCleanTag(tag);
+    if (!clean) return;
+    ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
+    const wasMuted = mutedTags().includes(clean);
+    if (wasMuted) stateBridge.removeMutedTag(clean);
+    else stateBridge.addMutedTag(clean);
+    if (backendReady()) {
+      void dispatchRpc(wasMuted ? "mute.tag.remove" : "mute.tag.add", { tag: clean })
+        .catch(() => {
+          if (wasMuted) stateBridge.addMutedTag(clean);
+          else stateBridge.removeMutedTag(clean);
+        });
+    }
+  };
+
+  const handleInspectTagMeaning = (tag: string) => {
+    const clean = normalizeCleanTag(tag);
+    if (!clean) return;
+    if (!backendReady()) {
+      tagMeaningNotice.set({ tag: clean, summary: "离线模式下暂无法查询标签释义" });
+      return;
+    }
+    const art = inspector.art();
+    const site = (art?.sourceLabel || "pixiv").toLowerCase();
+    void dispatchRpc<Record<string, unknown>>("tags.lookup", {
+      site,
+      tag: clean,
+      locale: "zh-CN",
+    })
+      .then((res) => {
+        const text =
+          (typeof res?.description === "string" && res.description.trim()) ||
+          (typeof res?.meaning === "string" && res.meaning.trim()) ||
+          (typeof res?.translation === "string" && res.translation.trim()) ||
+          (typeof res?.translated === "string" && res.translated.trim()) ||
+          (typeof res?.label === "string" && res.label.trim()) ||
+          "暂无更多释义";
+        tagMeaningNotice.set({ tag: clean, summary: text });
+      })
+      .catch((err) => {
+        tagMeaningNotice.set({
+          tag: clean,
+          summary: formatErrorMessage(err, "查询标签释义失败"),
+        });
+      });
+  };
+
+  const planAndApplyBatchTags = (tags: readonly string[], mode: "favorite" | "mute") => {
+    const cleaned = Array.from(new Set(tags.map(normalizeCleanTag).filter(Boolean)));
+    if (cleaned.length === 0) return;
+    const applyLocal = (targets: readonly string[]) => {
+      for (const t of targets) {
+        if (mode === "favorite") {
+          if (!favoriteTags().includes(t)) handleToggleFavoriteTag(t);
+        } else {
+          if (!mutedTags().includes(t)) handleToggleMuteTag(t);
+        }
+      }
+    };
+    if (!backendReady()) {
+      applyLocal(cleaned);
+      return;
+    }
+    void dispatchRpc<Record<string, unknown>>("tags.plan_batch_actions", {
+      selectedTags: cleaned,
+      favoriteTags: [...favoriteTags()],
+      mutedTags: [...mutedTags()],
+    })
+      .then(() => applyLocal(cleaned))
+      .catch(() => applyLocal(cleaned));
+  };
+
+  const handleBatchFavoriteTags = (tags: readonly string[]) => {
+    planAndApplyBatchTags(tags, "favorite");
+  };
+
+  const handleBatchMuteTags = (tags: readonly string[]) => {
+    planAndApplyBatchTags(tags, "mute");
   };
 
   const activeDetailList = () =>
@@ -490,6 +616,9 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     bookmarkedIds,
     followedArtists,
     keptIds,
+    mutedTags,
+    favoriteTags,
+    tagMeaningNotice,
     watchLaterIds,
     translatedIds,
     activeDetailId,
@@ -511,6 +640,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     handleToggleKeep,
     handleToggleWatchLater,
     handleToggleTranslate,
+    handleToggleFavoriteTag,
+    handleToggleMuteTag,
+    handleInspectTagMeaning,
+    handleBatchFavoriteTags,
+    handleBatchMuteTags,
     handleToggleDetailTag: inspector.toggleTag,
     handleSearchRemote,
   };
