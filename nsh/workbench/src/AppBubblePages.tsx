@@ -6,6 +6,7 @@ import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type { WorkspaceBubbleItem } from "../../packages/venire-ui/src/components/bubbles";
 import { AppWorkspacePages, type AppWorkspacePagesProps } from "./AppWorkspacePages";
 import { DownloadNovelExport, NovelDownloadButton } from "./DownloadNovelExport";
+import { PtiloArtistBubbleHost } from "./PtiloArtistBubbleHost";
 import type { AppBubblesController } from "./appBubblesController";
 import { PtiloDetailViewHost, type PtiloDetailViewHostProps } from "./DesktopDetailSidebarHost";
 import { createImageDetail } from "./ptilo/imageDetail";
@@ -43,6 +44,9 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
   const { item, bubbles: b, pages } = props;
   const id = item.workspaceId;
   if (item.customKind === "imageDetail") return null;
+  if (item.kind === "artist") {
+    return <PtiloArtistBubbleHost item={item} bubbles={b} pages={pages} onOpenDetail={props.open} />;
+  }
   if (item.route === "search" || item.route === "settings" || item.route === "quickReview") {
     return <AppWorkspacePages {...pages} selectedNav={() => item.route!} compact={props.compact()}
       initialSearchQuery={item.searchQuery ?? undefined} onOpenDetail={props.open} onBubbleBack={b.navigateBackInWorkspace} />;
@@ -179,6 +183,14 @@ export function AppBubblePages(props: PageProps) {
       {failed() ? <Retry retry={() => void present(detailId())} /> : inspector.art() ?
         <PtiloDetailViewHost {...props.detail} onPopDetail={undefined} inspector={inspector} artwork={inspector.art} detailData={inspector.data}
           activePage={inspector.page} selectedTags={inspector.tags} onSelectPage={inspector.select}
+          onSearchTagFromMenu={tag => {
+            if (props.detail.onSearchTagFromMenu) props.detail.onSearchTagFromMenu(tag);
+            else b.openTag(tag);
+          }}
+          onBatchSearchTags={query => {
+            if (props.detail.onBatchSearchTags) props.detail.onBatchSearchTags(query);
+            else b.openTag(query);
+          }}
           onToggleTag={inspector.toggleTag} onClose={b.navigateBackInWorkspace}
           onOpenLinkedArtwork={(id, art) => open(b.activeBubbleId()!, id, art)}
           onStepArtwork={undefined} artworkIndex={undefined} artworkCount={undefined}
