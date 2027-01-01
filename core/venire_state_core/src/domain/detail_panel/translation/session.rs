@@ -22,6 +22,10 @@ pub(super) struct Session {
     paused: bool,
     pub requested: bool,
     pub active: bool,
+    #[serde(default)]
+    pub has_tag_text: bool,
+    #[serde(default)]
+    pub hide_tags: bool,
     pub failed: bool,
     pub display: String,
     #[serde(skip)]
@@ -157,10 +161,19 @@ impl Step {
             session.requested = auto || session.requested && session.auto == auto;
         }
         let retry = matches!(intent, "retry" | "manual" | "toggle") || auto && !session.auto;
+        if matches!(intent, "original" | "toggle" | "manual") || session.display != display {
+            session.hide_tags = false;
+        }
         match intent {
             _ if display == "originalOnly" => {
                 session.paused = true;
                 session.requested = false;
+            }
+            "tags" if session.has_tag_text => session.hide_tags = !session.hide_tags,
+            "tags" => {
+                session.paused = false;
+                session.requested = true;
+                session.hide_tags = false;
             }
             "original" => {
                 session.paused = true;

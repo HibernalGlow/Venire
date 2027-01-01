@@ -523,3 +523,36 @@ fn large_comment_batches_preserve_indices_deduplicate_and_retry_only_failed_slot
     let dict = send(&mut r, request(json!({}), json!(fields)));
     assert_eq!(dict["plans"][1]["dictionary"]["tags"], json!(["tag 256"]));
 }
+
+#[test]
+fn tag_language_is_independent_of_the_work_and_survives_comment_refresh() {
+    let mut r = Runtime::default();
+    let mut req = request(
+        json!({"automatic":true}),
+        json!([
+            {"kind":"title","text":"title"},{"kind":"tag","text":"cat","inline":true}
+        ]),
+    );
+    req["dictionary"] = json!({"cat":"猫"});
+    let job = send(&mut r, req.clone());
+    let active = finish(&mut r, &job, json!([{"texts":["标题"]}]));
+    assert_eq!(active["tagsTranslated"], true);
+    resume(&mut req, &active, "tags");
+    let job = send(&mut r, req.clone());
+    assert_eq!(job["plans"], json!([]));
+    let hidden = finish(&mut r, &job, json!([]));
+    assert_eq!(hidden["active"], true);
+    assert_eq!(hidden["tagsTranslated"], false);
+    resume(&mut req, &hidden, "sync");
+    req["fields"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"kind":"body","text":"comment"}));
+    let job = send(&mut r, req.clone());
+    let updated = finish(&mut r, &job, json!([{"texts":["评论"]}]));
+    assert_eq!(updated["texts"][0], "标题");
+    assert_eq!(updated["tagsTranslated"], false);
+    resume(&mut req, &updated, "tags");
+    let job = send(&mut r, req);
+    assert_eq!(finish(&mut r, &job, json!([]))["tagsTranslated"], true);
+}

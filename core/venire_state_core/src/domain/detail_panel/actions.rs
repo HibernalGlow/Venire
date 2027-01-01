@@ -18,6 +18,7 @@ pub struct Work {
     automatic: bool,
     pub author_id: u64,
     pub title: String,
+    comment: Option<String>,
     pub artist_name: String,
     pub preview_url: String,
     #[serde(default)]
@@ -151,6 +152,13 @@ impl Work {
                     json!({"method":"user.unfollow","params":{"userId":self.author_id}})
                 }
             }
+            Action::Comment if !id.novel && self.account_id > 0 => {
+                let text = self.comment.as_deref()?.trim();
+                if text.is_empty() || text.contains('\0') {
+                    return None;
+                }
+                json!({"method":"illustration.comment.add","params":{"illustId":id.number?,"comment":text}})
+            }
             Action::Keep => id.keep(self.account_id, "keep.toggle"),
             Action::Later => json!({
                 "method":if add{"watch_later.add"}else{"watch_later.remove"},
@@ -180,6 +188,9 @@ impl Pending {
                     return None;
                 }
                 reply["bookmarked"].as_bool()
+            }
+            Action::Comment if reply["illustId"] == id.number? && reply["posted"] == true => {
+                Some(true)
             }
             Action::Follow if reply["userId"] == id.number? => reply["followed"].as_bool(),
             Action::Keep
@@ -351,6 +362,7 @@ impl Model {
         if key.trim().is_empty()
             || key.len() > 512
             || action == Action::Translate
+            || (action == Action::Comment && !rpc)
             || self.jobs.len() >= 128
             || self.pending(action, &key)
         {
@@ -394,7 +406,10 @@ impl Model {
         } else {
             p.before
         };
-        if !matches!(p.action, Action::Download | Action::Translate) {
+        if !matches!(
+            p.action,
+            Action::Download | Action::Translate | Action::Comment
+        ) {
             self.actions
                 .remember(self.revision + 1, p.action, &p.key, selected);
         }
@@ -423,7 +438,10 @@ impl Model {
             read["since"] = json!(self.revision + 1);
             read["key"] = json!(id.key());
         }
-        Some(json!({"reads":reads,"pendingDownload":self.pending(Action::Download,&id.key())}))
+        Some(
+            json!({"reads":reads,"pendingDownload":self.pending(Action::Download,&id.key()),
+            "pendingComment":self.pending(Action::Comment,&id.key())}),
+        )
     }
 
     fn allow_read(&self, action: Action, key: &str, since: u64) -> bool {

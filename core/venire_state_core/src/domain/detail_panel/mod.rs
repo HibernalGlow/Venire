@@ -1,6 +1,7 @@
 //! Small detail projections shared by mounted panels. Text, thumbnails and tab
 //! contents travel only with the operation that needs them.
 mod actions;
+mod dictionary;
 pub mod download;
 pub mod drag;
 mod layout;
@@ -21,6 +22,9 @@ use std::collections::HashMap;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Event {
+    Dictionary {
+        input: Value,
+    },
     Tags {
         input: tags::Input,
     },
@@ -109,6 +113,7 @@ pub enum Action {
     Keep,
     Follow,
     Later,
+    Comment,
     Download,
     Translate,
 }
@@ -150,6 +155,7 @@ impl Model {
     fn apply(&mut self, event: Event) -> Option<Value> {
         let ticket = self.revision.checked_add(1)?;
         match event {
+            Event::Dictionary { input } => dictionary::plan(input),
             Event::Tags { input } => tags::project(input),
             Event::Tabs { scope, change } => self.tabs.apply(scope, change, ticket),
             Event::Context { nav } => Some(json!({"context":layout::context(&nav)})),

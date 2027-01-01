@@ -375,6 +375,12 @@ impl Batch {
         let mut out =
             json!({"texts":texts,"origins":origins,"missing":missing,"complete":complete});
         if let Some(mut state) = session {
+            state.has_tag_text = self
+                .fields
+                .iter()
+                .zip(&origins)
+                .any(|(field, origin)| field.kind == "tag" && !origin.is_null());
+            out["tagsTranslated"] = (state.has_tag_text && !state.hide_tags).into();
             state.failed = missing > 0;
             state.active = state.requested && complete > 0;
             out["active"] = state.active.into();
