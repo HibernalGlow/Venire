@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+mod phases;
 mod session;
 use session::{Session, Step};
 
@@ -46,11 +47,11 @@ fn names<'a>(s: &'a Value, key: &str) -> impl Iterator<Item = &'a str> {
         .filter_map(Value::as_str)
 }
 
-fn provider(s: &Value, name: &str) -> Option<Value> {
+fn provider(s: &Value, name: &str, selected_model: Option<&str>) -> Option<Value> {
     match name {
         "google" => Some(json!({"provider":name})),
         "index_translate" => {
-            let model = match s["model"].as_str() {
+            let model = match selected_model.or_else(|| s["model"].as_str()) {
                 Some(id @ ("Index-Translate-9B" | "Index-Translate-35B-A3B")) => id,
                 _ => "Index-Translate-2B",
             };
@@ -67,48 +68,13 @@ fn provider(s: &Value, name: &str) -> Option<Value> {
             (!url.is_empty() && !model.is_empty() && model.len() <= 256)
                 .then(|| json!({"provider":name,"baseUrl":url,"model":model}))
         }
-        // No Apple platform channel or secure-store credential binding in this
-        // host. Never accept a cloud secret in the ordinary preferences JSON.
+        "baidu" | "microsoft" => {
+            let capabilities = &s["detailSession"]["capabilities"];
+            (capabilities["cloud"] == true && capabilities[name] == true)
+                .then(|| json!({"provider":name,"useStoredCredentials":true}))
+        }
         _ => None,
     }
-}
-
-fn plan(s: &Value, preferred: Option<&str>, target: &str, texts: Vec<String>) -> Value {
-    let default = s["engine"].as_str().unwrap_or("google");
-    let mut providers = Vec::new();
-    let mut parallel = Vec::new();
-    let mut spread = preferred.is_none();
-    // A parallel selection is a subset of the configured fallback chain.
-    // It must never introduce an additional endpoint (e.g. a deleted fallback).
-    for name in preferred
-        .into_iter()
-        .chain([default])
-        .chain(names(s, "fallbacks"))
-    {
-        if name == "apple" {
-            spread = false;
-        }
-        if providers.iter().any(|p: &Value| p["provider"] == name) {
-            continue;
-        }
-        let Some(config) = provider(s, name) else {
-            continue;
-        };
-        if spread && (name == default || names(s, "parallel").any(|p| p == name)) {
-            parallel.push(providers.len());
-        }
-        providers.push(config);
-    }
-    if providers.is_empty() {
-        return Value::Null;
-    }
-    if parallel.len() < 2 {
-        parallel.clear();
-    }
-    let chars = s["segmentChars"].as_u64().unwrap_or(320);
-    json!({"providers":providers,"parallelProviders":parallel,"target":target,
-        "texts":texts,"segmentChars":if chars==0{0}else{chars.clamp(64,2000)},
-        "concurrency":s["concurrency"].as_u64().unwrap_or(3).clamp(1,8)})
 }
 
 fn dictionary_query(source: &str, target: &str, terms: Vec<&str>) -> Value {
@@ -184,6 +150,8 @@ pub(super) struct Batch {
     slots: Vec<Slot>,
     providers: Vec<Vec<String>>,
     sizes: Vec<usize>,
+    more: Vec<bool>,
+    round: usize,
     session: Option<Session>,
 }
 
@@ -196,6 +164,7 @@ impl Batch {
     ) -> (Self, Vec<Value>) {
         let target = target.trim().replace('_', "-");
         let mut step = Step::new(s, &target);
+        let round = step.round;
         if let Some(session) = &step.session {
             if session.original() {
                 return (
@@ -225,18 +194,7 @@ impl Batch {
         let selected = step
             .session
             .as_ref()
-            .and_then(|state| state.choice.as_ref())
-            .map(|choice| {
-                let mut local = s.clone();
-                local["engine"] = json!(choice.engine);
-                if let Some(model) = &choice.model {
-                    local["model"] = json!(model);
-                }
-                local["preferredEngines"] = Value::Null;
-                local["parallel"] = Value::Null;
-                local
-            });
-        let s = selected.as_ref().unwrap_or(s);
+            .and_then(|state| state.choice.as_ref());
         let items: HashMap<_, _> = dictionary
             .as_array()
             .into_iter()
@@ -276,7 +234,11 @@ impl Batch {
                             }
                             slot.attempted = true;
                             if cached.is_none() || step.retry {
-                                let preferred = s["preferredEngines"][&field.kind].as_str();
+                                let preferred = if selected.is_some() {
+                                    None
+                                } else {
+                                    s["preferredEngines"][&field.kind].as_str()
+                                };
                                 groups.entry(preferred).or_default().push(i);
                             }
                             None
@@ -294,6 +256,7 @@ impl Batch {
         let mut plans = Vec::new();
         let mut providers = Vec::new();
         let mut sizes = Vec::new();
+        let mut more = Vec::new();
         for (preferred, entries) in groups {
             let mut texts = vec![];
             let mut indices = HashMap::new();
@@ -306,16 +269,10 @@ impl Batch {
                 slots[i].request = Some((plans.len(), slot));
             }
             sizes.push(texts.len());
-            let request = plan(s, preferred, &target, texts);
-            providers.push(
-                request["providers"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|p| p["provider"].as_str().map(str::to_string))
-                    .collect(),
-            );
-            plans.push(request);
+            let phase = phases::Phase::build(s, selected, preferred, &target, texts, round);
+            providers.push(phase.providers);
+            more.push(phase.more);
+            plans.push(phase.request);
         }
         (
             Self {
@@ -323,6 +280,8 @@ impl Batch {
                 slots,
                 providers,
                 sizes,
+                more,
+                round,
                 session: step.session.take(),
             },
             plans,
@@ -330,6 +289,7 @@ impl Batch {
     }
 
     pub fn resolve(self, replies: Value, display: &str) -> Value {
+        let mut advance = false;
         let mut missing = 0;
         let mut complete = 0;
         let mut texts = Vec::new();
@@ -337,7 +297,7 @@ impl Batch {
         let mut session = self.session;
         let display = session
             .as_ref()
-            .map(|s| s.display.clone())
+            .map(|s| s.mode().to_owned())
             .unwrap_or_else(|| display.to_owned());
         for (field, slot) in self.fields.iter().zip(self.slots) {
             let original = &field.text;
@@ -358,9 +318,18 @@ impl Batch {
                     Some(text),
                     original,
                     "engine",
-                    self.providers[group].get(provider).map(String::as_str),
+                    self.providers[group]
+                        .get(provider)
+                        .or_else(|| self.providers[group].first())
+                        .map(String::as_str),
                 )
             });
+            if engine.is_none()
+                && !identical
+                && slot.request.is_some_and(|(group, _)| self.more[group])
+            {
+                advance = true;
+            }
             let value = engine.as_ref().or(slot.fallback.as_ref());
             if let Some(value) = value {
                 complete += 1;
@@ -385,6 +354,9 @@ impl Batch {
                     state.remember(field, engine, identical);
                 }
             }
+        }
+        if advance && let Some(state) = &session {
+            return json!({"next":state.phase(self.round+1)});
         }
         let mut out =
             json!({"texts":texts,"origins":origins,"missing":missing,"complete":complete});

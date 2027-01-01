@@ -24,6 +24,8 @@ pub(super) struct Session {
     pub active: bool,
     pub failed: bool,
     pub display: String,
+    #[serde(skip)]
+    passive_bilingual: bool,
     // Only retain entries in the latest work projection, bounded by the
     // 256-field request limit. A null result records a failed engine attempt.
     cache: BTreeMap<String, Option<Candidate>>,
@@ -38,6 +40,26 @@ fn cache_key(field: &Field) -> String {
 impl Session {
     pub fn original(&self) -> bool {
         self.paused || self.display == "originalOnly"
+    }
+
+    pub fn mode(&self) -> &str {
+        if self.passive_bilingual {
+            "translatedBelow"
+        } else {
+            &self.display
+        }
+    }
+
+    pub fn phase(&self, index: usize) -> Value {
+        json!({"index":index, "work":self.work, "source":self.source, "target":self.target,
+            "plan":self.plan, "choice":self.choice, "hits":self.hits()})
+    }
+
+    fn hits(&self) -> BTreeMap<&String, &Candidate> {
+        self.cache
+            .iter()
+            .filter_map(|(key, hit)| Some((key, hit.as_ref()?)))
+            .collect()
     }
 
     pub fn remember(&mut self, field: &Field, hit: Option<Candidate>, identical: bool) {
@@ -68,6 +90,7 @@ pub(super) struct Step {
     pub session: Option<Session>,
     pub run: bool,
     pub retry: bool,
+    pub round: usize,
     cache: BTreeMap<String, Option<Candidate>>,
 }
 
@@ -79,6 +102,7 @@ impl Step {
                 session: None,
                 run: true,
                 retry: false,
+                round: 0,
                 cache: Default::default(),
             };
         };
@@ -103,7 +127,11 @@ impl Step {
             settings["localModel"],
             settings["localUrl"],
             settings["preferredEngines"],
-            settings["routes"]
+            settings["routes"],
+            context["capabilities"]["apple"] == true,
+            context["capabilities"]["cloud"] == true && context["capabilities"]["baidu"] == true,
+            context["capabilities"]["cloud"] == true
+                && context["capabilities"]["microsoft"] == true
         ]);
         let mut session = Session::deserialize(&context["previous"])
             .ok()
@@ -117,7 +145,7 @@ impl Step {
         if let Ok(choice) = Choice::deserialize(&context["choice"])
             && matches!(
                 choice.engine.as_str(),
-                "google" | "index_translate" | "local_model"
+                "google" | "index_translate" | "local_model" | "microsoft" | "baidu" | "apple"
             )
             && session.choice.as_ref() != Some(&choice)
         {
@@ -155,18 +183,36 @@ impl Step {
         session.plan = plan;
         session.auto = auto;
         session.display = display.to_owned();
+        session.passive_bilingual = !session.requested && !auto && settings["display"].is_null();
         session.active = false;
         session.failed = false;
         let run = session.requested && !session.original();
-        let cache = if run {
+        let mut cache = if run {
             std::mem::take(&mut session.cache)
         } else {
             Default::default()
         };
+        // Only successful slots travel to the next phase. A failed provider
+        // must not prevent a later engine from trying the same field.
+        let mut round = 0;
+        let phase = &context["phase"];
+        if run
+            && phase["work"] == work
+            && phase["source"] == source
+            && phase["target"] == target
+            && phase["plan"] == session.plan
+            && phase["choice"] == json!(session.choice)
+            && let Some(index @ 1..=2) = phase["index"].as_u64()
+            && let Ok(hits) = BTreeMap::<String, Candidate>::deserialize(&phase["hits"])
+        {
+            round = index as usize;
+            cache.extend(hits.into_iter().map(|(key, hit)| (key, Some(hit))));
+        }
         Self {
             session: Some(session),
             run,
             retry,
+            round,
             cache,
         }
     }

@@ -313,3 +313,181 @@ fn hundred_and_twenty_comments_reuse_one_provider_slot_per_unique_text() {
     assert_eq!(job["plans"], json!([]));
     assert_eq!(finish(&mut r, &job, json!([]))["complete"], 240);
 }
+
+fn next(req: &mut Value, result: &Value) {
+    assert!(!result["next"].is_null(), "{result}");
+    req["settings"]["detailSession"]["phase"] = result["next"].clone();
+}
+
+#[test]
+fn apple_boundary_keeps_completed_fields_and_uses_stored_credentials_only() {
+    let mut r = Runtime::default();
+    let mut req = request(
+        json!({
+            "automatic":true, "engine":"index_translate","model":"Index-Translate-35B-A3B",
+            "fallbacks":["microsoft","google","apple","baidu","local_model","apple"],
+            "parallel":["google","baidu","local_model"],"localUrl":"http://127.0.0.1/v1","localModel":"m",
+            "key":"do-not-copy","secret":"do-not-copy","appId":"do-not-copy"
+        }),
+        json!([{"kind":"title","text":"A"},{"kind":"author","text":"B"},
+      {"kind":"body","text":"C","official":"站点译文"},{"kind":"body","text":"C"}]),
+    );
+    req["settings"]["detailSession"]["capabilities"] =
+        json!({"apple":true,"cloud":true,"baidu":true,"microsoft":true});
+    let job = send(&mut r, req.clone());
+    assert_eq!(job["plans"][0]["texts"], json!(["A", "B", "C"]));
+    assert_eq!(job["plans"][0]["parallelProviders"], json!([0, 2]));
+    assert_eq!(
+        job["plans"][0]["providers"],
+        json!([
+        {"provider":"index_translate","model":"Index-Translate-35B-A3B"},
+        {"provider":"microsoft","useStoredCredentials":true},{"provider":"google"}])
+    );
+    let result = finish(
+        &mut r,
+        &job,
+        json!([{"texts":["甲",null,null],"providers":[1,null,null]}]),
+    );
+    next(&mut req, &result);
+    let apple = send(&mut r, req.clone());
+    assert_eq!(
+        apple["plans"],
+        json!([{"apple":{"source":"ja","target":"zh-CN","texts":["B","C"]}}])
+    );
+    let result = finish(&mut r, &apple, json!([{"texts":["乙",null]}]));
+    next(&mut req, &result);
+    let after = send(&mut r, req.clone());
+    assert_eq!(after["plans"][0]["texts"], json!(["C"]));
+    assert_eq!(after["plans"][0]["parallelProviders"], json!([]));
+    assert_eq!(
+        after["plans"][0]["providers"],
+        json!([
+        {"provider":"baidu","useStoredCredentials":true},
+        {"provider":"local_model","baseUrl":"http://127.0.0.1/v1","model":"m"}])
+    );
+    let result = finish(&mut r, &after, json!([{"texts":["丙"],"providers":[999]}]));
+    assert_eq!(result["texts"], json!(["甲", "乙", "丙", "丙"]));
+    assert_eq!(result["origins"][0]["provider"], "microsoft");
+    assert_eq!(result["origins"][1]["provider"], "apple");
+    assert_eq!(result["origins"][2]["provider"], "baidu");
+    assert!(!result.to_string().contains("do-not-copy"));
+    req["settings"]["detailSession"]["phase"] = Value::Null;
+    resume(&mut req, &result, "sync");
+    let reused = send(&mut r, req);
+    assert_eq!(reused["plans"], json!([]));
+    assert_eq!(finish(&mut r, &reused, json!([]))["texts"], result["texts"]);
+}
+
+#[test]
+fn apple_missing_or_unconfigured_cloud_never_distributes_to_later_engines() {
+    let mut r = Runtime::default();
+    let mut req = request(
+        json!({"automatic":true,"engine":"google",
+      "fallbacks":["baidu","apple","index_translate","microsoft"],
+      "parallel":["baidu","index_translate","microsoft"]}),
+        json!([{"kind":"title","text":"A"}]),
+    );
+    req["settings"]["detailSession"]["capabilities"] =
+        json!({"apple":"true","cloud":false,"baidu":true,"microsoft":true});
+    let job = send(&mut r, req.clone());
+    assert_eq!(job["plans"][0]["providers"], json!([{"provider":"google"}]));
+    let good = finish(&mut r, &job, json!([{"texts":["甲"]}]));
+    assert!(good["next"].is_null());
+    let job = send(&mut r, req.clone());
+    let failure = finish(&mut r, &job, json!([null]));
+    next(&mut req, &failure);
+    let after = send(&mut r, req);
+    assert_eq!(
+        after["plans"][0]["providers"],
+        json!([{"provider":"index_translate","model":"Index-Translate-2B"}])
+    );
+    assert_eq!(after["plans"][0]["parallelProviders"], json!([]));
+}
+
+#[test]
+fn manual_apple_rejects_short_reply_and_falls_back_in_original_order() {
+    let mut r = Runtime::default();
+    let mut req = request(
+        json!({"fallbacks":["baidu","microsoft","google"]}),
+        json!([{"kind":"title","text":"A"},{"kind":"author","text":"B"}]),
+    );
+    req["settings"]["detailSession"] = json!({"work":"x","intent":"manual","choice":{"engine":"apple"},
+        "capabilities":{"apple":true,"cloud":true,"baidu":false,"microsoft":true}});
+    let job = send(&mut r, req.clone());
+    assert_eq!(job["plans"][0]["apple"]["texts"], json!(["A", "B"]));
+    let result = finish(&mut r, &job, json!([{"texts":["wrong"]}]));
+    next(&mut req, &result);
+    let after = send(&mut r, req);
+    assert_eq!(
+        after["plans"][0]["providers"],
+        json!([{"provider":"microsoft","useStoredCredentials":true},{"provider":"google"}])
+    );
+    assert_eq!(after["plans"][0]["texts"], json!(["A", "B"]));
+    let result = finish(&mut r, &after, json!([{"texts":["甲","乙"]}]));
+    assert_eq!(result["texts"], json!(["甲", "乙"]));
+    assert_eq!(result["choice"]["engine"], "apple");
+}
+
+#[test]
+fn a_stale_phase_cannot_cross_work_or_plan_boundaries() {
+    let mut r = Runtime::default();
+    let mut req = request(
+        json!({"automatic":true,"engine":"google","fallbacks":["apple"]}),
+        json!([{"kind":"title","text":"A"},{"kind":"body","text":"B"}]),
+    );
+    req["settings"]["detailSession"]["capabilities"] = json!({"apple":true});
+    let before = send(&mut r, req.clone());
+    next(
+        &mut req,
+        &finish(&mut r, &before, json!([["translated", null]])),
+    );
+    for path in [
+        "/settings/detailSession/work",
+        "/settings/detailSession/source",
+        "/target",
+        "/settings/engine",
+    ] {
+        let mut other = req.clone();
+        *other.pointer_mut(path).unwrap() = if path == "/settings/engine" {
+            "index_translate".into()
+        } else {
+            "other".into()
+        };
+        let job = send(&mut r, other);
+        assert_eq!(job["plans"][0]["texts"], json!(["A", "B"]));
+    }
+}
+
+#[test]
+fn passive_official_text_is_bilingual_unless_an_explicit_display_mode_is_set() {
+    let mut r = Runtime::default();
+    let mut req = request(
+        json!({}),
+        json!([{"kind":"author","text":"A","official":"甲"}]),
+    );
+    let passive = send(&mut r, req.clone());
+    let result = finish(&mut r, &passive, json!([]));
+    assert_eq!(result["texts"], json!(["A\n甲"]));
+    assert_eq!(result["active"], false);
+    resume(&mut req, &result, "sync");
+    req["settings"]["display"] = "translatedOnly".into();
+    let explicit = send(&mut r, req);
+    assert_eq!(finish(&mut r, &explicit, json!([]))["texts"], json!(["甲"]));
+}
+
+#[test]
+fn manual_primary_keeps_explicit_parallel_fallbacks_and_supersedes_field_priority() {
+    let mut r = Runtime::default();
+    let mut req = request(
+        json!({"engine":"apple","fallbacks":["google"],"parallel":["google"],
+      "preferredEngines":{"title":"apple"}}),
+        json!([{"kind":"title","text":"Work"}]),
+    );
+    req["settings"]["detailSession"] = json!({"work":"w","intent":"manual","choice":{"engine":"index_translate","model":"Index-Translate-9B"},"capabilities":{"apple":true}});
+    let job = send(&mut r, req);
+    assert_eq!(
+        job["plans"][0]["providers"],
+        json!([{"provider":"index_translate","model":"Index-Translate-9B"},{"provider":"google"}])
+    );
+    assert_eq!(job["plans"][0]["parallelProviders"], json!([0, 1]));
+}
