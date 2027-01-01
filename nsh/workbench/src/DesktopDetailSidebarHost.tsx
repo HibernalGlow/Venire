@@ -178,10 +178,8 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     try { invoke(); if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: true})); }
     catch (error) { if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: false})); throw error; }
   };
-  let generation = 0;
-  let retryOpen: (() => void) | undefined;
-  const favoriteRevision = signal(0);
-  const {effectiveFavoriteTags,effectiveMutedTags,tagMeaningBanner,handleFavoriteTag,
+  let generation = 0; let retryOpen: (() => void) | undefined;
+  const favoriteRevision = signal(0); const {effectiveFavoriteTags,effectiveMutedTags,tagMeaningBanner,handleFavoriteTag,
     handleMuteTag,handleInspectTag,handleBatchFavorite,handleBatchMute} = detailTagActions(props);
   const favorite = (data: PtiloArtworkDetailData, op = "favorites.get") => {
     favoriteRevision();
