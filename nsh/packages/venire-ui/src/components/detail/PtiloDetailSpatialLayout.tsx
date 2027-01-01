@@ -69,13 +69,13 @@ export function PtiloDetailSpatialLayout(props: {
     : geometry().bottomPanelRect.width >= 680);
   const foldComments = computed(() => axes().fold_comments);
   const tabsHeight = signal(0);
-  const stripHeight = props.count > 1 ? 66 : 0;
+  const stripHeight = () => props.count > 1 ? 66 : 0;
   const frameHeight = computed(() => {
     const { width, height } = size();
-    const available = height - stripHeight;
+    const available = height - stripHeight();
     if (side()) return Math.max(96, available - 16 - (props.belowImageTabs ? tabsHeight() : 0));
     const percent = props.previewPercent?.();
-    if (percent !== undefined) return rossiPreviewHeight(height, stripHeight, percent);
+    if (percent !== undefined) return rossiPreviewHeight(height, stripHeight(), percent);
     // The summary ratio can be missing or belong to another page. Supply
     // a ceiling here and let the focused photo determine its own height.
     const target = props.immersive() ? available - 84
@@ -96,12 +96,12 @@ export function PtiloDetailSpatialLayout(props: {
   const dockAlpha = computed(() => (side() ? 0 : axes().dock_alpha));
   const mediaAlpha = computed(() => (side() ? 1 : axes().media_alpha));
   const viewport = computed(() => {
-    const ceiling = frameHeight() + stripHeight;
+    const ceiling = frameHeight() + stripHeight();
     if (side() || !expansion()) return ceiling;
     return foldedMediaHeight(Math.min(ceiling, restingHeight() || ceiling), expansion(), mediaAlpha());
   });
   const mediaHeight = computed(() => side() || dockAlpha() > 0
-    ? frameHeight() : Math.max(60, viewport() - stripHeight));
+    ? frameHeight() : Math.max(60, viewport() - stripHeight()));
   const stage = {
     side,
     expanded: computed(() => !side() && axes().show_restore),
@@ -110,7 +110,11 @@ export function PtiloDetailSpatialLayout(props: {
   };
   const drawerWidth = computed(() => side() ? 0 : geometry().sidePanelRect.width);
   const drawerVisible = computed(() => drawerWidth() > 0);
-  const showRestore = computed(() => !side() && (axes().show_restore || geometry().showUnifiedCollapsePill) && (!props.collapsedDock || dockAlpha() < 0.85));
+  // _buildTopThumbnailDockBar is a single-artwork cover. Multi-page works
+  // keep the existing restore pill and resume the current page, never page 1.
+  const useDock = computed(() => props.count === 1 && !!props.collapsedDock && dockAlpha() > 0.02);
+  const showRestore = computed(() => !side() && (axes().show_restore || geometry().showUnifiedCollapsePill) &&
+    (!useDock() || dockAlpha() < 0.85));
   const framelessBottom = computed(() => !side() && split());
   const showSideExpandPill = computed(() => side() && (axes().x > 0.5 || panelWidth() < 208));
   const column = (group: "all" | "first" | "last") => {
@@ -153,7 +157,7 @@ export function PtiloDetailSpatialLayout(props: {
       }}
       style={{flexDirection: side() ? props.swap() ? "row-reverse" : "row" : "column"}}>
       {wings() ? <View style={{width: geometry().leftWingPanelRect.width, backgroundColor: inspector()}}>{column("first")}</View> : null}
-      {!side() && dockAlpha() > 0.02 && props.collapsedDock && !geometry().thumbnailMergedIntoSidePanel ? (
+      {useDock() && !geometry().thumbnailMergedIntoSidePanel ? (
         <View
           testID="detail-collapsed-dock-bar"
           class="shrink-0 px-[12px] pt-[6px] pb-[4px] overflow-hidden"
@@ -165,10 +169,11 @@ export function PtiloDetailSpatialLayout(props: {
             ...transition("height, opacity"),
           }}
         >
-          {props.collapsedDock()}
+          {props.collapsedDock?.()}
         </View>
       ) : null}
       <View testID="detail-spatial-media" class="justify-center overflow-hidden" {...canvas}
+        accessibilityElementsHidden={!stage.mediaVisible()}
         onLayout={e => {
           if (!side() && !expansion() && e.bounds.size.height > 0) restingHeight.set(e.bounds.size.height);
         }}
@@ -251,7 +256,7 @@ export function PtiloDetailSpatialLayout(props: {
                   <Icon source={ARROW_BACK} size={16} color={props.scheme().onSecondaryContainer} />
                 </IconButton>
               </View>
-              {geometry().thumbnailMergedIntoSidePanel && dockAlpha() > 0.05 ? props.collapsedDock?.() : null}
+              {useDock() && geometry().thumbnailMergedIntoSidePanel && dockAlpha() > 0.05 ? props.collapsedDock?.() : null}
               <Each of={props.order().filter(id => id === "identity" || id === "artistMore" || id === "related" || id === "stats")}>
                 {id => props.renderCard(id())}
               </Each>

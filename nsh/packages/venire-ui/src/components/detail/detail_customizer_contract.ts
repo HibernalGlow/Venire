@@ -324,7 +324,8 @@ export const PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME: PtiloImageLoadFrameConfig = 
 };
 
 export const PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION: PtiloDetailImageInteractionConfig = {
-  wheelHorizontalScroll: false,
+  // Flutter's legacy store fallback and global reset both enable this.
+  wheelHorizontalScroll: true,
   swipeSwitchArtwork: false,
   carouselDistancePaging: false,
   carouselDistanceThresholdPercent: 35,
@@ -348,19 +349,29 @@ export interface PtiloDetailCustomizerConfig {
 
 export const PTILO_DETAIL_DEFAULT_TOOLBAR_ACTIONS: readonly PtiloDetailToolbarActionRule[] =
   [
+    // Matches PtiloDetailZoneConfig.defaultToolbarActions.
+    { id: "pin", visible: true },
     { id: "bubble", visible: true },
     { id: "layout", visible: true },
-    { id: "pin", visible: true },
-    { id: "danmaku", visible: false },
+    { id: "danmaku", visible: true, overflowOnly: true },
+    { id: "close", visible: true, overflowOnly: true },
     { id: "customize", visible: true, overflowOnly: true },
-    { id: "close", visible: true },
   ];
 
 export const PTILO_DETAIL_DEFAULT_ZONE_CONFIG: PtiloDetailZoneConfig = {
+  presentationStyle: "sidePanel",
+  sidebarSide: "right",
+  sidebarPinned: true,
+  sidebarWidth: 420,
+  autoAdaptForNarrowWidth: true,
+  narrowWidthFallbackStyle: "floatingCenter",
+  compactButtons: false,
+  showDragHandle: true,
+  showDragOut: false,
   toolbarActions: PTILO_DETAIL_DEFAULT_TOOLBAR_ACTIONS,
   moduleOrder: PTILO_DETAIL_DEFAULT_MODULE_ORDER,
   tabsMode: "inline",
-  tabsStyle: "auto",
+  tabsStyle: "standard",
   tabsMaxWidth: PTILO_DETAIL_TABS_WIDTH_BOUNDS.default,
   tabsShowCloseButton: false,
   hiddenModules: [],

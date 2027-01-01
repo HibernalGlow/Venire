@@ -138,6 +138,7 @@ export interface PtiloDetailModuleCardProps {
   readonly onDownload?: () => void;
   readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: () => void;
+  readonly tagProjection?: () => import("./PtiloDetailTagGroups").DetailTagProjection | undefined;
   readonly reactionController?: ReactionController;
   readonly onOpenCommentsInspector: () => void;
   readonly tabsSlot?: () => import("nsh").JSX.Element | null;
@@ -231,7 +232,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
         );
       }
       return (
-        <PtiloDetailTagGroups
+        <PtiloDetailTagGroups tagProjection={props.tagProjection}
           title={tr("detail.tags")}
           tags={toTagGroupInputs(display())} groupByCategory={props.groupTags}
           siteId={artwork.breezePluginId ? artwork.breezePluginId : artwork.sourceLabel}
@@ -563,6 +564,13 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
   };
   const height = () => props.mediaHeight ?? (props.wideLayout ? 420 : 280);
   const image = (i: number) => props.imageAt?.(i) ?? props.artwork.pageImages?.[i];
+  // A fully covered native surface must leave the tree to release its
+  // playback lease and status timer. Still images keep their decoded pager.
+  const mountPager = computed(() => {
+    if (stage.mediaVisible()) return true;
+    const kind = props.artwork.mediaItems?.[props.safePageIndex()]?.kind;
+    return kind !== "video" && kind !== "ugoira";
+  });
   const grid = signal(false);
   const tools = linkedSignal(() => {
     props.safePageIndex();
@@ -577,7 +585,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
   };
   return (
     <View class="relative">
-      <PtiloDetailMedia
+      {mountPager() ? <PtiloDetailMedia
         onImageWheel={props.onImageWheel}
         onImageTools={() => tools.set(true)}
         count={props.artwork.pageCount}
@@ -602,12 +610,12 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
         rotation={props.rotationDeg}
         imageLoadFrame={props.imageLoadFrame}
         carouselSwipeConfig={props.carouselSwipeConfig}
-      />
+      /> : null}
       {lines().length && !grid() ? (
         <PtiloDetailDanmaku scheme={props.scheme} items={lines()} paint={props.danmakuPaint}
           bottomInset={props.artwork.pageCount > 1 ? 66 : 0}/>
       ) : null}
-      {tools() ? (
+      {stage.mediaVisible() && tools() ? (
         <View testID="detail-zoom-controls" class="absolute right-[10px] flex-row items-center rounded-full"
           style={{ bottom: props.artwork.pageCount > 1 ? 72 : 8,
             backgroundColor: detailHexAlpha(props.scheme().surfaceContainer, 0.92) }}>
@@ -657,7 +665,7 @@ export function PtiloDetailMediaStage(props: PtiloDetailMediaStageProps) {
           </IconButton>
         </View>
       ) : null}
-      {grid() ? (
+      {stage.mediaVisible() && grid() ? (
         <View class="absolute inset-0 p-[8px] rounded-[20px]" style={{backgroundColor: props.scheme().surfaceContainer}}>
           <View class="flex-row items-center justify-between">
             <Text style={{color: props.scheme().onSurface}}>{tr("detail.page_grid")}</Text>

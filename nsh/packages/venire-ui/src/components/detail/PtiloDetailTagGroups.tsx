@@ -1,6 +1,6 @@
 // vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_sections.dart
 // vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
-import { Clipboard, Text, View, signal } from "nsh";
+import { Clipboard, Text, View, signal, computed } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -11,6 +11,7 @@ import {
 } from "../dialogs/ptilo_tag_action_menu";
 import {
   DetailTagChip,
+  TAG_GROUP_LABELS,
   DetailTagCopyToast,
   DetailTagGroupSectionCard,
   DetailTagSelectionBar,
@@ -44,7 +45,12 @@ export type {
   TagHighlightKind,
 } from "./PtiloDetailTagGroupsParts";
 
+export type DetailTagProjection = {
+  flat: {index:number;key:string;category:TagGroupCategory;kind:ClassifiedDetailTag["kind"]}[];
+  sections: {category:TagGroupCategory;indices:number[]}[];
+};
 export interface PtiloDetailTagGroupsProps {
+  readonly tagProjection?: () => DetailTagProjection | undefined;
   readonly title?: string;
   readonly tags: readonly (string | DetailTagInput)[];
   readonly siteId?: string;
@@ -103,14 +109,27 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
     props.multiSelectMode !== undefined
       ? props.multiSelectMode
       : localMultiSelect();
-  const selectedSet = (): ReadonlySet<string> =>
-    props.selectedTags ? new Set(props.selectedTags) : localSelected();
+  const selectedSet = computed(():ReadonlySet<string> =>
+    props.selectedTags ? new Set(props.selectedTags) : localSelected());
   const copiedHint = () =>
     props.copiedTagHint !== undefined ? props.copiedTagHint : localCopiedTag();
 
-  const sections = () =>
-    groupDetailTags(props.tags, props.favoriteTags, props.mutedTags);
-  const flatItems = () => sections().flatMap((s) => s.items);
+  const projected = computed(() => {
+    const result = props.tagProjection?.();
+    if (!result || result.flat.some(e => !props.tags[e.index])) {
+      const sections = groupDetailTags(props.tags, props.favoriteTags, props.mutedTags);
+      return {sections, flat:sections.flatMap(s => s.items)};
+    }
+    const flat: ClassifiedDetailTag[] = result.flat.map(({index,...roles}) => {
+      const item = props.tags[index];
+      return {...(typeof item === "string" ? {name:item} : item),...roles};
+    });
+    return {flat, sections:result.sections.map(({category,indices}) => ({
+      category,label:TAG_GROUP_LABELS[category],items:indices.map(i=>flat[i]),
+    }))};
+  });
+  const sections = () => projected().sections;
+  const flatItems = () => projected().flat;
   const selectedCount = () => selectedSet().size;
   const totalCount = () => flatItems().length;
 
@@ -127,6 +146,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
   };
 
   const handleToggleTagSelection = (item: ClassifiedDetailTag) => {
+    if (props.selectedTags && !props.onSelectedTagsChange) { localFeedback.set(null); return; }
     const next = toggleSelectedTag(selectedSet(), item.name);
     localSelected.set(next);
     localFeedback.set(null);
@@ -221,6 +241,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
       isSelected={selectedSet().has(item.key)}
       multiSelectMode={multiSelectActive()}
       openMenuOnTap={true}
+      onTapDirect={props.onSearchTagFromMenu}
       buildCopyUrl={props.buildCopyUrl}
       items={props.customTagMenuItems?.(item)}
       extraItems={props.extraTagMenuItems?.(item)}

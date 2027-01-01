@@ -482,7 +482,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onDownload={downloadAction}
           downloadState={props.downloadState}
           onOpenReader={props.onOpenReader}
-          reactionController={props.reactionController}
+          tagProjection={props.tagProjection} reactionController={props.reactionController}
           onOpenCommentsInspector={() => openInspector("comments")}
           tabsSlot={activeZone().tabsMode === "module" && props.tabsSlot
             ? () => props.tabsSlot?.(contentWheelForward)
@@ -661,7 +661,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
             <PtiloDetailQuickStripToolbar
               zone={activeZone} edit={props.editZone ? change => {
                 const ctx = props.contextId ?? "other";
-                props.editZone?.(currentConfig().contextOverrides[ctx] ? ctx : "global", change);
+                props.editZone?.(ctx, change);
               } : undefined}
               inlineTabs={props.tabsSlot ? () => props.tabsSlot?.(stripWheelForward) : undefined}
               danmaku={interaction()?.danmakuEnabled}
