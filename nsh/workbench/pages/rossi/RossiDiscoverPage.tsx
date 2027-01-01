@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteScroll, SiteTitle, SiteTitleWorkspaceAnchor } from "../../src/MobileSiteChrome";
 // A retained Rossi page. Only the bookshelf cloud picker owns a source rail.
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
@@ -48,6 +49,7 @@ export interface RossiDiscoverPageProps {
 export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const material = SystemMaterial();
   const store = props.sharedStore ?? BoardSettings() ?? undefined;
   const layout = createRecommendLayout(store, props.cloud ? "rossi:bookshelf" : "rossi:discover");
   const showDensityPopover = signal(false);
@@ -660,7 +662,7 @@ export function RossiDiscoverPage(props: RossiDiscoverPageProps) {
   };
 
   return (
-    <View testID="rossi-discover-page" class={side === "top" ? "flex-1 flex-col" : "flex-1 flex-row"} style={{ backgroundColor: c().surface }}>
+    <View testID="rossi-discover-page" class={side === "top" ? "flex-1 flex-col" : "flex-1 flex-row"} style={{ backgroundColor: material.content(c().surface) }}>
       {props.cloud && !props.compact && selectedPluginId() && side === "top" ? renderHorizontalSources() : null}
       {props.cloud && !props.compact && selectedPluginId() && side === "left" ? renderSourceRail() : null}
       {renderStage()}

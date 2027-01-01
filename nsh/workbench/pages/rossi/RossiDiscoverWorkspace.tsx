@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../../packages/venire-ui/src/components/chrome/system_material";
 import { computed, effect, openUrl, signal, Text, untracked, View, WebView } from "nsh";
 import { configureVenireLayoutSpring, useVenireMotion } from "../../../packages/venire-ui/src/components/expressive/expressive_motion";
 import { SiteChrome } from "../../src/MobileSiteChrome";
@@ -39,6 +40,7 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
 }) {
   const theme = useVenireExpressiveTheme();
   const {pages,id,source} = props;
+  const material = SystemMaterial();
   const content = untracked(() => pages.mount(id,source?.uuid ?? ""));
   const current = () => pages.page(id);
   const floating = computed(() => pages.view().floating === id);
@@ -57,7 +59,7 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
   return <View testID={"rossi-panel-" + id} class="absolute overflow-hidden flex-col" role="tabpanel"
     accessibilityElementsHidden={!interactive()} accessibilityLabel={current()?.title}
     style={{flexDirection:"column",alignItems:"stretch",top:0,bottom:0,left:0,right:0,
-      backgroundColor:theme().colors.surface,pointerEvents:interactive()?"auto":"none",display:visible()?undefined:"none"}}>
+      backgroundColor:floating() ? material.paint("overlay", theme().colors.surface) : material.content(theme().colors.surface),pointerEvents:interactive()?"auto":"none",display:visible()?undefined:"none"}}>
     {showHeader() ?
       <View testID="rossi-panel-header" class="flex-row items-center px-[12px]"
         accessibilityElementsHidden={collapsed()}
@@ -86,6 +88,7 @@ function RetainedPage(props:Props & RossiDiscoverPageProps & {
 }
 
 export function RossiDiscoverWorkspace(props: Props) {
+  const material = SystemMaterial();
   const pages = props.pages ?? createRossiPages();
   const theme = useVenireExpressiveTheme();
   const {sources,plugins}=pages;
@@ -198,7 +201,7 @@ export function RossiDiscoverWorkspace(props: Props) {
       portrait.set(height>=width);
       shelfCover.set(Math.max(48,Math.min(96,Math.round(height * 0.4) - 120)));
     }
-  }} testID="rossi-discover-workspace" class="flex-1 relative flex-col" style={{flexDirection:"column",backgroundColor:theme().colors.surface}}>
+  }} testID="rossi-discover-workspace" class="flex-1 relative flex-col" style={{flexDirection:"column",backgroundColor:material.content(theme().colors.surface)}}>
     {pages.error() ? <Text role="alert" class="p-[8px]" style={{color:theme().colors.error}}>{pages.error()}</Text> : null}
     {horizontal() ? stage() : <ResizablePanelGroup class="flex-1" axis="horizontal" disabled={!expanded()}
       handleAccessibilityLabel={tr("rossi.resize_pages")} handleStyle={{backgroundColor:theme().colors.outlineVariant}}>

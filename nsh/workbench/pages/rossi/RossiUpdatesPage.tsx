@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Independent Rossi Updates (追更 & Search Subscriptions) page (`NSH-95`).
@@ -22,6 +23,7 @@ export interface RossiUpdatesPageProps {
 export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const material = SystemMaterial();
   const viewMode = signal<"follows" | "subscriptions">("follows");
   const refreshTick = signal(0);
 
@@ -50,7 +52,7 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
   };
 
   return (
-    <View testID="rossi-updates-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
+    <View testID="rossi-updates-page" class="flex-1 flex-col" style={{ backgroundColor: material.content(c().surface) }}>
       <SiteTitle>
         <View
           class="flex-row flex-wrap items-center justify-between px-[16px] py-[12px]"

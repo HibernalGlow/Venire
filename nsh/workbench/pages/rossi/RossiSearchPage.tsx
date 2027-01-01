@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Unified Rossi Search page (`NSH-96`):
@@ -74,6 +75,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   const layout = createRecommendLayout(BoardSettings() ?? undefined);
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const material = SystemMaterial();
   const isDark = () => theme().isDark;
   const themeMode = () => (props.sharedStore ? props.sharedStore.uiThemeStyle() : "energy");
   const detailScheme = () => detailSchemeFromExpressiveColors(c(), isDark());
@@ -293,7 +295,7 @@ export function RossiSearchPage(props: RossiSearchPageProps) {
   };
 
   return (
-    <View testID="rossi-search-page" class="flex-1 flex-col" style={{ backgroundColor: c().surface }}>
+    <View testID="rossi-search-page" class="flex-1 flex-col" style={{ backgroundColor: material.content(c().surface) }}>
       <SiteTitle>
         <View
           class="flex-col px-[16px] py-[12px]"

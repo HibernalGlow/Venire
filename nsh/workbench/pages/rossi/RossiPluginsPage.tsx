@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteChrome, SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Dedicated Rossi plugin management page (`NSH-95`, separated from Discover).
@@ -27,6 +28,7 @@ export interface RossiPluginsPageProps {
 export function RossiPluginsPage(props: RossiPluginsPageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const material = SystemMaterial();
   const plugins = signal<readonly BreezePluginInfoRecord[]>(listInstalledBreezePlugins());
   const modal = signal<{plugin:BreezePluginInfoRecord;login:boolean} | null>(null);
   const store = signal<Awaited<ReturnType<typeof pluginCatalog>> | null>(null);
@@ -132,9 +134,9 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
   return (
     <>
     {chrome ? <SiteTitle>
-      <View style={{ paddingHorizontal: 14, paddingTop: 12, backgroundColor: c().surface }}>{title()}</View>
+      <View style={{ paddingHorizontal: 14, paddingTop: 12, backgroundColor: material.content(c().surface) }}>{title()}</View>
     </SiteTitle> : null}
-    <SiteScroll testID="rossi-plugins-page" style={{ flex: 1, backgroundColor: c().surface }}>
+    <SiteScroll testID="rossi-plugins-page" style={{ flex: 1, backgroundColor: material.content(c().surface) }}>
       {modal() ? <RossiPluginForm plugin={modal()!.plugin} login={modal()!.login} onClose={() => modal.set(null)}/> : null}
       <View
         class="flex-col"

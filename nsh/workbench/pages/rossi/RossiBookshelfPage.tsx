@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteScroll, SiteTitle } from "../../src/MobileSiteChrome";
 /**
  * Unified Rossi Bookshelf page (`NSH-95` + `NSH-110`):
@@ -52,6 +53,7 @@ export interface RossiBookshelfPageProps {
 export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const material = SystemMaterial();
   const motion = useVenireMotionRole("navTab");
   const store = props.sharedStore ?? BoardSettings() ?? undefined;
   const layout = createRecommendLayout(store, "rossi:bookshelf");
@@ -168,7 +170,7 @@ export function RossiBookshelfPage(props: RossiBookshelfPageProps) {
     feedMode() === "stream" ? tr("recommend.layout_stream") : tr("recommend.layout_masonry");
 
   return (
-    <View testID="rossi-bookshelf-page" class="flex-1 flex-col relative" style={{ backgroundColor: c().surface }}>
+    <View testID="rossi-bookshelf-page" class="flex-1 flex-col relative" style={{ backgroundColor: material.content(c().surface) }}>
       <SiteTitle>
         <View
           testID="rossi-shelf-topbar"

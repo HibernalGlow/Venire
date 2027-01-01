@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../../packages/venire-ui/src/components/chrome/system_material";
 import { tr } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 import {cleanup, Overlay, Scroll, signal, Text, View} from "nsh";
 import {Button, Chip, Switch, TextField} from "nsh-m3";
@@ -11,6 +12,7 @@ const list = (raw: unknown): unknown[] => Array.isArray(raw) ? raw : [];
 export function RossiPluginForm(props: {inline?: boolean; plugin: BreezePluginInfoRecord; login: boolean; onClose: () => void}) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
+  const material = SystemMaterial();
   const plugin = props.plugin;
   const login = props.login;
   const form = signal<Row>({});
@@ -100,7 +102,7 @@ export function RossiPluginForm(props: {inline?: boolean; plugin: BreezePluginIn
     );
   };
   const content = <View testID="rossi-plugin-form" class="flex-col rounded-[20px] p-4 gap-3"
-        style={{width:"100%",maxWidth:props.inline?800:540,maxHeight:props.inline?"100%":"85%",backgroundColor:c().surface}}>
+        style={{width:"100%",maxWidth:props.inline?800:540,maxHeight:props.inline?"100%":"85%",backgroundColor:props.inline ? material.content(c().surface) : material.paint("overlay", c().surface)}}>
         <Text style={{fontSize:18,fontWeight:"700",color:c().onSurface}}>{plugin.name} · {login ? tr("rossi.login") : tr("rossi.settings")}</Text>
         <Scroll style={{flexShrink:1}}>
           <View class="flex-col gap-3">
