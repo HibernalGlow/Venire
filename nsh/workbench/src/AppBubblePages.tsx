@@ -1,4 +1,4 @@
-import { cleanup, computed, effect, List, Scroll, signal, Text, untracked, View } from "nsh";
+import { cleanup, computed, effect, List, signal, Text, untracked, View } from "nsh";
 import { Button } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { PtiloOverlayArtworkCard } from "../../packages/venire-ui/src/components/cards/PtiloOverlayArtworkCard";
@@ -12,6 +12,12 @@ import { PtiloDetailViewHost, type PtiloDetailViewHostProps } from "./DesktopDet
 import { createImageDetail } from "./ptilo/imageDetail";
 import { resolveCachedImageUrl, type ArtworkDetailReply, type LivePtiloArtwork } from "./ptiloBackend";
 import { mapIllustSummary, type RawIllustSummary } from "./ptiloBackendCodec";
+import {
+  NovelPageTurnSpeed,
+  NovelPaperPreset,
+  NovelReaderView,
+  NovelReadingMode,
+} from "./flutter_parity/venire_novel_reader/controller_and_view";
 
 interface PageProps {
   bubbles: AppBubblesController;
@@ -89,12 +95,37 @@ function BubbleContent(props: PageProps & { item: WorkspaceBubbleItem; open: App
   };
   const renderPage = (page: PageData) => {
     if (page.kind === "reader") {
-      return <Scroll class="flex-1" contentClass="p-[16px] gap-[12px]">
-        {item.contentId ? <NovelDownloadButton novelId={item.contentId} title={item.displayTitle}/> : null}
-        {page.seriesId ? <Button label={page.seriesTitle ?? item.displayTitle} variant="tonal"
-          onPress={() => b.openNovelSeries(String(page.seriesId), page.seriesTitle ?? item.displayTitle)} /> : null}
-        <Text class="text-[17px] leading-[30px]" style={{color:theme().colors.onSurface}}>{page.text}</Text>
-      </Scroll>;
+      const trailing = (item.contentId || page.seriesId) ? (
+        <View class="flex-row items-center gap-[8px]">
+          {page.seriesId ? (
+            <Button size="small" label={page.seriesTitle ?? item.displayTitle} variant="tonal"
+              onPress={() => b.openNovelSeries(String(page.seriesId), page.seriesTitle ?? item.displayTitle)} />
+          ) : null}
+          {item.contentId ? <NovelDownloadButton novelId={item.contentId} title={item.displayTitle} /> : null}
+        </View>
+      ) : undefined;
+      return <View class="flex-1">
+        <NovelReaderView
+          request={{
+            title: item.displayTitle,
+            seriesTitle: page.seriesTitle,
+            contentText: page.text,
+            initialPage: 0,
+            reserveTopTrailingSpace: false,
+          }}
+          preferences={{
+            readingMode: NovelReadingMode.paged,
+            themePreset: pages.isDark() ? NovelPaperPreset.dark : NovelPaperPreset.light,
+            pageTurnSpeed: NovelPageTurnSpeed.normal,
+            dimLevel: 0,
+            ttsSpeed: 1.0,
+            eyeCareMinutes: 0,
+          }}
+          hideBackButton={false}
+          headerTrailing={trailing}
+          onExit={() => b.navigateBackInWorkspace()}
+        />
+      </View>;
     }
     return <>
       {!page.items.length ? <Text class="p-[12px]" style={{color:theme().colors.onSurfaceVariant}}>{tr("bubble.empty")}</Text> :

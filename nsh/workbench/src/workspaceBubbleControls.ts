@@ -21,13 +21,26 @@ export type BubbleControls = Pick<AppBubblesController,
   "select"|"dismiss"|"cycle"|"toggleBarExpanded"|"toggleFloating"|"toggleOverflow"|
   "setBarState"|"setWindowMode"|"navigateBackInWorkspace"|"resolvePlacement">;
 
+const PTILO_INLINE_BUBBLE_NAVS = new Set([
+  "recommend",
+  "discover",
+  "following",
+  "library",
+  "me",
+  "search",
+]);
+
 export function workspaceBubbleControls(app:AppBubblesController, source:RossiBubbleSource, store:FreyaSharedStore) {
   const {pages,active:rossi}=source;
   const strip=()=>pages.ready()?pages.view():undefined;
-  const inline=()=>rossi() && source.selectedNav()===ROSSI_DEFAULT_TAB;
+  const inline=()=>{
+    const nav=source.selectedNav();
+    return rossi() ? nav===ROSSI_DEFAULT_TAB : PTILO_INLINE_BUBBLE_NAVS.has(nav);
+  };
   const placement=computed(()=>{
     const value=parseMobileBubblePlacement(store.bubblePlacement("inTopBar"));
-    const config=store.resolveTopBarConfigForPage(ROSSI_DEFAULT_TAB);
+    const pageKey=rossi() ? ROSSI_DEFAULT_TAB : source.selectedNav();
+    const config=store.resolveTopBarConfigForPage(pageKey);
     return value==="inTopBar" && inline() && config?.topBarActions.some(r=>r.id==="bubble" && r.placement==="hidden")
       ? "inBottomDock" : value;
   });

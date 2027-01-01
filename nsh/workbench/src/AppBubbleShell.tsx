@@ -4,6 +4,10 @@ import { APPS, ARROW_BACK, CLOSE, EXPAND_MORE, MORE_HORIZ, OPEN_IN_FULL, PICTURE
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { buildVenireTransitionStyle, useVenireMotionRole } from "../../packages/venire-ui/src/components/expressive/expressive_motion";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../../packages/venire-ui/src/components/expressive/VenireSuperellipseButtons";
 import { VenireBubbleInlineEntry, VenireSidebarWorkspaceBubbles, type WorkspaceBubbleItem } from "../../packages/venire-ui/src/components/bubbles";
 import { BubbleDragOverlay, BubbleDragScope, BubbleDragTarget, createBubbleDrag } from "../../packages/venire-ui/src/components/bubbles/BubbleDrag";
 import { BubbleImageResolver } from "../../packages/venire-ui/src/components/bubbles/VenireWorkspaceBubbleAvatar";
@@ -27,6 +31,7 @@ interface ShellOptions {
   height: () => number;
   isDark: () => boolean;
   sidebarExpanded: () => boolean;
+  translucent?: () => boolean;
 }
 
 function title(item?: WorkspaceBubbleItem) {
@@ -88,6 +93,7 @@ export function createBubbleShell(options: ShellOptions) {
     {b.barState() === "stashed" ? <Action label={listLabel()} icon={APPS} onPress={b.toggleBarExpanded} /> :
       <VenireSidebarWorkspaceBubbles items={b.items()} activeWorkspaceId={b.activeBubbleId}
           barState={b.barState} sidebarExpanded={sidebarExpanded} isDark={isDark}
+          translucent={Boolean(options.translucent?.())}
           onSelectWorkspace={b.select} onDismissWorkspace={b.dismiss} onNavigate={b.cycle}
           onToggleExpandedBar={b.toggleBarExpanded} />
       }
@@ -105,11 +111,60 @@ export function createBubbleShell(options: ShellOptions) {
     const anchor = () => compact() ? 0 : sidebarExpanded() ? 220 : 64;
     const inset = () => floating() ? (compact() ? 8 : 16) : 0;
     const vertical = () => floating() ? (compact() ? 8 : 12) : 0;
-    const headerHeight = 52;
+    const headerHeight = 44;
     const pull = signal(0);
     const progress = () => floating() && motion().enableSpatialTransform ? pull() : 0;
     const canShow = computed(() => enabled() && b.hasMounted());
+    const hasOwnHeader = computed(() => {
+      if (b.rossi()) return true;
+      const item = b.activeItem();
+      if (!item) return false;
+      return (
+        item.kind === "artist" ||
+        item.kind === "novel" ||
+        item.customKind === "imageDetail" ||
+        item.route === "search" ||
+        item.route === "settings" ||
+        item.route === "quickReview"
+      );
+    });
+    // Mirror Flutter workspace_floating_stage.dart: fullscreen desktop renders zero outer title bar
+    // for self-headed workspaces so each page's own UI blends seamlessly without double headers.
+    const hideHeader = computed(() => !floating() && !compact() && hasOwnHeader());
     const openTop = () => inlineTop() || compact() && (focused() || b.resolvePlacement().showInTopBar);
+    const windowActions = () => {
+      const list: { testID?: string; label: string; icon: string; onPress: () => void }[] = [];
+      if (!compact()) {
+        list.push({ label: listLabel(), icon: APPS, onPress: b.toggleBarExpanded });
+      }
+      if (b.rossi()) {
+        list.push({
+          testID: "rossi-dock",
+          label: tr("rossi.dock"),
+          icon: TAB,
+          onPress: () => {
+            const id = b.activeBubbleId();
+            if (id) rossi.pages.send({ op: "dock", id });
+          },
+        });
+      }
+      list.push({
+        label: tr(floating() ? "bubble.full" : "bubble.float"),
+        icon: floating() ? OPEN_IN_FULL : PICTURE_IN_PICTURE,
+        onPress: b.toggleFloating,
+      });
+      list.push({
+        label: tr("bubble.collapse"),
+        icon: EXPAND_MORE,
+        onPress: () => b.setWindowMode("collapsed"),
+      });
+      list.push({
+        label: tr("bubble.close", { name: title(b.activeItem()) }),
+        icon: CLOSE,
+        onPress: () => b.dismiss(b.activeBubbleId()!),
+      });
+      return list;
+    };
     return <>
       {desktopFloat() && visible() && !focused() ?
         <View class="absolute right-[14px] bottom-[14px]"><Slot edge="up" /></View> : null}
@@ -119,27 +174,43 @@ export function createBubbleShell(options: ShellOptions) {
         <View testID="workspace-bubble-stage" class="absolute overflow-hidden flex-col" accessibilityElementsHidden={!focused()}
           style={{ left: anchor() + inset(), top: top() + vertical(), right: inset(), bottom: bottom() + vertical(),
             transform: progress() ? [{ translateY: progress() * 18 }, { scale: 1 - progress() * 0.04 }] : undefined,
-            pointerEvents: focused() ? "auto" : "none", flexDirection:"column", paddingTop:headerHeight, display: focused() ? undefined : "none",
+            pointerEvents: focused() ? "auto" : "none", flexDirection:"column", paddingTop: hideHeader() ? 0 : headerHeight, display: focused() ? undefined : "none",
             backgroundColor: theme().colors.surface, borderRadius: floating() ? 24 : 0, borderWidth: floating() ? 1 : 0, borderColor: theme().colors.outlineVariant,
             ...buildVenireTransitionStyle(motion(), "border-radius") }}
           onKeyDown={e => { if (e.key === "Escape" && focused()) b.navigateBackInWorkspace(); }}>
-          <View class="flex-row items-center px-[6px] gap-[4px]"
-            style={{position:"absolute",top:0,left:0,right:0,height:headerHeight,minWidth:0,backgroundColor:theme().colors.surfaceContainerLow}}>
-            <Action label={tr("bubble.back")} icon={ARROW_BACK} onPress={b.navigateBackInWorkspace} />
+          {hideHeader() ? null : <View class="flex-row items-center px-[8px] gap-[6px]"
+            style={{position:"absolute",top:0,left:0,right:0,height:headerHeight,minWidth:0,backgroundColor:"transparent"}}>
+            <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+              <VenireSuperellipseConnectedItem
+                index={0}
+                count={1}
+                size={32}
+                outerRadius={16}
+                label=""
+                leadingIcon={<Icon source={ARROW_BACK} size={18} color="onSurface" />}
+                accessibilityLabel={tr("bubble.back")}
+                onPress={b.navigateBackInWorkspace}
+              />
+            </VenireSuperellipseConnectedGroup>
             {compact() ? <View class="flex-1 items-center justify-center" style={{minWidth:0}}>
               <AppBubbleIsland bubbles={b} title={() => title(b.activeItem())} isDark={isDark} onPull={v => pull.set(v)} />
-            </View> : <>
-              <Text class="flex-1 truncate font-bold text-[15px]" style={{minWidth:0,color:theme().colors.onSurface}}>{title(b.activeItem())}</Text>
-              <Action label={listLabel()} icon={APPS} onPress={b.toggleBarExpanded} />
-            </>}
-            {b.rossi() ? <Action testID="rossi-dock" label={tr("rossi.dock")} icon={TAB} onPress={() => {
-              const id = b.activeBubbleId();
-              if (id) rossi.pages.send({op:"dock",id});
-            }} /> : null}
-            <Action label={tr(floating() ? "bubble.full" : "bubble.float")} icon={floating() ? OPEN_IN_FULL : PICTURE_IN_PICTURE} onPress={b.toggleFloating} />
-            <Action label={tr("bubble.collapse")} icon={EXPAND_MORE} onPress={() => b.setWindowMode("collapsed")} />
-            <Action label={tr("bubble.close", {name: title(b.activeItem())})} icon={CLOSE} onPress={() => b.dismiss(b.activeBubbleId()!)} />
-          </View>
+            </View> : <View class="flex-1" style={{minWidth:0}} />}
+            <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+              {windowActions().map((act, idx, arr) => (
+                <VenireSuperellipseConnectedItem
+                  testID={act.testID}
+                  index={idx}
+                  count={arr.length}
+                  size={32}
+                  outerRadius={16}
+                  label=""
+                  leadingIcon={<Icon source={act.icon} size={18} color="onSurface" />}
+                  accessibilityLabel={act.label}
+                  onPress={act.onPress}
+                />
+              ))}
+            </VenireSuperellipseConnectedGroup>
+          </View>}
           {b.rossi() ? <RossiDiscoverWorkspace detachedOnly pages={rossi.pages} detailHost={props.detail}
             compact={compact()} sharedStore={store} onOpenComic={rossi.pages.openComic} /> :
             <AppBubblePages {...props} compact={compact} bubbles={app} />}

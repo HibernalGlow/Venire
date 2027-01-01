@@ -24,3 +24,11 @@ export {
   type VenireWorkspaceSwitcherMode,
   type VenireWorkspaceSwitcherStageProps,
 } from "./VenireWorkspaceSwitcherStage";
+export {
+  VenireBubbleTabAction,
+  VenireBubbleTabRail,
+  type VenireBubbleTabEdge,
+  type VenireBubbleTabItem,
+  type VenireBubbleTabMode,
+  type VenireBubbleTabRailProps,
+} from "./VenireBubbleTabRail";
