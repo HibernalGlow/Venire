@@ -4,8 +4,8 @@
  * Composable setting board widgets, pin/add widget dialogs, and activity summary card.
  */
 
-import { Text, View, type JSX } from "nsh";
-import { Button, Divider } from "nsh-m3";
+import { Text, View, signal, type JSX } from "nsh";
+import { Button, ButtonGroup, ButtonGroupItem, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloSettingWidgetSlotItem {
@@ -15,13 +15,38 @@ export interface PtiloSettingWidgetSlotItem {
   readonly pinned?: boolean;
 }
 
+export type PtiloWidgetPresentation = "widget" | "native";
+
 export interface PtiloComposableDialogProps {
   readonly open?: boolean;
   readonly title?: string;
   readonly items?: readonly PtiloSettingWidgetSlotItem[];
+  readonly presentation?: PtiloWidgetPresentation;
+  readonly onChangePresentation?: (next: PtiloWidgetPresentation) => void;
   readonly onSelect?: (item: PtiloSettingWidgetSlotItem) => void;
   readonly onClose?: () => void;
   readonly testID?: string;
+}
+
+function PresentationModeGroup(props: {
+  readonly value: () => PtiloWidgetPresentation;
+  readonly onChange: (next: PtiloWidgetPresentation) => void;
+  readonly testID: string;
+}): JSX.Element {
+  return (
+    <ButtonGroup testID={props.testID} variant="connected" size="extraSmall" spacing={2}>
+      <ButtonGroupItem
+        selected={props.value() === "widget"}
+        label="小组件化"
+        onPress={() => props.onChange("widget")}
+      />
+      <ButtonGroupItem
+        selected={props.value() === "native"}
+        label="原样嵌入"
+        onPress={() => props.onChange("native")}
+      />
+    </ButtonGroup>
+  );
 }
 
 /** List of composable setting entries. */
@@ -158,6 +183,12 @@ export function Tree_showPtiloPinSettingDialog(
   props: PtiloComposableDialogProps = {},
 ): JSX.Element | null {
   const theme = useVenireExpressiveTheme();
+  const localPresentation = signal<PtiloWidgetPresentation>(props.presentation ?? "widget");
+  const presentation = () => props.presentation ?? localPresentation();
+  const setPresentation = (next: PtiloWidgetPresentation) => {
+    localPresentation.set(next);
+    props.onChangePresentation?.(next);
+  };
   if (!props.open) return null;
 
   return (
@@ -176,6 +207,16 @@ export function Tree_showPtiloPinSettingDialog(
         {props.title ?? "固定设置快捷方式"}
       </Text>
       <Divider />
+      <View style={{ rowGap: 6 }}>
+        <Text style={{ fontSize: 12, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
+          展示形态
+        </Text>
+        <PresentationModeGroup
+          testID="ptilo_pin_setting_presentation_group"
+          value={presentation}
+          onChange={setPresentation}
+        />
+      </View>
       <Tree_ptiloComposableSettingEntries items={props.items} onSelect={props.onSelect} />
       <View style={{ alignItems: "flex-end" }}>
         <Button variant="text" size="small" accessibilityLabel="关闭" onPress={() => props.onClose?.()}>
@@ -191,6 +232,12 @@ export function Tree_showPtiloAddSettingWidgetDialog(
   props: PtiloComposableDialogProps = {},
 ): JSX.Element | null {
   const theme = useVenireExpressiveTheme();
+  const localPresentation = signal<PtiloWidgetPresentation>(props.presentation ?? "widget");
+  const presentation = () => props.presentation ?? localPresentation();
+  const setPresentation = (next: PtiloWidgetPresentation) => {
+    localPresentation.set(next);
+    props.onChangePresentation?.(next);
+  };
   if (!props.open) return null;
 
   return (
@@ -209,6 +256,11 @@ export function Tree_showPtiloAddSettingWidgetDialog(
         {props.title ?? "添加设置小组件"}
       </Text>
       <Divider />
+      <PresentationModeGroup
+        testID="ptilo_add_widget_presentation_group"
+        value={presentation}
+        onChange={setPresentation}
+      />
       <Tree_ptiloComposableSettingEntries items={props.items} onSelect={props.onSelect} />
       <View style={{ alignItems: "flex-end" }}>
         <Button variant="text" size="small" accessibilityLabel="关闭" onPress={() => props.onClose?.()}>

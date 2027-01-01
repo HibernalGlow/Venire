@@ -5,7 +5,8 @@
  */
 
 import { Scroll, Text, View, createSignal } from "nsh";
-import { VENIRE_ENERGY_SURFACES, VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+import { VENIRE_ENERGY_SURFACES } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export type VenireConnectedButtonDisplayMode = "expanded" | "compact" | "iconOnly";
 export type VenireWidgetPresentation = "native" | "widget";
@@ -25,20 +26,22 @@ interface Palette {
   surface: string;
 }
 
-function resolvePalette(isDark = false, isEnergy = false): Palette {
-  const m3 = isDark ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
+function useControlsPalette(isDarkProp?: boolean, isEnergy = false): Palette {
+  const theme = useVenireExpressiveTheme();
+  const c = theme().colors;
+  const isDark = isDarkProp ?? theme().isDark;
   const energy = isDark ? VENIRE_ENERGY_SURFACES.dark : VENIRE_ENERGY_SURFACES.light;
   return {
-    cardBg: isEnergy ? (isDark ? "#0D0E10" : "#FFFFFF") : m3.surfaceContainer,
+    cardBg: isEnergy ? (isDark ? "#0D0E10" : "#FFFFFF") : c.surfaceContainer,
     cardBorder: isEnergy ? energy.outlineHairline : undefined,
-    surfaceHighest: isEnergy ? energy.surfaceHigh : m3.surfaceHighest,
-    outlineVariant: isEnergy ? energy.outlineHairline : m3.borderHex,
-    onSurface: isEnergy ? energy.neutralInk : m3.onSurface,
-    onSurfaceVariant: isDark ? "#C4C8BA" : "#44483E",
-    primary: isEnergy ? "#3186FF" : m3.primary,
-    primaryContainer: isEnergy ? (isDark ? "#142645" : "#DCEAFF") : m3.primaryContainer,
-    onPrimaryContainer: isEnergy ? (isDark ? "#D4E6FF" : "#0F2F63") : m3.onPrimaryContainer,
-    surface: isEnergy ? energy.canvas : m3.canvas,
+    surfaceHighest: isEnergy ? energy.surfaceHigh : c.surfaceContainerHighest,
+    outlineVariant: isEnergy ? energy.outlineHairline : c.outlineVariant,
+    onSurface: isEnergy ? energy.neutralInk : c.onSurface,
+    onSurfaceVariant: isEnergy ? (isDark ? "#9A9EA6" : "#5B606B") : c.onSurfaceVariant,
+    primary: isEnergy ? "#3186FF" : c.primary,
+    primaryContainer: isEnergy ? (isDark ? "#142645" : "#DCEAFF") : c.primaryContainer,
+    onPrimaryContainer: isEnergy ? (isDark ? "#D4E6FF" : "#0F2F63") : c.onPrimaryContainer,
+    surface: isEnergy ? energy.canvas : c.surface,
   };
 }
 
@@ -73,7 +76,7 @@ export interface VenireExpressiveToggleChipProps {
 
 export function VenireExpressiveToggleChip(props: VenireExpressiveToggleChipProps) {
   const enabled = props.enabled ?? true;
-  const p = resolvePalette(props.isDark, props.isEnergy);
+  const p = useControlsPalette(props.isDark, props.isEnergy);
   const accent = props.activeColor ?? props.accentColor ?? p.primary;
   const hasLabel = Boolean(props.label && props.label.length > 0);
   const iconColor = props.selected ? accent : p.onSurfaceVariant;
@@ -135,7 +138,7 @@ export function VenireExpressiveScrubPill(props: VenireExpressiveScrubPillProps)
   const [trackWidth, setTrackWidth] = createSignal(220);
   const enabled = props.enabled ?? true;
   const height = props.height ?? 36;
-  const p = resolvePalette(props.isDark, props.isEnergy);
+  const p = useControlsPalette(props.isDark, props.isEnergy);
   const accent = enabled ? (props.accentColor ?? p.primary) : p.onSurfaceVariant;
   const range = props.max - props.min;
   const fraction = range <= 0 ? 0 : clamp((props.value - props.min) / range, 0, 1);
@@ -254,7 +257,7 @@ export interface VenireSettingSummaryChipProps {
 }
 
 export function VenireSettingSummaryChip(props: VenireSettingSummaryChipProps) {
-  const p = resolvePalette(props.isDark, props.isEnergy);
+  const p = useControlsPalette(props.isDark, props.isEnergy);
   const emphasized = props.emphasized ?? false;
   return (
     <View style={{ paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 999, backgroundColor: emphasized ? withAlpha(p.primaryContainer, 0.78) : withAlpha(p.surfaceHighest, 0.9) }}>
@@ -278,7 +281,7 @@ export interface VenireSettingSliderCardProps {
 }
 
 export function VenireSettingSliderCard(props: VenireSettingSliderCardProps) {
-  const p = resolvePalette(props.isDark, props.isEnergy);
+  const p = useControlsPalette(props.isDark, props.isEnergy);
   return (
     <View style={{ borderRadius: 20, backgroundColor: p.cardBg, borderWidth: p.cardBorder ? 1 : 0, borderColor: p.cardBorder, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, gap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -315,7 +318,7 @@ export interface VenireSettingSegmentedTabsProps {
 }
 
 export function VenireSettingSegmentedTabs(props: VenireSettingSegmentedTabsProps) {
-  const p = resolvePalette(props.isDark, props.isEnergy);
+  const p = useControlsPalette(props.isDark, props.isEnergy);
   const iconOnly = props.displayMode === "iconOnly";
   const count = props.labels.length;
 
@@ -375,7 +378,7 @@ export interface VenireSettingOptionCardProps<T> {
 }
 
 export function VenireSettingOptionCard<T>(props: VenireSettingOptionCardProps<T>) {
-  const p = resolvePalette(props.isDark, props.isEnergy);
+  const p = useControlsPalette(props.isDark, props.isEnergy);
   const expand = props.expand ?? true;
   const selectedIndex = Math.max(0, props.options.findIndex(([v]) => v === props.selected));
 

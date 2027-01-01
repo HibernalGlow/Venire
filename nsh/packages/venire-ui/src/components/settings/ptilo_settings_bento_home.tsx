@@ -63,6 +63,7 @@ export interface PtiloSettingsBentoHomeProps {
   readonly pulseEnabled?: boolean;
   readonly pulseAuto?: boolean;
   readonly pulseInterval?: number;
+  readonly gestureBindingCount?: number;
   readonly presetName?: string;
   readonly isDark?: boolean;
   readonly blackTheme?: boolean;
@@ -179,6 +180,7 @@ export function Tree_PtiloSettingsBentoHome_build(
         <View style={{ flex: 106 }}>
           <Tree_PtiloGestureCommandsBentoTile_build
             testID="settings-nav-gestureCommands"
+            bindingCount={props.gestureBindingCount}
             selected={isSelected("gestureCommands")}
             onPress={select("gestureCommands")}
           />

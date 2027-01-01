@@ -4,17 +4,19 @@
  * Pawchive account login fields, action row, and card container.
  */
 
-import { Text, TextInput, View, type JSX } from "nsh";
-import { Button, Divider } from "nsh-m3";
+import { Text, TextInput, View, signal, type JSX } from "nsh";
+import { Button, ButtonGroup, ButtonGroupItem, Divider } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloPawchiveAccountCardProps {
   readonly endpoint?: string;
   readonly username?: string;
+  readonly cookieMode?: boolean;
   readonly signedIn?: boolean;
   readonly busy?: boolean;
   readonly onChangeEndpoint?: (next: string) => void;
   readonly onChangeUsername?: (next: string) => void;
+  readonly onChangeCookieMode?: (cookieMode: boolean) => void;
   readonly onSignIn?: () => void;
   readonly onSignOut?: () => void;
   readonly testID?: string;
@@ -26,9 +28,36 @@ export function Tree__PtiloPawchiveAccountCardState__loginFields(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const isBusy = () => Boolean(props.busy);
+  const localCookieMode = signal(props.cookieMode ?? true);
+  const cookieMode = () => props.cookieMode ?? localCookieMode();
+  const selectMode = (next: boolean) => {
+    if (isBusy() || next === cookieMode()) return;
+    localCookieMode.set(next);
+    props.onChangeCookieMode?.(next);
+  };
 
   return (
     <View style={{ rowGap: 10 }}>
+      <ButtonGroup
+        testID="ptilo_pawchive_mode_group"
+        variant="connected"
+        spacing={2}
+      >
+        <ButtonGroupItem
+          testID="ptilo_pawchive_mode_cookie"
+          selected={cookieMode()}
+          disabled={isBusy()}
+          label="Cookie"
+          onPress={() => selectMode(true)}
+        />
+        <ButtonGroupItem
+          testID="ptilo_pawchive_mode_password"
+          selected={!cookieMode()}
+          disabled={isBusy()}
+          label="密码"
+          onPress={() => selectMode(false)}
+        />
+      </ButtonGroup>
       <View style={{ rowGap: 4 }}>
         <Text
           style={{
@@ -69,12 +98,12 @@ export function Tree__PtiloPawchiveAccountCardState__loginFields(
             flexShrink: 1,
           }}
         >
-          用户名 / 访问令牌
+          {cookieMode() ? "用户名 / Cookie" : "用户名 / 密码"}
         </Text>
         <TextInput
           value={props.username ?? ""}
-          placeholder="用户名 / 令牌"
-          accessibilityLabel="Pawchive 用户名或令牌"
+          placeholder={cookieMode() ? "用户名 / Cookie" : "用户名 / 密码"}
+          accessibilityLabel={cookieMode() ? "Pawchive 用户名或 Cookie" : "Pawchive 用户名或密码"}
           accessibilityState={{ disabled: isBusy(), busy: isBusy() }}
           onChange={(val) => props.onChangeUsername?.(val)}
           style={{

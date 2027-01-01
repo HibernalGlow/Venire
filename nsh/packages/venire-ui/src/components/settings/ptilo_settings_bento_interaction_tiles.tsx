@@ -312,12 +312,12 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
   props: PtiloGestureCommandsBentoTileProps = {},
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
-  const count = props.bindingCount ?? 0;
+  const count = props.bindingCount ?? 8;
 
   return (
     <BentoTileSurface
       testID={props.testID}
-      semanticLabel={`手势命令，已绑定 ${count} 项，单笔轨迹、右键触发与录制`}
+      semanticLabel={`手势命令，已绑 ${count} 项，单笔轨迹、右键触发与录制`}
       onTap={props.onPress}
       selected={props.selected ?? false}
       scheme={theme().colors}
@@ -371,7 +371,7 @@ export function Tree_PtiloGestureCommandsBentoTile_build(
               color: theme().colors.onPrimaryContainer,
             }}
           >
-            {`已绑定 ${count}`}
+            {`已绑 ${count} 项`}
           </Text>
         </View>
       </View>

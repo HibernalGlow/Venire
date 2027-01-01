@@ -2,6 +2,7 @@ import { Overlay, Scroll, signal, Text, View, type ViewRef } from "nsh";
 import { VenireGlyph } from "../icons/VenireGlyph";
 import { Input } from "nsh/base";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface VenireSettingSectionSpec {
   readonly id: string;
@@ -112,16 +113,41 @@ function sectionSpecsEqual(
   return true;
 }
 
-function schemeOf(isDark?: boolean) {
-  return isDark ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
-}
-
-function onSecondaryFallback(isDark?: boolean): string {
-  return isDark ? "#DDEAC9" : "#161E0C";
-}
-
-function onTertiaryContainerFallback(isDark?: boolean): string {
-  return isDark ? "#BCEBEC" : "#052020";
+function useSearchScheme(isDark?: boolean) {
+  const theme = useVenireExpressiveTheme();
+  return () => {
+    const state = theme();
+    if (isDark !== undefined && isDark !== state.isDark) {
+      const fb = isDark ? VENIRE_EXPRESSIVE_SURFACES.dark : VENIRE_EXPRESSIVE_SURFACES.light;
+      return {
+        ...fb,
+        onSecondaryContainer: isDark ? "#DDEAC9" : "#161E0C",
+        onTertiaryContainer: isDark ? "#BCEBEC" : "#052020",
+      };
+    }
+    const c = state.colors;
+    return {
+      canvas: c.surface,
+      surfaceLow: c.surfaceContainerLow,
+      surfaceContainer: c.surfaceContainer,
+      surfaceHigh: c.surfaceContainerHigh,
+      surfaceHighest: c.surfaceContainerHighest,
+      onSurface: c.onSurface,
+      onSurfaceVariant: c.onSurfaceVariant,
+      primary: c.primary,
+      onPrimary: c.onPrimary,
+      primaryContainer: c.primaryContainer,
+      onPrimaryContainer: c.onPrimaryContainer,
+      secondaryContainer: c.secondaryContainer,
+      onSecondaryContainer: c.onSecondaryContainer,
+      tertiary: c.tertiary,
+      tertiaryContainer: c.tertiaryContainer,
+      onTertiaryContainer: c.onTertiaryContainer,
+      borderHex: c.outlineVariant,
+      outlineHairline: c.outlineVariant,
+      error: c.error,
+    };
+  };
 }
 
 /** 统一设置搜索引擎：4 层优先级匹配 + 多词分词 + 分数排序。 */
@@ -264,7 +290,8 @@ export interface VenireSettingSearchBarProps {
 
 /** 统一 MD3 Expressive 胶囊设置搜索栏。 */
 export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
-  const s = schemeOf(props.isDark);
+  const scheme = useSearchScheme(props.isDark);
+  const s = () => scheme();
   return (
     <View
       class="w-full flex-row items-center rounded-full"
@@ -273,10 +300,10 @@ export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
         paddingLeft: 14,
         paddingRight: 8,
         gap: 8,
-        backgroundColor: s.surfaceHigh,
+        backgroundColor: s().surfaceHigh,
       }}
     >
-      <VenireGlyph name="search" size={18} color={() => s.onSurfaceVariant} />
+      <VenireGlyph name="search" size={18} color={() => s().onSurfaceVariant} />
       <Input
         testID={props.testID}
         value={props.query}
@@ -289,8 +316,8 @@ export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
           minWidth: 0,
           height: 38,
           fontSize: 14,
-          color: s.onSurface,
-          placeholderColor: s.onSurfaceVariant,
+          color: s().onSurface,
+          placeholderColor: s().onSurfaceVariant,
           backgroundColor: "transparent",
           borderWidth: 0,
         }}
@@ -307,7 +334,7 @@ export function VenireSettingSearchBar(props: VenireSettingSearchBarProps) {
           class="items-center justify-center rounded-full"
           style={{ width: 28, height: 28, cursor: "pointer" }}
         >
-          <Text style={{ fontSize: 13, color: s.onSurfaceVariant }}>{"✕"}</Text>
+          <Text style={{ fontSize: 13, color: s().onSurfaceVariant }}>{"✕"}</Text>
         </View>
       ) : null}
     </View>
@@ -324,8 +351,8 @@ export interface VenireSettingSearchResultsListProps<T = string> {
 
 /** 统一设置搜索结果列表：分组徽标、命中关键词胶囊与直达回调。 */
 export function VenireSettingSearchResultsList<T = string>(props: VenireSettingSearchResultsListProps<T>) {
-  const s = schemeOf(props.isDark);
-  const tertiaryFg = onTertiaryContainerFallback(props.isDark);
+  const s = useSearchScheme(props.isDark)();
+  const tertiaryFg = s.onTertiaryContainer;
 
   return (
     <Scroll testID={props.testID} style={{ flex: 1 }}>
@@ -623,7 +650,7 @@ export interface VenireSettingSectionAnchorProps {
 /** 将任意设置分组块包装为 Scroll Spy 锚点，并在命中时显示脉冲高亮边框。 */
 export function VenireSettingSectionAnchor(props: VenireSettingSectionAnchorProps) {
   const spy = props.controller ?? getActiveVenireSettingScrollSpyController();
-  const s = schemeOf(props.isDark);
+  const s = useSearchScheme(props.isDark)();
   const resolvedId = spy
     ? spy.resolveAndRegisterGroup({ explicitId: props.sectionId, title: props.title, icon: props.icon }) ?? props.sectionId
     : props.sectionId;
@@ -659,8 +686,8 @@ export interface VenireSettingStickyOutlineBarProps {
 export function VenireSettingStickyOutlineBar(props: VenireSettingStickyOutlineBarProps) {
   const expanded = signal(false);
   const pillRef = signal<ViewRef | null>(null);
-  const s = schemeOf(props.isDark);
-  const secFg = onSecondaryFallback(props.isDark);
+  const s = useSearchScheme(props.isDark)();
+  const secFg = s.onSecondaryContainer;
   const sections = () => props.controller.sections();
   const activeIdx = () => Math.max(0, sections().findIndex((sec) => sec.id === props.controller.activeSectionId()));
   const activeSpec = () => sections()[activeIdx()];
@@ -782,7 +809,7 @@ export interface VenireSecretFieldProps {
 /** 宿主托管密码输入字段：已保存密码仅作占位提示，绝不回填明文。 */
 export function VenireSecretField(props: VenireSecretFieldProps) {
   const visible = signal(false);
-  const s = schemeOf(props.isDark);
+  const s = useSearchScheme(props.isDark)();
   const error = () => props.validator?.(props.value) ?? null;
   const canToggle = () => props.value.length > 0;
 
@@ -880,7 +907,7 @@ function validateWebDavUrl(raw: string, invalidUrl: string): string | null {
 
 /** WebDAV 同步登录表单（含 HTTPS/URL 校验、HTTP 警告与安全密码框）。 */
 export function VenireWebDavForm(props: VenireWebDavFormProps) {
-  const s = schemeOf(props.isDark);
+  const s = useSearchScheme(props.isDark)();
   const urlErr = () => (props.url.trim().length === 0 ? null : validateWebDavUrl(props.url, props.invalidUrl));
   const isHttp = () => props.url.trim().toLowerCase().startsWith("http://");
   const userErr = () => (props.user.length > 0 && props.user.trim().length === 0 ? props.requiredValue : null);

@@ -5,18 +5,21 @@
  */
 
 import { Text, TextInput, View, signal, type JSX } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloSyncLoginFieldsProps {
   readonly endpoint?: string;
   readonly username?: string;
+  readonly useCli?: boolean;
   readonly busy?: boolean;
   readonly statusMessage?: string;
+  readonly onChangeUseCli?: (useCli: boolean) => void;
   readonly onVerifyAndSave?: (payload: {
     endpoint: string;
     username: string;
     password: string;
+    useCli: boolean;
   }) => void;
   readonly testID?: string;
 }
@@ -28,6 +31,14 @@ export function Tree__SyncLogin__loginFields(
   const endpoint = signal(props.endpoint ?? "");
   const username = signal(props.username ?? "");
   const password = signal("");
+  const localUseCli = signal(props.useCli ?? false);
+  const useCli = () => props.useCli ?? localUseCli();
+  const selectCliMode = (next: boolean) => {
+    if (isBusy || next === useCli()) return;
+    localUseCli.set(next);
+    password.set("");
+    props.onChangeUseCli?.(next);
+  };
   const isBusy = Boolean(props.busy);
   const statusText = props.statusMessage?.trim()
     ? props.statusMessage
@@ -63,6 +74,26 @@ export function Tree__SyncLogin__loginFields(
       >
         同步服务凭证
       </Text>
+      <ButtonGroup
+        testID="sync_github_mode_group"
+        variant="connected"
+        spacing={2}
+      >
+        <ButtonGroupItem
+          testID="sync_github_mode_builtin"
+          selected={!useCli()}
+          disabled={isBusy}
+          label="内置模式"
+          onPress={() => selectCliMode(false)}
+        />
+        <ButtonGroupItem
+          testID="sync_github_mode_host_cli"
+          selected={useCli()}
+          disabled={isBusy}
+          label="宿主 CLI"
+          onPress={() => selectCliMode(true)}
+        />
+      </ButtonGroup>
       <TextInput
         value={endpoint()}
         placeholder="服务地址（https://...）"
@@ -117,6 +148,7 @@ export function Tree__SyncLogin__loginFields(
               endpoint: endpoint().trim(),
               username: username().trim(),
               password: password(),
+              useCli: useCli(),
             });
           }}
         >

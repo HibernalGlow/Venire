@@ -148,7 +148,7 @@ export const SETTINGS_STAGE_SHELL_STORE_KEYS = {
   bentoCollapsed: {
     key: "settings.bentoCollapsed",
     kind: "boolean",
-    defaultValue: false,
+    defaultValue: true,
     description: "桌面设置首页是否收起为共享 VenireSidebar。",
   },
 } as const satisfies Record<string, SettingsStageStoreBinding>;

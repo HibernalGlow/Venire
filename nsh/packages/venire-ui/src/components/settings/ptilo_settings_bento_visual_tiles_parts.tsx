@@ -136,7 +136,7 @@ export function Tree_PtiloNavigationBentoTile_build(
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", columnGap: 5 }}>
-          <View style={{ width: 9, height: 9, borderRadius: 4, backgroundColor: theme().colors.primary }} />
+          <Shape shape="cookie9Sided" size={9} containerColor="primary" />
           <View
             style={{
               flex: 1,
@@ -180,7 +180,7 @@ export function Tree_PtiloNavigationBentoTile_build(
             />
           </View>
           {bubblesOn ? (
-            <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: theme().colors.tertiary }} />
+            <Shape shape="sunny" size={18} containerColor="tertiary" />
           ) : null}
         </View>
       </View>
@@ -303,22 +303,8 @@ export function Tree_PtiloAppearanceBentoTile_build(
           )}
         </View>
         <View style={{ flexShrink: 0, justifyContent: "space-between", alignItems: "center" }}>
-          <View
-            style={{
-              width: 19,
-              height: 19,
-              borderRadius: 9,
-              backgroundColor: theme().colors.primaryContainer,
-            }}
-          />
-          <View
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: 6,
-              backgroundColor: theme().colors.tertiaryContainer,
-            }}
-          />
+          <Shape shape="sunny" size={21} containerColor="primaryContainer" />
+          <Shape shape="clover4Leaf" size={19} containerColor="tertiaryContainer" />
           <Text
             style={{ numberOfLines: 1, textOverflow: "ellipsis", fontSize: 9, fontWeight: "800", color: theme().colors.primary }}
           >
