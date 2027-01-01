@@ -7,6 +7,9 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use venire_bubbles_core::{BubbleBarVisualState, WorkspaceBubbleItem, WorkspaceWindowMode};
 
+mod position;
+pub use position::{CardAnchor, FeedPosition};
+
 const LIVE_LIMIT: usize = venire_bubbles_core::LRU_ACTIVE_LIMIT;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -51,6 +54,13 @@ pub enum PagesEvent {
     },
     Select {
         id: String,
+    },
+    CycleTabs {
+        step: i8,
+    },
+    Checkpoint {
+        id: String,
+        position: FeedPosition,
     },
     BeginReading,
     StartReader {
@@ -166,6 +176,8 @@ pub struct Page {
     pub title: String,
     pub cover: Option<String>,
     pub detached: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<FeedPosition>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
@@ -175,6 +187,8 @@ pub struct PagesView {
     pub reader_title: Option<String>,
     pub reader_ticket: u64,
     pub reader_page: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home_position: Option<FeedPosition>,
     pub tabs: Vec<Page>,
     pub bubbles: Vec<Page>,
     pub active: Option<String>,
@@ -194,6 +208,7 @@ pub struct Pages {
     reader_title: Option<String>,
     reader_ticket: u64,
     reader_page: Option<usize>,
+    home_position: Option<FeedPosition>,
     pages: Vec<Page>,
     routes: HashMap<String, Destination>,
     // Most recently visited last. None is a visit to the pinned home.
@@ -209,6 +224,7 @@ impl Default for Pages {
             reader_title: None,
             reader_ticket: 0,
             reader_page: None,
+            home_position: None,
             pages: vec![],
             routes: HashMap::new(),
             visits: vec![],
@@ -268,6 +284,22 @@ impl Pages {
                         Some("openPluginFunction" | "openComicList" | "openCloudFavorite")
                     )
                 {
+                    return Err(invalid());
+                }
+            }
+            CycleTabs { step } if !matches!(step, -1 | 1) => return Err(invalid()),
+            Checkpoint { id, position } if id == "home" => {
+                if position.first != 1
+                    || position.last != 1
+                    || position.anchor.is_some()
+                    || (position.height > 0 && position.y > position.height)
+                {
+                    return Err(invalid());
+                }
+            }
+            Checkpoint { id, position } => {
+                self.page(id)?;
+                if !position.valid_for(self.route(id)) {
                     return Err(invalid());
                 }
             }
@@ -386,9 +418,30 @@ impl Pages {
                     title,
                     cover: None,
                     detached: false,
+                    position: None,
                 });
                 self.collapse();
                 self.visit(Some(id));
+            }
+            Checkpoint { id, position } => {
+                // Hidden native scroll views can still report a final zero after
+                // a focus change. Only the current surface owns a checkpoint.
+                let owner = self
+                    .floating()
+                    .or_else(|| self.active())
+                    .map(String::as_str);
+                if self.reader_active || owner.unwrap_or("home") != id {
+                    return false;
+                }
+                let slot = if id == "home" {
+                    &mut self.home_position
+                } else {
+                    &mut self.pages.iter_mut().find(|p| p.id == id).unwrap().position
+                };
+                if slot.as_ref() == Some(&position) {
+                    return false;
+                }
+                *slot = Some(position);
             }
             BeginReading => self.reader_ticket += 1,
             StartReader { title, .. } => {
@@ -434,6 +487,28 @@ impl Pages {
                 self.collapse();
                 self.reader_active = false;
                 self.visit(None);
+            }
+            CycleTabs { step } => {
+                // Use rail order, independent of visit history and the floating
+                // bubble cycle. Home and Reader have no closable page ID.
+                let tabs = self.pages.iter().filter(|p| !p.detached);
+                let active = self.active().filter(|_| !self.reader_active);
+                let next = if step > 0 {
+                    tabs.clone()
+                        .skip_while(|p| Some(&p.id) != active)
+                        .nth(1)
+                        .or_else(|| tabs.clone().next())
+                } else {
+                    tabs.clone()
+                        .rev()
+                        .skip_while(|p| Some(&p.id) != active)
+                        .nth(1)
+                        .or_else(|| tabs.clone().next_back())
+                };
+                let Some(page) = next else { return false };
+                return self.apply(Select {
+                    id: page.id.clone(),
+                });
             }
             Select { id } => {
                 let was_reading = std::mem::take(&mut self.reader_active);
@@ -565,6 +640,9 @@ impl Pages {
                 }
                 let title = self.label(&self.page(&id).unwrap().plugin_id, &title, &id);
                 let page = self.pages.iter_mut().find(|p| p.id == id).unwrap();
+                if changed {
+                    page.position = None;
+                }
                 if page.title == title {
                     return changed;
                 }
@@ -626,6 +704,7 @@ impl Pages {
             .filter_map(|w| detached.get(w.workspace_id.as_str()).copied().cloned())
             .collect();
         PagesView {
+            home_position: self.home_position.clone(),
             reader_active: self.reader_active,
             reader_title: self.reader_title.clone(),
             reader_ticket: self.reader_ticket,
@@ -643,320 +722,4 @@ impl Pages {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{PagesEvent::*, *};
-    use crate::{VenireEvent, VenireStateRuntime};
-
-    fn open(plugin: &str, title: &str) -> PagesEvent {
-        Open {
-            plugin_id: plugin.into(),
-            title: title.into(),
-            route: Destination::Bundle { tab_id: None },
-        }
-    }
-
-    #[test]
-    fn reader_survives_back_book_eviction_and_stale_loads() {
-        let mut pages = Pages::default();
-        pages.apply(open("a", "book"));
-        let book = pages.view().active.unwrap();
-        pages.apply(Detach { id: book.clone() });
-        pages.apply(BeginReading);
-        let ticket = pages.view().reader_ticket;
-        assert!(pages.apply(StartReader {
-            ticket,
-            title: "A".into()
-        }));
-        assert!(pages.apply(SuspendReader { page: Some(17) }));
-        assert_eq!(pages.view().floating, Some(book.clone()));
-        pages.apply(Close { id: book });
-        for _ in 0..12 {
-            pages.apply(open("b", "other"));
-        }
-        let saved = pages.view().active;
-        assert!(pages.apply(ResumeReader));
-        assert!(pages.view().reader_active);
-        assert_eq!(pages.view().reader_page, Some(17));
-        pages.apply(Back);
-        assert_eq!(pages.view().active, saved);
-        pages.apply(BeginReading);
-        let stale = pages.view().reader_ticket;
-        pages.apply(BeginReading);
-        assert!(!pages.apply(StartReader {
-            ticket: stale,
-            title: "stale".into()
-        }));
-        assert_eq!(pages.view().reader_title.as_deref(), Some("A"));
-        assert!(pages.apply(StartReader {
-            ticket: pages.view().reader_ticket,
-            title: "B".into()
-        }));
-        assert_eq!(pages.view().reader_title.as_deref(), Some("B"));
-        assert_eq!(pages.view().reader_page, None);
-    }
-
-    #[test]
-    fn identical_covers_keep_route_badges_across_rename_and_detach() {
-        use PageBadge::*;
-        let mut pages = Pages::default();
-        for (route, title, expected) in [
-            (
-                Destination::Comic {
-                    comic_id: "42".into(),
-                    extern_args: Value::Null,
-                    cover: Value::Null,
-                },
-                "最近",
-                Book,
-            ),
-            (
-                Destination::Search {
-                    keyword: "排行榜".into(),
-                    extern_args: Value::Null,
-                },
-                "排行榜",
-                Search,
-            ),
-            (
-                Destination::Bundle {
-                    tab_id: Some("ranking".into()),
-                },
-                "Weekly",
-                Ranking,
-            ),
-            (
-                Destination::Shortcut {
-                    action: serde_json::json!({"type":"openComicList","payload":{"scene":{"body":{"request":{"fnPath":"getLatest"}}}}}),
-                },
-                "A",
-                Latest,
-            ),
-            (Destination::Bundle { tab_id: None }, "最近", Recent),
-        ] {
-            assert!(pages.apply(Open {
-                plugin_id: "p".into(),
-                title: title.into(),
-                route
-            }));
-            let id = pages.view().active.unwrap();
-            pages.apply(Cover {
-                id,
-                url: "file:///shared.jpg".into(),
-            });
-            assert_eq!(pages.view().tabs.last().unwrap().badge, expected);
-        }
-        let id = pages.view().active.unwrap();
-        pages.apply(Rename {
-            id: id.clone(),
-            title: "排行榜".into(),
-        });
-        pages.apply(Detach { id: id.clone() });
-        assert_eq!(pages.view().bubbles[0].badge, Ranking);
-        pages.apply(Dock { id });
-        assert_eq!(
-            serde_json::to_value(pages.view()).unwrap()["tabs"][4]["badge"],
-            "ranking"
-        );
-    }
-
-    #[test]
-    fn duplicates_reorder_and_return_by_recency() {
-        let mut pages = Pages::default();
-        for event in [
-            open("a", "Rank"),
-            open("a", "Latest"),
-            open("a", "Rank"),
-            open("b", "Rank"),
-        ] {
-            assert!(pages.apply(event));
-        }
-        let view = pages.view();
-        assert_eq!(
-            view.tabs
-                .iter()
-                .map(|p| p.title.as_str())
-                .collect::<Vec<_>>(),
-            ["Rank", "Latest", "Rank (2)", "Rank"]
-        );
-        let first = view.tabs[0].id.clone();
-        let last = view.active.unwrap();
-        assert!(pages.apply(Move {
-            id: last.clone(),
-            target: first.clone(),
-            after: false
-        }));
-        assert_eq!(pages.view().tabs[0].id, last);
-        pages.apply(Close { id: last });
-        assert_eq!(pages.view().active.as_ref(), Some(&view.tabs[2].id));
-        pages.apply(Home);
-        pages.apply(Select { id: first.clone() });
-        pages.apply(Close { id: first });
-        assert_eq!(pages.view().active, None);
-    }
-
-    #[test]
-    fn pop_out_collapse_wake_and_dock_keep_identity_and_background() {
-        let mut pages = Pages::default();
-        pages.apply(open("a", "Latest"));
-        let base = pages.view().active;
-        pages.apply(open("a", "Rank"));
-        let id = pages.view().active.unwrap();
-        let route = pages.route(&id).cloned();
-        pages.apply(Detach { id: id.clone() });
-        assert_eq!(pages.view().tabs.len(), 1);
-        assert_eq!(pages.view().active, base);
-        assert_eq!(pages.view().floating.as_ref(), Some(&id));
-        assert!(!pages.view().fullscreen);
-        pages.apply(ToggleSize);
-        assert!(pages.view().fullscreen);
-        pages.apply(Collapse);
-        assert_eq!(pages.view().floating, None);
-        assert_eq!(pages.view().active, base);
-        pages.apply(Cover {
-            id: id.clone(),
-            url: "file:///cache/book".into(),
-        });
-        pages.apply(Select { id: id.clone() });
-        assert_eq!(pages.view().floating.as_ref(), Some(&id));
-        pages.apply(Dock { id: id.clone() });
-        assert_eq!(pages.view().active.as_ref(), Some(&id));
-        assert_eq!(
-            pages.view().tabs[1].cover.as_deref(),
-            Some("file:///cache/book")
-        );
-        assert_eq!(pages.route(&id).cloned(), route);
-        assert!(pages.view().bubbles.is_empty());
-    }
-
-    #[test]
-    fn stale_events_and_pinned_home_do_not_mutate_revision() {
-        let rt = VenireStateRuntime::buffered();
-        let send = |e| rt.dispatch(VenireEvent::RossiPages(e));
-        let rev = send(open("x", "Rank")).unwrap();
-        let id = rt.view().data.rossi_pages.active.unwrap();
-        assert!(send(Close { id: "home".into() }).is_err());
-        assert!(send(Dock { id: id.clone() }).is_err());
-        assert_eq!(send(Select { id: id.clone() }), Ok(rev));
-        send(Detach { id: id.clone() }).unwrap();
-        send(Reconcile {
-            enabled: vec!["y".into()],
-        })
-        .unwrap();
-        let before = rt.view();
-        assert!(
-            send(Cover {
-                id,
-                url: "late".into()
-            })
-            .is_err()
-        );
-        assert_eq!(rt.view(), before);
-        assert_eq!(before.data.rossi_pages, PagesView::default());
-    }
-
-    #[test]
-    fn every_home_activation_allocates_before_any_content_arrives() {
-        let mut pages = Pages::default();
-        let mut ids = HashSet::new();
-        for route in [
-            Destination::Shortcut {
-                action: serde_json::json!({"type":"openComicList"}),
-            },
-            Destination::Shortcut {
-                action: serde_json::json!({"type":"openComicList"}),
-            },
-            Destination::Shortcut {
-                action: serde_json::json!({"type":"openCloudFavorite"}),
-            },
-            Destination::Shortcut {
-                action: serde_json::json!({"type":"openPluginFunction"}),
-            },
-            Destination::Search {
-                keyword: String::new(),
-                extern_args: Value::Null,
-            },
-            Destination::Settings,
-            Destination::Comic {
-                comic_id: "42".into(),
-                extern_args: Value::Null,
-                cover: Value::Null,
-            },
-        ] {
-            pages.apply(Home);
-            assert!(pages.apply(Open {
-                plugin_id: "a".into(),
-                title: "A".into(),
-                route: route.clone()
-            }));
-            let view = pages.view();
-            let id = view.active.unwrap();
-            assert_eq!(pages.route(&id), Some(&route));
-            assert!(ids.insert(id));
-            assert_eq!(view.tabs.len(), ids.len());
-            assert!(view.bubbles.is_empty());
-        }
-        let id = pages.view().active.unwrap();
-        pages.apply(Detach { id: id.clone() });
-        assert!(pages.apply(Back));
-        assert_eq!(pages.view().floating, None);
-        assert!(pages.route(&id).is_some());
-        pages.apply(Dock { id: id.clone() });
-        assert!(pages.apply(Back));
-        assert!(pages.route(&id).is_none());
-        assert_eq!(pages.view().active, None);
-        assert!(!pages.apply(Back));
-    }
-
-    #[test]
-    fn web_entries_and_updated_search_keep_the_correct_route() {
-        let mut pages = Pages::default();
-        for (url, valid) in [
-            ("file:///tmp/local", false),
-            ("javascript:1", false),
-            ("https://example.org/path", true),
-        ] {
-            assert_eq!(
-                pages.apply(Open {
-                    plugin_id: "x".into(),
-                    title: "web".into(),
-                    route: Destination::Web { url: url.into() }
-                }),
-                valid
-            );
-        }
-        pages.apply(Open {
-            plugin_id: "x".into(),
-            title: "search".into(),
-            route: Destination::Search {
-                keyword: "".into(),
-                extern_args: serde_json::json!({"topic":"a"}),
-            },
-        });
-        let id = pages.view().active.unwrap();
-        assert!(pages.apply(Rename {
-            id: id.clone(),
-            title: "new".into()
-        }));
-        assert_eq!(
-            pages.route(&id),
-            Some(&Destination::Search {
-                keyword: "new".into(),
-                extern_args: Value::Null
-            })
-        );
-    }
-
-    #[test]
-    fn many_pages_only_mount_a_bounded_working_set() {
-        let mut pages = Pages::default();
-        for n in 0..128 {
-            pages.apply(open("x", &n.to_string()));
-        }
-        let id = pages.view().tabs[0].id.clone();
-        assert!(!pages.view().mounted.contains(&id));
-        pages.apply(Select { id: id.clone() });
-        assert!(pages.view().mounted.contains(&id));
-        assert_eq!(pages.view().mounted.len(), LIVE_LIMIT);
-        assert_eq!(pages.view().tabs.len(), 128);
-    }
-}
+mod tests;
