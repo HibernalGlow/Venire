@@ -512,3 +512,84 @@ export const M3 = {
     cssVars: { light: LIGHT_COLORS, dark: DARK_COLORS },
   }),
 };
+
+export function LoadingIndicator(props: {
+  size?: number;
+  color?: string;
+  accessibilityLabel?: string;
+  style?: any;
+}) {
+  const s = props.size ?? 24;
+  return (
+    <View
+      accessibilityLabel={props.accessibilityLabel ?? "加载中"}
+      style={{
+        width: s,
+        height: s,
+        borderRadius: s / 2,
+        borderWidth: 2,
+        borderColor: resolveRole(props.color, DARK_COLORS.primary),
+        ...(props.style ?? {}),
+      }}
+    />
+  );
+}
+
+export function Shape(props: {
+  kind?: string;
+  size?: number;
+  color?: string;
+  style?: any;
+  children?: JSX.Element;
+}) {
+  return (
+    <View
+      style={{
+        width: props.size,
+        height: props.size,
+        borderRadius: 12,
+        backgroundColor: resolveRole(
+          props.color,
+          DARK_COLORS.surfaceContainerHigh,
+        ),
+        ...(props.style ?? {}),
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+export function Carousel(props: {
+  testID?: string;
+  accessibilityLabel?: string;
+  style?: any;
+  children?: JSX.Element;
+}) {
+  return (
+    <View
+      testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel}
+      style={{ flexDirection: "row", gap: 8, ...(props.style ?? {}) }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+export function CarouselItem(props: {
+  testID?: string;
+  accessibilityLabel?: string;
+  style?: any;
+  children?: JSX.Element;
+}) {
+  return (
+    <View
+      testID={props.testID}
+      accessibilityLabel={props.accessibilityLabel}
+      style={{ ...(props.style ?? {}) }}
+    >
+      {props.children}
+    </View>
+  );
+}

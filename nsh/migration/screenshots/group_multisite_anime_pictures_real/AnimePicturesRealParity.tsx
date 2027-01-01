@@ -825,9 +825,11 @@ function AnimePicturesParityBody(props: AnimePicturesParityBodyProps) {
         style={{
           position: "absolute",
           top: 0,
-          right: 0,
+          left: 0,
           flexDirection: "row",
-          opacity: 0.001,
+          flexWrap: "wrap",
+          maxWidth: 380,
+          opacity: 0.01,
         }}
       >
         <View

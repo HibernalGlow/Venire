@@ -69,7 +69,7 @@ test("NSH-27 Desktop & Mobile parity across Dark/Light/Energy themes and layout 
     width: 390,
     height: 806,
   });
-  await mobile.press("id:toggle-compact");
+  await mobile.press("toggle-compact");
   const mobileTexts = mobile.texts();
   expect(mobileTexts).toContain("Anime-Pictures");
   expect(mobileTexts).toContain("最新");
@@ -77,12 +77,12 @@ test("NSH-27 Desktop & Mobile parity across Dark/Light/Energy themes and layout 
   expect(mobileTexts).toContain("首页");
   await mobile.screenshot("nsh/anime_pictures_mobile_dark_latest.png");
 
-  await mobile.press("id:toggle-theme");
+  await mobile.press("toggle-theme");
   expect(mobile.texts()).toContain("亮");
   await mobile.screenshot("nsh/anime_pictures_mobile_light_latest.png");
 
-  await mobile.press("id:toggle-theme");
-  await mobile.press("id:toggle-energy");
+  await mobile.press("toggle-theme");
+  await mobile.press("toggle-energy");
   expect(mobile.texts()).toContain("Energy");
   await mobile.screenshot("nsh/anime_pictures_mobile_energy_latest.png");
 });
