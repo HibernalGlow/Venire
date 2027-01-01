@@ -70,7 +70,7 @@ function SettingControl(props: { store: FreyaSharedStore; entry: SettingEntry })
   </View>;
 }
 
-export function SettingWidget(props: { id: string; store: FreyaSharedStore; native?: boolean }) {
+export function SettingWidget(props: { id: string; store: FreyaSharedStore; native?: boolean; hasHeader?: boolean }) {
   const theme = useVenireExpressiveTheme();
   const entries = catalog();
   const mode = props.id.startsWith("settings:") ? props.id.slice(9) : "";
@@ -103,8 +103,8 @@ export function SettingWidget(props: { id: string; store: FreyaSharedStore; nati
     </View>;
   }
   return <Scroll class="flex-1">
-    <View style={{ padding: 12, rowGap: 8 }}>
-      {mode ? <Text style={{ color: theme().colors.primary, fontWeight: "700" }}>{title(props.id)}</Text> : null}
+    <View style={{ padding: props.hasHeader ? 0 : 12, rowGap: 8 }}>
+      {mode && !props.hasHeader ? <Text style={{ color: theme().colors.primary, fontWeight: "700" }}>{title(props.id)}</Text> : null}
       {rows().map(id => {
         const entry = entries.find(item => item.id === id);
         return entry ? <SettingControl entry={entry} store={props.store} /> :

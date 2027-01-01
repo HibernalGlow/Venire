@@ -285,6 +285,7 @@ export interface VenireWidgetBoardProps {
   readonly maxHeightSpan?: number;
   readonly minCellHeight?: number;
   readonly maxCellHeight?: number;
+  readonly flexibleHeight?: boolean;
   readonly hiddenCards?: readonly HiddenWidgetEntry[];
   readonly removeDeletesPlacement?: boolean;
   readonly shapeShuffleSeed?: number;
@@ -431,8 +432,11 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
       const slot = slotById.get(rect.id);
       if (!slot) continue;
       const baseline = rect.rowSpan * m.cellHeight + (rect.rowSpan - 1) * m.spacing;
-      const contentHeight = slot.leader.customHeightDp ?? Math.max(
-        baseline, ...slot.members.map(member => props.fittedHeight?.(member) ?? 0),
+      const fittedHeights = slot.members
+        .map((member) => props.fittedHeight?.(member))
+        .filter((h): h is number => h !== undefined && h > 0);
+      const contentHeight = slot.leader.customHeightDp ?? (
+        fittedHeights.length > 0 ? Math.max(...fittedHeights) : baseline
       );
       const totalSlotHeight = slot.isStacked
         ? contentHeight + STACK_NAV_RESERVE_HEIGHT
@@ -628,58 +632,138 @@ export function VenireWidgetBoard(props: VenireWidgetBoardProps) {
           ) : null
         }
 
-        {/* Relative absolute-positioned board canvas */}
-        <View
-          style={{
-            position: "relative",
-            width: "100%",
-            height: Math.max(0, layout().totalHeight),
-          }}
-        >
-          {(() => {
-            const _editing = props.isEditing;
-            const _prefix = props.slotKeyPrefix;
-            const _indices = stackActiveIndices();
-            void _editing;
-            return layout().positioned.map((pos) => {
-              const stackKey = pos.slot.groupId ?? pos.slot.slotId;
-              return (
-                <View
-                  testID={`${_prefix}${pos.slot.slotId}`}
-                  style={{
-                    position: "absolute",
-                    left: pos.left + (!offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dx ?? 0 : 0),
-                    top: pos.top + (!offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dy ?? 0 : 0),
-                    width: Math.max(80, pos.width + (offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dx ?? 0 : 0)),
-                    height: Math.max(96, pos.height + (offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dy ?? 0 : 0)),
-                    zIndex: offset(pos.slot.slotId) ? 2 : 0,
-                  }}
-                >
-                  {pos.slot.isStacked ? (
-                    <VenireWidgetStack
-                      stackId={stackKey}
-                      activeIndex={_indices[stackKey] ?? 0}
-                      onActiveIndexChanged={(idx) =>
-                        stackActiveIndices.update((prev) => ({ ...prev, [stackKey]: idx }))
-                      }
-                      isEditing={_editing}
-                      expandContent={true}
-                      entries={pos.slot.members.map((member, idx) => ({
-                        id: member.id,
-                        title: resolveTitle(member.id),
-                        child: () => renderMember(pos, member, idx, pos.slot.members.length),
-                      }))}
-                    />
-                  ) : (
-                    renderMember(pos, pos.slot.leader, 0, 1)
-                  )}
-                  {_editing && props.port ? handle(pos, false) : null}
-                  {_editing && props.port ? handle(pos, true) : null}
-                </View>
-              );
-            });
-          })()}
-        </View>
+        {/* Flexible content-hugging bands (Flutter PtiloSearchSuperBoard parity) vs fixed grid canvas */}
+        {props.flexibleHeight ? (
+          <View style={{ width: "100%", flexDirection: "column", gap: metrics().spacing }}>
+            {(() => {
+              const _editing = props.isEditing;
+              const _prefix = props.slotKeyPrefix;
+              const _indices = stackActiveIndices();
+              const m = metrics();
+              const bands: PositionedBoardSlot[][] = [];
+              const rowMap = new Map<number, PositionedBoardSlot[]>();
+              for (const pos of layout().positioned) {
+                let band = rowMap.get(pos.row);
+                if (!band) {
+                  band = [];
+                  rowMap.set(pos.row, band);
+                  bands.push(band);
+                }
+                band.push(pos);
+              }
+              return bands.map((band) => {
+                const totalCols = band.reduce((sum, p) => sum + p.colSpan, 0);
+                const fillsRow = totalCols >= m.columns;
+                return (
+                  <View
+                    style={{
+                      width: "100%",
+                      flexDirection: "row",
+                      alignItems: "flex-start",
+                      gap: m.spacing,
+                    }}
+                  >
+                    {band.map((pos) => {
+                      const stackKey = pos.slot.groupId ?? pos.slot.slotId;
+                      const fixedH = pos.slot.leader.customHeightDp !== undefined
+                        ? (pos.slot.isStacked
+                            ? pos.slot.leader.customHeightDp + STACK_NAV_RESERVE_HEIGHT
+                            : pos.slot.leader.customHeightDp)
+                        : undefined;
+                      return (
+                        <View
+                          testID={`${_prefix}${pos.slot.slotId}`}
+                          style={{
+                            position: "relative",
+                            flexGrow: fillsRow ? pos.colSpan : 0,
+                            flexShrink: fillsRow ? 1 : 0,
+                            flexBasis: fillsRow ? 0 : undefined,
+                            width: fillsRow ? undefined : Math.max(80, pos.width),
+                            minWidth: 0,
+                            height: fixedH,
+                          }}
+                        >
+                          {pos.slot.isStacked ? (
+                            <VenireWidgetStack
+                              stackId={stackKey}
+                              activeIndex={_indices[stackKey] ?? 0}
+                              onActiveIndexChanged={(idx) =>
+                                stackActiveIndices.update((prev) => ({ ...prev, [stackKey]: idx }))
+                              }
+                              isEditing={_editing}
+                              expandContent={fixedH !== undefined}
+                              entries={pos.slot.members.map((member, idx) => ({
+                                id: member.id,
+                                title: resolveTitle(member.id),
+                                child: () => renderMember(pos, member, idx, pos.slot.members.length),
+                              }))}
+                            />
+                          ) : (
+                            renderMember(pos, pos.slot.leader, 0, 1)
+                          )}
+                          {_editing && props.port ? handle(pos, false) : null}
+                          {_editing && props.port ? handle(pos, true) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
+                );
+              });
+            })()}
+          </View>
+        ) : (
+          <View
+            style={{
+              position: "relative",
+              width: "100%",
+              height: Math.max(0, layout().totalHeight),
+            }}
+          >
+            {(() => {
+              const _editing = props.isEditing;
+              const _prefix = props.slotKeyPrefix;
+              const _indices = stackActiveIndices();
+              void _editing;
+              return layout().positioned.map((pos) => {
+                const stackKey = pos.slot.groupId ?? pos.slot.slotId;
+                return (
+                  <View
+                    testID={`${_prefix}${pos.slot.slotId}`}
+                    style={{
+                      position: "absolute",
+                      left: pos.left + (!offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dx ?? 0 : 0),
+                      top: pos.top + (!offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dy ?? 0 : 0),
+                      width: Math.max(80, pos.width + (offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dx ?? 0 : 0)),
+                      height: Math.max(96, pos.height + (offset(pos.slot.slotId)?.resize ? offset(pos.slot.slotId)?.dy ?? 0 : 0)),
+                      zIndex: offset(pos.slot.slotId) ? 2 : 0,
+                    }}
+                  >
+                    {pos.slot.isStacked ? (
+                      <VenireWidgetStack
+                        stackId={stackKey}
+                        activeIndex={_indices[stackKey] ?? 0}
+                        onActiveIndexChanged={(idx) =>
+                          stackActiveIndices.update((prev) => ({ ...prev, [stackKey]: idx }))
+                        }
+                        isEditing={_editing}
+                        expandContent={true}
+                        entries={pos.slot.members.map((member, idx) => ({
+                          id: member.id,
+                          title: resolveTitle(member.id),
+                          child: () => renderMember(pos, member, idx, pos.slot.members.length),
+                        }))}
+                      />
+                    ) : (
+                      renderMember(pos, pos.slot.leader, 0, 1)
+                    )}
+                    {_editing && props.port ? handle(pos, false) : null}
+                    {_editing && props.port ? handle(pos, true) : null}
+                  </View>
+                );
+              });
+            })()}
+          </View>
+        )}
 
         {/* Hidden widgets restore bar */}
         {
