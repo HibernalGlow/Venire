@@ -3,6 +3,7 @@
  */
 
 import { Image, Text, View, type ImageAsset } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PtiloShaftMetricPill } from "./PtiloShaftMetricPill";
 import { PtiloShaftRankBadge } from "./PtiloShaftRankBadge";
 
@@ -24,11 +25,14 @@ export interface PtiloShaftTrendingArtistCardProps {
 export function PtiloShaftTrendingArtistCard(
   props: PtiloShaftTrendingArtistCardProps,
 ) {
-  const cardBg = () => (props.isDark() ? "#1C1F26" : "#F5F7FA");
-  const borderColor = () =>
-    props.isDark() ? "rgba(63, 70, 82, 0.45)" : "rgba(210, 215, 224, 0.65)";
-  const onSurface = () => (props.isDark() ? "#F2F3F5" : "#181A1F");
-  const muted = () => (props.isDark() ? "#9A9EA6" : "#5B606B");
+  const theme = useVenireExpressiveTheme();
+  const colors = () => theme().colors;
+  const cardBg = () => colors().surfaceContainerHigh;
+  const borderColor = () => colors().outlineVariant;
+  const onSurface = () => colors().onSurface;
+  const muted = () => colors().onSurfaceVariant;
+  const avatarBg = () => colors().primaryContainer;
+  const avatarFg = () => colors().onPrimaryContainer;
 
   return (
     <View
@@ -58,7 +62,7 @@ export function PtiloShaftTrendingArtistCard(
           height: 44,
           borderRadius: 999,
           overflow: "hidden",
-          backgroundColor: props.isDark() ? "#4F378B" : "#EADDFF",
+          backgroundColor: avatarBg(),
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -73,7 +77,7 @@ export function PtiloShaftTrendingArtistCard(
             style={{
               fontSize: 16,
               fontWeight: "800",
-              color: props.isDark() ? "#EADDFF" : "#21005D",
+              color: avatarFg(),
             }}
           >
             {props.item.name.slice(0, 1)}
@@ -88,6 +92,7 @@ export function PtiloShaftTrendingArtistCard(
             fontWeight: "800",
             lineHeight: 20,
             color: onSurface(),
+            numberOfLines: 1,
             textOverflow: "ellipsis",
           }}
         >
@@ -99,6 +104,7 @@ export function PtiloShaftTrendingArtistCard(
             fontWeight: "400",
             lineHeight: 16,
             color: muted(),
+            numberOfLines: 1,
             textOverflow: "ellipsis",
           }}
         >
