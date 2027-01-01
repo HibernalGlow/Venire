@@ -13,6 +13,7 @@ use nsh_core::prelude::*;
 mod facades;
 mod download_center;
 mod prisma_facade;
+mod rpc_cache;
 mod timeline_facade;
 
 type DispatchJsonFn = unsafe extern "C" fn(*const c_char, *const c_char) -> *mut c_char;
@@ -203,6 +204,10 @@ fn read_active_android_plan() -> Option<AndroidFreyaEnvPlan> {
         .and_then(|guard| guard.clone())
 }
 
+pub(crate) fn active_freya_home() -> Option<String> {
+    read_active_android_plan().map(|plan| plan.freya_home)
+}
+
 #[cfg(target_os = "android")]
 fn apply_android_freya_env_if_unset(
     files_dir: &str,
@@ -343,6 +348,7 @@ impl PtiloBackend {
     }
 
     /// Asynchronously dispatches a JSON-RPC method to `ptilo-engine` on a blocking worker thread.
+    /// Automatically serves persistent L1/L2 cached responses for read-only endpoints.
     pub async fn dispatch_json(method: String, params_json: String) -> String {
         dispatch_async(method, params_json).await
     }
@@ -350,6 +356,37 @@ impl PtiloBackend {
     /// Synchronously dispatches a JSON-RPC method to `ptilo-engine` (prefer `dispatch_json` for I/O).
     pub fn dispatch_json_sync(method: String, params_json: String) -> String {
         dispatch_blocking(&method, &params_json)
+    }
+
+    /// Reads a persistent L1/L2 cache entry stored under `<freya>/projects/ptilo/cache/nsh_rpc_cache/`.
+    pub fn cache_get(scope: String, key: String, max_age_ms: f64) -> String {
+        rpc_cache::cache_get_json(&scope, &key, max_age_ms)
+    }
+
+    /// Writes a persistent L1/L2 cache entry stored under `<freya>/projects/ptilo/cache/nsh_rpc_cache/`.
+    pub fn cache_put(
+        scope: String,
+        key: String,
+        payload_json: String,
+        ttl_ms: f64,
+        stale_ttl_ms: f64,
+    ) -> String {
+        rpc_cache::cache_put_json(&scope, &key, payload_json, ttl_ms, stale_ttl_ms)
+    }
+
+    /// Invalidates all persistent cache entries whose scope starts with `scope_prefix`.
+    pub fn cache_invalidate(scope_prefix: String) -> String {
+        rpc_cache::cache_invalidate_json(&scope_prefix)
+    }
+
+    /// Clears all persistent L1/L2 RPC cache entries.
+    pub fn cache_clear() -> String {
+        rpc_cache::cache_invalidate_json("")
+    }
+
+    /// Returns JSON metrics for the persistent L1/L2 RPC cache.
+    pub fn cache_stats() -> String {
+        rpc_cache::cache_stats_json()
     }
 }
 
@@ -505,7 +542,7 @@ fn last_dlerror() -> String {
 pub(crate) async fn dispatch_async(method: String, params_json: String) -> String {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        match blocking(move || dispatch_blocking(&method, &params_json)).await {
+        match blocking(move || dispatch_blocking_with_cache(&method, &params_json, true)).await {
             Ok(out) => out,
             Err(err) => format!(
                 "{{\"ok\":false,\"error\":{{\"code\":\"BLOCKING_JOIN_ERROR\",\"message\":{}}}}}",
@@ -520,6 +557,80 @@ pub(crate) async fn dispatch_async(method: String, params_json: String) -> Strin
 }
 
 pub(crate) fn dispatch_blocking(method: &str, params_json: &str) -> String {
+    dispatch_blocking_with_cache(method, params_json, false)
+}
+
+fn dispatch_blocking_with_cache(method: &str, params_json: &str, allow_bg_swr: bool) -> String {
+    if let Some(policy) = rpc_cache::policy_for_method(method) {
+        let prepared = rpc_cache::prepare_rpc_params(method, params_json);
+        let dir = rpc_cache::resolve_cache_dir();
+        let now = rpc_cache::now_ms();
+
+        if !prepared.force_refresh {
+            match rpc_cache::lookup_in_dir(&dir, policy.scope, &prepared.cache_key, now, None) {
+                rpc_cache::CacheLookup::Fresh(rec) => return rec.payload,
+                rpc_cache::CacheLookup::Stale(rec) => {
+                    if allow_bg_swr {
+                        let swr_key = format!("{}::{}", policy.scope, prepared.cache_key);
+                        if rpc_cache::try_begin_swr(&swr_key) {
+                            let method_owned = method.to_owned();
+                            let forward_owned = prepared.forward_params_json.clone();
+                            let cache_key_owned = prepared.cache_key.clone();
+                            let dir_owned = dir.clone();
+                            let _ = std::thread::Builder::new()
+                                .name("nsh-rpc-swr".to_owned())
+                                .spawn(move || {
+                                    let fresh = dispatch_blocking_raw(&method_owned, &forward_owned);
+                                    if rpc_cache::is_cacheable_response(&fresh) {
+                                        let _ = rpc_cache::store_in_dir(
+                                            &dir_owned,
+                                            policy.scope,
+                                            &cache_key_owned,
+                                            fresh,
+                                            policy.ttl_ms,
+                                            policy.stale_ttl_ms,
+                                            rpc_cache::now_ms(),
+                                        );
+                                    }
+                                    rpc_cache::end_swr(&swr_key);
+                                });
+                        }
+                    }
+                    return rec.payload;
+                }
+                rpc_cache::CacheLookup::Miss => {}
+            }
+        }
+
+        let raw = dispatch_blocking_raw(method, &prepared.forward_params_json);
+        if rpc_cache::is_cacheable_response(&raw) {
+            let _ = rpc_cache::store_in_dir(
+                &dir,
+                policy.scope,
+                &prepared.cache_key,
+                raw.clone(),
+                policy.ttl_ms,
+                policy.stale_ttl_ms,
+                rpc_cache::now_ms(),
+            );
+            return raw;
+        }
+        if let rpc_cache::CacheLookup::Fresh(rec) | rpc_cache::CacheLookup::Stale(rec) =
+            rpc_cache::lookup_in_dir(&dir, policy.scope, &prepared.cache_key, rpc_cache::now_ms(), None)
+        {
+            return rec.payload;
+        }
+        return raw;
+    }
+
+    let raw = dispatch_blocking_raw(method, params_json);
+    if rpc_cache::is_cacheable_response(&raw) {
+        rpc_cache::invalidate_for_mutation(method);
+    }
+    raw
+}
+
+fn dispatch_blocking_raw(method: &str, params_json: &str) -> String {
     let lib = match load_backend() {
         Ok(lib) => lib,
         Err(err) => {
