@@ -46,29 +46,9 @@ function createSignal<T>(initial: T): SignalBox<T> {
   return getter;
 }
 
-export type RpcCacheStatus = "idle" | "refreshing" | "clearing" | "unavailable";
-
-export interface RpcCacheViewModel {
-  readonly status: RpcCacheStatus;
-  readonly available: boolean;
-  readonly cache_dir: string;
-  readonly l1_entries: number;
-  readonly l2_entries: number;
-  readonly l2_bytes: number;
-  readonly hits_l1: number;
-  readonly hits_l2: number;
-  readonly stale_hits: number;
-  readonly misses: number;
-  readonly evictions: number;
-  readonly writes: number;
-  /** Hit rate in basis points (0..=10000, where 10000 represents 100.00%). */
-  readonly hit_rate_bps: number;
-  readonly snapshot_at_ms: number | null;
-  readonly last_cleared_count: number | null;
-  readonly last_cleared_scope: string | null;
-  readonly last_cleared_at_ms: number | null;
-  readonly last_error: string | null;
-}
+import { EMPTY_VENIRE_VIEW_MODEL } from "./stateContracts/initial";
+import type { RpcCacheView as RpcCacheViewModel } from "./stateContracts/outputs";
+export type { RpcCacheStatus, RpcCacheView as RpcCacheViewModel } from "./stateContracts/outputs";
 
 export interface RpcCacheStateFacadePort {
   dispatch(eventJson: string): string;
@@ -115,26 +95,7 @@ export function registerRpcCacheSessionClearer(clearer: (() => void) | null): vo
   registeredSessionClearer = clearer;
 }
 
-export const DEFAULT_RPC_CACHE_VIEW: RpcCacheViewModel = {
-  status: "idle",
-  available: false,
-  cache_dir: "",
-  l1_entries: 0,
-  l2_entries: 0,
-  l2_bytes: 0,
-  hits_l1: 0,
-  hits_l2: 0,
-  stale_hits: 0,
-  misses: 0,
-  evictions: 0,
-  writes: 0,
-  hit_rate_bps: 0,
-  snapshot_at_ms: null,
-  last_cleared_count: null,
-  last_cleared_scope: null,
-  last_cleared_at_ms: null,
-  last_error: null,
-};
+export const DEFAULT_RPC_CACHE_VIEW: RpcCacheViewModel = EMPTY_VENIRE_VIEW_MODEL.data.rpc_cache;
 
 function parseJsonSafe<T>(raw: string): T | null {
   if (typeof raw !== "string" || raw.trim().length === 0) return null;

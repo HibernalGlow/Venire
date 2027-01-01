@@ -15,22 +15,10 @@ import { syncRossiNetworkConfig } from "./rossiBackend";
 import { dispatchRossiDomainEvent } from "./rossiCruxBridge";
 import type { StateFacadePort } from "./venireStateBridge";
 
-export type CloudSyncRunPhase = "idle" | "testing" | "syncing" | "succeeded" | "failed";
-export type BackupPhase = "idle" | "exporting" | "restoring" | "succeeded" | "failed";
-export type CloudSyncProviderKind = "none" | "web_dav" | "s3";
-
-export interface RossiSyncConfigView {
-  readonly provider: CloudSyncProviderKind;
-  readonly endpoint_display: string;
-  readonly auto_sync_enabled: boolean;
-  readonly sync_phase: CloudSyncRunPhase;
-  readonly last_sync_at_ms?: number | null;
-  readonly last_merged_records: number;
-  readonly last_sync_message?: string | null;
-  readonly backup_phase: BackupPhase;
-  readonly last_backup_message?: string | null;
-  readonly tracked_setting_timestamps: number;
-}
+import type { RossiSyncConfigView, CloudSyncProviderKind } from "./stateContracts/outputs";
+export type {
+  RossiSyncConfigView, CloudSyncProviderKind, CloudSyncRunPhase, BackupPhase,
+} from "./stateContracts/outputs";
 
 export interface RossiNetworkConfigInput {
   readonly httpProxy?: string;

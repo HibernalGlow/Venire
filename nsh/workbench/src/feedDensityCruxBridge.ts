@@ -10,6 +10,8 @@
  *   to `FreyaSharedStore` (`~/.freya/`).
  */
 
+import { EMPTY_VENIRE_VIEW_MODEL } from "./stateContracts/initial";
+
 declare function require(id: "nsh"): unknown;
 
 interface SignalBox<T> {
@@ -119,32 +121,7 @@ export const DEFAULT_TIMELINE_CONFIG: TimelineConfig = {
   intraSort: "preserveOrder",
 };
 
-export const DEFAULT_FEED_DENSITY_VIEW: FeedDensityViewModel = {
-  layout_mode: "masonry",
-  destination_layouts: {},
-  masonry_min_width_dp: 210,
-  masonry_tier: "medium",
-  grid_spacing_dp: 12,
-  corner_radius_dp: 8,
-  density_offset: 0,
-  aspect_mode: "masonry",
-  info_style: "overlay",
-  masonry_multi_image_carousel: true,
-  card_drag_follow: true,
-  masonry_horizontal_mode: false,
-  masonry_magnifier: false,
-  masonry_step_paging: false,
-  masonry_weighted_wall: false,
-  social_feed_min_width_dp: 460,
-  social_tier: "medium",
-  social_multi_column_threshold_dp: 600,
-  social_arrangement: "single",
-  social_horizontal_mode: false,
-  social_step_paging: false,
-  card_tag_display_mode: "off",
-  card_show_tags: false,
-  timelines: {},
-};
+export const DEFAULT_FEED_DENSITY_VIEW: FeedDensityViewModel = EMPTY_VENIRE_VIEW_MODEL.data.feed_density;
 
 function parseJsonSafe<T>(raw: string): T | null {
   if (typeof raw !== "string" || raw.trim().length === 0) return null;
