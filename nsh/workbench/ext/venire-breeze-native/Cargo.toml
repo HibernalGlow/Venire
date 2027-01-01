@@ -9,4 +9,4 @@ description = "Featherweight NSH native module (libc + nsh-core only) dynamicall
 
 [dependencies]
 libc = "0.2"
-nsh-core = "=0.11.1"
+nsh-core = "=0.12.0"

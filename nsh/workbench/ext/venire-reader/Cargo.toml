@@ -13,7 +13,7 @@ appkit-media = ["dep:nsh-platform-macos", "dep:objc2-app-kit", "dep:objc2-founda
 image-viewport = []
 
 [target.'cfg(target_os = "macos")'.dependencies]
-nsh-platform-macos = { version = "=0.11.1", optional = true }
+nsh-platform-macos = { version = "=0.12.0", optional = true }
 objc2-app-kit = { version = "0.3.2", optional = true }
 objc2-foundation = { version = "0.3.2", optional = true }
 objc2 = { version = "0.6.5", optional = true }
@@ -23,8 +23,8 @@ block2 = { version = "0.6", optional = true }
 venire_media_core = { path = "../../../../core/venire_media_core", features = ["http-probe"] }
 anyhow = "1"
 bytemuck = "1"
-nsh-core = "=0.11.1"
-nsh-gpu = "=0.11.1"
+nsh-core = "=0.12.0"
+nsh-gpu = "=0.12.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # rosier_backend/build.rs resolves the upstream checkout from the lexical parent.
@@ -36,6 +36,7 @@ venire-ptilo-native = { path = "../venire-ptilo-native" }
 venire-breeze-native = { path = "../venire-breeze-native" }
 url = "2"
 tempfile = "3"
+png = "0.18.1"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 [profile.dev]
@@ -45,7 +46,7 @@ debug = 0
 tokio = { version = "1", features = ["rt"] }
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
 base64 = "0.22"
-nsh-core = { version = "=0.11.1", features = ["declarations"] }
+nsh-core = { version = "=0.12.0", features = ["declarations"] }
 pollster = "0.4"
 
 [target.'cfg(unix)'.dependencies]

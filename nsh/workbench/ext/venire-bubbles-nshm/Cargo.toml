@@ -8,7 +8,7 @@ description = "Thin NSH Native Module (nshm) facade over pure core/venire_bubble
 [workspace]
 
 [dependencies]
-nsh-core = "0.11.1"
+nsh-core = "0.12.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 venire_bubbles_core = { path = "../../../../core/venire_bubbles_core", default-features = false }
