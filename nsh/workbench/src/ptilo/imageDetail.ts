@@ -1,8 +1,10 @@
 import { artworkRequest } from "../downloadClient";
+import { PtiloArtworkFacade } from "venire-ptilo-native";
+import { detailActions } from "./detailActions";
 import { batch, cleanup, signal, type ImageAsset } from "nsh";
 import type { PtiloArtworkDetailData } from "../../../packages/venire-ui/src/components/detail";
 import {
-  buildBaseDetailData, downloadArtwork, fetchArtworkShelf, fetchArtworkComments, fetchArtworkDetail, resolveOriginalMedia, resolveCachedImageUrl,
+  buildBaseDetailData, downloadArtwork, fetchArtworkShelf, fetchArtworkComments, mapArtworkDetail, decodeReply, type ArtworkDetailReply, resolveOriginalMedia, resolveCachedImageUrl,
   type LivePtiloArtwork,
 } from "../ptiloBackend";
 
@@ -31,7 +33,13 @@ function dispatchNavigation(event: Event, send: (raw: string) => string): Naviga
 }
 
 const native = {
-  detail: fetchArtworkDetail,
+  // Keep the server's two optional relationship fields alongside the existing
+  // slot mapping. Never issue a second illustration.detail for action state.
+  detail: async (art: LivePtiloArtwork) => {
+    const raw = await PtiloArtworkFacade.illustrationDetail(art.illustId);
+    const reply = decodeReply<ArtworkDetailReply>("illustration.detail", raw);
+    return {...mapArtworkDetail(art, reply), summary: reply.summary};
+  },
   comments: fetchArtworkComments,
   image: resolveCachedImageUrl,
   shelf: fetchArtworkShelf,
@@ -44,7 +52,9 @@ type Page = { url?: string | ImageAsset; state: Load };
 // Mirrors _PtiloIllustInspectorPaneState + VenireDetailMediaView. A session belongs
 // to one open, even when the same id is closed and reopened before Rust answers.
 type Shelf = "artistWorks" | "relatedWorks";
-type Client = Pick<typeof native, "image" | "detail" | "comments"> & Partial<Pick<typeof native, "shelf" | "download">>;
+type Client = Pick<typeof native, "image" | "comments"> & Partial<Pick<typeof native, "shelf" | "download">> & {
+  detail: (art: LivePtiloArtwork) => Promise<ReturnType<typeof mapArtworkDetail> & {summary?: ArtworkDetailReply["summary"]}>;
+};
 
 export function createImageDetail(
   client: Client = native,
@@ -74,7 +84,8 @@ export function createImageDetail(
   let previewExtern: Readonly<Record<string, unknown>> | undefined;
   let queue: number[] = [];
   let running = 0;
-  onDispose(() => { generation++; queue = []; });
+  let stopActions: (() => void) | undefined;
+  onDispose(() => { generation++; queue = []; stopActions?.(); });
 
   function update(i: number, value: Page) {
     const next = pages().slice();
@@ -243,9 +254,16 @@ export function createImageDetail(
     if (!work || work.illustId <= 0 || detail() === "pending" || !connected || work.sourceLabel !== "Pixiv") return;
     const session = generation;
     detail.set("pending");
-    void client.detail(work).then(({data: next, slots: urls}) => {
+    void client.detail(work).then(({data: next, slots: urls, summary}) => {
       if (session !== generation) return;
       batch(() => {
+        if (summary) {
+          const authorId = Number(summary.authorId) || work.authorId;
+          const refreshed = {...work, authorId, artistName: next.artistName, title: next.title};
+          art.set(refreshed);
+          detailActions.hints([{...refreshed, isBookmarked: summary.isBookmarked,
+            authorFollowed: summary.authorFollowed ?? undefined}]);
+        }
         const old = data();
         install({...next, comments: old?.comments, artistWorks: old?.artistWorks, relatedWorks: old?.relatedWorks}, urls);
         detail.set("ready");
@@ -328,23 +346,13 @@ export function createImageDetail(
 
   async function downloadOriginal() {
     const work = art();
-    if (!work || !client.download || !connected || !artworkRequest(work) ||
-        download() === "pending") return;
-    const session = generation;
-    actionError.set("");
-    download.set("pending");
-    try {
-      await client.download(work);
-      if (session === generation) download.set("ready");
-    } catch {
-      if (session === generation) {
-        download.set("failed");
-        actionError.set(tr("downloads.submitError"));
-      }
-    }
+    if (!work || !client.download || !connected || !artworkRequest(work)) return;
+    await detailActions.run("download", work, false, client.download);
   }
 
   function close() {
+    stopActions?.();
+    stopActions = undefined;
     generation++;
     queue = [];
     slots = [];
@@ -395,6 +403,20 @@ export function createImageDetail(
         }
         if (provided.breezeComments) loadComments();
         return;
+      }
+      if (online) {
+        stopActions = detailActions.observe({
+          work,
+          start(action) {
+            actionError.set("");
+            if (action === "download") download.set("pending");
+          },
+          end(action, ok) {
+            if (action === "download") download.set(ok ? "ready" : "failed");
+            if (!ok) actionError.set(tr(action === "download" ? "downloads.submitError" : "detail.action_failed"));
+          },
+          reset() { download.set("idle"); actionError.set(""); },
+        });
       }
       // Don't use compact feed URLs while the authoritative slot map is pending.
       const pixiv = online && work.sourceLabel === "Pixiv" && work.illustId > 0;

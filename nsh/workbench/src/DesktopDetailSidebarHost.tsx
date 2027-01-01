@@ -1,20 +1,18 @@
+import { createDetailTabs } from "./detailTabs";
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { createDetailTranslation } from "./detailTranslation";
 import { detailTagActions } from "./detailTagActions";
 import { StateFacade } from "venire-state-nshm";
-import type { createImageDetail } from "./ptilo/imageDetail";
+import type { PtiloDetailViewHostProps } from "./detailViewHostProps";
 import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_defaults";
-import { cleanup, computed, effect, linkedSignal, openUrl, signal, Text, View, type ImageAsset, type JSX, type WheelEvent } from "nsh";
-import {
-  PtiloImageDetailPage,
-  type PtiloArtworkDetailData,
-} from "../../packages/venire-ui/src/components/detail";
+import { cleanup, computed, effect, linkedSignal, openUrl, signal, Text, View } from "nsh";
+import { PtiloImageDetailPage, type PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
 import { PtiloNovelInspectorPane } from "../../packages/venire-ui/src/components/detail/ptilo_detail_novel_inspector";
 import {
   normalizePtiloDetailCustomizerConfig,
   PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
   resolvePtiloDetailZone,
   type PtiloDetailContextId,
-  type PtiloDetailCustomizerConfig,
 } from "../../packages/venire-ui/src/components/detail/detail_customizer_contract";
 import { detailHexAlpha } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import {
@@ -31,20 +29,16 @@ import {
   type PtiloDetailSidebarMode,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import {
-  closeDetailTab,
   DEFAULT_DETAIL_SIDEBAR_MODULES,
   deserializeDetailSidebarOrderConfig,
-  openOrActivateDetailTab,
   PtiloDetailSidebarTabStrip,
-  reorderDetailTab,
   type PtiloDetailModuleEntry,
-  type PtiloDetailSidebarTab,
   type PtiloDetailTabStyle,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarTabsAndOrder";
 import { computeResponsiveMediaLayout } from "../../packages/venire-ui/src/components/detail/PtiloResponsiveMediaLayout";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { LivePtiloArtwork } from "./ptiloBackend";
-import { dispatchRpc, fetchArtworkDetail, resolveCachedImageUrl, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
+import { dispatchRpc, fetchArtworkDetail, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { registerReactionsStateFacade, sharedReactionsBridge } from "./reactionsCruxBridge";
 registerReactionsStateFacade(
@@ -75,109 +69,47 @@ export {
   resolveDesktopSidebarActiveWidth,
   type DesktopSidebarPresentationState,
 };
-export interface PtiloDetailViewHostProps {
-  editZone?: import("../../packages/venire-ui/src/components/detail/detail_zone").EditZone;
-  detailStore?: import("./freyaSharedStore").FreyaSharedStore;
-  artwork: () => LivePtiloArtwork | null;
-  detailData: () => PtiloArtworkDetailData | null;
-  activePage: () => number;
-  inspector?: ReturnType<typeof createImageDetail>;
-  onDetailScroll?: import("../../packages/venire-ui/src/components/detail/detail_gestures").DetailScrollListener;
-  onPopDetail?: (art:LivePtiloArtwork, data:PtiloArtworkDetailData, page:number) => void;
-  rossiLayouts?: import("../../packages/venire-ui/src/components/detail/rossi_detail_layout").RossiDetailLayouts;
-  detached?: boolean;
-  rossiReader?: import("../pages/rossi/rossiPages").RossiPages["reader"];
-  onOpenBubbleArtist?: (artistId: number, name: string) => void;
-  onOpenBubbleNovel?: (workspaceId: string, novelTitle: string, coverUrl?: string) => void;
-  onOpenLinkedArtwork?: (id: string, item: LivePtiloArtwork) => void;
-  contextId?: () => PtiloDetailContextId;
-  moduleOrder?: () => readonly DetailModuleId[];
-  customizerConfig?: () => PtiloDetailCustomizerConfig;
-  onCustomizerChange?: (config: PtiloDetailCustomizerConfig) => void;
-  bookmarkedIds: () => readonly string[];
-  followedArtists: () => readonly string[];
-  keptIds: () => readonly string[];
-  watchLaterIds?: () => readonly string[];
-  translatedIds?: () => readonly string[];
-  selectedTags: () => readonly string[];
-  isDark: () => boolean;
-  wideLayout: () => boolean;
-  showMobileControlDial?: boolean;
-  useQuickStripToolbar?: boolean;
-  artworkIndex?: () => number;
-  artworkCount?: () => number;
-  onStepArtwork?: (nextIndex: number) => void;
-  swipeSwitchArtwork?: () => boolean;
-  onToggleSwipeSwitchArtwork?: (enabled: boolean) => void;
-  keepPlaceholderWhenCollapsed?: () => boolean;
-  onToggleKeepPlaceholder?: (enabled: boolean) => void;
-  sidebarMode?: () => PtiloDetailSidebarMode;
-  sidebarExpanded?: () => boolean;
-  onSidebarModeChange?: (mode: PtiloDetailSidebarMode) => void;
-  onSidebarExpandedChange?: (expanded: boolean) => void;
-  onToggleModuleOrder?: () => void;
-  onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
-  onSelectPage: (page: number) => void;
-  onToggleBookmark: (id: string, art?:LivePtiloArtwork) => void;
-  onToggleFollow: (art: LivePtiloArtwork) => void;
-  onToggleKeep: (art: LivePtiloArtwork) => void;
-  onToggleWatchLater?: (art: LivePtiloArtwork) => void;
-  onToggleTranslate?: (art: LivePtiloArtwork) => void;
-  favoriteTags?: () => readonly string[];
-  mutedTags?: () => readonly string[];
-  onInspectTagMeaning?: (tag: string) => void;
-  onToggleFavoriteTag?: (tag: string) => void;
-  onToggleMuteTag?: (tag: string) => void;
-  onSearchTagFromMenu?: (tag: string) => void;
-  buildTagCopyUrl?: (cleanTag: string, siteId?: string) => string | null;
-  onCopyTag?: (tagText: string) => void;
-  onBatchSearchTags?: (query: string) => void;
-  onBatchFavoriteTags?: (tags: string[]) => void;
-  onBatchMuteTags?: (tags: string[]) => void;
-  tabsSlot?: (onVerticalWheel?: (e: WheelEvent) => void) => JSX.Element | null;
-  tabsCount?: () => number;
-  onToggleTag: (tag: string) => void;
-  onClose: () => void;
-}
+export type { PtiloDetailViewHostProps } from "./detailViewHostProps";
 export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   const launch = signal<ReaderLaunch | null>(null);
   const series = signal<number | null>(null);
   const unavailable = signal<string | null>(null);
   const historyRevision = signal(0);
+  const markedReadIds = signal<Record<string, readonly string[]>>({});
   const chapterStatus = signal<{chapter: ComicChapterItem; loading: boolean} | null>(null);
   const currentDetail = computed(() => {
     const data = props.detailData();
     if (!data?.breezePluginId || !data.comicId) return data;
-    if (props.rossiReader?.active() || (!props.rossiReader && !historyRevision())) return data;
-    const history = readBreezeRecord("histories.get", data.breezePluginId + ":" + data.comicId);
-    if (!history) return data;
-    const lastReadChapterId = String(history.chapterId);
-    return {...data, lastReadChapterId, lastReadPageIndex: Number(history.pageIndex ?? 0),
-      readChapterIds: Array.from(new Set([...(data.readChapterIds ?? []), lastReadChapterId]))};
+    const bookKey = data.breezePluginId + ":" + data.comicId;
+    const localMarked = markedReadIds()[bookKey] ?? [];
+    if (props.rossiReader?.active() || (!props.rossiReader && !historyRevision() && !localMarked.length)) return data;
+    const history = readBreezeRecord("histories.get", bookKey);
+    if (!history && !localMarked.length) return data;
+    const lastReadChapterId = history ? String(history.chapterId) : data.lastReadChapterId;
+    const lastReadPageIndex = history ? Number(history.pageIndex ?? 0) : data.lastReadPageIndex;
+    const readChapterIds = Array.from(new Set([
+      ...(data.readChapterIds ?? []),
+      ...localMarked,
+      ...(history ? [String(history.chapterId)] : []),
+    ]));
+    return {...data, lastReadChapterId, lastReadPageIndex, readChapterIds};
   });
   const translation = props.detailStore ? createDetailTranslation(props.detailStore, currentDetail,
     () => props.inspector?.detail() === "pending" || !!props.inspector?.isCommentsLoading(),
     () => props.inspector?.actionError.set(tr("detail.action_failed"))) : undefined;
-  const runCruxWork = (action: "bookmark" | "follow" | "keep" | "later", selected: boolean, invoke: () => void) => {
-    const art = props.artwork(), data = currentDetail();
-    if (!art || !data) return invoke();
-    let ticket: number | undefined;
-    try {
-      const reply = JSON.parse(StateFacade.detailPanel(JSON.stringify({op: "work", action, selected,
-        work: {id: data.id || art.id, accountId: 0, authorId: art.authorId || 0,
-          title: data.title || art.title, artistName: data.artistName || art.artistName, previewUrl: art.previewUrl || ""}})));
-      ticket = typeof reply?.output?.ticket === "number" ? reply.output.ticket : undefined;
-    } catch {}
-    try { invoke(); if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: true})); }
-    catch (error) { if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: false})); throw error; }
-  };
-  const runCruxDownload = (invoke: () => void) => {
-    const data = currentDetail(); if (!data) return invoke();
-    let ticket: number | undefined; try { const reply = JSON.parse(StateFacade.detailPanel(JSON.stringify({op: "toggle", action: "download", key: data.id, selected: false})));
-      ticket = typeof reply?.output?.ticket === "number" ? reply.output.ticket : undefined; } catch {}
-    try { invoke(); if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: true})); }
-    catch (error) { if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: false})); throw error; }
-  };
+  if (props.detailStore) sharedReactionsBridge.bindFreyaStore(props.detailStore);
+  const reactionKey = computed(() => {
+    const art = props.artwork();
+    return art && props.backendReady?.() !== false && !currentDetail()?.breezePluginId
+      ? sharedReactionsBridge.artworkKey(art.id) : "";
+  });
+  effect(() => {
+    sharedReactionsBridge.account();
+    const key = reactionKey();
+    if (!key) return;
+    void sharedReactionsBridge.hydrateFromBackend();
+    void sharedReactionsBridge.hydrateSubjectFromBackend("artwork", key);
+  });
   let generation = 0; let retryOpen: (() => void) | undefined;
   const favoriteRevision = signal(0); const {effectiveFavoriteTags,effectiveMutedTags,tagMeaningBanner,handleFavoriteTag,
     handleMuteTag,handleInspectTag,handleBatchFavorite,handleBatchMute} = detailTagActions(props);
@@ -315,16 +247,31 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
   const batchMarkChaptersRead = (chapterIds: readonly string[]) => {
     const data = props.detailData();
     if (!data?.breezePluginId || !data.comicId) return;
+    const bookKey = `${data.breezePluginId}:${data.comicId}`;
+    const succeeded: string[] = [];
+    let failed = 0;
     for (const chapterId of chapterIds) {
       const chapter = data.chapters?.find(item => item.chapterId === chapterId);
-      mutateBookshelf("reader.mark", {
-        uniqueKey: `${data.breezePluginId}:${data.comicId}:${chapterId}`,
+      const ok = mutateBookshelf("reader.mark", {
+        uniqueKey: `${bookKey}:${chapterId}`,
         source: data.breezePluginId,
         comicId: data.comicId,
         chapterId,
         chapterTitle: chapter?.title ?? chapterId,
         chapterOrder: chapter?.order ?? 0,
       });
+      if (ok) succeeded.push(chapterId);
+      else failed += 1;
+    }
+    if (succeeded.length > 0) {
+      markedReadIds.update(prev => ({
+        ...prev,
+        [bookKey]: Array.from(new Set([...(prev[bookKey] ?? []), ...succeeded])),
+      }));
+      historyRevision.update(n => n + 1);
+    }
+    if (failed > 0) {
+      props.inspector?.actionError.set("标记已读失败");
     }
   };
   return (
@@ -402,13 +349,13 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
               const linked = props.inspector?.linkedArtwork(item.id);
               if (linked) props.onOpenLinkedArtwork?.(linked.id, linked);
             }}
-            onDownload={props.inspector?.canDownload() ? () => runCruxDownload(props.inspector!.downloadOriginal) : undefined}
+            onDownload={props.inspector?.canDownload() ? props.inspector.downloadOriginal : undefined}
             downloadState={props.inspector?.download}
             activePage={props.activePage}
             isBookmarked={() => data.breezePluginId ? favorite(data) : props.bookmarkedIds().includes(art.id)}
             isFollowed={() => data.breezePluginId ? favorite(data, "follows.get") : props.followedArtists().includes(art.artistName)}
             reactionController={sharedReactionsBridge}
-            isKept={() => props.keptIds().includes(art.id) || sharedReactionsBridge.subjectState("artwork", art.id).isKept}
+            isKept={() => props.keptIds().includes(art.id)}
             isWatchLater={props.watchLaterIds ? () => props.watchLaterIds!().includes(art.id) : undefined}
             translation={translation} isTranslated={translation?.active}
             selectedTags={props.selectedTags}
@@ -444,12 +391,12 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             onOpenSeries={() => series.set(data.seriesId ?? art.seriesId ?? null)}
             sessionError={() => unavailable() === art.id ? tr("detail.original_unavailable") : props.inspector?.sessionError() ?? null}
             onRetrySession={() => unavailable() === art.id ? retryOpen?.() : props.inspector?.retrySession()}
-            onToggleBookmark={() => runCruxWork("bookmark", data.breezePluginId ? favorite(data) : props.bookmarkedIds().includes(art.id), () => {
+            onToggleBookmark={() => {
               if (!data.breezePluginId) return props.onToggleBookmark(art.id,art);
               if (setBreezeFavorite(data, !favorite(data))) favoriteRevision.update(value => value + 1);
               else props.inspector?.actionError.set("漫画收藏保存失败");
-            })}
-            onToggleFollow={() => runCruxWork("follow", data.breezePluginId ? favorite(data, "follows.get") : props.followedArtists().includes(art.artistName), () => {
+            }}
+            onToggleFollow={() => {
               if (!data.breezePluginId) return props.onToggleFollow(art);
               const ok = mutateBookshelf("follows.save", {
                 uniqueKey: data.breezePluginId + ":" + data.comicId, source: data.breezePluginId, comicId: data.comicId,
@@ -459,9 +406,9 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
               });
               if (ok) favoriteRevision.update(value => value + 1);
               else props.inspector?.actionError.set("保存追更失败");
-            })}
-            onToggleKeep={() => runCruxWork("keep", props.keptIds().includes(art.id) || sharedReactionsBridge.subjectState("artwork", art.id).isKept, () => props.onToggleKeep(art))}
-            onToggleWatchLater={props.onToggleWatchLater ? () => runCruxWork("later", props.watchLaterIds?.().includes(art.id) ?? false, () => props.onToggleWatchLater!(art)) : undefined}
+            }}
+            onToggleKeep={() => props.onToggleKeep(art)}
+            onToggleWatchLater={props.onToggleWatchLater ? () => props.onToggleWatchLater!(art) : undefined}
             onToggleTranslate={translation?.toggle}
             favoriteTags={effectiveFavoriteTags()}
             mutedTags={effectiveMutedTags()}
@@ -558,10 +505,12 @@ export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostP
   onToggleExpanded: () => void;
   onChangeSidebarWidth?: (width: number) => void;
   onChangeFloatingPosition?: (pos: FloatingPoint) => void;
-  onSelectArtworkId?: (artworkId: string, artwork?: LivePtiloArtwork) => void;
+  tabScope?: () => string;
+  onSelectArtworkId?: (artworkId: string, artwork?: LivePtiloArtwork, page?: number) => void;
   onSaveModuleOrderJson?: (serializedJson: string, modules: readonly PtiloDetailModuleEntry[]) => void;
 }
 export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
+  const material = SystemMaterial();
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const orderEditorOpen = signal(false);
@@ -609,91 +558,8 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const userResized = signal<boolean>(false);
   const localFloatingPos = signal<FloatingPoint | undefined>(undefined);
   const currentFloatingPos = () => props.floatingPosition?.() ?? localFloatingPos();
-  const isUsableLocalCover = (src: string | ImageAsset | undefined | null): src is string | ImageAsset => {
-    if (!src) return false;
-    if (typeof src !== "string") return true;
-    const clean = src.trim();
-    if (!clean) return false;
-    // Raw Pixiv CDN URLs require Referer headers; resolve via backend cache instead.
-    if (clean.includes("pximg.net")) return false;
-    return true;
-  };
-  // Keep the source with each visual tab so shelf items can be reopened
-  // even when they no longer occur in the active feed.
-  type Tab = PtiloDetailSidebarTab & { artwork: LivePtiloArtwork };
-  type TabAction =
-    | { kind: "close"; id: string }
-    | { kind: "closeOthers"; keepId: string }
-    | { kind: "move"; fromId: string; targetId: string; after: boolean };
-  const tabAction = signal<TabAction | null>(null);
-  const activeTabId = () => props.artwork()?.id ?? null;
-  const tabCovers = signal<Record<string, string | ImageAsset>>({});
-  const inFlightCovers = new Set<string>();
-  const tabState = computed<{ tabs: readonly Tab[]; action: TabAction | null }>((previous) => {
-    const art = props.artwork();
-    const action = tabAction();
-    if (!art) return { tabs: [], action };
-    let current = previous?.tabs ?? [];
-    if (action && action !== previous?.action) {
-      if (action.kind === "close") {
-        current = current.filter((t) => t.id !== action.id);
-      } else if (action.kind === "closeOthers") {
-        current = current.filter((t) => t.id === action.keepId);
-      } else if (action.kind === "move") {
-        const fromIdx = current.findIndex((t) => t.id === action.fromId);
-        const targetIdx = current.findIndex((t) => t.id === action.targetId);
-        if (fromIdx >= 0 && targetIdx >= 0 && fromIdx !== targetIdx) {
-          let toIdx = action.after ? targetIdx + 1 : targetIdx;
-          if (fromIdx < toIdx) toIdx -= 1;
-          current = reorderDetailTab(current, fromIdx, toIdx) as readonly Tab[];
-        }
-      }
-    }
-    const pageCount = Math.max(1, props.detailData()?.pageCount ?? art.pageCount ?? 1);
-    const localThumb = isUsableLocalCover(art.cover)
-      ? art.cover
-      : isUsableLocalCover(art.previewUrl)
-        ? art.previewUrl
-        : undefined;
-    const tab: Tab = {
-      id: art.id, artwork: art,
-      title: art.title || `#${art.id}`,
-      thumbnail: localThumb,
-      iconLabel: (art.title || "P").slice(0, 1).toUpperCase(),
-      subtitle: pageCount > 1 ? `${pageCount}P` : art.artistName,
-    };
-    return { tabs: openOrActivateDetailTab(current, tab, 12).tabs as readonly Tab[], action };
-  });
-  const tabs = () => tabState().tabs;
-  effect(() => {
-    const art = props.artwork();
-    const inspectorCover = props.inspector?.image(0);
-    if (art && isUsableLocalCover(inspectorCover) && tabCovers()[art.id] !== inspectorCover) {
-      tabCovers.update((prev) => ({ ...prev, [art.id]: inspectorCover }));
-    }
-    for (const t of tabs()) {
-      if (tabCovers()[t.id] || isUsableLocalCover(t.thumbnail)) continue;
-      const remoteUrl = (t.artwork.previewUrl || (typeof t.artwork.cover === "string" ? t.artwork.cover : "")).trim();
-      if (!remoteUrl || inFlightCovers.has(t.id)) continue;
-      inFlightCovers.add(t.id);
-      void resolveCachedImageUrl(remoteUrl, t.artwork.sourceLabel)
-        .then((resolved) => {
-          if (resolved) {
-            tabCovers.update((prev) => (prev[t.id] === resolved ? prev : { ...prev, [t.id]: resolved }));
-          }
-        })
-        .finally(() => {
-          inFlightCovers.delete(t.id);
-        });
-    }
-  });
-  const resolvedTabs = () => {
-    const map = tabCovers();
-    return tabs().map((t) => ({
-      ...t,
-      thumbnail: map[t.id] ?? t.thumbnail,
-    }));
-  };
+  const {tabs, activeTabId, handleSelectTab, handleCloseTab, handleCloseOtherTabs, handleMoveTab,
+    handleCloseRight, handleCloseAll, handleCloseActive} = createDetailTabs(props);
   const vpWidth = () => Math.max(360, props.viewportWidth());
   const vpHeight = () => Math.max(540, props.viewportHeight?.() ?? Math.round(vpWidth() * 0.64));
   const requestedWidth = computed(() => props.sidebarWidth?.() ?? localWidth());
@@ -738,24 +604,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       viewportHeight:vpHeight(),sidebarWidth:activeSidebarWidth(),floatingPosition:anchor});
     return dome() ? {...box,width:vpWidth(),height:Math.round(vpHeight()*0.9)} : box;
   });
-  const handleSelectTab = (tabId: string) => {
-    if (tabId !== activeTabId()) {
-      props.onSelectArtworkId?.(tabId, tabs().find(t => t.id === tabId)?.artwork);
-    }
-  };
-  const handleCloseTab = (tabId: string) => {
-    const next = closeDetailTab(tabs(), activeTabId(), tabId);
-    if (next.activeTabId) handleSelectTab(next.activeTabId);
-    else props.onClose();
-    tabAction.set({ kind: "close", id: tabId });
-  };
-  const handleCloseOtherTabs = (keepId: string) => {
-    if (keepId !== activeTabId()) handleSelectTab(keepId);
-    tabAction.set({ kind: "closeOthers", keepId });
-  };
-  const handleMoveTab = (fromId: string, targetId: string, after: boolean) => {
-    tabAction.set({ kind: "move", fromId, targetId, after });
-  };
   const handleResizeDelta = (deltaWidth: number) => {
     const next = clampSidebarWidth(activeSidebarWidth() + deltaWidth, vpWidth());
     userResized.set(true);
@@ -800,7 +648,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           height: isFloating() ? metrics().height : "100%",
           maxHeight: isFloating() ? "92%" : "100%",
           flexDirection: effectiveMode() === "dockedLeft" ? "row" : "row-reverse",
-          backgroundColor: dark() ? c().surfaceContainerLow : c().surface,
+          backgroundColor: material.detail(dark() ? c().surfaceContainerLow : c().surface),
           borderRadius: effectiveMode() === "floatingCenter" ? 28 : effectiveMode() === "fullFloating" ? 24 : 0,
           borderLeftWidth: effectiveMode() === "dockedRight" ? 1 : 0,
           borderRightWidth: effectiveMode() === "dockedLeft" ? 1 : 0,
@@ -836,7 +684,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
               onDockLeft={() => props.onChangeMode("dockedLeft")}
               onDockRight={() => props.onChangeMode("dockedRight")}
               onCenter={() => props.onChangeMode("floatingCenter")}
-              onClose={props.onClose}
+              onClose={handleCloseActive}
             />
           ) : props.showLegacyDockedHeader ? (
             <DesktopDetailDockedHeader
@@ -848,7 +696,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
               onChangeMode={props.onChangeMode}
               onToggleExpanded={props.onToggleExpanded}
               onToggleOrderEditor={() => orderEditorOpen.update((v) => !v)}
-              onClose={props.onClose}
+              onClose={handleCloseActive}
             />
           ) : null}
           {orderEditorOpen() ? (
@@ -863,7 +711,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             />
           ) : null}
           <PtiloDetailViewHost
-            inspector={props.inspector} editZone={props.editZone} detailStore={props.detailStore}
+            backendReady={props.backendReady} inspector={props.inspector} editZone={props.editZone} detailStore={props.detailStore}
             onOpenLinkedArtwork={props.onOpenLinkedArtwork}
             onPopDetail={props.onPopDetail}
             rossiReader={props.rossiReader}
@@ -876,7 +724,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             tabsSlot={(onVerticalWheel) =>
               activeTabsEnabled() && tabs().length > 1 ? (
                 <PtiloDetailSidebarTabStrip
-                  tabs={resolvedTabs()}
+                  tabs={tabs()}
                   activeTabId={activeTabId()}
                   tabStyle={activeTabsStyle()} maxTabWidth={activeZone().tabsMaxWidth}
                   containerWidth={metrics().width}
@@ -887,7 +735,8 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
                   onVerticalWheel={onVerticalWheel}
                   onSelectTab={handleSelectTab}
                   onCloseTab={handleCloseTab}
-                  onCloseAllTabs={props.onClose}
+                  onCloseAllTabs={handleCloseAll}
+                  onCloseToRight={handleCloseRight}
                   onMoveTab={handleMoveTab}
                   onCloseOtherTabs={handleCloseOtherTabs}
                 />
@@ -944,7 +793,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             onBatchFavoriteTags={props.onBatchFavoriteTags}
             onBatchMuteTags={props.onBatchMuteTags}
             onToggleTag={props.onToggleTag}
-            onClose={props.onClose}
+            onClose={handleCloseActive}
           />
         </View>
         {docked() ? (

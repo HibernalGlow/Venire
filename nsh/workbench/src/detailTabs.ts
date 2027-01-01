@@ -1,0 +1,104 @@
+import { computed, effect, signal, untracked, type ImageAsset } from "nsh";
+import { StateFacade } from "venire-state-nshm";
+import { resolveCachedImageUrl, type LivePtiloArtwork } from "./ptiloBackend";
+import type { DesktopDetailSidebarHostProps } from "./DesktopDetailSidebarHost";
+import type { PtiloDetailSidebarTab } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarTabsAndOrder";
+import { sharedReactionsBridge } from "./reactionsCruxBridge";
+
+type Tab = PtiloDetailSidebarTab & {artwork:LivePtiloArtwork};
+type Projection = {ids:string[]; active:string|null; page:number};
+type Cache = Map<string, Tab>;
+// Survives remounting on the opposite side. The core owns membership, ordering,
+// selection and pages. This cache holds only the data needed to paint or reopen.
+const caches = new Map<string,Cache>();
+
+function local(src?: string | ImageAsset | null) {
+  if (typeof src === "string") return src.trim() && !src.includes("pximg.net") ? src : undefined;
+  return src ?? undefined;
+}
+
+export function createDetailTabs(props: DesktopDetailSidebarHostProps) {
+  const scope = computed(() => JSON.stringify([sharedReactionsBridge.account(), props.tabScope?.() ?? props.contextId?.() ?? "other"]));
+  const projection = signal<Projection>({ids:[],active:null,page:0});
+  const paint = signal(0);
+  const cache = computed(() => {
+    const key = scope();
+    const entries = caches.get(key) ?? new Map<string,Tab>();
+    caches.delete(key);
+    caches.set(key,entries);
+    if (caches.size > 16) caches.delete(caches.keys().next().value!);
+    return entries;
+  });
+  const send = (change: Record<string,unknown>) => {
+    const response = JSON.parse(StateFacade.detailPanel(JSON.stringify({op:"tabs",scope:scope(),change})));
+    if (response.error) throw new Error(response.error);
+    const output = response.output as Projection | null;
+    if (!output) return null;
+    const items = cache();
+    for (const key of items.keys()) if (!output.ids.includes(key)) items.delete(key);
+    if (change.kind !== "page") projection.set(output);
+    return output;
+  };
+  const tabs = computed(() => {
+    paint();
+    const items = cache();
+    return projection().ids.flatMap(id => items.get(id) ?? []);
+  });
+  const activeTabId = () => projection().active;
+  const current = computed(() => props.artwork());
+  effect(() => {
+    const art = current();
+    const items = cache();
+    if (!art) {
+      send({kind:"clear"});
+      return;
+    }
+    const title = art.title || "#" + art.id;
+    const total = art.pageCount ?? 1;
+    const entry: Tab = {
+      id: art.id, artwork: art, title, iconLabel: title.slice(0,1).toUpperCase(),
+      subtitle: total > 1 ? total + "P" : art.artistName,
+      thumbnail: local(art.cover) ?? local(art.previewUrl) ?? items.get(art.id)?.thumbnail,
+    };
+    items.set(art.id,entry);
+    const page = untracked(props.activePage);
+    const result = send({kind:"open",id:art.id,page});
+    if (result && result.page !== page) props.onSelectPage(result.page);
+    if (entry.thumbnail || !art.previewUrl) return;
+    void resolveCachedImageUrl(art.previewUrl, art.sourceLabel).then(url => {
+      if (!url || items.get(art.id) !== entry) return;
+      items.set(art.id,{...entry,thumbnail:url});
+      paint.update(n => n + 1);
+    }).catch(() => { /* the tab retains its monogram */ });
+  });
+  effect(() => {
+    const art = current();
+    if (!art || activeTabId() !== art.id) return;
+    const page = props.activePage();
+    send({kind:"page",id:art.id,page});
+    const cover = local(props.inspector?.image(0));
+    const entry = cache().get(art.id);
+    if (entry && cover && entry.thumbnail !== cover) {
+      cache().set(art.id,{...entry,thumbnail:cover});
+      paint.update(n => n + 1);
+    }
+  });
+  const apply = (kind:string, id?:string, target?:string, after?:boolean) => {
+    const next = send({kind,id,target,after});
+    if (!next) return;
+    if (!next.active) props.onClose();
+    else if (next.active !== current()?.id) {
+      props.onSelectArtworkId?.(next.active,cache().get(next.active)?.artwork,next.page);
+    }
+  };
+  return {
+    tabs, activeTabId,
+    handleSelectTab:(id:string) => apply("select",id),
+    handleCloseTab:(id:string) => apply("close",id),
+    handleCloseOtherTabs:(id:string) => apply("others",id),
+    handleCloseRight:(id:string) => apply("right",id),
+    handleCloseAll:() => apply("clear"),
+    handleCloseActive:() => activeTabId() ? apply("close",activeTabId()!) : props.onClose(),
+    handleMoveTab:(id:string,target:string,after:boolean) => apply("move",id,target,after),
+  };
+}

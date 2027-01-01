@@ -1,107 +1,148 @@
-import {cleanup, computed, effect, signal, untracked} from "nsh";
+import {batch, cleanup, computed, effect, signal, untracked} from "nsh";
 import type {PtiloArtworkDetailData} from "../../packages/venire-ui/src/components/detail/detail_tokens";
-import type {DetailTranslation,TranslationDisplay} from "../../packages/venire-ui/src/components/detail/detail_translation";
+import type {DetailEngineChoice, DetailTranslation, DetailTranslationPreferences} from "../../packages/venire-ui/src/components/detail/detail_translation";
 import type {FreyaSharedStore} from "./freyaSharedStore";
+import {readNested, writeNested} from "./freyaSharedStoreHelpers";
 import {dispatchRpc} from "./ptiloBackend";
 import {panel} from "./detailPanel";
+import {detailTextInput, projectText, sendDetailTranslation, type Intent, type Projection} from "./detailTranslationTransport";
 
 const preference = "ptiloExtensions.detailTranslation";
 let nextSession = 0;
-type Preferences = Record<string,unknown> & { automatic?:boolean; display?:TranslationDisplay; engine?:string };
-function read(raw:string):Preferences {
-  try { const data = JSON.parse(raw); if (data && typeof data === "object") return data; } catch {}
+const writes = new WeakMap<FreyaSharedStore, Promise<void>>();
+
+function read(raw: string): DetailTranslationPreferences {
+  try {
+    const data = JSON.parse(raw);
+    if (data && typeof data === "object" && !Array.isArray(data)) return data;
+  } catch {}
   return {};
+}
+
+// Freya updates both mirrors optimistically before awaiting settings.set.
+// Serialize edits from mounted panels and roll back just this key on failure.
+function save(store: FreyaSharedStore, patch: DetailTranslationPreferences, fail: () => void) {
+  const pending = writes.get(store) ?? Promise.resolve();
+  const write = pending.then(async () => {
+    const raw = store.stringValue(preference,"{}");
+    const previous = readNested(store.snapshot(),preference);
+    const previousKv = store.kvCache()[preference];
+    const next = JSON.stringify({...read(raw), ...patch});
+    if (raw === next) return;
+    try {
+      await store.setSettingValue(preference,next);
+    } catch {
+      if (store.stringValue(preference,"{}") === next) {
+        batch(() => {
+          store.snapshot.update(value => writeNested(value,preference,previous));
+          store.kvCache.update(value => {
+            const restored = {...value};
+            if (previousKv === undefined) delete restored[preference];
+            else restored[preference] = previousKv;
+            return restored;
+          });
+        });
+      }
+      fail();
+    }
+  });
+  writes.set(store,write);
 }
 
 export function createDetailTranslation(store:FreyaSharedStore, data:()=>PtiloArtworkDetailData|null,
     loading:()=>boolean, fail:()=>void):DetailTranslation {
   const key = "detail:" + ++nextSession;
   const encoded = computed(() => store.stringValue(preference,"{}"));
-  const settings = computed(() => read(encoded()));
-  const target = computed(() => store.stringValue("novelReader.translateTargetLang","zh-CN"));
-  const mode = () => settings().display ?? "translatedOnly";
-  const automatic = () => settings().automatic === true;
-  const engine = () => settings().engine ?? "google";
+  const preferences = computed(() => read(encoded()));
+  const target = computed(() => store.stringValue("novelReader.translateTargetLang","zh-CN").trim() || "zh-CN");
+  const bilingual = computed(() => store.stringValue("novelReader.translateDisplayStyle","REPLACE") === "BILINGUAL");
+  const mode = () => preferences().display ?? (bilingual() ? "translatedBelow" : "translatedOnly");
+  const automatic = () => preferences().automatic === true && mode() !== "originalOnly";
   const busy = signal(false);
-  const failed = signal(false);
-  const visible = signal(false);
-  const rendered = signal<readonly string[] | null>(null);
-  const fields = computed(() => {
-    const a = data();
-    if (!a || a.breezePluginId || a.id.startsWith("novel:") || loading()) return "";
-    return JSON.stringify([a.id,a.title,a.artistName,a.description,a.tags,a.comments]);
+  const transportFailed = signal(false);
+  const result = signal<{source:string; value: Projection} | null>(null);
+  const source = computed(() => {
+    const work = data();
+    if (!work || !work.id || work.breezePluginId) return "";
+    return JSON.stringify(detailTextInput(work));
+  });
+  // Do not retranslate when a thumbnail, bookmark, count or tag tone changes.
+  // Never render a previous work during the gap before its effect is flushed.
+  const projected = computed(() => {
+    const latest = result();
+    return latest?.source === source() ? latest.value : undefined;
   });
   const displayed = computed(() => {
-    const a = data(), values = rendered();
-    if (!visible() || !values || !a) return undefined;
-    const start = 3+a.tags.length;
-    return {...a,title:values[0],artistName:values[1],description:values[2],
-      tags:a.tags.map((tag,i)=>({...tag,translatedLabel:values[i+3]})),
-      comments:a.comments?.map((c,i)=>({...c,author:values[start+2*i],text:values[start+2*i+1]}))};
+    const work = data(), value = projected();
+    return work && value ? projectText(work,value) : undefined;
   });
-  let generation=0;
+
+  let generation = 0;
+  let disposed = false;
+  let continuation: unknown;
   function cancel() {
     generation++;
     panel({op:"cancel",key});
     busy.set(false);
   }
-  async function run(auto:boolean) {
-    const a = data();
-    if (!a || a.breezePluginId || (auto && (!automatic() || mode()==="originalOnly"))) return;
-    cancel();
-    const session=generation;
-    busy.set(true); failed.set(false);
-    const prefs=settings(), lang=target();
-    const fields = [
-      {kind:"title",text:a.title},{kind:"author",text:a.artistName},{kind:"body",text:a.description??""},
-      ...a.tags.map(tag=>({kind:"tag",text:tag.label,official:tag.translatedLabel})),
-      ...(a.comments??[]).flatMap(c=>[{kind:"author",text:c.author},{kind:"body",text:c.text}]),
-    ];
+  async function run(intent: Intent, choice?: DetailEngineChoice) {
+    const text = source();
+    if (disposed || !text) return;
+    const session = ++generation;
+    const current = () => !disposed && generation === session && source() === text;
+    busy.set(true);
+    transportFailed.set(false);
     try {
-      const dict = a.tags.length ? await dispatchRpc<{items?:{tag:string;displayName?:string}[]}>("tags.translate_batch",{
-        site:(a.sourceLabel||"pixiv").toLowerCase(),tags:a.tags.map(t=>t.label),locale:lang,
-        allowOnlineLookup:false,allowLlmFallback:false,
-      }).catch(()=>null) : null;
-      if(session!==generation)return;
-      const dictionary=Object.fromEntries((dict?.items??[]).map(i=>[i.tag,i.displayName]));
-      const job=panel({op:"translate",key,settings:prefs,target:lang,fields,automatic:auto,dictionary});
-      if(!job){failed.set(true);return}
-      const replies=[];
-      for(const plan of job.plans) {
-        if(session!==generation)return;
-        const result=plan ? await dispatchRpc<{texts:(string|null)[]}>("translation.translate",plan).catch(()=>null) : null;
-        replies.push(result?.texts ?? []);
-      }
-      if(session!==generation)return;
-      const result=panel({op:"translated",ticket:job.ticket,replies,display:mode()==="originalOnly"?"translatedOnly":mode()});
-      if(!result)return;
-      rendered.set(result.texts);
-      visible.set(result.complete>0);
-      failed.set(result.missing>0 || !result.complete);
+      const value = await sendDetailTranslation({
+        key, intent, choice, previous:continuation, source:JSON.parse(text),
+        settings:preferences(), target:target(), bilingual:bilingual(),
+      },panel,dispatchRpc,current);
+      if (!current() || !value) return;
+      continuation = value.session;
+      result.set({source:text,value});
     } catch {
-      if(session===generation){cancel();failed.set(true)}
-    } finally {if(session===generation)busy.set(false)}
+      if (current()) {
+        panel({op:"cancel",key});
+        transportFailed.set(true);
+      }
+    } finally {
+      if (current()) busy.set(false);
+    }
   }
-  effect(()=>{
-    const source=fields();
-    encoded();target();
-    untracked(()=>{
-      cancel();rendered.set(null);visible.set(false);failed.set(false);
-      if(source)void run(true);
+
+  effect(() => {
+    const text = source(), pending = loading();
+    encoded(); target(); bilingual();
+    untracked(() => {
+      if (!text) {
+        cancel();
+        result.set(null);
+        continuation = undefined;
+        transportFailed.set(false);
+      } else if (!pending) {
+        void run("sync");
+      } else if (result()?.source !== text) {
+        cancel();
+        result.set(null);
+        transportFailed.set(false);
+      }
     });
   });
-  cleanup(cancel);
-  return {displayed,busy,failed,active:visible,mode,automatic,engine,
-    retry:()=>void run(false),
-    toggle:()=>{
-      if(busy()){cancel();visible.set(false)}
-      else if(visible())visible.set(false);
-      else if(rendered() && !failed())visible.set(true);
-      else void run(false);
-    },
-    update:patch=>{
-      void store.setSettingValue(preference,{...settings(),...patch}).catch(fail);
-      if(patch.display==="originalOnly"){cancel();visible.set(false)}
-      else if(patch.display || patch.engine) void run(false);
-    }};
+  cleanup(() => { disposed=true; cancel(); });
+  return {
+    displayed, busy, preferences, mode, automatic,
+    failed:() => transportFailed() || projected()?.failed === true,
+    active:() => projected()?.active === true,
+    engine:() => projected()?.choice?.engine ?? preferences().engine ?? "google",
+    choice:() => projected()?.choice,
+    choose:choice => { if (!busy()) void run("manual", choice); },
+    dictionaryStatus:() => dispatchRpc("dictionary.status",{}),
+    tagOrigin:index => projected()?.origins[index+3] ?? undefined,
+    retry:() => { if (!busy()) void run("retry"); },
+    original:() => void run("original"),
+    toggle:() => { if (!busy()) void run("toggle"); },
+    update:patch => save(store,
+      patch.automatic && mode() === "originalOnly" ? {display:"translatedOnly",...patch} : patch,
+      () => { if (!disposed) fail(); }),
+  };
 }
