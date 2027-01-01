@@ -30,6 +30,7 @@ pub mod widget_settings;
 pub mod rossi_detail_layout;
 pub mod rossi_download;
 pub mod rossi_highlights;
+pub mod rossi_ocr;
 pub mod rossi_pages;
 pub mod rossi_plugins;
 pub mod rossi_policy;

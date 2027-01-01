@@ -41,6 +41,11 @@ pub use domain::{
         compute_wheel_layout, hit_test_wheel,
     },
     rossi_download::{RossiDownloadEvent, RossiDownloadView},
+    rossi_ocr::{
+        OcrBlock, OcrChapterPhase, OcrDisplayMode, OcrExecutionProvider, OcrFallbackReason,
+        OcrLanguageConfig, OcrPageStatus, OcrPreprocessStage, OcrRecognizerProfile, OcrStagePlan,
+        OcrTaskScheduler, OcrTranslateEngine, RossiOcrEvent, RossiOcrState, RossiOcrView,
+    },
     rossi_plugins::{RossiPluginsEvent, RossiPluginsView},
     rossi_policy::{RossiPolicyEvent, RossiPolicyView},
     rossi_reader_session::{RossiReaderSessionEvent, RossiReaderSessionView},
