@@ -1,6 +1,21 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_control_dial.dart
 import { Scroll, signal, Text, View, type JSX } from "nsh";
-import { Badge, Button, Card, Chip, Divider } from "nsh-m3";
+import { Badge, Button, Card, Chip, Divider, Icon } from "nsh-m3";
+import {
+  ARROW_BACK,
+  ARROW_DOWNWARD,
+  ARROW_FORWARD,
+  ARROW_UPWARD,
+  CHECK,
+  CLOSE,
+  GRID_VIEW,
+  KEYBOARD_ARROW_DOWN,
+  KEYBOARD_ARROW_UP,
+  MORE_HORIZ,
+  RADIO_BUTTON_UNCHECKED,
+  SETTINGS,
+  STAR,
+} from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   addDialRadialSlot,
@@ -84,26 +99,26 @@ function slotAngleLabel(index: number, angles: readonly number[]): string {
   return `扇叶 ${index + 1} · ${deg}°`;
 }
 
-function dialCenterGlyph(action: QuickReviewDialActionId): string {
+function dialCenterIcon(action: QuickReviewDialActionId): string {
   switch (action) {
     case "complete_batch":
-      return "✓";
+      return CHECK;
     case "next_batch":
-      return "→";
+      return ARROW_FORWARD;
     case "previous_batch":
-      return "←";
+      return ARROW_BACK;
     case "end_batch":
-      return "×";
+      return CLOSE;
     case "open_bubbles":
-      return "◎";
+      return RADIO_BUTTON_UNCHECKED;
     case "toggle_layout":
-      return "⊞";
+      return GRID_VIEW;
     case "open_settings":
-      return "⚙";
+      return SETTINGS;
     case "emoji_rating":
-      return "★";
+      return STAR;
     default:
-      return "✓";
+      return CHECK;
   }
 }
 
@@ -211,9 +226,11 @@ export function Tree_PtiloQuickReviewControlDial_build(
                 justifyContent: "center",
               }}
             >
-              <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSurfaceVariant }}>
-                {dialExpanded() ? "×" : "⋯"}
-              </Text>
+              <Icon
+                source={dialExpanded() ? CLOSE : MORE_HORIZ}
+                size={18}
+                color={scheme().onSurfaceVariant}
+              />
             </View>
 
             <View style={{ position: "relative" }}>
@@ -239,9 +256,11 @@ export function Tree_PtiloQuickReviewControlDial_build(
                   opacity: isQuickReviewDialActionAvailable(config().tapAction, avail()) ? 1 : 0.45,
                 }}
               >
-                <Text style={{ fontSize: 22, fontWeight: "800", color: scheme().onSurface }}>
-                  {dialCenterGlyph(config().tapAction)}
-                </Text>
+                <Icon
+                  source={dialCenterIcon(config().tapAction)}
+                  size={24}
+                  color={scheme().onSurface}
+                />
               </View>
               {(props.bubbleCount ?? 0) > 0 ? (
                 <View style={{ position: "absolute", top: -4, right: -4, pointerEvents: "none" }}>
@@ -530,7 +549,13 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
                     testID={`qr-dial-slot-bind-${idx}`}
                     variant={hidden ? "outlined" : "tonal"}
                     size="extraSmall"
-                    label={`${quickReviewDialActionLabel(action)}${pickerOpen ? " ▴" : " ▾"}`}
+                    label={quickReviewDialActionLabel(action)}
+                    trailingIcon={
+                      <Icon
+                        source={pickerOpen ? KEYBOARD_ARROW_UP : KEYBOARD_ARROW_DOWN}
+                        size={14}
+                      />
+                    }
                     accessibilityLabel={`选择扇叶 ${idx + 1} 绑定动作`}
                     onPress={() => expandedSlotIndex.set(pickerOpen ? null : idx)}
                   />
@@ -556,7 +581,7 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
                     testID={`qr-dial-slot-up-${idx}`}
                     variant="text"
                     size="extraSmall"
-                    label="↑"
+                    leadingIcon={<Icon source={ARROW_UPWARD} size={14} />}
                     disabled={idx === 0}
                     accessibilityLabel={`上移扇叶 ${idx + 1}`}
                     onPress={() => handleMoveSlot(idx, -1)}
@@ -565,7 +590,7 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
                     testID={`qr-dial-slot-down-${idx}`}
                     variant="text"
                     size="extraSmall"
-                    label="↓"
+                    leadingIcon={<Icon source={ARROW_DOWNWARD} size={14} />}
                     disabled={idx >= config.radialActions.length - 1}
                     accessibilityLabel={`下移扇叶 ${idx + 1}`}
                     onPress={() => handleMoveSlot(idx, 1)}
@@ -574,7 +599,7 @@ export function Tree__PtiloQuickReviewControlDialCustomizerState_build(
                     testID={`qr-dial-slot-remove-${idx}`}
                     variant="text"
                     size="extraSmall"
-                    label="×"
+                    leadingIcon={<Icon source={CLOSE} size={14} />}
                     disabled={!canRemove}
                     accessibilityLabel={`移除扇叶 ${idx + 1}`}
                     onPress={() => {
