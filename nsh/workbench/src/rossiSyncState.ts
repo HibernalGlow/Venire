@@ -181,3 +181,29 @@ export function applyRossiNetworkConfig(cfg: RossiNetworkConfigInput): boolean {
     requestsBlocked: Boolean(cfg.requestsBlocked),
   });
 }
+
+export interface NetworkSettingsReader {
+  stringValue(key: string, fallback: string): string;
+  boolValue(key: string, fallback: boolean): boolean;
+}
+
+/**
+ * Reads shared `network.*` settings from `FreyaSharedStore` and pushes normalized
+ * proxy / DoH / TLS preferences into `BreezeFacade` so Rossi stays aligned with
+ * global network controls.
+ */
+export function syncRossiNetworkFromSettingsStore(store: NetworkSettingsReader): boolean {
+  const direct = store.boolValue("network.directConnect", true);
+  const proxyType = store.stringValue("network.desktopProxyType", "DIRECT").toUpperCase();
+  const dohEnabled = store.boolValue("network.useSecureDns", true);
+  const rawHttp = store.stringValue("network.httpProxy", "").trim();
+  const rawSocks5 = store.stringValue("network.socks5Proxy", "").trim();
+  const tlsVerify = store.boolValue("network.tlsVerify", true);
+
+  return applyRossiNetworkConfig({
+    httpProxy: !direct && (proxyType === "HTTP" || proxyType === "SYSTEM") ? rawHttp || undefined : undefined,
+    socks5Proxy: !direct && proxyType === "SOCKS5" ? rawSocks5 || undefined : undefined,
+    dohEnabled,
+    tlsVerify,
+  });
+}

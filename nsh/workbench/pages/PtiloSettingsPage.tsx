@@ -79,6 +79,7 @@ import {
   RossiCloudSyncSettingsPanel,
   RossiOperationBindingSettingsPanel,
 } from "./rossi/RossiSettingsPanels";
+import { syncRossiNetworkFromSettingsStore } from "../src/rossiSyncState";
 
 export {
   PTILO_SETTINGS_SECTIONS,
@@ -165,7 +166,9 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
     );
   const writeSetting = (key: string, value: unknown) => {
     lastWriteError.set(null);
-    void store.setSettingValue(key, value).catch((err) => {
+    void store.setSettingValue(key, value).then(() => {
+      if (key.startsWith("network.")) syncRossiNetworkFromSettingsStore(store);
+    }).catch((err) => {
       lastWriteError.set(err instanceof Error ? err.message : String(err));
     });
   };
