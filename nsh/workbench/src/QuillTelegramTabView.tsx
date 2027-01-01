@@ -388,7 +388,7 @@ export function QuillTelegramTabView(props: QuillTelegramTabViewProps) {
             </Text>
           </View>
           {nativeFailed() ? (
-            <Text class="text-[11px] leading-[16px]" style={{ color: dark() ? "#FF6B6B" : "#D9304E" }}>
+            <Text class="text-[11px] leading-[16px]" style={{ color: c().error }}>
               {nativeFailed()}
             </Text>
           ) : null}

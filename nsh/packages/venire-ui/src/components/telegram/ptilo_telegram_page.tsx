@@ -1,6 +1,8 @@
 // Rewritten NSH TSX implementation of vendor/ptilo/flutter/lib/features/telegram/ptilo_telegram_page.dart
+// Uses connected ButtonGroup section tabs and supports embedded zero-top-inset mode.
+
 import { signal, Text, View, type JSX } from "nsh";
-import { Button, Card, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export type PtiloTelegramSection = "chats" | "messages" | "account" | "settings";
@@ -8,6 +10,8 @@ export type PtiloTelegramSection = "chats" | "messages" | "account" | "settings"
 export interface PtiloTelegramPageProps {
   readonly activeSection?: PtiloTelegramSection;
   readonly authenticated?: boolean;
+  readonly embedded?: boolean;
+  readonly showHeader?: boolean;
   readonly statusMessage?: string | null;
   readonly errorMessage?: string | null;
   readonly onSelectSection?: (section: PtiloTelegramSection) => void;
@@ -25,40 +29,58 @@ const SECTION_OPTIONS: readonly { readonly id: PtiloTelegramSection; readonly la
 
 export function Tree__siteFrame(props: {
   readonly title?: string;
+  readonly embedded?: boolean;
+  readonly showHeader?: boolean;
   readonly activeSection?: PtiloTelegramSection;
   readonly onSelectSection?: (section: PtiloTelegramSection) => void;
   readonly children?: JSX.Element;
 } = {}) {
   const themeState = useVenireExpressiveTheme();
+  const embedded = Boolean(props.embedded);
+  const showHeader = props.showHeader ?? true;
+
   return (
     <View
       testID="telegram-site-frame"
       style={{ flex: 1, backgroundColor: themeState().colors.surface }}
     >
-      <View
-        class="flex-row items-center justify-between"
-        style={{
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-          borderBottomWidth: 1,
-          borderBottomColor: themeState().colors.outlineVariant,
-        }}
-      >
-        <Text style={{ fontSize: 15, fontWeight: "800", color: themeState().colors.onSurface }}>
-          {props.title ?? "Telegram"}
-        </Text>
-        <View class="flex-row items-center" style={{ gap: 6 }}>
-          {SECTION_OPTIONS.map((sec) => (
-            <Chip
-              variant="filter"
-              selected={props.activeSection === sec.id}
-              label={sec.label}
-              accessibilityLabel={`切换 Telegram 分区：${sec.label}`}
-              onPress={() => props.onSelectSection?.(sec.id)}
-            />
-          ))}
+      {showHeader ? (
+        <View
+          testID="telegram-site-frame-header"
+          class="flex-row items-center justify-between"
+          style={{
+            paddingHorizontal: embedded ? 10 : 14,
+            paddingTop: embedded ? 4 : 10,
+            paddingBottom: embedded ? 6 : 10,
+            gap: 8,
+            borderBottomWidth: 1,
+            borderBottomColor: themeState().colors.outlineVariant,
+          }}
+        >
+          {embedded ? null : (
+            <Text style={{ fontSize: 15, fontWeight: "800", color: themeState().colors.onSurface }}>
+              {props.title ?? "Telegram"}
+            </Text>
+          )}
+          <ButtonGroup
+            testID="telegram-section-tabs"
+            variant="connected"
+            size={embedded ? "extraSmall" : "small"}
+            spacing={2}
+          >
+            {SECTION_OPTIONS.map((sec) => (
+              <ButtonGroupItem
+                testID={`telegram-section-tab-${sec.id}`}
+                selected={props.activeSection === sec.id}
+                accessibilityLabel={`切换 Telegram 分区：${sec.label}`}
+                onPress={() => props.onSelectSection?.(sec.id)}
+              >
+                {sec.label}
+              </ButtonGroupItem>
+            ))}
+          </ButtonGroup>
         </View>
-      </View>
+      ) : null}
       <View style={{ flex: 1, minHeight: 0 }}>{props.children}</View>
     </View>
   );
@@ -85,17 +107,29 @@ export function Tree__PtiloTelegramPageState_build(props: PtiloTelegramPageProps
   const themeState = useVenireExpressiveTheme();
   const localSection = signal<PtiloTelegramSection>(props.activeSection ?? "chats");
   const section = () => props.activeSection ?? localSection();
+  const embedded = () => Boolean(props.embedded);
 
   return (
     <Tree__siteFrame
       title="Telegram"
+      embedded={embedded()}
+      showHeader={props.showHeader}
       activeSection={section()}
       onSelectSection={(next) => {
         localSection.set(next);
         props.onSelectSection?.(next);
       }}
     >
-      <View class="flex-col" style={{ flex: 1, padding: 12, gap: 10 }}>
+      <View
+        class="flex-col"
+        style={{
+          flex: 1,
+          paddingHorizontal: embedded() ? 8 : 12,
+          paddingTop: embedded() ? 4 : 12,
+          paddingBottom: embedded() ? 8 : 12,
+          gap: 10,
+        }}
+      >
         {props.errorMessage ? (
           <Card variant="outlined" shape="large" containerColor="surfaceContainer">
             <View
