@@ -6,6 +6,8 @@ export * from "./RossiReaderTopBar";
 export * from "./RossiReaderSettingsPopover";
 export * from "./RossiUpscalePopover";
 export * from "./RossiTranslatePopover";
+export * from "./RossiOcrOverlay";
+export * from "./rossi_ocr_controller";
 export * from "./RossiReaderBottomBar";
 export * from "./RossiReaderOverlayHud";
 export * from "./RossiReaderSurface";
