@@ -1,5 +1,5 @@
 // Rewrite of vendor/ptilo/flutter/lib/features/quick_review/ptilo_quick_review_chrome.dart
-import { Text, View, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import { Badge, Button, Card, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
@@ -125,133 +125,164 @@ export function Tree__QuickReviewExpressiveHeader_build(
       : `${props.mediaLabel ?? "插画"} · ${props.hasAccount === false ? "本地历史" : "推荐"}`);
   const actions = props.actions ?? [];
 
+  const renderActionButtons = () => (
+    <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
+      {actions.map((action) => (
+        <Button
+          testID={`quick-review-action-${action.id}`}
+          variant="tonal"
+          size="extraSmall"
+          label={action.label}
+          disabled={action.enabled === false}
+          accessibilityLabel={action.label}
+          onPress={() => action.onPress?.()}
+        />
+      ))}
+      {props.onOpenCustomize ? (
+        <Button
+          testID="quick-review-customize"
+          variant="outlined"
+          size="extraSmall"
+          label="定制"
+          accessibilityLabel="定制快速回顾顶栏"
+          onPress={props.onOpenCustomize}
+        />
+      ) : null}
+    </View>
+  );
+
+  const renderIdentity = () => (
+    <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flex: 1, minWidth: 0 }}>
+      {props.showBackButton && props.onBack ? (
+        <IconButton
+          testID="ptilo_top_bar_back_button"
+          variant="tonal"
+          size="small"
+          accessibilityLabel="返回"
+          onPress={props.onBack}
+        >
+          <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSecondaryContainer }}>
+            ←
+          </Text>
+        </IconButton>
+      ) : (
+        <View
+          accessibilityLabel="快速回顾徽标"
+          style={{
+            width: props.isPhone ? 34 : 38,
+            height: props.isPhone ? 34 : 38,
+            borderRadius: 12,
+            borderCurve: "continuous",
+            backgroundColor: scheme().primaryContainer,
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
+          <Text style={{ fontSize: 15, fontWeight: "800", color: scheme().onPrimaryContainer }}>
+            Q
+          </Text>
+        </View>
+      )}
+
+      <View style={{ flex: 1, minWidth: 0, rowGap: 1 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
+          <Text
+            style={{
+              fontSize: props.isPhone ? 16 : 20,
+              fontWeight: "900",
+              color: scheme().onSurface,
+              flexShrink: 1,
+              minWidth: 0,
+            }}
+          >
+            {props.title ?? "快速回顾"}
+          </Text>
+          {hasActiveBatch ? (
+            <Badge
+              inline
+              accessibilityLabel={`已回顾 ${reviewedCount} / ${totalCount}`}
+              label={`${reviewedCount}/${totalCount}`}
+              containerColor="secondaryContainer"
+              contentColor="onSecondaryContainer"
+            />
+          ) : null}
+          {props.busy ? (
+            <Badge
+              inline
+              accessibilityLabel="加载中"
+              label="同步中"
+              containerColor="tertiaryContainer"
+              contentColor="onTertiaryContainer"
+            />
+          ) : null}
+        </View>
+        <Text
+          style={{
+            fontSize: 11.5,
+            fontWeight: "600",
+            color: scheme().onSurfaceVariant,
+          }}
+        >
+          {subtitle || "等待开始批次"}
+        </Text>
+      </View>
+    </View>
+  );
+
   return (
     <View
       testID="quick_review_header"
       accessibilityLabel="快速回顾顶栏"
       style={{
-        paddingTop: 6,
-        paddingBottom: 8,
-        rowGap: 6,
+        paddingTop: 4,
+        paddingBottom: 6,
+        rowGap: props.isPhone ? 8 : 6,
         width: "100%",
       }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          columnGap: 10,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10, flex: 1, minWidth: 0 }}>
-          {props.showBackButton && props.onBack ? (
-            <IconButton
-              testID="ptilo_top_bar_back_button"
-              variant="tonal"
-              size="small"
-              accessibilityLabel="返回"
-              onPress={props.onBack}
-            >
-              <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSecondaryContainer }}>
-                ←
-              </Text>
-            </IconButton>
-          ) : (
-            <View
-              accessibilityLabel="快速回顾徽标"
-              style={{
-                width: props.isPhone ? 36 : 38,
-                height: props.isPhone ? 36 : 38,
-                borderRadius: 12,
-                borderCurve: "continuous",
-                backgroundColor: scheme().primaryContainer,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ fontSize: 15, fontWeight: "800", color: scheme().onPrimaryContainer }}>
-                Q
-              </Text>
-            </View>
-          )}
-
-          <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-              <Text
-                style={{
-                  fontSize: props.isPhone ? 16 : 20,
-                  fontWeight: "900",
-                  color: scheme().onSurface,
-                  flexShrink: 1,
-                  minWidth: 0,
-                }}
-              >
-                {props.title ?? "快速回顾"}
-              </Text>
-              {hasActiveBatch ? (
-                <Badge
-                  inline
-                  accessibilityLabel={`已回顾 ${reviewedCount} / ${totalCount}`}
-                  label={`${reviewedCount}/${totalCount}`}
-                  containerColor="secondaryContainer"
-                  contentColor="onSecondaryContainer"
-                />
-              ) : null}
-              {props.busy ? (
-                <Badge
-                  inline
-                  accessibilityLabel="加载中"
-                  label="同步中"
-                  containerColor="tertiaryContainer"
-                  contentColor="onTertiaryContainer"
-                />
-              ) : null}
-            </View>
-            <Text
-              style={{
-                fontSize: 11.5,
-                fontWeight: "600",
-                color: scheme().onSurfaceVariant,
-              }}
-            >
-              {subtitle || "等待开始批次"}
-            </Text>
+      {props.isPhone ? (
+        <>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              columnGap: 8,
+              width: "100%",
+            }}
+          >
+            {renderIdentity()}
           </View>
+          {actions.length > 0 || props.onOpenCustomize ? (
+            <Scroll
+              horizontal={true}
+              style={{ width: "100%" }}
+              contentStyle={{ flexDirection: "row", alignItems: "center", columnGap: 6, paddingRight: 4 }}
+            >
+              {renderActionButtons()}
+            </Scroll>
+          ) : null}
+        </>
+      ) : (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 10,
+          }}
+        >
+          {renderIdentity()}
+          {actions.length > 0 || props.onOpenCustomize ? renderActionButtons() : null}
         </View>
-
-        {actions.length > 0 || props.onOpenCustomize ? (
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 6 }}>
-            {actions.map((action) => (
-              <Button
-                testID={`quick-review-action-${action.id}`}
-                variant="tonal"
-                size="extraSmall"
-                label={action.label}
-                disabled={action.enabled === false}
-                accessibilityLabel={action.label}
-                onPress={() => action.onPress?.()}
-              />
-            ))}
-            {props.onOpenCustomize ? (
-              <Button
-                testID="quick-review-customize"
-                variant="outlined"
-                size="extraSmall"
-                label="定制"
-                accessibilityLabel="定制快速回顾顶栏"
-                onPress={props.onOpenCustomize}
-              />
-            ) : null}
-          </View>
-        ) : null}
-      </View>
+      )}
 
       {hasActiveBatch ? (
         <View
           accessibilityLabel={`批次进度 ${Math.round(progress * 100)}%`}
           style={{
-            height: 4,
+            height: props.isPhone ? 3 : 4,
             width: "100%",
             borderRadius: 999,
             backgroundColor: scheme().surfaceContainerHighest,

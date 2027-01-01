@@ -4,7 +4,7 @@
  */
 
 import { signal, Text, View } from "nsh";
-import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DownloadGlyph } from "../downloads/DownloadGlyph";
 import { getDownloadScheme } from "../downloads/ptilo_download_models";
 
@@ -37,11 +37,10 @@ export interface PtiloStackReviewPlaygroundPaneProps {
 }
 
 export function PtiloStackReviewPlaygroundPaneAdapter(props: PtiloStackReviewPlaygroundPaneProps) {
+  const theme = useVenireExpressiveTheme();
   const scheme = () => getDownloadScheme(props.isDark());
   const onCardInk = () =>
-    props.isDark()
-      ? VENIRE_EXPRESSIVE_SURFACES.dark.onSurface
-      : VENIRE_EXPRESSIVE_SURFACES.light.onPrimary;
+    props.isDark() ? theme().colors.onSurface : theme().colors.onPrimary;
   const index = signal(0);
   const history = signal<number[]>([]);
   const expanded = signal(false);

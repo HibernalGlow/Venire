@@ -84,6 +84,29 @@ function slotAngleLabel(index: number, angles: readonly number[]): string {
   return `扇叶 ${index + 1} · ${deg}°`;
 }
 
+function dialCenterGlyph(action: QuickReviewDialActionId): string {
+  switch (action) {
+    case "complete_batch":
+      return "✓";
+    case "next_batch":
+      return "→";
+    case "previous_batch":
+      return "←";
+    case "end_batch":
+      return "×";
+    case "open_bubbles":
+      return "◎";
+    case "toggle_layout":
+      return "⊞";
+    case "open_settings":
+      return "⚙";
+    case "emoji_rating":
+      return "★";
+    default:
+      return "✓";
+  }
+}
+
 /**
  * Floating control dial / bottom action bar bound to `PtiloQuickReviewControlConfig`.
  * Supports all 6 `VenireControlDialPlacement` modes, dynamic 1..8 `radialActions`,
@@ -94,15 +117,16 @@ export function Tree_PtiloQuickReviewControlDial_build(
 ): JSX.Element {
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
-  const config = props.config ?? DEFAULT_QUICK_REVIEW_CONTROL_CONFIG;
-  const isPhone = Boolean(props.isPhone);
-  const layout = resolveQuickReviewDialLayout(config, isPhone);
-  const { placement, isDial, justifyContent, showIconOnly, visibleRadial, slots } = layout;
-  const avail = {
+  const dialExpanded = signal(false);
+
+  const config = () => props.config ?? DEFAULT_QUICK_REVIEW_CONTROL_CONFIG;
+  const isPhone = () => Boolean(props.isPhone);
+  const layout = () => resolveQuickReviewDialLayout(config(), isPhone());
+  const avail = () => ({
     enabled: props.enabled ?? true,
     hasActiveBatch: props.hasActiveBatch ?? false,
     canGoPreviousBatch: props.canGoPreviousBatch ?? false,
-  };
+  });
 
   return (
     <View
@@ -110,53 +134,169 @@ export function Tree_PtiloQuickReviewControlDial_build(
       style={{
         width: "100%",
         flexDirection: "row",
-        justifyContent,
+        justifyContent: layout().justifyContent,
+        pointerEvents: "box-none",
       }}
     >
-      <Card
-        testID="quick_review_control_dial"
-        variant="filled"
-        shape="extraLarge"
-        containerColor="surfaceContainerHigh"
-        accessibilityLabel={`快速回顾轮盘控制（停靠：${placement}）`}
-        style={{
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-          flexDirection: "row",
-          flexWrap: "wrap",
-          alignItems: "center",
-          columnGap: 6,
-          rowGap: 6,
-        }}
-      >
-        {slots.map((s) => {
-          const isAvailable = isQuickReviewDialActionAvailable(s.action, avail);
-          const fullLabel = quickReviewDialActionLabel(s.action);
-          const displayLabel = showIconOnly ? fullLabel.slice(0, 1) : fullLabel;
-          const badge =
-            s.action === "open_bubbles" && (props.bubbleCount ?? 0) > 0
-              ? ` (${props.bubbleCount})`
-              : "";
-          return (
-            <Button
-              testID={`qr-dial-slot-${s.slot}`}
-              variant={s.slot === "tap" ? "filled" : "tonal"}
-              size="extraSmall"
-              label={`${displayLabel}${badge}`}
-              disabled={!isAvailable}
-              accessibilityLabel={`${fullLabel}${isAvailable ? "" : "（当前不可用）"}`}
-              onPress={() => props.onDispatchAction?.(s.action)}
-            />
-          );
-        })}
-        <Badge
-          inline
-          accessibilityLabel={`停靠模式 ${placement}`}
-          label={isDial ? `轮盘 · ${visibleRadial.length}扇叶` : placement}
-          containerColor="secondaryContainer"
-          contentColor="onSecondaryContainer"
-        />
-      </Card>
+      {layout().isDial ? (
+        <View
+          testID="quick_review_control_dial"
+          accessibilityLabel={`快速回顾悬浮轮盘（停靠：${layout().placement}）`}
+          style={{
+            alignItems: layout().justifyContent === "flex-start" ? "flex-start" : "flex-end",
+            rowGap: 8,
+            maxWidth: "100%",
+          }}
+        >
+          {dialExpanded() ? (
+            <Card
+              testID="quick_review_control_dial_petals"
+              variant="filled"
+              shape="extraLarge"
+              containerColor="surfaceContainerHigh"
+              accessibilityLabel="悬浮轮盘展开扇叶操作"
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                columnGap: 6,
+                rowGap: 6,
+                maxWidth: 340,
+                borderWidth: 1,
+                borderColor: scheme().outlineVariant,
+              }}
+            >
+              {layout().slots.map((s) => {
+                const isAvailable = isQuickReviewDialActionAvailable(s.action, avail());
+                const fullLabel = quickReviewDialActionLabel(s.action);
+                const badge =
+                  s.action === "open_bubbles" && (props.bubbleCount ?? 0) > 0
+                    ? ` (${props.bubbleCount})`
+                    : "";
+                return (
+                  <Button
+                    testID={`qr-dial-slot-${s.slot}`}
+                    variant={s.slot === "tap" ? "filled" : "tonal"}
+                    size="extraSmall"
+                    label={`${fullLabel}${badge}`}
+                    disabled={!isAvailable}
+                    accessibilityLabel={`${fullLabel}${isAvailable ? "" : "（当前不可用）"}`}
+                    onPress={() => {
+                      dialExpanded.set(false);
+                      props.onDispatchAction?.(s.action);
+                    }}
+                  />
+                );
+              })}
+            </Card>
+          ) : null}
+
+          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+            <View
+              role="button"
+              testID="qr-dial-expand-toggle"
+              accessibilityLabel={dialExpanded() ? "收起悬浮轮盘扇叶" : "展开悬浮轮盘扇叶"}
+              onPress={() => dialExpanded.update((v) => !v)}
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 12,
+                borderCurve: "continuous",
+                backgroundColor: scheme().surfaceContainerHigh,
+                borderWidth: 1,
+                borderColor: scheme().outlineVariant,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: "700", color: scheme().onSurfaceVariant }}>
+                {dialExpanded() ? "×" : "⋯"}
+              </Text>
+            </View>
+
+            <View style={{ position: "relative" }}>
+              <View
+                role="button"
+                testID="qr-dial-center-fab"
+                accessibilityLabel={quickReviewDialActionLabel(config().tapAction)}
+                onPress={() => {
+                  if (isQuickReviewDialActionAvailable(config().tapAction, avail())) {
+                    props.onDispatchAction?.(config().tapAction);
+                  }
+                }}
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 18,
+                  borderCurve: "continuous",
+                  backgroundColor: scheme().surfaceContainerHighest,
+                  borderWidth: 1,
+                  borderColor: scheme().outlineVariant,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: isQuickReviewDialActionAvailable(config().tapAction, avail()) ? 1 : 0.45,
+                }}
+              >
+                <Text style={{ fontSize: 22, fontWeight: "800", color: scheme().onSurface }}>
+                  {dialCenterGlyph(config().tapAction)}
+                </Text>
+              </View>
+              {(props.bubbleCount ?? 0) > 0 ? (
+                <View style={{ position: "absolute", top: -4, right: -4, pointerEvents: "none" }}>
+                  <Badge
+                    inline={true}
+                    label={String(props.bubbleCount)}
+                    accessibilityLabel={`${props.bubbleCount} 个气泡`}
+                    containerColor="primary"
+                    contentColor="onPrimary"
+                  />
+                </View>
+              ) : null}
+            </View>
+          </View>
+        </View>
+      ) : (
+        <Card
+          testID="quick_review_control_dial"
+          variant="filled"
+          shape="extraLarge"
+          containerColor="surfaceContainerHigh"
+          accessibilityLabel={`快速回顾操作条（停靠：${layout().placement}）`}
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            columnGap: 6,
+            rowGap: 6,
+            maxWidth: "100%",
+          }}
+        >
+          {layout().slots.map((s) => {
+            const isAvailable = isQuickReviewDialActionAvailable(s.action, avail());
+            const fullLabel = quickReviewDialActionLabel(s.action);
+            const displayLabel = layout().showIconOnly ? fullLabel.slice(0, 1) : fullLabel;
+            const badge =
+              s.action === "open_bubbles" && (props.bubbleCount ?? 0) > 0
+                ? ` (${props.bubbleCount})`
+                : "";
+            return (
+              <Button
+                testID={`qr-dial-slot-${s.slot}`}
+                variant={s.slot === "tap" ? "filled" : "tonal"}
+                size="extraSmall"
+                label={`${displayLabel}${badge}`}
+                disabled={!isAvailable}
+                accessibilityLabel={`${fullLabel}${isAvailable ? "" : "（当前不可用）"}`}
+                onPress={() => props.onDispatchAction?.(s.action)}
+              />
+            );
+          })}
+        </Card>
+      )}
     </View>
   );
 }
