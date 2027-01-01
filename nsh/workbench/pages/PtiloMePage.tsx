@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 /**
  * Standalone `PtiloMePage` component for NSH 0.11 (`nsh-m3@0.3.3`).
@@ -93,6 +94,7 @@ export type {
 const meDownloadCoordinator = new SharedDownloadTransferCoordinator();
 
 function PtiloMePageInner(props: PtiloMePageProps) {
+  const material = SystemMaterial();
   const theme = useVenireExpressiveTheme();
   const isEditing = signal(Boolean(props.initialEditing));
   const showAllWidgets = signal(Boolean(props.initialShowAllWidgets));
@@ -528,7 +530,7 @@ function PtiloMePageInner(props: PtiloMePageProps) {
       testID="ptilo_me_page"
       accessibilityLabel={`我的页面 ${isDark() ? "深色" : "浅色"} bottomInset:${contentPadBottom()}`}
       class={chrome ? "flex-1 flex-col relative" : "flex-1 flex-col items-center relative"}
-      style={{ flex: 1, width: "100%", height: "100%", backgroundColor: s().surface }}
+      style={{ flex: 1, width: "100%", height: "100%", backgroundColor: material.content(s().surface) }}
     >
       {chrome ? (
         <>
@@ -587,7 +589,7 @@ export function PtiloMePage(props: PtiloMePageProps) {
       customSeedColor={resolvedCustomSeed()}
       amoledBlack={resolvedAmoled()}
       scheme="tonalSpot"
-      containerColor="surface"
+      containerColor={null}
       appearanceOverride={dark() ? "dark" : "light"}
     >
       <PtiloMePageInner {...props} />

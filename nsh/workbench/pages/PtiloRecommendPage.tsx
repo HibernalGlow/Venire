@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 /**
  * Standalone Ptilo Recommend Page (`recommend`) — migrated to `nsh-m3@0.3.3` +
@@ -124,6 +125,7 @@ export function createRecommendLayout(
 }
 
 function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
+  const material = SystemMaterial();
   const chrome = SiteChrome();
   const themeState = useVenireExpressiveTheme();
   const dark = () => themeState().isDark;
@@ -606,7 +608,7 @@ function PtiloRecommendPageInner(props: PtiloRecommendPageProps) {
         flex: 1,
         width: "100%",
         height: "100%",
-        backgroundColor: palette().bg,
+        backgroundColor: material.content(palette().bg),
       }}
     >
       {chrome && props.showHeader !== false ? (
@@ -642,7 +644,7 @@ export function PtiloRecommendPage(props: PtiloRecommendPageProps) {
       amoledBlack={resolvedAmoled()}
       scheme="tonalSpot"
       appearanceOverride={dark() ? "dark" : "light"}
-      containerColor="surface"
+      containerColor={null}
     >
       <PtiloRecommendPageInner {...props} />
     </VenireExpressiveThemeProvider>

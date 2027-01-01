@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { PageTopBoard } from "../src/FreyaWidgetBoard";
 import { FreyaWidgetBoard } from "../src/FreyaWidgetBoard";
@@ -78,6 +79,7 @@ export {
 const recommendedArtistsSessionCache = new Map<number, readonly PtiloRecommendedArtistCardData[]>();
 
 function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
+  const material = SystemMaterial();
   const chrome = SiteChrome();
   const isDark = () =>
     props.isDark ? props.isDark() : props.sharedStore ? props.sharedStore.isDark() : true;
@@ -382,7 +384,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
       onLayout={({ bounds }) => pageWidth.set(bounds.size.width)}
       accessibilityLabel={tr("following.page_a11y")}
       class="flex-1 relative"
-      style={{ backgroundColor: pal().canvas, minWidth: 0 }}
+      style={{ backgroundColor: material.content(pal().canvas), minWidth: 0 }}
     >
       {chrome ? <SiteTitle>
         <View style={{ paddingHorizontal: hPad(), paddingTop: 10 }}>{title()}</View>
@@ -575,7 +577,7 @@ export function PtiloFollowingPage(props: PtiloFollowingPageProps) {
       amoledBlack={resolvedAmoled()}
       scheme="tonalSpot"
       appearanceOverride={isDark() ? "dark" : "light"}
-      containerColor="surface"
+      containerColor={null}
     >
       <PtiloFollowingPageInner {...props} />
     </VenireExpressiveThemeProvider>

@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 /**
  * Shell-level Quick Review page matching Flutter `PtiloQuickReviewPage`:
  * - Wired to Rust `quick_review.*` RPCs via `ptiloQuickReviewClient.ts` + 1:1 `QuickReviewController`
@@ -122,6 +123,7 @@ export function PtiloQuickReviewShellPage(
   const { store } = props;
   const chrome = SiteChrome();
   const theme = useVenireExpressiveTheme();
+  const material = SystemMaterial();
   const scheme = () => theme().colors;
   const isDark = () => (props.isDark ? props.isDark() : store.isDark());
   const accountId = () => props.accountId?.() ?? 0;
@@ -738,7 +740,7 @@ export function PtiloQuickReviewShellPage(
         width: "100%",
         height: "100%",
         position: "relative",
-        backgroundColor: scheme().surface,
+        backgroundColor: material.content(scheme().surface),
       }}
     >
       {showFeedChromeHeader() ? (

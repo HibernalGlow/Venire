@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { PageTopBoard } from "../src/FreyaWidgetBoard";
 /**
@@ -110,6 +111,7 @@ export {
 // ---------------------------------------------------------------------------
 
 function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
+  const material = SystemMaterial();
   const theme = useVenireExpressiveTheme();
   const isDark = () => theme().isDark;
   const measuredWidth = signal(0);
@@ -662,7 +664,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
         testID="ptilo-library-page"
         accessibilityLabel={tr("library.page_a11y", { title: activeMeta().headerTitle })}
         class="w-full h-full flex-row"
-        style={{ backgroundColor: theme().colors.surface }}
+        style={{ backgroundColor: material.content(theme().colors.surface) }}
         onLayout={({ bounds }) => {
           if (bounds.size.width > 0) measuredWidth.set(bounds.size.width);
         }}
@@ -730,7 +732,7 @@ export function PtiloLibraryPage(props: PtiloLibraryPageProps) {
       amoledBlack={resolvedAmoled()}
       scheme="tonalSpot"
       appearanceOverride={dark() ? "dark" : "light"}
-      containerColor="surface"
+      containerColor={null}
     >
       <PtiloLibraryPageInner {...props} />
     </VenireExpressiveThemeProvider>
