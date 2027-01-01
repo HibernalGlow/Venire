@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Change {
+    Resume,
     Open {
         id: String,
         page: u32,
@@ -52,6 +53,10 @@ impl Sessions {
         let mut stack = self.0.get(&scope).cloned().unwrap_or_default();
         let index = |id: &str| stack.tabs.iter().position(|t| t.0 == id);
         match change {
+            // Never append the previous navigation's artwork to a new stack.
+            Change::Resume => {
+                stack.tabs.get(stack.active)?;
+            }
             Change::Open { id, page } => {
                 if id.trim().is_empty() || id.len() > 512 {
                     return None;
@@ -150,6 +155,12 @@ mod tests {
         send("a", open("1", 7));
         send("a", open("2", 9));
         send("a", open("3", 3));
+        assert!(send("b", json!({"kind":"resume"}))["output"].is_null());
+        let restored = send("a", json!({"kind":"resume"}));
+        assert_eq!(
+            restored["output"],
+            json!({"ids":["1","2","3"],"active":"3","page":3})
+        );
         assert_eq!(send("b", open("1", 0))["output"]["page"], 0);
         assert_eq!(send("a", open("1", 0))["output"]["page"], 7);
         let moved = send(

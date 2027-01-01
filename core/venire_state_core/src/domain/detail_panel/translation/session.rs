@@ -27,7 +27,7 @@ pub(super) struct Session {
     #[serde(skip)]
     passive_bilingual: bool,
     // Only retain entries in the latest work projection, bounded by the
-    // 256-field request limit. A null result records a failed engine attempt.
+    // bounded detail request. A null result records a failed engine attempt.
     cache: BTreeMap<String, Option<Candidate>>,
     #[serde(skip)]
     bytes: usize,

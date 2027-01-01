@@ -194,3 +194,42 @@ fn reset_restores_global_preview_and_preserves_custom_scenes_and_extensions() {
     assert_eq!(reset["imageLoadFrame"]["enabled"], true);
     assert_eq!(reset["controlDial"], cfg["controlDial"]);
 }
+
+#[test]
+fn compact_editor_preserves_dormant_tab_visibility_across_position_changes() {
+    let mut cfg = run(
+        &json!({"default":{"tabsMode":"hover","hiddenModules":["tabs","tags"],"moduleOrder":["tags","tabs","identity"]}}),
+        "global",
+        json!({"kind":"hydrate"}),
+    );
+    cfg = run(
+        &cfg,
+        "artist",
+        json!({"kind":"patch","fields":{"moduleOrder":["identity","tags"],"hiddenModules":["stats"]}}),
+    );
+    for mode in [
+        "dockedLeft",
+        "floatingLeft",
+        "dockedRight",
+        "floatingRight",
+        "floatingCenter",
+        "domeSheet",
+        "fullFloating",
+    ] {
+        cfg = run(&cfg, "artist", json!({"kind":"position","mode":mode}));
+        let wire = json!({"default":cfg["globalZone"],"contexts":cfg["contextOverrides"]});
+        cfg = run(&wire, "global", json!({"kind":"hydrate"}));
+        assert_eq!(cfg["contextOverrides"]["artist"]["position"], mode);
+    }
+    cfg = run(
+        &cfg,
+        "artist",
+        json!({"kind":"patch","fields":{"tabsMode":"module"}}),
+    );
+    assert_eq!(cfg["contextOverrides"]["artist"]["moduleOrder"][1], "tabs");
+    assert_eq!(
+        cfg["contextOverrides"]["artist"]["hiddenModules"],
+        json!(["stats", "tabs"])
+    );
+    assert_eq!(cfg["globalZone"]["hiddenModules"], json!(["tabs", "tags"]));
+}

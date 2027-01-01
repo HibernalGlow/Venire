@@ -1,6 +1,8 @@
 //! Small detail projections shared by mounted panels. Text, thumbnails and tab
 //! contents travel only with the operation that needs them.
 mod actions;
+pub mod download;
+pub mod drag;
 mod layout;
 mod tabs;
 mod tags;
@@ -19,7 +21,9 @@ use std::collections::HashMap;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Event {
-    Tags { input: tags::Input },
+    Tags {
+        input: tags::Input,
+    },
     Tabs {
         scope: String,
         change: tabs::Change,
@@ -233,7 +237,13 @@ impl Model {
                     || (automatic
                         && (settings["automatic"] != true || settings["display"] == "originalOnly"))
                     || fields.is_empty()
-                    || fields.len() > 256
+                    // Detail comments include a separate field for each author and reply.
+                    // Keep the byte budget and the older single-plan contract intact.
+                    || fields.len() > if settings["detailSession"]["work"].is_string() {
+                        translation::MAX_PLAN_FIELDS * 4
+                    } else {
+                        translation::MAX_PLAN_FIELDS
+                    }
                     || fields.iter().map(|f| f.text.len()).sum::<usize>() > 128 * 1024
                 {
                     return None;

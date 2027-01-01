@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+pub(super) const MAX_PLAN_FIELDS: usize = 256;
+
 mod phases;
 mod session;
 use session::{Session, Step};
@@ -184,8 +186,14 @@ impl Batch {
                     .filter(|t| !t.is_empty() && seen.insert(*t))
                     .collect();
                 if !terms.is_empty() {
-                    let query = dictionary_query(&session.source, &target, terms);
-                    return (Self::default(), vec![json!({"dictionary":query})]);
+                    let plans = terms
+                        .chunks(MAX_PLAN_FIELDS)
+                        .map(|chunk| {
+                            let query = dictionary_query(&session.source, &target, chunk.to_vec());
+                            json!({"dictionary":query})
+                        })
+                        .collect();
+                    return (Self::default(), plans);
                 }
             }
         }
@@ -266,13 +274,19 @@ impl Batch {
                     texts.push(text.to_owned());
                     texts.len() - 1
                 });
-                slots[i].request = Some((plans.len(), slot));
+                // Deduplicate across the whole group before splitting for the native API.
+                slots[i].request =
+                    Some((plans.len() + slot / MAX_PLAN_FIELDS, slot % MAX_PLAN_FIELDS));
             }
-            sizes.push(texts.len());
-            let phase = phases::Phase::build(s, selected, preferred, &target, texts, round);
-            providers.push(phase.providers);
-            more.push(phase.more);
-            plans.push(phase.request);
+            let mut texts = texts.into_iter();
+            while texts.len() > 0 {
+                let chunk: Vec<_> = texts.by_ref().take(MAX_PLAN_FIELDS).collect();
+                sizes.push(chunk.len());
+                let phase = phases::Phase::build(s, selected, preferred, &target, chunk, round);
+                providers.push(phase.providers);
+                more.push(phase.more);
+                plans.push(phase.request);
+            }
         }
         (
             Self {

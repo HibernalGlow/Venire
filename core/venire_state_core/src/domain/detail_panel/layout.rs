@@ -413,7 +413,17 @@ pub fn edit(mut config: Value, scope: &str, change: Edit) -> Option<Value> {
                 .as_array()?
                 .iter()
                 .position(|x| x == "tabs");
+            // A compact editor omits dormant tabs from both its item and hidden lists.
+            let hidden_tabs = zone["tabsMode"] != "module"
+                && fields.get("hiddenModules").is_some()
+                && zone["hiddenModules"]
+                    .as_array()?
+                    .iter()
+                    .any(|id| id == "tabs");
             zone.as_object_mut()?.extend(fields.as_object()?.clone());
+            if hidden_tabs {
+                zone["hiddenModules"].as_array_mut()?.push(json!("tabs"));
+            }
             if fields.get("moduleOrder").is_some()
                 && zone["tabsMode"] != "module"
                 && let Some(i) = slot

@@ -491,3 +491,35 @@ fn manual_primary_keeps_explicit_parallel_fallbacks_and_supersedes_field_priorit
     );
     assert_eq!(job["plans"][0]["parallelProviders"], json!([0, 1]));
 }
+
+#[test]
+fn large_comment_batches_preserve_indices_deduplicate_and_retry_only_failed_slots() {
+    let mut r = Runtime::default();
+    let mut fields: Vec<_> = (0..513)
+        .map(|i| json!({"kind":"body","text":format!("comment {i}")}))
+        .collect();
+    fields.push(fields[256].clone());
+    let mut req = request(json!({"automatic":true}), json!(fields));
+    let job = send(&mut r, req.clone());
+    let plans = job["plans"].as_array().unwrap();
+    assert_eq!(plans.len(), 3);
+    let mut replies: Vec<_> = plans.iter().map(|p| {
+        let rows = p["texts"].as_array().unwrap();
+        assert!(rows.len() <= 256);
+        json!({"texts": rows.iter().map(|v| format!("T {}", v.as_str().unwrap())).collect::<Vec<_>>()})
+    }).collect();
+    replies[1]["texts"][1] = Value::Null;
+    let result = finish(&mut r, &job, json!(replies));
+    assert_eq!(result["texts"][513], "T comment 256");
+    assert_eq!(result["texts"][512], "T comment 512");
+    assert_eq!(result["missing"], 1);
+    resume(&mut req, &result, "retry");
+    let retry = send(&mut r, req);
+    assert_eq!(retry["plans"][0]["texts"], json!(["comment 257"]));
+    assert_eq!(retry["plans"].as_array().unwrap().len(), 1);
+    let fields: Vec<_> = (0..257)
+        .map(|i| json!({"kind":"tag","text":format!("tag {i}")}))
+        .collect();
+    let dict = send(&mut r, request(json!({}), json!(fields)));
+    assert_eq!(dict["plans"][1]["dictionary"]["tags"], json!(["tag 256"]));
+}
