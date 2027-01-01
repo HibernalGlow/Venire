@@ -387,9 +387,9 @@ export function NovelTocMarksSheet(props: NovelTocMarksSheetProps) {
     <View testID="novel_toc_marks_sheet" class="flex-1 gap-2.5">
       {props.onOpenSeriesToc ? (
         <View role="button" accessibilityLabel={seriesLabel} onPress={() => { props.onClose(); props.onOpenSeriesToc?.(); }} style={{ backgroundColor: colors().secondaryContainer, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <VenireGlyph name="book" fill={1} size={18} color={() => theme().colors().onSecondaryContainer} />
+          <VenireGlyph name="book" fill={1} size={18} color={() => theme().colors.onSecondaryContainer} />
           <Text class="flex-1 text-sm font-medium" style={{ color: colors().onSecondaryContainer }}>{seriesLabel}</Text>
-          <VenireGlyph name="chevronForward" size={18} color={() => theme().colors().onSecondaryContainer} />
+          <VenireGlyph name="chevronForward" size={18} color={() => theme().colors.onSecondaryContainer} />
         </View>
       ) : null}
       <View class="flex-row flex-wrap gap-2">
@@ -456,7 +456,7 @@ export function NovelSearchSheet(props: NovelSearchSheetProps) {
           <TextField testID="novel_reader_search" variant="filled" shape="large" value={query()} placeholder="搜索正文关键词" onChange={(e) => query.set(e.value)} />
         </View>
         <IconButton accessibilityLabel="执行搜索" variant="tonal" size={40} onPress={() => { void runSearch(); }}>
-          <VenireGlyph name="arrowForward" size={18} color={() => theme().colors().onSecondaryContainer} />
+          <VenireGlyph name="arrowForward" size={18} color={() => theme().colors.onSecondaryContainer} />
         </IconButton>
       </View>
       <View class="flex-row items-center gap-2">
