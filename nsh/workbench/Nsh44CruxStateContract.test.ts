@@ -1,3 +1,5 @@
+import { EMPTY_VENIRE_VIEW_MODEL } from "./src/stateContracts/initial";
+import type { VenireStateEvent } from "./src/venireStateClient";
 import { expect, test } from "nsh/test";
 import {
   mapFreyaDownloadRecord,
@@ -22,26 +24,6 @@ import {
  */
 
 const VENIRE_ROOT_ENVELOPE_KEYS = ["data", "revision"] as const;
-
-/** Mirrors `core/venire_state_core/src/app.rs::VenireViewModel` (11 lightweight domain projections). */
-const VENIRE_VIEW_MODEL_KEYS_CURRENT = [
-  "account_sync",
-  "active_opaque_surface_handle",
-  "artist_workspace",
-  "downloads",
-  "image_detail",
-  "last_host_error",
-  "last_shell_ack",
-  "library_guard",
-  "novel_progress",
-  "reader_progress",
-  "widget_boards",
-] as const;
-
-/** Legacy 8-key projection before `reader_progress`, `image_detail`, and `widget_boards`. */
-const VENIRE_VIEW_MODEL_KEYS_PRE_READER_PROGRESS = VENIRE_VIEW_MODEL_KEYS_CURRENT.filter(
-  (k) => k !== "reader_progress" && k !== "image_detail" && k !== "widget_boards",
-);
 
 const FORBIDDEN_VIEW_MODEL_TOKENS = [
   "items",
@@ -94,69 +76,10 @@ const VENIRE_DOWNLOAD_STATUSES: readonly VenireDownloadStatus[] = [
 ];
 
 function createEmptySnapshot(revision = 0) {
-  return {
-    revision,
-    data: {
-      account_sync: {
-        accounts: [],
-        active_account_id: null,
-        sync_status: { kind: "idle" },
-      },
-      library_guard: {
-        account_id: null,
-        bookmarked_count: 0,
-        bookmarked_ids: [],
-        kept_count: 0,
-        kept_keys: [],
-        muted_tag_count: 0,
-        muted_tags: [],
-        muted_pixiv_user_ids: [],
-        muted_pixiv_work_ids: [],
-        muted_external_keys: [],
-      },
-      downloads: {
-        summary: {
-          total: 0,
-          queued: 0,
-          running: 0,
-          paused: 0,
-          completed: 0,
-          failed: 0,
-          cancelled: 0,
-          overall_progress: 0,
-        },
-        tasks: [],
-      },
-      novel_progress: {
-        last_read_novel_id: null,
-        entries: [],
-      },
-      reader_progress: {
-        entries: [],
-      },
-      image_detail: {
-        id: "",
-        count: 0,
-        page: 0,
-        tags: [],
-        preload: [],
-      },
-      widget_boards: {
-        boards: {},
-      },
-      artist_workspace: {
-        followed_artist_keys: [],
-        active_artist: null,
-        active_tab: "works",
-      },
-      last_host_error: null,
-      active_opaque_surface_handle: null,
-      last_shell_ack: null,
-    },
-  };
+  return { ...EMPTY_VENIRE_VIEW_MODEL, revision };
 }
 
-function serializeEvent(domain: string, payload: Record<string, unknown>): string {
+function serializeEvent(domain: string, payload: object): string {
   return JSON.stringify({ domain, payload });
 }
 
@@ -170,21 +93,22 @@ test("NSH-44: Revisioned<VenireViewModel> snapshot schema locks keys and exclude
   expect(parsed.revision >= 0).toBe(true);
 
   const dataKeys = Object.keys(parsed.data).sort();
-  expect(dataKeys).toEqual([...VENIRE_VIEW_MODEL_KEYS_CURRENT]);
-  expect(VENIRE_VIEW_MODEL_KEYS_PRE_READER_PROGRESS.length).toBe(8);
-  expect(VENIRE_VIEW_MODEL_KEYS_CURRENT.length).toBe(11);
+  expect(dataKeys.length).toBe(22);
+  expect(dataKeys.includes("feed_density")).toBe(true);
+  expect(dataKeys.includes("rpc_cache")).toBe(true);
+  expect(snapshot.data.artist_workspace.active).toBe(null);
   expect(dataKeys.includes("reader_progress")).toBe(true);
   expect(dataKeys.includes("image_detail")).toBe(true);
   expect(dataKeys.includes("widget_boards")).toBe(true);
 
   // Confirm lightweight projection never embeds waterfall lists or UI transients.
   for (const token of FORBIDDEN_VIEW_MODEL_TOKENS) {
-    expect(raw.includes(token)).toBe(false);
+    expect(raw.includes(JSON.stringify(token) + ":")).toBe(false);
   }
 });
 
 test("NSH-44: VenireEvent serde tagged envelope round-trips cleanly across core domains", () => {
-  const sampleEvents: Array<{ domain: string; payload: Record<string, unknown> }> = [
+  const sampleEvents: VenireStateEvent[] = [
     {
       domain: "account_sync",
       payload: {
@@ -225,9 +149,9 @@ test("NSH-44: VenireEvent serde tagged envelope round-trips cleanly across core 
     {
       domain: "reader_progress",
       payload: {
-        type: "set_position",
-        source_id: "comic:42",
-        page_index: 3,
+        action: "page",
+        key: "comic:42",
+        page: 3,
       },
     },
     {

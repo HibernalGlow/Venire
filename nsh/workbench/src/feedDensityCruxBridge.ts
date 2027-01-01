@@ -10,6 +10,8 @@
  *   to `FreyaSharedStore` (`~/.freya/`).
  */
 
+declare function require(id: "nsh"): unknown;
+
 interface SignalBox<T> {
   (): T;
   set(value: T): void;
@@ -63,6 +65,7 @@ export type {
 
 export interface FeedDensityStateFacadePort {
   dispatch(eventJson: string): string;
+  getDomain?(key: string): string;
   getViewModel(): string;
 }
 
@@ -344,7 +347,7 @@ export function createFeedDensityCruxController(
     const facade = resolveFacade();
     if (!facade) return false;
     try {
-      const env = parseJsonSafe<CruxViewModelEnvelope>(facade.getViewModel());
+      const env = parseJsonSafe<CruxViewModelEnvelope>(facade.getDomain?.("feed_density") ?? facade.getViewModel());
       if (env?.data?.feed_density) {
         view.set(env.data.feed_density);
         lastRevision.set(env.revision);

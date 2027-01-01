@@ -6,193 +6,53 @@
  *   duplicates that could diverge from `core/venire_state_core`.
  * - Every command forwards a typed `VenireEvent` straight into `bridge.dispatch(...)`
  *   (in-process Crux `Event -> Model -> Effect -> HostAck -> ViewModel` via `StateFacade`).
- * - Every getter reads directly from `bridge.snapshot().data.*` matching the exact
- *   authoritative serde contract of `core/venire_state_core/src/domain/*.rs`.
- *
- * Note on schema drift found during r237n audit:
- * `venireStateBridge.ts` declares `VenireArtistWorkspaceView` with legacy keys
- * (`active_artist`, `active_tab`), whereas Rust `ArtistWorkspaceView` emits
- * `{ active: ActiveArtistSummary | null, followed_artist_keys, recent_artist_keys }`.
- * This adapter reads the authoritative Rust shape without modifying `venireStateBridge.ts`.
+ * - Reads generated Rust projections through the per-domain selectors.
  */
-
 import type {
   VenireAccountProfile,
   VenireDispatchResult,
   VenireStateBridge,
   VenireSyncStatus,
-} from "./venireStateBridge";
+} from "./venireStateClient";
 
-// ---------------------------------------------------------------------------
-// Authoritative Rust serde types (`core/venire_state_core/src/domain/*.rs`)
-// ---------------------------------------------------------------------------
-
-export type RustDownloadStatus =
-  | "queued"
-  | "running"
-  | "paused"
-  | "completed"
-  | "failed"
-  | "cancelled";
-
-export type RustDownloadEvent =
-  | {
-      readonly type: "enqueue";
-      readonly task_id: string;
-      readonly source: string;
-      readonly title: string;
-      readonly target_path: string;
-    }
-  | { readonly type: "mark_running"; readonly task_id: string }
-  | {
-      readonly type: "update_progress";
-      readonly task_id: string;
-      readonly progress: number;
-      readonly bytes_downloaded: number;
-      readonly total_bytes?: number | null;
-    }
-  | { readonly type: "pause"; readonly task_id: string }
-  | { readonly type: "resume"; readonly task_id: string }
-  | {
-      readonly type: "complete";
-      readonly task_id: string;
-      readonly bytes_downloaded?: number | null;
-    }
-  | { readonly type: "fail"; readonly task_id: string; readonly error: string }
-  | { readonly type: "cancel"; readonly task_id: string }
-  | { readonly type: "retry"; readonly task_id: string }
-  | { readonly type: "clear_finished" };
-
-export type RustNovelProgressEvent =
-  | {
-      readonly type: "update_progress";
-      readonly novel_id: string;
-      readonly chapter_index?: number;
-      readonly char_offset?: number;
-      readonly total_chars?: number | null;
-      readonly progress: number;
-    }
-  | { readonly type: "mark_finished"; readonly novel_id: string }
-  | { readonly type: "reset_progress"; readonly novel_id: string };
-
-export type RustArtistWorkspaceTab = "illusts" | "manga" | "novels" | "bookmarks";
-
-export interface RustActiveArtistSummary {
-  readonly source_id: string;
-  readonly artist_id: string;
-  readonly display_name: string;
-  readonly active_tab: RustArtistWorkspaceTab;
-  readonly tag_filter: string | null;
-  readonly is_following: boolean;
-}
-
-export interface RustArtistWorkspaceView {
-  readonly active: RustActiveArtistSummary | null;
-  readonly followed_artist_keys: readonly string[];
-  readonly recent_artist_keys: readonly string[];
-}
-
-export type RustArtistWorkspaceEvent =
-  | {
-      readonly type: "open_artist";
-      readonly source_id: string;
-      readonly artist_id: string;
-      readonly display_name: string;
-    }
-  | { readonly type: "select_tab"; readonly tab: RustArtistWorkspaceTab }
-  | { readonly type: "set_tag_filter"; readonly tag: string | null }
-  | {
-      readonly type: "set_follow";
-      readonly source_id: string;
-      readonly artist_id: string;
-      readonly following: boolean;
-    }
-  | { readonly type: "close_artist" };
-
-export interface RustAccountLibraryState {
-  readonly kept_keys: readonly string[];
-  readonly bookmarked_ids: readonly string[];
-  readonly muted_tags: readonly string[];
-  readonly muted_pixiv_user_ids: readonly string[];
-  readonly muted_pixiv_work_ids: readonly string[];
-  readonly muted_external_keys: readonly string[];
-}
-
-export type RustLibraryGuardEvent =
-  | { readonly type: "set_kept"; readonly key: string; readonly kept: boolean }
-  | {
-      readonly type: "set_bookmarked";
-      readonly artwork_id: string;
-      readonly bookmarked: boolean;
-    }
-  | { readonly type: "add_muted_tag"; readonly tag: string }
-  | { readonly type: "remove_muted_tag"; readonly tag: string }
-  | { readonly type: "add_muted_pixiv_user"; readonly user_id: string }
-  | { readonly type: "remove_muted_pixiv_user"; readonly user_id: string }
-  | { readonly type: "add_muted_pixiv_work"; readonly work_id: string }
-  | { readonly type: "remove_muted_pixiv_work"; readonly work_id: string }
-  | {
-      readonly type: "add_muted_external_work";
-      readonly source: string;
-      readonly work_id: string;
-    }
-  | {
-      readonly type: "remove_muted_external_work";
-      readonly source: string;
-      readonly work_id: string;
-    }
-  | {
-      readonly type: "hydrate_account_library";
-      readonly account_id: string;
-      readonly state: RustAccountLibraryState;
-    };
-
-// ---------------------------------------------------------------------------
-// Thin Rust-First domain adapters (zero mutable TS state)
-// ---------------------------------------------------------------------------
+import type {
+  AccountLibraryState as RustAccountLibraryState, ArtistWorkspaceEvent as RustArtistWorkspaceEvent,
+  ArtistWorkspaceTab as RustArtistWorkspaceTab, DownloadEvent as RustDownloadEvent,
+  LibraryGuardEvent as RustLibraryGuardEvent, NovelProgressEvent as RustNovelProgressEvent,
+} from "./stateContracts/inputs";
+export type {
+  RustAccountLibraryState, RustArtistWorkspaceEvent, RustArtistWorkspaceTab,
+  RustDownloadEvent, RustLibraryGuardEvent, RustNovelProgressEvent,
+};
+export type {
+  ArtistWorkspaceView as RustArtistWorkspaceView, ActiveArtistSummary as RustActiveArtistSummary,
+  DownloadStatus as RustDownloadStatus,
+} from "./stateContracts/outputs";
 
 export function createVenireDomainAdapters(bridge: VenireStateBridge) {
   const sendLibraryGuard = (payload: RustLibraryGuardEvent): VenireDispatchResult =>
     bridge.dispatch({
       domain: "library_guard",
-      payload: payload as unknown as {
-        readonly type: "set_bookmarked";
-        readonly artwork_id: string;
-        readonly bookmarked: boolean;
-      },
+      payload,
     });
 
   const sendDownload = (payload: RustDownloadEvent): VenireDispatchResult =>
     bridge.dispatch({
       domain: "download",
-      payload: payload as unknown as Record<string, unknown>,
+      payload,
     });
 
   const sendNovelProgress = (payload: RustNovelProgressEvent): VenireDispatchResult =>
     bridge.dispatch({
       domain: "novel_progress",
-      payload: payload as unknown as Record<string, unknown>,
+      payload,
     });
 
   const sendArtistWorkspace = (payload: RustArtistWorkspaceEvent): VenireDispatchResult =>
     bridge.dispatch({
       domain: "artist_workspace",
-      payload: payload as unknown as Record<string, unknown>,
+      payload,
     });
-
-  /** Reads authoritative `ArtistWorkspaceView` from Rust `VenireViewModel`. */
-  const artistWorkspaceView = (): RustArtistWorkspaceView => {
-    const raw = bridge.snapshot().data.artist_workspace as unknown as Partial<RustArtistWorkspaceView>;
-    return {
-      active: raw?.active ?? null,
-      followed_artist_keys: Array.isArray(raw?.followed_artist_keys)
-        ? raw.followed_artist_keys
-        : [],
-      recent_artist_keys: Array.isArray(raw?.recent_artist_keys)
-        ? raw.recent_artist_keys
-        : [],
-    };
-  };
 
   return {
     // 1. AccountSync (completing request_sync / update_sync_status)
@@ -305,7 +165,7 @@ export function createVenireDomainAdapters(bridge: VenireStateBridge) {
 
     // 5. ArtistWorkspace (full 5-event Crux state machine + authoritative view)
     artistWorkspace: {
-      view: artistWorkspaceView,
+      view: bridge.artistWorkspace,
       openArtist: (sourceId: string, artistId: string, displayName: string) =>
         sendArtistWorkspace({
           type: "open_artist",

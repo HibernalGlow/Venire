@@ -8,6 +8,8 @@
  * `runRossiCloudSync`).
  */
 
+declare function require(id: "venire-state-nshm"): unknown;
+
 import type { BreezeSyncConfigPayload, BreezeSyncServiceType } from "../../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
 import { syncRossiNetworkConfig } from "./rossiBackend";
 import { dispatchRossiDomainEvent } from "./rossiCruxBridge";
@@ -91,7 +93,7 @@ function readSyncConfigViewModel(): RossiSyncConfigView | null {
   }
   if (!facade?.getViewModel) return null;
   try {
-    const parsed = JSON.parse(facade.getViewModel()) as {
+    const parsed = JSON.parse(facade.getDomain?.("rossi_sync_config") ?? facade.getViewModel()) as {
       data?: { rossi_sync_config?: RossiSyncConfigView };
     };
     const slice = parsed?.data?.rossi_sync_config;

@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": []
+  },
+  "files": [
+    "contracts.test.ts",
+    "../../nsh/workbench/src/venireStateClient.ts",
+    "../../nsh/workbench/src/venireStateDomainAdapters.ts"
+  ]
+}

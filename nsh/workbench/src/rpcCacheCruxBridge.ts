@@ -10,6 +10,8 @@
  *   against `rpcCache.ts` and session caches.
  */
 
+declare function require(id: "nsh"): unknown;
+
 import {
   clearPersistentCache,
   getPersistentCacheStats,
@@ -70,6 +72,7 @@ export interface RpcCacheViewModel {
 
 export interface RpcCacheStateFacadePort {
   dispatch(eventJson: string): string;
+  getDomain?(key: string): string;
   getViewModel(): string;
 }
 
@@ -211,7 +214,7 @@ export function createRpcCacheCruxController(options: RpcCacheCruxOptions = {}) 
     const facade = resolveFacade();
     if (!facade) return false;
     try {
-      const env = parseJsonSafe<CruxViewModelEnvelope>(facade.getViewModel());
+      const env = parseJsonSafe<CruxViewModelEnvelope>(facade.getDomain?.("rpc_cache") ?? facade.getViewModel());
       if (env?.data?.rpc_cache) {
         view.set(env.data.rpc_cache);
         lastRevision.set(env.revision);

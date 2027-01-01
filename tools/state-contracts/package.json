@@ -1,0 +1,13 @@
+{
+  "name": "venire-state-contracts",
+  "private": true,
+  "scripts": {
+    "generate": "node generate.cjs",
+    "check": "node generate.cjs --check && tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "ajv": "8.17.1",
+    "json-schema-to-typescript": "15.0.4",
+    "typescript": "5.9.3"
+  }
+}

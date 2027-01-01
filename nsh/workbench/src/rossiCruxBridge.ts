@@ -10,6 +10,8 @@
  * plan, preference merge, and queue schedule comes strictly from Rust Crux.
  */
 
+declare function require(id: "venire-state-nshm"): unknown;
+
 import type { StateFacadePort } from "./venireStateBridge";
 import type { BreezeComicSummary, RossiHighlight, RossiPreferences } from "./rossiBackend";
 import { comicMetadata } from "./rossiDetail";
@@ -107,7 +109,7 @@ function readViewModelSection<T>(key: string): T | null {
   const facade = activeFacade();
   if (!facade?.getViewModel) return null;
   try {
-    const snap = parseJson<{ data?: Record<string, unknown> }>(facade.getViewModel());
+    const snap = parseJson<{ data?: Record<string, unknown> }>(facade.getDomain?.(key) ?? facade.getViewModel());
     const section = snap?.data?.[key];
     return section && typeof section === "object" ? (section as T) : null;
   } catch {
@@ -298,6 +300,54 @@ export interface RossiGlobalReadPreference {
   readonly ocr_display_mode: string;
 }
 
+export type RossiPageProcessingStatus = "idle" | "queued" | "running" | "ready" | "failed";
+
+export interface RossiVideoPageSessionState {
+  readonly active: boolean;
+  readonly page_index: number;
+  readonly position_ms: number;
+  readonly duration_ms: number;
+  readonly paused: boolean;
+  readonly muted: boolean;
+  readonly subtitle_track?: string | null;
+}
+
+export interface RossiComicReadPreferenceOverride {
+  readonly read_mode?: number | null;
+  readonly double_page_mode?: boolean | null;
+  readonly double_page_offset?: boolean | null;
+  readonly auto_trim_enabled?: boolean | null;
+  readonly trim_threshold?: number | null;
+  readonly sr_enabled?: boolean | null;
+  readonly sr_model?: string | null;
+  readonly colorize_enabled?: boolean | null;
+  readonly ocr_enabled?: boolean | null;
+  readonly ocr_display_mode?: string | null;
+}
+
+export interface RossiSuperResolutionConditionInput {
+  readonly source_width: number;
+  readonly source_height: number;
+  readonly viewport_width: number;
+  readonly viewport_height: number;
+  readonly scale_factor: number;
+  readonly force_upscale: boolean;
+  readonly is_animated: boolean;
+}
+
+export type RossiSuperResolutionDecision =
+  | "run"
+  | "skip_animated"
+  | "skip_gain_too_small"
+  | "skip_exceeds_output_budget"
+  | "skip_disabled";
+
+export interface RossiQuickReadDecision {
+  readonly chapter_id: string;
+  readonly page_index: number;
+  readonly use_offline: boolean;
+}
+
 export interface RossiReaderSessionView {
   readonly session_epoch: number;
   readonly active_book_key?: string | null;
@@ -306,24 +356,148 @@ export interface RossiReaderSessionView {
   readonly prev_book_key?: string | null;
   readonly next_book_key?: string | null;
   readonly effective_preference: RossiGlobalReadPreference;
+  readonly current_page_ocr_status?: RossiPageProcessingStatus;
+  readonly current_page_enhancement_status?: RossiPageProcessingStatus;
   readonly original_compare: boolean;
+  readonly video?: RossiVideoPageSessionState;
+}
+
+export function buildGlobalReadPreference(prefs: RossiPreferences): RossiGlobalReadPreference {
+  const extra = prefs as unknown as Record<string, unknown>;
+  return {
+    read_mode: typeof prefs.readMode === "number" ? prefs.readMode : 0,
+    double_page_mode: Boolean(prefs.doublePageMode),
+    double_page_offset: Boolean(prefs.doublePageLeadingBlank ?? extra.doublePageOffset),
+    auto_trim_enabled: Boolean(prefs.autoTrimPageMargins ?? extra.autoTrimEnabled),
+    trim_threshold: typeof extra.trimThreshold === "number" ? extra.trimThreshold : 16,
+    sr_enabled: Boolean(prefs.upscaleAutoEnabled ?? extra.srEnabled),
+    sr_model: typeof extra.srModel === "string" && extra.srModel.trim() ? extra.srModel : "real_cugan",
+    colorize_enabled: Boolean(extra.colorizeEnabled),
+    ocr_enabled: Boolean(prefs.translateAutoPage ?? extra.ocrEnabled),
+    ocr_display_mode:
+      typeof extra.ocrDisplayMode === "string" && extra.ocrDisplayMode.trim()
+        ? extra.ocrDisplayMode
+        : "overlay",
+  };
+}
+
+export function toBookPreferenceOverride(
+  patch: Partial<RossiPreferences>,
+): RossiComicReadPreferenceOverride {
+  const extra = patch as unknown as Record<string, unknown>;
+  const ov: Record<string, unknown> = {};
+  if (typeof patch.readMode === "number") ov.read_mode = patch.readMode;
+  if (typeof patch.doublePageMode === "boolean") ov.double_page_mode = patch.doublePageMode;
+  if (typeof patch.doublePageLeadingBlank === "boolean") {
+    ov.double_page_offset = patch.doublePageLeadingBlank;
+  } else if (typeof extra.doublePageOffset === "boolean") {
+    ov.double_page_offset = extra.doublePageOffset;
+  }
+  if (typeof patch.autoTrimPageMargins === "boolean") {
+    ov.auto_trim_enabled = patch.autoTrimPageMargins;
+  } else if (typeof extra.autoTrimEnabled === "boolean") {
+    ov.auto_trim_enabled = extra.autoTrimEnabled;
+  }
+  if (typeof extra.trimThreshold === "number") ov.trim_threshold = extra.trimThreshold;
+  if (typeof patch.upscaleAutoEnabled === "boolean") {
+    ov.sr_enabled = patch.upscaleAutoEnabled;
+  } else if (typeof extra.srEnabled === "boolean") {
+    ov.sr_enabled = extra.srEnabled;
+  }
+  if (typeof extra.srModel === "string") ov.sr_model = extra.srModel;
+  if (typeof extra.colorizeEnabled === "boolean") ov.colorize_enabled = extra.colorizeEnabled;
+  if (typeof patch.translateAutoPage === "boolean") {
+    ov.ocr_enabled = patch.translateAutoPage;
+  } else if (typeof extra.ocrEnabled === "boolean") {
+    ov.ocr_enabled = extra.ocrEnabled;
+  }
+  if (typeof extra.ocrDisplayMode === "string") ov.ocr_display_mode = extra.ocrDisplayMode;
+  return ov as RossiComicReadPreferenceOverride;
 }
 
 export function hydrateRossiReaderGlobalPreference(prefs: RossiPreferences) {
   return dispatchRossiDomainEvent("rossi_reader_session", {
     op: "set_global_preference",
-    preference: {
-      read_mode: typeof prefs.readMode === "number" ? prefs.readMode : 0,
-      double_page_mode: Boolean(prefs.doublePageMode),
-      double_page_offset: false,
-      auto_trim_enabled: false,
-      trim_threshold: 16,
-      sr_enabled: false,
-      sr_model: "real_cugan",
-      colorize_enabled: false,
-      ocr_enabled: false,
-      ocr_display_mode: "overlay",
-    },
+    preference: buildGlobalReadPreference(prefs),
+  });
+}
+
+export function setRossiBookPreferenceOverride(
+  uniqueKey: string,
+  overrides: RossiComicReadPreferenceOverride,
+) {
+  return dispatchRossiDomainEvent("rossi_reader_session", {
+    op: "set_book_preference_override",
+    unique_key: uniqueKey,
+    overrides,
+  });
+}
+
+export function setRossiOcrPageStatus(
+  epoch: number,
+  pageIndex: number,
+  status: RossiPageProcessingStatus,
+) {
+  return dispatchRossiDomainEvent("rossi_reader_session", {
+    op: "set_ocr_page_status",
+    epoch,
+    page_index: Math.max(0, Math.floor(pageIndex)),
+    status,
+  });
+}
+
+export function setRossiEnhancementPageStatus(
+  epoch: number,
+  pageIndex: number,
+  status: RossiPageProcessingStatus,
+) {
+  return dispatchRossiDomainEvent("rossi_reader_session", {
+    op: "set_enhancement_page_status",
+    epoch,
+    page_index: Math.max(0, Math.floor(pageIndex)),
+    status,
+  });
+}
+
+export function toggleRossiOriginalCompare(enabled: boolean) {
+  return dispatchRossiDomainEvent("rossi_reader_session", {
+    op: "toggle_original_compare",
+    enabled,
+  });
+}
+
+export function updateRossiVideoState(video: RossiVideoPageSessionState) {
+  return dispatchRossiDomainEvent("rossi_reader_session", {
+    op: "update_video_state",
+    video,
+  });
+}
+
+export function evalRossiSuperResolutionCondition(
+  enabled: boolean,
+  input: RossiSuperResolutionConditionInput,
+): RossiSuperResolutionDecision | null {
+  return runRossiQuery<RossiSuperResolutionDecision>({
+    op: "eval_sr_condition",
+    enabled,
+    input,
+  });
+}
+
+export function resolveRossiQuickRead(params: {
+  lastReadChapterId?: string | null;
+  lastReadPageIndex: number;
+  orderedChapterIds: readonly string[];
+  readChapterIds: readonly string[];
+  downloadedChapterIds: readonly string[];
+}): RossiQuickReadDecision | null {
+  return runRossiQuery<RossiQuickReadDecision>({
+    op: "resolve_quick_read",
+    last_read_chapter_id: params.lastReadChapterId ?? null,
+    last_read_page_index: Math.max(0, Math.floor(params.lastReadPageIndex)),
+    ordered_chapter_ids: [...params.orderedChapterIds],
+    read_chapter_ids: [...params.readChapterIds],
+    downloaded_chapter_ids: [...params.downloadedChapterIds],
   });
 }
 
@@ -364,10 +538,15 @@ export function mergeRossiReaderPreferences(
   view: RossiReaderSessionView | null,
 ): RossiPreferences {
   if (!view?.effective_preference) return base;
+  const eff = view.effective_preference;
   return {
     ...base,
-    readMode: view.effective_preference.read_mode,
-    doublePageMode: view.effective_preference.double_page_mode,
+    readMode: eff.read_mode,
+    doublePageMode: eff.double_page_mode,
+    doublePageLeadingBlank: eff.double_page_offset,
+    autoTrimPageMargins: eff.auto_trim_enabled,
+    upscaleAutoEnabled: eff.sr_enabled,
+    translateAutoPage: eff.ocr_enabled,
   };
 }
 

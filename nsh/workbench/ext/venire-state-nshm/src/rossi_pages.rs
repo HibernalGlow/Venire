@@ -28,7 +28,7 @@ fn island(runtime: &VenireStateRuntime, input: &Value) -> Result<String, String>
     drop(pointer);
     let mut reply = serde_json::json!(feedback);
     if let Some(event) = feedback.command.take()
-        && runtime.view().data.rossi_pages.floating.as_deref() == Some(owner)
+        && runtime.view_domain("rossi_pages").data.rossi_pages.and_then(|pages| pages.floating).as_deref() == Some(owner)
     {
         runtime
             .dispatch(VenireEvent::RossiPages(PagesEvent::Bubble {
@@ -66,7 +66,7 @@ pub(super) fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<String,
                 .map_err(|e| e.to_string())?;
         }
     }
-    let snapshot = runtime.view();
+    let snapshot = runtime.view_domain("rossi_pages");
     serde_json::to_string(&Revisioned::new(
         snapshot.revision,
         snapshot.data.rossi_pages,
