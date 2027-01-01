@@ -119,6 +119,7 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
+    /// Project one brightness profile and optionally apply a background edit.
     pub fn system_material(request_json: String) -> String {
         use venire_state_core::domain::system_material::resolve;
         match serde_json::from_str(&request_json) {
