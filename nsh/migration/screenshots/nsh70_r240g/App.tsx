@@ -1,2 +1,3 @@
+import { mount } from "nsh";
 import NativePrimitivesShowcase from "../../../workbench/NativePrimitivesShowcase";
-export default NativePrimitivesShowcase;
+mount(NativePrimitivesShowcase);

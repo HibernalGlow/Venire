@@ -1,4 +1,4 @@
-import { signal, Text, View } from "nsh";
+import { mount, signal, Text, View } from "nsh";
 import { Toast } from "nsh/base";
 import {
   useVenireExpressiveTheme,
@@ -62,3 +62,5 @@ export default function DetailAndBubbleHarness() {
     </VenireExpressiveThemeProvider>
   );
 }
+
+mount(DetailAndBubbleHarness);
