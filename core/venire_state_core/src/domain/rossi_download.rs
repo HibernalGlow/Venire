@@ -62,6 +62,7 @@ pub enum RossiDownloadPhase {
     YieldedToReader,
     Completed,
     Failed,
+    Cancelled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,12 +110,23 @@ pub enum RossiDownloadEvent {
         task_id: String,
         pinned: bool,
     },
+    SetTaskPriority {
+        task_id: String,
+        priority: i32,
+    },
     PauseTask {
         task_id: String,
     },
     ResumeTask {
         task_id: String,
     },
+    RetryTask {
+        task_id: String,
+    },
+    CancelTask {
+        task_id: String,
+    },
+    ClearFinished,
     PauseAll,
     ResumeAll,
     UpdateProgress {
@@ -164,9 +176,13 @@ impl Default for RossiDownloadState {
 pub struct RossiDownloadView {
     pub active_count: usize,
     pub queued_count: usize,
+    #[serde(default)]
+    pub yielded_count: usize,
     pub paused_count: usize,
     pub completed_count: usize,
     pub failed_count: usize,
+    #[serde(default)]
+    pub cancelled_count: usize,
     pub effective_concurrency: u8,
     pub reader_active: bool,
     pub bytes_per_sec: u64,
@@ -312,8 +328,22 @@ impl RossiDownloadState {
                 }
                 false
             }
+            RossiDownloadEvent::SetTaskPriority { task_id, priority } => {
+                if let Some(job) = self.jobs.get_mut(task_id.trim()) {
+                    if job.priority == priority {
+                        return false;
+                    }
+                    job.priority = priority;
+                    self.rebalance_schedule();
+                    return true;
+                }
+                false
+            }
             RossiDownloadEvent::PauseTask { task_id } => {
                 if let Some(job) = self.jobs.get_mut(task_id.trim()) {
+                    if job.phase == RossiDownloadPhase::Paused {
+                        return false;
+                    }
                     job.phase = RossiDownloadPhase::Paused;
                     self.rebalance_schedule();
                     return true;
@@ -322,12 +352,55 @@ impl RossiDownloadState {
             }
             RossiDownloadEvent::ResumeTask { task_id } => {
                 if let Some(job) = self.jobs.get_mut(task_id.trim()) {
+                    if job.phase != RossiDownloadPhase::Paused {
+                        return false;
+                    }
                     job.phase = RossiDownloadPhase::Queued;
                     job.error = None;
                     self.rebalance_schedule();
                     return true;
                 }
                 false
+            }
+            RossiDownloadEvent::RetryTask { task_id } => {
+                if let Some(job) = self.jobs.get_mut(task_id.trim()) {
+                    if !matches!(
+                        job.phase,
+                        RossiDownloadPhase::Failed | RossiDownloadPhase::Cancelled
+                    ) {
+                        return false;
+                    }
+                    job.phase = RossiDownloadPhase::Queued;
+                    job.completed_pages = 0;
+                    job.error = None;
+                    self.rebalance_schedule();
+                    return true;
+                }
+                false
+            }
+            RossiDownloadEvent::CancelTask { task_id } => {
+                if let Some(job) = self.jobs.get_mut(task_id.trim()) {
+                    if matches!(
+                        job.phase,
+                        RossiDownloadPhase::Completed | RossiDownloadPhase::Cancelled
+                    ) {
+                        return false;
+                    }
+                    job.phase = RossiDownloadPhase::Cancelled;
+                    self.rebalance_schedule();
+                    return true;
+                }
+                false
+            }
+            RossiDownloadEvent::ClearFinished => {
+                let before = self.jobs.len();
+                self.jobs.retain(|_, job| {
+                    !matches!(
+                        job.phase,
+                        RossiDownloadPhase::Completed | RossiDownloadPhase::Cancelled
+                    )
+                });
+                self.jobs.len() != before
             }
             RossiDownloadEvent::PauseAll => {
                 let mut changed = false;
@@ -363,17 +436,34 @@ impl RossiDownloadState {
                 total_pages,
                 bytes_per_sec,
             } => {
-                self.bytes_per_sec = bytes_per_sec;
-                if let Some(job) = self.jobs.get_mut(task_id.trim()) {
-                    job.completed_pages = completed_pages;
-                    job.total_pages = total_pages;
-                    return true;
+                let Some(job) = self.jobs.get_mut(task_id.trim()) else {
+                    return false;
+                };
+                let clamped_completed = if total_pages > 0 {
+                    completed_pages.min(total_pages)
+                } else {
+                    completed_pages
+                };
+                if job.completed_pages == clamped_completed
+                    && job.total_pages == total_pages
+                    && self.bytes_per_sec == bytes_per_sec
+                {
+                    return false;
                 }
-                false
+                job.completed_pages = clamped_completed;
+                job.total_pages = total_pages;
+                self.bytes_per_sec = bytes_per_sec;
+                true
             }
             RossiDownloadEvent::CompleteTask { task_id } => {
                 if let Some(job) = self.jobs.get_mut(task_id.trim()) {
+                    if job.phase == RossiDownloadPhase::Completed {
+                        return false;
+                    }
                     job.phase = RossiDownloadPhase::Completed;
+                    if job.total_pages > 0 {
+                        job.completed_pages = job.total_pages;
+                    }
                     self.rebalance_schedule();
                     return true;
                 }
@@ -391,6 +481,9 @@ impl RossiDownloadState {
             }
             RossiDownloadEvent::DeleteDownloadedComic { .. } => true,
             RossiDownloadEvent::UpdateStorageSummary { summary } => {
+                if self.storage_summary == summary {
+                    return false;
+                }
                 self.storage_summary = summary;
                 true
             }
@@ -400,26 +493,33 @@ impl RossiDownloadState {
     pub fn view(&self) -> RossiDownloadView {
         let mut active_count = 0;
         let mut queued_count = 0;
+        let mut yielded_count = 0;
         let mut paused_count = 0;
         let mut completed_count = 0;
         let mut failed_count = 0;
+        let mut cancelled_count = 0;
         for job in self.jobs.values() {
             match job.phase {
                 RossiDownloadPhase::Running => active_count += 1,
-                RossiDownloadPhase::Queued | RossiDownloadPhase::YieldedToReader => {
-                    queued_count += 1
+                RossiDownloadPhase::Queued => queued_count += 1,
+                RossiDownloadPhase::YieldedToReader => {
+                    queued_count += 1;
+                    yielded_count += 1;
                 }
                 RossiDownloadPhase::Paused => paused_count += 1,
                 RossiDownloadPhase::Completed => completed_count += 1,
                 RossiDownloadPhase::Failed => failed_count += 1,
+                RossiDownloadPhase::Cancelled => cancelled_count += 1,
             }
         }
         RossiDownloadView {
             active_count,
             queued_count,
+            yielded_count,
             paused_count,
             completed_count,
             failed_count,
+            cancelled_count,
             effective_concurrency: self.effective_concurrency(),
             reader_active: self.reader_active,
             bytes_per_sec: self.bytes_per_sec,
@@ -432,6 +532,18 @@ impl RossiDownloadState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{HostAck, HostOperation, VenireEvent, VenireStateRuntime};
+
+    fn enqueue(task_id: &str, comic_id: &str, pinned: bool) -> RossiDownloadEvent {
+        RossiDownloadEvent::Enqueue {
+            task_id: task_id.into(),
+            source: "bika".into(),
+            comic_id: comic_id.into(),
+            title: format!("Comic {comic_id}"),
+            chapter_ids: vec!["ch_1".into()],
+            pinned,
+        }
+    }
 
     #[test]
     fn chapter_matcher_and_reader_activity_gate() {
@@ -447,24 +559,235 @@ mod tests {
                 order: 2,
             },
         ];
-        assert_eq!(find_download_chapter(&chapters, "req_100", false).unwrap().id, "ch_1");
-        assert_eq!(find_download_chapter(&chapters, "2", false).unwrap().id, "ch_2");
+        assert_eq!(
+            find_download_chapter(&chapters, "req_100", false)
+                .unwrap()
+                .id,
+            "ch_1"
+        );
+        assert_eq!(
+            find_download_chapter(&chapters, " 2 ", false).unwrap().id,
+            "ch_2"
+        );
+        assert_eq!(
+            find_download_chapter(&chapters, "ch_2", false).unwrap().id,
+            "ch_2"
+        );
+        assert!(find_download_chapter(&chapters, "   ", false).is_none());
+        assert_eq!(
+            find_download_chapter(&chapters, "missing", true)
+                .unwrap()
+                .id,
+            "ch_1"
+        );
 
         let mut st = RossiDownloadState::default();
         for i in 1..=3 {
-            st.apply(RossiDownloadEvent::Enqueue {
-                task_id: format!("t{i}"),
-                source: "bika".into(),
-                comic_id: format!("{i}"),
-                title: format!("Comic {i}"),
-                chapter_ids: vec!["ch_1".into()],
-                pinned: false,
-            });
+            st.apply(enqueue(&format!("t{i}"), &i.to_string(), false));
         }
         assert_eq!(st.view().active_count, 3);
+        assert_eq!(st.view().yielded_count, 0);
+
         st.apply(RossiDownloadEvent::SetReaderActive { active: true });
+        let view = st.view();
+        assert_eq!(view.effective_concurrency, 1);
+        assert_eq!(view.active_count, 1);
+        assert_eq!(view.queued_count, 2);
+        assert_eq!(view.yielded_count, 2);
+
+        st.apply(RossiDownloadEvent::SetReaderActive { active: false });
+        let view = st.view();
+        assert_eq!(view.effective_concurrency, 3);
+        assert_eq!(view.active_count, 3);
+        assert_eq!(view.yielded_count, 0);
+    }
+
+    #[test]
+    fn pinning_priority_and_concurrency_clamping() {
+        let mut st = RossiDownloadState::default();
+        assert!(!st.apply(RossiDownloadEvent::SetConcurrencyLimit { max_concurrent: 3 }));
+        assert!(st.apply(RossiDownloadEvent::SetConcurrencyLimit { max_concurrent: 99 }));
+        assert_eq!(st.view().effective_concurrency, 8);
+        assert!(st.apply(RossiDownloadEvent::SetConcurrencyLimit { max_concurrent: 0 }));
         assert_eq!(st.view().effective_concurrency, 1);
-        assert_eq!(st.view().active_count, 1);
-        assert_eq!(st.view().queued_count, 2);
+
+        st.apply(enqueue("t1", "1", false));
+        st.apply(enqueue("t2", "2", false));
+        st.apply(enqueue("t3", "3", false));
+        assert_eq!(st.view().ordered_task_ids, vec!["t1", "t2", "t3"]);
+
+        st.apply(RossiDownloadEvent::SetTaskPriority {
+            task_id: "t2".into(),
+            priority: 10,
+        });
+        assert_eq!(st.view().ordered_task_ids, vec!["t2", "t1", "t3"]);
+        assert_eq!(st.jobs["t2"].phase, RossiDownloadPhase::Running);
+        assert_eq!(st.jobs["t1"].phase, RossiDownloadPhase::Queued);
+
+        st.apply(RossiDownloadEvent::SetTaskPinned {
+            task_id: "t3".into(),
+            pinned: true,
+        });
+        assert_eq!(st.view().ordered_task_ids, vec!["t3", "t2", "t1"]);
+        assert_eq!(st.jobs["t3"].phase, RossiDownloadPhase::Running);
+        assert_eq!(st.jobs["t2"].phase, RossiDownloadPhase::Queued);
+    }
+
+    #[test]
+    fn lifecycle_bulk_ops_retry_cancel_and_clear_finished() {
+        let mut st = RossiDownloadState::default();
+        st.apply(enqueue("t1", "1", false));
+        st.apply(enqueue("t2", "2", false));
+
+        assert!(st.apply(RossiDownloadEvent::PauseAll));
+        assert_eq!(st.view().paused_count, 2);
+        assert!(!st.apply(RossiDownloadEvent::PauseAll));
+
+        assert!(st.apply(RossiDownloadEvent::ResumeAll));
+        assert_eq!(st.view().active_count, 2);
+
+        assert!(st.apply(RossiDownloadEvent::FailTask {
+            task_id: "t1".into(),
+            error: "timeout".into(),
+        }));
+        assert_eq!(st.jobs["t1"].retry_count, 1);
+        assert_eq!(st.view().failed_count, 1);
+
+        assert!(st.apply(RossiDownloadEvent::RetryTask {
+            task_id: "t1".into(),
+        }));
+        assert_eq!(st.jobs["t1"].phase, RossiDownloadPhase::Running);
+        assert!(st.jobs["t1"].error.is_none());
+
+        assert!(st.apply(RossiDownloadEvent::CompleteTask {
+            task_id: "t1".into(),
+        }));
+        assert!(st.apply(RossiDownloadEvent::CancelTask {
+            task_id: "t2".into(),
+        }));
+        assert!(!st.apply(RossiDownloadEvent::CancelTask {
+            task_id: "t1".into(),
+        }));
+
+        let view = st.view();
+        assert_eq!(view.completed_count, 1);
+        assert_eq!(view.cancelled_count, 1);
+
+        assert!(st.apply(RossiDownloadEvent::ClearFinished));
+        assert!(st.jobs.is_empty());
+        assert!(!st.apply(RossiDownloadEvent::ClearFinished));
+    }
+
+    #[test]
+    fn progress_update_is_atomic_clamped_and_idempotent() {
+        let mut st = RossiDownloadState::default();
+        st.apply(enqueue("t1", "1", false));
+
+        assert!(!st.apply(RossiDownloadEvent::UpdateProgress {
+            task_id: "missing".into(),
+            completed_pages: 5,
+            total_pages: 10,
+            bytes_per_sec: 4096,
+        }));
+        assert_eq!(st.bytes_per_sec, 0);
+
+        assert!(st.apply(RossiDownloadEvent::UpdateProgress {
+            task_id: "t1".into(),
+            completed_pages: 15,
+            total_pages: 10,
+            bytes_per_sec: 2048,
+        }));
+        assert_eq!(st.jobs["t1"].completed_pages, 10);
+        assert_eq!(st.bytes_per_sec, 2048);
+
+        assert!(!st.apply(RossiDownloadEvent::UpdateProgress {
+            task_id: "t1".into(),
+            completed_pages: 10,
+            total_pages: 10,
+            bytes_per_sec: 2048,
+        }));
+    }
+
+    #[test]
+    fn crux_runtime_invariants_throttling_revision_and_effects() {
+        let rt = VenireStateRuntime::buffered();
+        assert_eq!(rt.view().revision, 0);
+
+        assert!(rt
+            .dispatch(VenireEvent::RossiDownload(enqueue("  ", "1", false)))
+            .is_err());
+        assert!(rt
+            .dispatch(VenireEvent::RossiDownload(
+                RossiDownloadEvent::DeleteDownloadedComic {
+                    source: "bika".into(),
+                    comic_id: " ".into(),
+                }
+            ))
+            .is_err());
+        assert_eq!(rt.view().revision, 0);
+
+        let enqueue_ev = VenireEvent::RossiDownload(enqueue("t1", "42", true));
+        assert!(!enqueue_ev.is_throttlable_progress());
+        let rev1 = rt.dispatch(enqueue_ev).unwrap();
+        assert_eq!(rev1, 1);
+
+        let ops: Vec<HostOperation> = rt
+            .drain_host_buffer()
+            .into_iter()
+            .map(|mut req| {
+                let op = req.operation.clone();
+                let _ = rt.resolve_buffered_host(&mut req, HostAck::Ok);
+                op
+            })
+            .collect();
+        assert_eq!(
+            ops,
+            vec![HostOperation::ScheduleRossiDownload {
+                task_id: "t1".into(),
+                source: "bika".into(),
+                comic_id: "42".into(),
+                chapter_ids: vec!["ch_1".into()],
+            }]
+        );
+
+        let progress_ev = VenireEvent::RossiDownload(RossiDownloadEvent::UpdateProgress {
+            task_id: "t1".into(),
+            completed_pages: 3,
+            total_pages: 10,
+            bytes_per_sec: 1024,
+        });
+        assert!(progress_ev.is_throttlable_progress());
+        let rev2 = rt.dispatch(progress_ev).unwrap();
+        assert!(rev2 > rev1);
+
+        let complete_ev = VenireEvent::RossiDownload(RossiDownloadEvent::CompleteTask {
+            task_id: "t1".into(),
+        });
+        assert!(!complete_ev.is_throttlable_progress());
+        let rev3 = rt.dispatch(complete_ev).unwrap();
+        assert!(rev3 > rev2);
+
+        let del_ev = VenireEvent::RossiDownload(RossiDownloadEvent::DeleteDownloadedComic {
+            source: "bika".into(),
+            comic_id: "42".into(),
+        });
+        let rev4 = rt.dispatch(del_ev).unwrap();
+        assert!(rev4 > rev3);
+        let del_ops: Vec<HostOperation> = rt
+            .drain_host_buffer()
+            .into_iter()
+            .map(|mut req| {
+                let op = req.operation.clone();
+                let _ = rt.resolve_buffered_host(&mut req, HostAck::Ok);
+                op
+            })
+            .collect();
+        assert_eq!(
+            del_ops,
+            vec![HostOperation::DeleteRossiDownloadedComic {
+                source: "bika".into(),
+                comic_id: "42".into(),
+            }]
+        );
     }
 }

@@ -5,6 +5,7 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 use venire_state_core::domain::{
+    rossi_download::{DownloadChapterRef, find_download_chapter},
     rossi_highlights::{Highlights, lookup_tag_translations},
     rossi_plugins::compare_version,
     rossi_policy::{
@@ -89,6 +90,12 @@ enum RossiQuery {
         ordered_chapter_ids: Vec<String>,
         read_chapter_ids: Vec<String>,
         downloaded_chapter_ids: Vec<String>,
+    },
+    FindDownloadChapter {
+        chapters: Vec<DownloadChapterRef>,
+        target: String,
+        #[serde(default)]
+        fallback_to_first: bool,
     },
     MergeSettingsLww {
         local: serde_json::Map<String, Value>,
@@ -216,6 +223,13 @@ pub fn query(request_json: &str) -> Result<Value, String> {
             &downloaded_chapter_ids,
         ))
         .map_err(|e| e.to_string()),
+        RossiQuery::FindDownloadChapter {
+            chapters,
+            target,
+            fallback_to_first,
+        } => Ok(json!({
+            "chapter": find_download_chapter(&chapters, &target, fallback_to_first)
+        })),
         RossiQuery::MergeSettingsLww {
             local,
             local_ts,
