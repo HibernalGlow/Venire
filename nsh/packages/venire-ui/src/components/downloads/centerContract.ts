@@ -6,6 +6,7 @@ export interface CenterQuery {
   source: string;
   tab: CenterTab;
   page: number;
+  oldestFirst?: boolean;
   status: "all" | "running" | "queued" | "paused";
   grouping: "none" | "work" | "source";
   search: string;

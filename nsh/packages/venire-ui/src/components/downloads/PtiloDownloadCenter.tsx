@@ -1,8 +1,27 @@
-import { Scroll, signal, Text, View, type JSX } from "nsh";
-import { Button, ButtonGroup, ButtonGroupItem, Dialog, Icon, IconButton } from "nsh-m3";
+import {
+  cleanup,
+  computed,
+  Scroll,
+  signal,
+  Text,
+  View,
+  type JSX,
+  type PixelSize,
+} from "nsh";
+import {
+  Button,
+  ButtonGroup,
+  ButtonGroupItem,
+  Dialog,
+  Icon,
+  IconButton,
+} from "nsh-m3";
 import {
   APPS,
   ARROW_BACK,
+  ARROW_DOWNWARD,
+  ARROW_UPWARD,
+  CALENDAR_CLOCK,
   DOWNLOAD,
   DOWNLOAD_DONE,
   ERROR,
@@ -36,7 +55,30 @@ import {
   type CenterTask,
 } from "./centerContract";
 
+import {
+  PtiloMasonryGrid,
+  type PtiloMasonryCellGeometry,
+  type PtiloCardAspectMode,
+  type PtiloFeedLayoutMode,
+} from "../discover/PtiloMasonryGrid";
+import {
+  PtiloTimelineFeed,
+  type PtiloTimelineSection,
+} from "../discover/ptilo_timeline_feed";
+
 export interface CenterProps {
+  timelineSections: (
+    items: readonly CenterRow[],
+    oldestFirst: boolean,
+  ) => readonly PtiloTimelineSection<CenterRow>[];
+  feed?: {
+    cardLayoutMode: () => PtiloFeedLayoutMode;
+    cardAspectMode: () => PtiloCardAspectMode;
+    cardDensityOffset: () => number;
+    cardGridSpacingDp: () => number;
+    cardMinWidthDp: () => number;
+    cardCornerRadiusDp: () => number;
+  };
   query: () => CenterQuery;
   change: (patch: Partial<CenterQuery>) => void;
   page: () => CenterPage | null;
@@ -73,12 +115,38 @@ export function PtiloDownloadCenter(p: CenterProps) {
   const dark = () => theme().isDark;
   const width = signal(0);
   const narrow = () => width() < 640;
-  const grid = signal(true);
-  const panel = signal<"none" | "menu" | "editor" | "storage" | "novels">("none");
+  const grid = signal(p.feed?.cardLayoutMode() !== "stream");
+  const timeline = signal(false);
+  // Collect intrinsic sizes from mounted covers only. Batch reflows and
+  // bound the viewport cache to four download pages.
+  const sizes = new Map<string, PixelSize>();
+  const sizeVersion = signal(0);
+  let reflow: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => clearTimeout(reflow));
+  const remember = (path: string, size: PixelSize) => {
+    if (size.width <= 0 || size.height <= 0) return;
+    const cached = sizes.get(path);
+    if (cached?.width === size.width && cached.height === size.height) return;
+    sizes.set(path, size);
+    if (sizes.size > 96) sizes.delete(sizes.keys().next().value!);
+    reflow ??= setTimeout(() => {
+      reflow = undefined;
+      sizeVersion.update((n) => n + 1);
+    }, 60);
+  };
+  const panel = signal<"none" | "menu" | "editor" | "storage" | "novels">(
+    "none",
+  );
   const confirm = signal<Confirmation | null>(null);
   const focus = signal<CenterTask | null>(null);
   const q = p.query;
   const page = p.page;
+  const sections = computed(() => {
+    const items = page()?.items;
+    return timeline() && items?.length
+      ? p.timelineSections(items, !!q().oldestFirst)
+      : [];
+  });
   const labels = () => ({
     ...DEFAULT_PTILO_DOWNLOAD_CENTER_LABELS,
     downloading: label("running"),
@@ -115,8 +183,13 @@ export function PtiloDownloadCenter(p: CenterProps) {
   };
   const batch = (action: CenterAction) => {
     panel.set("none");
-    const count = action === "clearHistory" ? page()?.matched : page()?.clearable;
-    if (action === "clearCompleted" || action === "clearHistory" || action === "cancelAll") {
+    const count =
+      action === "clearHistory" ? page()?.matched : page()?.clearable;
+    if (
+      action === "clearCompleted" ||
+      action === "clearHistory" ||
+      action === "cancelAll"
+    ) {
       const body =
         action === "cancelAll"
           ? label("cancelTasks")
@@ -138,7 +211,12 @@ export function PtiloDownloadCenter(p: CenterProps) {
       onPress={press}
     />
   );
-  const icon = (key: string, source: string, press: () => void, selected?: boolean) => (
+  const icon = (
+    key: string,
+    source: string,
+    press: () => void,
+    selected?: boolean,
+  ) => (
     <IconButton
       testID={"downloads-" + key}
       accessibilityLabel={label(key)}
@@ -171,7 +249,9 @@ export function PtiloDownloadCenter(p: CenterProps) {
           <Icon
             source={tabIcons[i]}
             size={18}
-            color={q().tab === tab ? c().onSecondaryContainer : c().onSurfaceVariant}
+            color={
+              q().tab === tab ? c().onSecondaryContainer : c().onSurfaceVariant
+            }
           />
         </IconButton>
       ))}
@@ -179,9 +259,11 @@ export function PtiloDownloadCenter(p: CenterProps) {
   );
   const actions = () => (
     <View class="flex-row items-center gap-[2px]">
-      {icon(grid() ? "list" : "grid", grid() ? VIEW_AGENDA : GRID_VIEW, () =>
-        grid.update((v) => !v),
-      )}
+      {q().tab !== "history"
+        ? icon(grid() ? "list" : "grid", grid() ? VIEW_AGENDA : GRID_VIEW, () =>
+            grid.update((v) => !v),
+          )
+        : null}
       {p.canManage() ? icon("folder", FOLDER, p.onOpenFolder) : null}
       {icon(
         "tools",
@@ -271,10 +353,14 @@ export function PtiloDownloadCenter(p: CenterProps) {
               }
             : undefined
         }
-        onTogglePause={() => action(task.status === "paused" ? "resume" : "pause")}
+        onTogglePause={() =>
+          action(task.status === "paused" ? "resume" : "pause")
+        }
         onRetry={repeat ? () => action("retry") : undefined}
         onCancel={() => action("cancel")}
-        onRedownload={task.canRedownload ? () => action("redownload") : undefined}
+        onRedownload={
+          task.canRedownload ? () => action("redownload") : undefined
+        }
         onDeleteRecord={
           !task.isFromRossi &&
           !task.sharedRossi &&
@@ -285,14 +371,7 @@ export function PtiloDownloadCenter(p: CenterProps) {
       />
     );
   };
-  const columns = () =>
-    width() < 300
-      ? 1
-      : width() < 580
-        ? 2
-        : Math.min(6, Math.max(3, Math.floor((width() + 9) / 194)));
-  const tileWidth = () => Math.floor((width() - (columns() - 1) * 10) / columns());
-  const renderRow = (row: CenterRow) => {
+  const renderRow = (row: CenterRow, geometry: PtiloMasonryCellGeometry) => {
     if ("fileExists" in row)
       return (
         <PtiloDownloadHistoryTileAdapter
@@ -307,15 +386,23 @@ export function PtiloDownloadCenter(p: CenterProps) {
           onDeleteEntry={() => remove(row)}
         />
       );
-    const local = row.status === "completed" ? p.localImage(row.outputPath) : null;
-    if (!grid() || !local || !width()) return <View class="w-full">{taskCard(row)}</View>;
-    const w = tileWidth();
+    const local =
+      row.status === "completed" ? p.localImage(row.outputPath) : null;
+    if (!grid() || !local || !width())
+      return <View class="w-full">{taskCard(row)}</View>;
+    const w = geometry.width;
     return (
-      <View class="relative" style={{ width: w }} onContextMenu={() => focus.set(row)}>
+      <View
+        class="relative"
+        style={{ width: w }}
+        onContextMenu={() => focus.set(row)}
+      >
         <PtiloOverlayArtworkCard
           testID={"download-cover-" + row.taskId}
           width={w}
-          height={Math.round(w * 1.36)}
+          height={Math.round(geometry.height)}
+          cornerRadius={p.feed?.cardCornerRadiusDp()}
+          onCoverLoad={({ size }) => remember(row.outputPath, size)}
           isDark={dark}
           artwork={{
             id: row.taskId,
@@ -329,7 +416,7 @@ export function PtiloDownloadCenter(p: CenterProps) {
           bookmarked={() => p.bookmarked(row)}
           onToggleBookmark={() => p.onBookmark(row)}
           onOpenDetail={() => p.onDetail(row)}
-          onOpenReader={() => focus.set(row)}
+          onOpenReader={() => p.onOpen(row)}
         />
         <View class="absolute left-[7px] top-[7px]">
           <PtiloDownloadStatusChip
@@ -342,6 +429,59 @@ export function PtiloDownloadCenter(p: CenterProps) {
       </View>
     );
   };
+  const feed = (items: readonly CenterRow[]) => (
+    <PtiloMasonryGrid<CenterRow>
+      testID="downloads-feed"
+      items={items}
+      itemKey={(row) => row.taskId}
+      viewportWidth={width()}
+      layoutMode={grid() && q().tab !== "history" ? "masonry" : "stream"}
+      aspectMode={p.feed?.cardAspectMode()}
+      densityOffset={p.feed?.cardDensityOffset()}
+      cardMinWidthDp={p.feed?.cardMinWidthDp() ?? 210}
+      spacing={p.feed?.cardGridSpacingDp()}
+      getItemSize={(row) => {
+        sizeVersion();
+        return (
+          ("outputPath" in row && sizes.get(row.outputPath)) || {
+            width: 0,
+            height: 0,
+          }
+        );
+      }}
+      renderItem={(row, geometry) => {
+        const ms =
+          "lastDownloadedAt" in row ? row.lastDownloadedAt : row.updatedAt;
+        const date = new Date(ms);
+        const two = (n: number) => String(n).padStart(2, "0");
+        const stamp =
+          ms > 0
+            ? (timeline() && sections().length
+                ? ""
+                : date.getFullYear() +
+                  "-" +
+                  two(date.getMonth() + 1) +
+                  "-" +
+                  two(date.getDate()) +
+                  "  ") +
+              two(date.getHours()) +
+              ":" +
+              two(date.getMinutes())
+            : label("undated");
+        return (
+          <View class="w-full gap-[4px]">
+            {renderRow(row, geometry)}
+            <Text
+              testID={"downloads-time-" + row.taskId}
+              style={{ fontSize: 11, color: c().onSurfaceVariant }}
+            >
+              {stamp}
+            </Text>
+          </View>
+        );
+      }}
+    />
+  );
   return (
     <View
       testID="ptilo_downloads_page"
@@ -357,9 +497,20 @@ export function PtiloDownloadCenter(p: CenterProps) {
           variant="tonal"
           onPress={p.onBack}
         >
-          <Icon source={ARROW_BACK} size={18} color={c().onSecondaryContainer} />
+          <Icon
+            source={ARROW_BACK}
+            size={18}
+            color={c().onSecondaryContainer}
+          />
         </IconButton>
-        <Text style={{ color: c().onSurface, fontSize: 19, fontWeight: "800", flexShrink: 1 }}>
+        <Text
+          style={{
+            color: c().onSurface,
+            fontSize: 19,
+            fontWeight: "800",
+            flexShrink: 1,
+          }}
+        >
           {label("title")}
         </Text>
         {page() ? (
@@ -367,8 +518,16 @@ export function PtiloDownloadCenter(p: CenterProps) {
             class="rounded-full px-[8px] py-[3px]"
             style={{ backgroundColor: c().secondaryContainer }}
           >
-            <Text style={{ color: c().onSecondaryContainer, fontSize: 12, fontWeight: "700" }}>
-              {page()!.matched + "/" + (q().tab === "history" ? page()!.history : page()!.all)}
+            <Text
+              style={{
+                color: c().onSecondaryContainer,
+                fontSize: 12,
+                fontWeight: "700",
+              }}
+            >
+              {page()!.matched +
+                "/" +
+                (q().tab === "history" ? page()!.history : page()!.all)}
             </Text>
           </View>
         ) : null}
@@ -391,7 +550,11 @@ export function PtiloDownloadCenter(p: CenterProps) {
           <ButtonGroup variant="connected" size="extraSmall">
             {p.site().id && p.site().id !== "rossi" ? (
               <ButtonGroupItem
-                label={narrow() ? p.site().name : tr("downloads.site", { site: p.site().name })}
+                label={
+                  narrow()
+                    ? p.site().name
+                    : tr("downloads.site", { site: p.site().name })
+                }
                 selected={q().source === p.site().id}
                 leadingIcon={<Icon source={FILTER_ALT} size={15} />}
                 onPress={() => p.change({ source: p.site().id })}
@@ -432,14 +595,50 @@ export function PtiloDownloadCenter(p: CenterProps) {
         onSelectFilterIndex={selectTab}
         onOpenHistory={() => selectTab(4)}
         grouping={() => q().grouping}
-        onCycleGrouping={() =>
+        onCycleGrouping={() => {
+          timeline.set(false);
           p.change({
             grouping:
-              q().grouping === "none" ? "work" : q().grouping === "work" ? "source" : "none",
-          })
-        }
+              q().grouping === "none"
+                ? "work"
+                : q().grouping === "work"
+                  ? "source"
+                  : "none",
+          });
+        }}
       />
-      {q().tab === "active" && (page()?.queued || page()?.paused || q().status !== "all") ? (
+      <View class="flex-row flex-wrap items-center gap-[6px]">
+        <Button
+          testID="downloads-sort-time"
+          size="small"
+          variant="tonal"
+          leadingIcon={
+            <Icon
+              source={q().oldestFirst ? ARROW_UPWARD : ARROW_DOWNWARD}
+              size={16}
+            />
+          }
+          label={label(q().oldestFirst ? "oldest" : "newest")}
+          onPress={() =>
+            p.change({ oldestFirst: !q().oldestFirst, grouping: "none" })
+          }
+        />
+        <Button
+          testID="downloads-timeline"
+          size="small"
+          variant={timeline() ? "filled" : "tonal"}
+          leadingIcon={<Icon source={CALENDAR_CLOCK} size={16} />}
+          label={label("timeline")}
+          accessibilityState={{ selected: timeline() }}
+          onPress={() => {
+            if (!timeline() && q().grouping !== "none")
+              p.change({ grouping: "none" });
+            timeline.update((v) => !v);
+          }}
+        />
+      </View>
+      {q().tab === "active" &&
+      (page()?.queued || page()?.paused || q().status !== "all") ? (
         <Scroll horizontal style={{ width: "100%", flexGrow: 0 }}>
           <ButtonGroup variant="connected" size="extraSmall">
             {(["all", "running", "queued", "paused"] as const).map((status) => (
@@ -467,13 +666,17 @@ export function PtiloDownloadCenter(p: CenterProps) {
           {page()?.paused ? tool("resumeAll", () => batch("resumeAll")) : null}
           {page()?.retryable ? tool("retryAll", () => batch("retryAll")) : null}
           {page()?.active ? tool("cancelAll", () => batch("cancelAll")) : null}
-          {page()?.clearable ? tool("clearCompleted", () => batch("clearCompleted")) : null}
+          {page()?.clearable
+            ? tool("clearCompleted", () => batch("clearCompleted"))
+            : null}
         </View>
       ) : null}
       {panel() === "novels" ? p.exportNovels(() => panel.set("none")) : null}
       {panel() === "editor" || panel() === "storage" ? (
         <View class="gap-[6px]">
-          <View class="items-end">{tool("dismiss", () => panel.set("none"))}</View>
+          <View class="items-end">
+            {tool("dismiss", () => panel.set("none"))}
+          </View>
           {panel() === "editor" ? p.editor() : p.storage()}
         </View>
       ) : null}
@@ -500,9 +703,24 @@ export function PtiloDownloadCenter(p: CenterProps) {
         />
       ) : null}
       {page()?.items.length ? (
-        <View class="flex-row flex-wrap items-start gap-[10px]">
-          {page()!.items.map(renderRow)}
-        </View>
+        width() > 0 ? (
+          timeline() && sections().length ? (
+            <PtiloTimelineFeed<CenterRow>
+              sections={sections()}
+              collapsedPreviewCount={8}
+              renderItems={feed}
+            />
+          ) : (
+            <View class="w-full gap-[6px]">
+              {timeline() ? (
+                <Text style={{ color: c().onSurfaceVariant }}>
+                  {label("timelineUnavailable")}
+                </Text>
+              ) : null}
+              {feed(page()!.items)}
+            </View>
+          )
+        ) : null
       ) : !p.error() ? (
         <View
           testID="downloads_tasks_empty"
@@ -513,7 +731,9 @@ export function PtiloDownloadCenter(p: CenterProps) {
             borderCurve: "continuous",
           }}
         >
-          <Text style={{ fontSize: 14, color: c().onSurface, textAlign: "center" }}>
+          <Text
+            style={{ fontSize: 14, color: c().onSurface, textAlign: "center" }}
+          >
             {!page()
               ? label("loading")
               : q().tab === "history"
@@ -569,14 +789,19 @@ export function PtiloDownloadCenter(p: CenterProps) {
           onDismiss={() => confirm.set(null)}
           actions={
             <View class="flex-row items-center gap-[6px]">
-              <Button variant="text" label={label("cancel")} onPress={() => confirm.set(null)} />
+              <Button
+                variant="text"
+                label={label("cancel")}
+                onPress={() => confirm.set(null)}
+              />
               <Button
                 testID="downloads-confirm"
                 label={label("confirm")}
                 onPress={() => {
                   const pending = confirm();
                   confirm.set(null);
-                  if (pending && pending.query === q()) p.onAction(pending.action, pending.row);
+                  if (pending && pending.query === q())
+                    p.onAction(pending.action, pending.row);
                 }}
               />
             </View>

@@ -1,6 +1,7 @@
 import { cleanup, Clipboard, effect, signal, untracked, View } from "nsh";
 import { moveToTrash, openPath, revealPath } from "nsh/desktop";
 import { platform } from "os";
+import { downloadTimeline } from "./downloadTimeline";
 import { DownloadStorageHost } from "./DownloadStorageHost";
 import { DownloadNovelExport } from "./DownloadNovelExport";
 import { SiteScroll } from "./MobileSiteChrome";
@@ -18,6 +19,13 @@ import {
   K_PTILO_DEFAULT_PATH_TEMPLATE,
   PtiloDownloadPathPlannerCardAdapter,
 } from "../../packages/venire-ui/src/components/downloads/PtiloDownloadPathPlannerAdapter";
+import {
+  DEFAULT_DOWNLOAD_AUTOMATION_CONFIG,
+  PtiloDownloadAutomationSettingsSectionAdapter,
+  type PtiloDownloadAutomationConfig,
+  type PtiloDownloadPostActionTrigger,
+} from "../../packages/venire-ui/src/components/downloads/PtiloDownloadAutomationAdapter";
+import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import type { AppWorkspacePagesProps } from "./AppWorkspacePages";
 import { centerAction, centerPage, downloadRequest } from "./downloadClient";
 import { dispatchRpc } from "./ptiloBackend";
@@ -50,7 +58,8 @@ export function DownloadWorkspace(props: {
     };
   };
   const query = signal<CenterQuery>({
-    source: site().id,
+    source: "",
+    oldestFirst: false,
     tab: "all",
     status: "all",
     page: 0,
@@ -109,7 +118,7 @@ export function DownloadWorkspace(props: {
     untracked(() => {
       if (id !== lastSite) {
         lastSite = id;
-        change({ source: id });
+        change({ source: "" });
       } else refresh();
     });
   });
@@ -272,6 +281,34 @@ export function DownloadWorkspace(props: {
     const item = art(row);
     host.onToggleBookmark(item.id, item);
   };
+  const theme = useVenireExpressiveTheme();
+  const automationConfig = (): PtiloDownloadAutomationConfig => ({
+    ...DEFAULT_DOWNLOAD_AUTOMATION_CONFIG,
+    maxRetries: Math.max(0, Math.min(3, Math.round(store.numberValue("downloads.maxRetries", DEFAULT_DOWNLOAD_AUTOMATION_CONFIG.maxRetries)))),
+    trigger: (store.stringValue("downloads.postActionTrigger", DEFAULT_DOWNLOAD_AUTOMATION_CONFIG.trigger) === "on_enqueue"
+      ? "on_enqueue"
+      : "on_complete") as PtiloDownloadPostActionTrigger,
+    autoBookmark: store.boolValue("downloads.autoBookmark", DEFAULT_DOWNLOAD_AUTOMATION_CONFIG.autoBookmark),
+    autoKeep: store.boolValue("downloads.autoKeep", DEFAULT_DOWNLOAD_AUTOMATION_CONFIG.autoKeep),
+    autoWatchLater: store.boolValue("downloads.autoWatchLater", DEFAULT_DOWNLOAD_AUTOMATION_CONFIG.autoWatchLater),
+    autoReact: store.boolValue("downloads.autoReact", DEFAULT_DOWNLOAD_AUTOMATION_CONFIG.autoReact),
+    applyOnSaveWhileReading: store.boolValue(
+      "downloads.applyOnSaveWhileReading",
+      DEFAULT_DOWNLOAD_AUTOMATION_CONFIG.applyOnSaveWhileReading,
+    ),
+  });
+  const saveAutomationConfig = (next: PtiloDownloadAutomationConfig) => {
+    void Promise.all([
+      store.setSettingValue("downloads.maxRetries", next.maxRetries),
+      store.setSettingValue("downloads.postActionTrigger", next.trigger),
+      store.setSettingValue("downloads.autoBookmark", next.autoBookmark),
+      store.setSettingValue("downloads.autoKeep", next.autoKeep),
+      store.setSettingValue("downloads.autoWatchLater", next.autoWatchLater),
+      store.setSettingValue("downloads.autoReact", next.autoReact),
+      store.setSettingValue("downloads.applyOnSaveWhileReading", next.applyOnSaveWhileReading),
+    ]).catch(fail);
+  };
+  const showAutomation = () => Boolean(host.isRossiWorkspace?.() || query().source === "rossi");
   return (
     <SiteScroll style={{ flex: 1, width: "100%", height: "100%" }}>
       <View
@@ -279,9 +316,35 @@ export function DownloadWorkspace(props: {
           width: "100%",
           paddingHorizontal: host.compact ? 12 : 24,
           paddingVertical: host.compact ? 10 : 12,
+          rowGap: 12,
         }}
       >
+        {showAutomation() ? (
+          <View
+            testID="rossi_download_automation_card"
+            style={{
+              width: "100%",
+              maxWidth: 1080,
+              alignSelf: "center",
+              padding: 12,
+              borderRadius: 16,
+              backgroundColor: theme().colors.surfaceContainerLow,
+              borderWidth: 1,
+              borderColor: theme().colors.outlineVariant,
+            }}
+          >
+            <PtiloDownloadAutomationSettingsSectionAdapter
+              testID="rossi_download_automation_section"
+              config={automationConfig}
+              isDark={host.isDark}
+              compact={() => host.compact}
+              onChange={saveAutomationConfig}
+            />
+          </View>
+        ) : null}
         <PtiloDownloadCenter
+          timelineSections={downloadTimeline}
+          feed={store}
           query={query}
           change={change}
           site={site}
