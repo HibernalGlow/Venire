@@ -30,6 +30,11 @@ export interface LibrarySharedStoreLike {
   isDark(): boolean;
   cardCornerRadiusDp(): number;
   cardGridSpacingDp(): number;
+  cardMinWidthDp?: () => number;
+  cardDensityOffset?: () => number;
+  resolveTopBarConfigForPage?: (
+    page: string,
+  ) => import("../../packages/site-shell/src/shell/ptilo_top_bar_config").PtiloTopBarZoneConfig | null | undefined;
   resolveThemeSeedConfig?: () => {
     readonly preset: string;
     readonly customSeedColor: string | null;
@@ -162,6 +167,7 @@ export interface PtiloLibraryPageProps {
   readonly onBack?: () => void;
   readonly onNavigateTab?: (tab: string) => void;
   readonly onOpenSettings?: () => void;
+  readonly topBarBubble?: () => import("nsh").JSX.Element | null;
   readonly onOpenQuickSettings?: () => void;
   readonly onToggleSidebarExpanded?: () => void;
   readonly onOpenMultiWindow?: () => void;

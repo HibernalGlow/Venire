@@ -17,18 +17,27 @@ import {
   Shape,
 } from "nsh-m3";
 import {
-  APPS,
   ARROW_BACK as CHEVRON_LEFT,
   AUTO_AWESOME,
   BOOKMARK,
   CHECK,
   CHEVRON_RIGHT as KEYBOARD_ARROW_DOWN,
   EXPLORE as LEFT_PANEL_OPEN,
+  REFRESH,
   SETTINGS,
   TUNE as SORT,
   TUNE,
   TUNE as FILTER_LIST,
 } from "nsh-m3/icons/rounded";
+import {
+  TopBarConfiguredActions,
+  type TopBarConfiguredActionSpec,
+} from "../src/topBarZoneAdapter";
+import {
+  SiteChrome,
+  SiteTitleWorkspaceAnchor,
+  createSiteTopBarSyncActionSpec,
+} from "../src/MobileSiteChrome";
 import type { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   packGridSlots,
@@ -196,20 +205,20 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         borderColor: theme().colors.outlineVariant,
       }}
     >
-      <ButtonGroup variant="connected" size="extraSmall">
+      <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
         {SECTION_META.map((sec) => {
           const isSel = activeSection() === sec.id;
           return (
             <ButtonGroupItem
               testID={`lib-sec-${sec.id}`}
-              label={sec.shortLabel}
+              label=""
               accessibilityLabel={tr(isSel ? "library.section_tab_selected_a11y" : "library.section_tab_a11y", { label: sec.shortLabel })}
               accessibilityState={{ selected: isSel }}
               selected={isSel}
               leadingIcon={
                 <Icon
                   source={isSel ? sec.iconFilled : sec.icon}
-                  size={compact ? 13 : 15}
+                  size={compact ? 14 : 16}
                   color={isSel ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant}
                 />
               }
@@ -222,28 +231,72 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
   );
 
   // Top Header Row (Desktop single-row / Mobile 2-row)
+  const chrome = SiteChrome();
+  const renderCompactBrandTopBarActions = () => {
+    const actions: TopBarConfiguredActionSpec[] = [];
+    if (props.topBarBubble) {
+      actions.push({
+        id: "bubble",
+        label: "工作区气泡",
+        defaultPlacement: "visible",
+        renderIcon: () => null,
+        renderSlot: () => props.topBarBubble?.() ?? null,
+      });
+    }
+    const syncAct = chrome?.syncAction();
+    if (syncAct) {
+      actions.push(createSiteTopBarSyncActionSpec(syncAct, { iconSize: 16 }));
+    }
+    actions.push({
+      id: "settings",
+      testID: "lib-header-settings-btn",
+      label: tr("common.settings"),
+      defaultPlacement: "visible",
+      onPress: canOpenSettings ? handleOpenSettings : undefined,
+      renderIcon: () => <Icon source={SETTINGS} size={15} />,
+    });
+    if (props.onRefresh) {
+      actions.push({
+        id: "refresh",
+        label: tr("common.refresh"),
+        defaultPlacement: "hidden",
+        onPress: () => props.onRefresh?.(activeSection()),
+        renderIcon: () => <Icon source={REFRESH} size={15} />,
+      });
+    }
+    return (
+      <TopBarConfiguredActions
+        testID="library-compact-action-group"
+        zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage?.("library")}
+        ruleSource="topBarActions"
+        size={() => 32}
+        spacing={2}
+        showCustomizeInOverflow={false}
+        actions={actions}
+      />
+    );
+  };
+
   const renderHeader = () => {
     const meta = activeMeta();
     if (isCompact()) {
       return (
         <View style={{ paddingHorizontal: padH(), paddingTop: contentPadTop(), paddingBottom: 4, gap: 4 }}>
-          <View class="flex-row items-center justify-between">
-            <View class="flex-row items-center" style={{ gap: 6 }}>
-              <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="extraSmall" onPress={props.onBack}>
-                <Icon source={CHEVRON_LEFT} size={15} />
-              </IconButton>
-              <Text class="text-[17px] font-bold" style={{ color: theme().colors.onSurface }}>{tr("library.header_bookmarks")}</Text>
+          <View class="flex-row items-center justify-between" style={{ gap: 8 }}>
+            <View class="flex-row items-center" style={{ gap: 6, flex: 1, minWidth: 0 }}>
+              {props.onBack ? (
+                <IconButton accessibilityLabel={tr("common.back")} variant="tonal" size="extraSmall" onPress={props.onBack}>
+                  <Icon source={CHEVRON_LEFT} size={15} />
+                </IconButton>
+              ) : null}
+              <SiteTitleWorkspaceAnchor class="flex-row items-center" style={{ gap: 6, minWidth: 0, flexShrink: 1 }}>
+                <Text class="text-[17px] font-bold truncate" style={{ color: theme().colors.onSurface }}>
+                  {tr("library.header_bookmarks")}
+                </Text>
+              </SiteTitleWorkspaceAnchor>
             </View>
             <View class="flex-row items-center" style={{ gap: 4, flexShrink: 0 }}>
-              <Shape shape="circle" size={28} containerColor="secondaryContainer" contentColor="onSecondaryContainer">
-                <Text class="text-[11px] font-bold">P</Text>
-              </Shape>
-              <IconButton testID="lib-header-settings-btn" accessibilityLabel={tr("common.settings")} accessibilityState={{ disabled: !canOpenSettings }} variant="tonal" size="extraSmall" disabled={!canOpenSettings} onPress={canOpenSettings ? handleOpenSettings : undefined}>
-                <Icon source={SETTINGS} size={15} />
-              </IconButton>
-              <IconButton testID="lib-header-multiwindow-btn" accessibilityLabel={tr("library.multi_window_a11y")} accessibilityState={{ disabled: !props.onOpenMultiWindow }} variant="tonal" size="extraSmall" disabled={!props.onOpenMultiWindow} onPress={props.onOpenMultiWindow}>
-                <Icon source={APPS} size={15} />
-              </IconButton>
+              {renderCompactBrandTopBarActions()}
             </View>
           </View>
           <View class="flex-row items-center justify-between" style={{ gap: 6 }}>

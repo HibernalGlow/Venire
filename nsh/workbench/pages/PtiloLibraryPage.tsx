@@ -29,9 +29,11 @@ import {
 } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { resolveMobileBottomPadding } from "../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock";
 import {
-  resolveMeGridColumns,
-  resolveMeSafeAreaTop,
-} from "../../packages/venire-ui/src/components/me";
+  PTILO_MASONRY_MAX_COLUMNS,
+  PTILO_WATERFALL_MIN_WIDTH_DEFAULT,
+  resolvePtiloWaterfallColumns,
+} from "../../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import { resolveMeSafeAreaTop } from "../../packages/venire-ui/src/components/me";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import {
   resolveResponsiveBoardMetrics,
@@ -109,13 +111,17 @@ export {
 function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   const theme = useVenireExpressiveTheme();
   const isDark = () => theme().isDark;
-  const width = () => props.viewportWidth ?? 1280;
+  const measuredWidth = signal(0);
+  const width = () => measuredWidth() || (props.viewportWidth ?? 1280);
   const isCompact = () => props.isCompact ?? width() < 760;
   const contentPadTop = () => (isCompact() ? resolveMeSafeAreaTop(props.safeAreaTop, 6, 4) : 6);
   const contentPadBottom = () =>
     isCompact() ? resolveMobileBottomPadding(props.safeAreaBottom, { base: 24, fallback: 48 }) : 40;
   const cardRadius = () => (props.sharedStore ? props.sharedStore.cardCornerRadiusDp() : 8);
   const gridGap = () => (props.sharedStore ? Math.max(4, props.sharedStore.cardGridSpacingDp()) : 12);
+  const cardMinWidth = () =>
+    props.sharedStore?.cardMinWidthDp?.() ?? PTILO_WATERFALL_MIN_WIDTH_DEFAULT;
+  const densityOffset = () => props.sharedStore?.cardDensityOffset?.() ?? 0;
   const siteName = () => props.activeSiteName ?? "Pixiv";
   // 合法空态兜底开关：默认 false（生产不静默注入 DEFAULT_BOOKMARKS 等样例数据），仅测试/Harness 显式启用
   const useFixtures = () => props.useFixtures === true;
@@ -262,7 +268,16 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
   const contentWidth = () =>
     Math.max(240, width() - (props.showStandaloneShell && !isCompact() ? 64 : 0) - padH() * 2);
   const cols = () =>
-    resolveMeGridColumns(width() - (props.showStandaloneShell && !isCompact() ? 64 : 0), isCompact());
+    Math.min(
+      PTILO_MASONRY_MAX_COLUMNS,
+      resolvePtiloWaterfallColumns({
+        width: contentWidth(),
+        layoutMode: "masonry",
+        densityOffset: densityOffset(),
+        cardMinWidthDp: cardMinWidth(),
+        spacing: gridGap(),
+      }),
+    );
   const gridBand = () => WorkspaceGridBand.of(contentWidth());
   const boardMetrics = () =>
     resolveResponsiveBoardMetrics({
@@ -330,7 +345,15 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
       crossAxisCount={boardMetrics().columns}
       band={gridBand()}
     >
-      <View testID="ptilo-library-page" accessibilityLabel={tr("library.page_a11y", { title: activeMeta().headerTitle })} class="w-full h-full flex-row" style={{ backgroundColor: theme().colors.surface }}>
+      <View
+        testID="ptilo-library-page"
+        accessibilityLabel={tr("library.page_a11y", { title: activeMeta().headerTitle })}
+        class="w-full h-full flex-row"
+        style={{ backgroundColor: theme().colors.surface }}
+        onLayout={({ bounds }) => {
+          if (bounds.size.width > 0) measuredWidth.set(bounds.size.width);
+        }}
+      >
         {props.showStandaloneShell && !isCompact() ? renderLeftRail() : null}
         <View style={{ flex: 1, minWidth: 0, height: "100%" }}>
           <SiteTitle>{renderHeader()}</SiteTitle>
@@ -353,7 +376,7 @@ function PtiloLibraryPageInner(props: PtiloLibraryPageProps) {
             </Card>
           ) : null}
           <SiteScroll style={{ flex: 1 }}>
-          <PageTopBoard page="library" />
+          <PageTopBoard page="library" hideTriggerWhenEmpty={true} />
             {backendState() === "loading" ? renderBackendStateCard("loading") : backendState() === "error" ? renderBackendStateCard("error") : (
               <>
                 {activeSection() === "bookmarks" ? (
