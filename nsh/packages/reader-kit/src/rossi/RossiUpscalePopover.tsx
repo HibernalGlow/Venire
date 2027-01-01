@@ -6,6 +6,7 @@
 
 import { Scroll, Text, View, signal } from "nsh";
 import {
+  Button,
   ButtonGroup,
   ButtonGroupItem,
   Card,
@@ -274,9 +275,9 @@ export function RossiUpscalePopover(props: RossiUpscalePopoverProps) {
             style={{
               borderRadius: 14,
               borderWidth: effectiveForce() ? 1 : 0,
-              borderColor: theme().colors.primary,
+              borderColor: theme().colors.tertiary,
               backgroundColor: effectiveForce()
-                ? theme().colors.secondaryContainer
+                ? theme().colors.tertiaryContainer
                 : theme().colors.surfaceContainerHigh,
             }}
           >
@@ -286,7 +287,7 @@ export function RossiUpscalePopover(props: RossiUpscalePopoverProps) {
                   fontSize: 11.5,
                   fontWeight: "700",
                   color: effectiveForce()
-                    ? theme().colors.onSecondaryContainer
+                    ? theme().colors.onTertiaryContainer
                     : theme().colors.onSurface,
                 }}
               >
@@ -297,7 +298,7 @@ export function RossiUpscalePopover(props: RossiUpscalePopoverProps) {
                 style={{
                   fontSize: 10.5,
                   color: effectiveForce()
-                    ? theme().colors.onSecondaryContainer
+                    ? theme().colors.onTertiaryContainer
                     : theme().colors.onSurfaceVariant,
                 }}
               >
@@ -495,6 +496,20 @@ export function RossiUpscalePopover(props: RossiUpscalePopoverProps) {
               onPress={props.onToggleOriginalPreview}
             />
           </ButtonGroup>
+
+          {props.onOpenFullSettings ? (
+            <Button
+              testID="reader-upscale-open-drawer-button"
+              variant="tonal"
+              size="small"
+              label="拓展面板"
+              class="w-full"
+              onPress={() => {
+                props.onClose();
+                props.onOpenFullSettings?.();
+              }}
+            />
+          ) : null}
         </View>
       </Scroll>
     </Card>

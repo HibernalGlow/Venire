@@ -52,6 +52,8 @@ import {
   type TranslateDisplayMode,
 } from "./rossi_native_session";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import { VenireActionGlowLayer } from "../../../venire-ui/src/components/expressive/VenireActionGlowLayer";
+import { VenireSwipeToggleCapsule } from "../../../venire-ui/src/components/expressive/VenireSwipeToggleCapsule";
 import {
   VenireSuperellipseButton,
   superellipseConnectedCorners,
@@ -106,6 +108,10 @@ export interface RossiReaderTopBarProps {
   readonly onToggleForceUpscale?: () => void;
   readonly onToggleDenoise?: () => void;
   readonly onToggleOriginalPreview?: () => void;
+  readonly onLongPressCompareStart?: () => void;
+  readonly onLongPressCompareEnd?: () => void;
+  readonly onEditTranslation?: () => void;
+  readonly onOpenUpscaleDrawer?: () => void;
   readonly onSelectUpscaleModel?: (modelId: string) => void;
   readonly upscaleAutoEnabled?: boolean;
   readonly upscaleResolutionThreshold?: UpscaleResolutionThreshold;
@@ -470,39 +476,68 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
     </View>
   );
 
+  const swipeAxis = () => (props.availableWidth >= 520 ? "horizontal" : "vertical");
+
   // Rossi `ReaderUpscaleStatusChip` (`VenireSwipeToggleCapsule`: borderless surfaceContainerHigh / secondaryContainer)
   const upscaleCapsule = () => {
     const active = upscaleActive() || props.activePanel === "upscale";
+    const forceOn = upscale().forceUpscale;
     const badge = upscaleBadge();
     return (
-      <VenireSuperellipseButton
+      <VenireSwipeToggleCapsule
         testID="rossi-tool-upscale-chip"
+        active={upscaleActive()}
+        swipeAxis={swipeAxis()}
+        height={ctrlHeight()}
+        minWidth={ctrlHeight()}
+        paddingHorizontal={showChipText() ? 12 : 10}
+        fillColor={forceOn ? theme().colors.tertiaryContainer : theme().colors.secondaryContainer}
+        activeForegroundColor={forceOn ? theme().colors.onTertiaryContainer : theme().colors.onSecondaryContainer}
+        tooltip={upscaleText()}
         accessibilityLabel={upscaleText()}
-        onPress={() => togglePanel("upscale")}
-        selected={active}
-        radius={active ? 14 : 22}
-        fillColor={active ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
-        class="flex-row items-center justify-center gap-[6px]"
-        style={{
-          height: ctrlHeight(),
-          minWidth: ctrlHeight(),
-          paddingHorizontal: showChipText() ? 12 : 10,
-        }}
+        onTap={() => togglePanel("upscale")}
+        onToggle={() => props.onToggleUpscale?.()}
+        onLongPressStart={props.onLongPressCompareStart}
+        onLongPressEnd={props.onLongPressCompareEnd}
       >
         <Icon
           source={AUTO_AWESOME}
           size={17}
-          color={active ? "onSecondaryContainer" : "onSurfaceVariant"}
+          color={forceOn ? "onTertiaryContainer" : active ? "onSecondaryContainer" : "onSurfaceVariant"}
         />
         {showChipText() ? (
           <View class="flex-row items-center gap-[5px]">
             <Text
               class="text-[12px] font-semibold"
-              style={{ color: active ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant }}
+              style={{
+                color: forceOn
+                  ? theme().colors.onTertiaryContainer
+                  : active
+                    ? theme().colors.onSecondaryContainer
+                    : theme().colors.onSurfaceVariant,
+              }}
             >
               {upscaleText()}
             </Text>
-            {showChipBadge() && badge ? (
+            {forceOn ? (
+              <View
+                testID="rossi-tool-upscale-force-badge"
+                class="px-[5px] py-[1px]"
+                style={{
+                  borderRadius: 999,
+                  backgroundColor: theme().colors.tertiaryContainer,
+                  borderWidth: 1,
+                  borderColor: theme().colors.onTertiaryContainer,
+                }}
+              >
+                <Text
+                  class="text-[10px] font-bold"
+                  style={{ color: theme().colors.onTertiaryContainer }}
+                >
+                  强制
+                </Text>
+              </View>
+            ) : showChipBadge() && badge ? (
               <View
                 class="px-[5px] py-[1px]"
                 style={{
@@ -520,13 +555,20 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
             ) : null}
             <Text
               class="text-[10px]"
-              style={{ color: active ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant, opacity: 0.72 }}
+              style={{
+                color: forceOn
+                  ? theme().colors.onTertiaryContainer
+                  : active
+                    ? theme().colors.onSecondaryContainer
+                    : theme().colors.onSurfaceVariant,
+                opacity: 0.72,
+              }}
             >
               ▾
             </Text>
           </View>
         ) : null}
-      </VenireSuperellipseButton>
+      </VenireSwipeToggleCapsule>
     );
   };
 
@@ -535,19 +577,18 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
     const active = translateActive() || props.activePanel === "translate";
     const badge = translateBadge();
     return (
-      <VenireSuperellipseButton
+      <VenireSwipeToggleCapsule
         testID="rossi-tool-translate-chip"
+        active={translateActive()}
+        swipeAxis={swipeAxis()}
+        height={ctrlHeight()}
+        minWidth={ctrlHeight()}
+        paddingHorizontal={showChipText() ? 12 : 10}
+        tooltip={readerLabel("translate")}
         accessibilityLabel={readerLabel("translate")}
-        onPress={() => togglePanel("translate")}
-        selected={active}
-        radius={active ? 14 : 22}
-        fillColor={active ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh}
-        class="flex-row items-center justify-center gap-[6px]"
-        style={{
-          height: ctrlHeight(),
-          minWidth: ctrlHeight(),
-          paddingHorizontal: showChipText() ? 12 : 10,
-        }}
+        onTap={() => togglePanel("translate")}
+        onToggle={() => props.onTogglePageTranslation?.()}
+        onLongPressStart={props.onEditTranslation}
       >
         <Icon
           source={translate().pageEnabled && translate().displayMode === "overlay" ? LAYERS : TRANSLATE}
@@ -586,7 +627,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
             </Text>
           </View>
         ) : null}
-      </VenireSuperellipseButton>
+      </VenireSwipeToggleCapsule>
     );
   };
 
@@ -690,7 +731,7 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
             onToggleDenoise={props.onToggleDenoise}
             onToggleOriginalPreview={props.onToggleOriginalPreview}
             onSelectModel={props.onSelectUpscaleModel}
-            onOpenFullSettings={props.onOpenSettings}
+            onOpenFullSettings={props.onOpenUpscaleDrawer ?? props.onOpenSettings}
           />
         </View>
       );
@@ -924,41 +965,43 @@ export function RossiReaderTopBar(props: RossiReaderTopBarProps) {
   };
 
   return (
-    <View
-      testID="rossi-reader-topbar"
-      class="w-full flex-col"
-      style={{
-        paddingHorizontal: ROSSI_TOP_BAR_HORIZONTAL_MARGIN,
-        paddingTop: 8,
-        paddingBottom: 4,
-      }}
-    >
-      {spec().isSingleRow ? (
-        <View class="w-full flex-row items-center gap-[8px]">
-          {backIsland()}
-          {titleCapsule()}
-          {externalIsland()}
-          {toolsIsland(true)}
-        </View>
-      ) : (
-        <View class="w-full flex-col" style={{ rowGap: spec().isMobile ? 6 : 8 }}>
+    <VenireActionGlowLayer placement="foreground" testID="rossi-reader-topbar-glow-layer">
+      <View
+        testID="rossi-reader-topbar"
+        class="w-full flex-col"
+        style={{
+          paddingHorizontal: ROSSI_TOP_BAR_HORIZONTAL_MARGIN,
+          paddingTop: 8,
+          paddingBottom: 4,
+        }}
+      >
+        {spec().isSingleRow ? (
           <View class="w-full flex-row items-center gap-[8px]">
             {backIsland()}
             {titleCapsule()}
-            {rightActionIsland()}
+            {externalIsland()}
+            {toolsIsland(true)}
           </View>
-          {/* Centered Row 2 matching original Rossi `reader_toolbar_rows_part.dart` */}
-          <View class="w-full flex-row items-center justify-center">
-            <Scroll horizontal>
-              <View class="flex-row items-center justify-center gap-[8px]">
-                {externalIsland()}
-                {toolsIsland(false)}
-              </View>
-            </Scroll>
+        ) : (
+          <View class="w-full flex-col" style={{ rowGap: spec().isMobile ? 6 : 8 }}>
+            <View class="w-full flex-row items-center gap-[8px]">
+              {backIsland()}
+              {titleCapsule()}
+              {rightActionIsland()}
+            </View>
+            {/* Centered Row 2 matching original Rossi `reader_toolbar_rows_part.dart` */}
+            <View class="w-full flex-row items-center justify-center">
+              <Scroll horizontal>
+                <View class="flex-row items-center justify-center gap-[8px]">
+                  {externalIsland()}
+                  {toolsIsland(false)}
+                </View>
+              </Scroll>
+            </View>
           </View>
-        </View>
-      )}
-      {secondaryPanel()}
-    </View>
+        )}
+        {secondaryPanel()}
+      </View>
+    </VenireActionGlowLayer>
   );
 }
