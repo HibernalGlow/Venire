@@ -24,6 +24,7 @@ import type { RossiReaderPageMeta } from "../../packages/reader-kit/src/rossi/ro
 import {
   classifySkwirOpenTarget,
   isNavigableSkwirPath,
+  isSkwirArchivePath,
   parseBookNavigation,
   resolveInitialPageIndex,
   type SkwirBookNavigation,
@@ -113,7 +114,7 @@ export function buildSiblingBookNavigation(
 ): SkwirBookNavigation | null {
   if (!currentPath) return null;
   const items = entries
-    .filter((entry) => (kind === "archive" ? entry.isArchive : entry.isDir))
+    .filter((entry) => (kind === "archive" ? !entry.isDir && (entry.isArchive || isSkwirArchivePath(entry.path)) : entry.isDir))
     .map((entry) => entry.path)
     .filter((path) => path.length > 0);
   if (items.length <= 1) return null;

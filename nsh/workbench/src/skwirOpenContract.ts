@@ -21,6 +21,10 @@ export function isSkwirVideoPath(path: string): boolean {
   return /\.(mp4|m4v|mov|webm|mkv|avi|mpeg|mpg|flv|ogv|m3u8|ts|3gp)$/i.test(path);
 }
 
+export function isSkwirArchivePath(path: string): boolean {
+  return /\.(cbz|zip|cbr|rar)$/i.test(path);
+}
+
 export type SkwirOpenTargetKind = "video" | "archive" | "image" | "folder" | "unsupported";
 
 export type SkwirNativeEvent =
@@ -127,7 +131,7 @@ export function classifySkwirOpenTarget(
   entry: Pick<WulfperlFileEntry, "isDir" | "isArchive" | "isImage"> & {path?:string; isVideo?:boolean},
 ): SkwirOpenTargetKind {
   if (!entry.isDir && (entry.isVideo || isSkwirVideoPath(entry.path ?? ""))) return "video";
-  if (entry.isArchive) return "archive";
+  if (!entry.isDir && (entry.isArchive || isSkwirArchivePath(entry.path ?? ""))) return "archive";
   if (entry.isImage) return "image";
   if (entry.isDir) return "folder";
   return "unsupported";

@@ -460,7 +460,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
                   <View
                     role="button"
                     accessibilityLabel={buildWulfperlEntryCardA11yLabel(item)}
-                    onPress={() => props.onEntryPress(item)}
+                    onPress={() => { if (props.active()) props.onEntryPress(item); }}
                     class={props.compact ? "rounded-[12px] overflow-hidden" : "w-[184px] rounded-[12px] overflow-hidden"}
                     style={{
                       ...(props.compact ? { width: compactCardWidth() } : {}),
@@ -502,7 +502,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
                         <View
                           role="button"
                           accessibilityLabel={buildWulfperlOpenDirAsComicA11yLabel(item.name)}
-                          onPress={() => props.onEntryPress(item, { openFolderAsComic: true })}
+                          onPress={() => { if (props.active()) props.onEntryPress(item, { openFolderAsComic: true }); }}
                           class="absolute top-[6px] right-[6px] px-[6px] py-[2px] rounded-[6px]"
                           style={{ backgroundColor: colors.accentSoft }}
                         >
@@ -552,7 +552,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
                   <View
                     role="button"
                     accessibilityLabel={buildWulfperlEntryCardA11yLabel(item)}
-                    onPress={() => props.onEntryPress(item)}
+                    onPress={() => { if (props.active()) props.onEntryPress(item); }}
                     class="px-[12px] py-[9px] rounded-[10px] flex-row items-center justify-between gap-[10px]"
                     style={{
                       backgroundColor: colors.cardBg,
@@ -578,7 +578,7 @@ export function WulfperlSkwirBrowserPane(props: WulfperlSkwirBrowserPaneProps) {
                         <View
                           role="button"
                           accessibilityLabel={buildWulfperlOpenDirAsComicA11yLabel(item.name)}
-                          onPress={() => props.onEntryPress(item, { openFolderAsComic: true })}
+                          onPress={() => { if (props.active()) props.onEntryPress(item, { openFolderAsComic: true }); }}
                           class="px-[7px] py-[2px] rounded-[6px]"
                           style={{ backgroundColor: colors.accentSoft }}
                         >
