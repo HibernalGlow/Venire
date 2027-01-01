@@ -6,7 +6,7 @@
  * (critically-damped zero-overshoot springs) with strict `reducedMotion` degradation.
  */
 
-import { computed, effect, Scroll, signal, Text, untracked, View } from "nsh";
+import { computed, effect, Scroll, signal, Text, untracked, View, type JSX } from "nsh";
 import { VenireWindowChromeScope } from "../chrome/venire_window_chrome_parity";
 import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
@@ -143,6 +143,7 @@ export function VenireSidebar(props: {
   reducedMotion?: () => boolean;
   materialTranslucent?: () => boolean;
   materialOpacity?: () => number;
+  footer?: JSX.Element;
 }) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
@@ -163,6 +164,7 @@ export function VenireSidebar(props: {
       : FREYA_PTILO_DEFAULTS.appearance.sidebarMaterialOpacity;
     return Math.max(0, Math.min(1, raw / 100));
   };
+  // AppKit and GPUI already supply the window material. Paint only its tint here.
   const sidebarBg = () =>
     materialActive()
       ? rgbaColor(palette().paneBg, materialAlpha())
@@ -276,17 +278,6 @@ export function VenireSidebar(props: {
       }
       accessibilityState={{ expanded: effectiveProgress() >= 0.5 }}
       class="h-full border-r overflow-hidden"
-      macos={
-        materialActive()
-          ? {
-              backdrop: {
-                material: "sidebar",
-                blending: "behindWindow",
-                state: "followsWindowActiveState",
-              },
-            }
-          : undefined
-      }
       windows={materialActive() ? { backdrop: { material: "blur" } } : undefined}
       style={{
         width: paneWidth(),
@@ -383,6 +374,9 @@ export function VenireSidebar(props: {
           )}
         </View>
       </Scroll>
+
+      {/* Optional Footer Slot (e.g. Workspace Bubbles) */}
+      {props.footer ?? null}
 
       {/* Workspace Quick Switcher Strip */}
       {props.workspaces.length ? <VenireSidebarWorkspaceQuickStrip
