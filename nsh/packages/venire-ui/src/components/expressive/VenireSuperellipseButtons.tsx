@@ -81,7 +81,9 @@ export interface VenireSuperellipseButtonProps {
   readonly borderWidth?: number;
   readonly selected?: boolean;
   readonly disabled?: boolean;
-  readonly onPress?: () => void;
+  readonly onPress?: (event: import("nsh").PressEvent) => void;
+  readonly onContextMenu?: (event: import("nsh").ContextMenuEvent) => void;
+  readonly onLongPress?: (event: import("nsh").PressEvent) => void;
   readonly accessibilityLabel?: string;
   readonly testID?: string;
   readonly class?: string;
@@ -138,7 +140,10 @@ export function VenireSuperellipseButton(props: VenireSuperellipseButtonProps) {
       testID={props.testID}
       role="button"
       accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{selected: !!props.selected,disabled:!!props.disabled}}
       onPress={props.disabled ? undefined : props.onPress}
+      onLongPress={props.disabled ? undefined : props.onLongPress}
+      onContextMenu={props.disabled ? undefined : props.onContextMenu}
       class={props.class ?? "items-center justify-center"}
       style={{
         position: "relative",
@@ -170,7 +175,9 @@ export interface VenireSuperellipseConnectedItemProps {
   readonly textColor?: string;
   readonly borderColor?: string;
   readonly borderWidth?: number;
-  readonly onPress?: () => void;
+  readonly onPress?: (event: import("nsh").PressEvent) => void;
+  readonly onContextMenu?: (event: import("nsh").ContextMenuEvent) => void;
+  readonly onLongPress?: (event: import("nsh").PressEvent) => void;
   readonly accessibilityLabel?: string;
   readonly testID?: string;
   readonly class?: string;
@@ -210,6 +217,8 @@ export function VenireSuperellipseConnectedItem(props: VenireSuperellipseConnect
       selected={props.selected}
       disabled={props.disabled}
       onPress={props.onPress}
+      onLongPress={props.onLongPress}
+      onContextMenu={props.onContextMenu}
       radius={corners()}
       smoothing={props.smoothing ?? VENIRE_DEFAULT_CORNER_SMOOTHING}
       fillColor={fill()}

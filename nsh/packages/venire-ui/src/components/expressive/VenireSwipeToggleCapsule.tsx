@@ -11,13 +11,14 @@
  * - `VenireSuperellipseSurface` / `VENIRE_SHAPE_TOKENS` / `traceSuperellipsePath`
  */
 
-import { Canvas, signal, View, type JSX } from "nsh";
+import { Canvas, cleanup, signal, View, type JSX } from "nsh";
 import { Tooltip } from "nsh-m3";
 import {
   configureVenireLayoutSpring,
   useVenireMotion,
 } from "./expressive_motion";
 import { useVenireExpressiveTheme } from "./expressive_theme";
+import { useVenireActionGlow } from "./VenireActionGlowLayer";
 import {
   traceSuperellipsePath,
   VENIRE_SHAPE_TOKENS,
@@ -100,6 +101,8 @@ export interface VenireSwipeToggleCapsuleProps {
   readonly active: boolean;
   readonly onTap?: () => void;
   readonly onToggle?: (next: boolean) => void;
+  readonly onLongPressStart?: () => void;
+  readonly onLongPressEnd?: () => void;
   readonly swipeAxis?: VenireSwipeAxis;
   readonly height?: number;
   readonly minWidth?: number;
@@ -116,18 +119,25 @@ export interface VenireSwipeToggleCapsuleProps {
   readonly children?: JSX.Element;
 }
 
+const LONG_PRESS_DELAY_MS = 500;
+
 export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
   const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
+  const glowController = useVenireActionGlow();
 
   const pressed = signal(false);
   const dragging = signal(false);
   const dragFill = signal<number | null>(null);
   const measuredW = signal(props.minWidth ?? 44.0);
   const measuredH = signal(props.height ?? 44.0);
+  const layoutOriginX = signal(0);
+  const layoutOriginY = signal(0);
 
   let pointerDown = false;
   let movedPastTap = false;
+  let longPressActive = false;
+  let longPressTimer: ReturnType<typeof setTimeout> | null = null;
   let startX = 0;
   let startY = 0;
   let lastPos = 0;
@@ -135,6 +145,34 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
   let velocity = 0;
   let dragAccum = 0;
   let dragStartFill = 0;
+
+  const clearLongPressTimer = () => {
+    if (longPressTimer !== null) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+  };
+
+  const fireCapsuleGlow = (next: boolean, lean = 0) => {
+    const ctrl = glowController();
+    if (!ctrl) return;
+    const anchor = {
+      left: layoutOriginX(),
+      top: layoutOriginY(),
+      width: measuredW(),
+      height: measuredH(),
+    };
+    ctrl.fireGlow(next ? "shuffleOn" : "shuffleOff", anchor);
+    ctrl.recordTapDots(anchor, lean);
+  };
+
+  cleanup(() => {
+    clearLongPressTimer();
+    if (longPressActive) {
+      longPressActive = false;
+      props.onLongPressEnd?.();
+    }
+  });
 
   const axis = () => props.swipeAxis ?? "horizontal";
   const enabled = () => props.enabled !== false;
@@ -197,6 +235,7 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
     if (!enabled()) return;
     pointerDown = true;
     movedPastTap = false;
+    longPressActive = false;
     startX = x;
     startY = y;
     lastPos = axis() === "horizontal" ? x : y;
@@ -205,19 +244,31 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
     dragAccum = 0;
     dragStartFill = props.active ? 1.0 : 0.0;
     pressed.set(true);
+    clearLongPressTimer();
+    if (props.onLongPressStart) {
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null;
+        if (!pointerDown || movedPastTap) return;
+        longPressActive = true;
+        props.onLongPressStart?.();
+      }, LONG_PRESS_DELAY_MS);
+    }
   };
 
   const handlePointerMove = (x: number, y: number) => {
-    if (!pointerDown || !enabled() || !props.onToggle) return;
+    if (!pointerDown || !enabled()) return;
     const dx = x - startX;
     const dy = y - startY;
     const signedDelta = axis() === "horizontal" ? dx : -dy;
 
-    if (!movedPastTap && Math.abs(signedDelta) >= 6) {
+    if (!movedPastTap && (Math.abs(dx) >= 6 || Math.abs(dy) >= 6)) {
+      clearLongPressTimer();
+      if (longPressActive) return;
+      if (!props.onToggle) return;
       movedPastTap = true;
       dragging.set(true);
     }
-    if (!movedPastTap) return;
+    if (!movedPastTap || !props.onToggle) return;
 
     const now = Date.now();
     const pos = axis() === "horizontal" ? x : y;
@@ -236,14 +287,22 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
 
   const handlePointerUp = () => {
     if (!pointerDown) return;
+    clearLongPressTimer();
+    const wasLongPress = longPressActive;
     const wasDragging = dragging();
     const fill = currentFill();
     const accum = dragAccum;
     const vel = velocity;
     pointerDown = false;
+    longPressActive = false;
     dragging.set(false);
     pressed.set(false);
     dragFill.set(null);
+
+    if (wasLongPress) {
+      props.onLongPressEnd?.();
+      return;
+    }
 
     if (wasDragging && props.onToggle) {
       const commit = resolveSwipeToggleCommit({
@@ -255,6 +314,7 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
       });
       if (commit !== null) {
         configureVenireLayoutSpring("microEffect", motion().tier, motion().systemReducedMotion);
+        fireCapsuleGlow(commit, commit ? 1 : -1);
         props.onToggle(commit);
       }
       return;
@@ -264,17 +324,25 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
       configureVenireLayoutSpring("microEffect", motion().tier, motion().systemReducedMotion);
       props.onTap();
     } else if (enabled() && props.onToggle) {
+      const next = !props.active;
       configureVenireLayoutSpring("microEffect", motion().tier, motion().systemReducedMotion);
-      props.onToggle(!props.active);
+      fireCapsuleGlow(next, next ? 1 : -1);
+      props.onToggle(next);
     }
   };
 
   const handlePointerCancel = () => {
+    clearLongPressTimer();
+    const wasLongPress = longPressActive;
     pointerDown = false;
     movedPastTap = false;
+    longPressActive = false;
     dragging.set(false);
     pressed.set(false);
     dragFill.set(null);
+    if (wasLongPress) {
+      props.onLongPressEnd?.();
+    }
   };
 
   const drawCapsule = (ctx: any, sz: { width: number; height: number }) => {
@@ -361,6 +429,9 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
     return `${base}（${status}，${axisHint}）`;
   };
 
+  const isStaticMotion = () => motion().tier === "off";
+  const staticPalette = () => palette();
+
   const capsuleBody = (
     <View
       testID={props.testID}
@@ -376,8 +447,20 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
         minWidth: minWidth(),
         height: height(),
         paddingHorizontal: paddingH(),
+        ...(isStaticMotion()
+          ? {
+              borderRadius: height() * 0.5,
+              backgroundColor: props.active ? staticPalette().fill : staticPalette().track,
+              borderWidth: !props.active && staticPalette().outline !== "transparent" ? 1 : 0,
+              borderColor: staticPalette().outline,
+            }
+          : {}),
       }}
       onLayout={(e) => {
+        if (e.bounds.origin) {
+          layoutOriginX.set(e.bounds.origin.x);
+          layoutOriginY.set(e.bounds.origin.y);
+        }
         if (e.bounds.size.width > 0) measuredW.set(e.bounds.size.width);
         if (Number.isFinite(e.bounds.size.height) && e.bounds.size.height > 0) {
           measuredH.set(e.bounds.size.height);
@@ -389,11 +472,13 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
       onTouchCancel={handlePointerCancel}
       onContextMenu={() => {
         if (!enabled() || !props.onToggle) return;
+        const next = !props.active;
         configureVenireLayoutSpring("microEffect", motion().tier, motion().systemReducedMotion);
-        props.onToggle(!props.active);
+        fireCapsuleGlow(next, next ? 1 : -1);
+        props.onToggle(next);
       }}
     >
-      <Canvas class="absolute inset-0" draw={drawCapsule} />
+      {isStaticMotion() ? null : <Canvas class="absolute inset-0" draw={drawCapsule} />}
       <View class="flex-row items-center justify-center" style={{ gap: 6 }}>
         {props.children}
       </View>
