@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { ShaftRankContent } from "../src/ShaftRankContent";
@@ -70,6 +71,7 @@ export function DiscoverSubChannelView(props: {
   onOpenReader?: (art: LivePtiloArtwork) => void;
 }) {
   const p = useDiscoverSemanticPalette();
+  const material = SystemMaterial();
   const measuredWidth = signal(0);
   const padH = () => (props.compact ? 14 : 20);
   const spacing = () =>
@@ -100,7 +102,7 @@ export function DiscoverSubChannelView(props: {
   return (
     <View
       class="flex-1 flex-col"
-      style={{ backgroundColor: p().canvas }}
+      style={{ backgroundColor: material.content(p().canvas) }}
       onLayout={(e) => {
         if (e.bounds.size.width > 0) measuredWidth.set(e.bounds.size.width);
       }}
@@ -389,6 +391,7 @@ export function DiscoverShaftRankBoardView(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const p = useDiscoverSemanticPalette();
+  const material = SystemMaterial();
   const activeChannelMeta = () =>
     PTILO_SHAFT_RANK_CHANNELS.find((ch) => ch.id === props.activeChannel);
   const rankBadgeRoles = (rank: number): { container: ColorRole; content: ColorRole } => {
@@ -399,7 +402,7 @@ export function DiscoverShaftRankBoardView(props: {
   };
 
   return (
-    <View class="flex-1 flex-col" style={{ backgroundColor: p().canvas }}>
+    <View class="flex-1 flex-col" style={{ backgroundColor: material.content(p().canvas) }}>
       <SiteTitle>
         <View class="flex-col" style={{ padding: 16, gap: 10 }}>
           <View class="flex-row items-center justify-between" style={{ gap: 10 }}>

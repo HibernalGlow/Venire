@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../chrome/system_material";
 /**
  * 1:1 Flutter-parity Waterfall / Social Feed Density & Display Style panel
  * (`形态与显示样式`), backed by Crux Rust (`core/venire_state_core::domain::feed_density`).
@@ -233,6 +234,7 @@ function SliderField(props: {
 }
 
 export function PtiloFeedDensityPanel(props: PtiloFeedDensityPanelProps) {
+  const material = SystemMaterial();
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const v = () => props.view();
@@ -246,7 +248,7 @@ export function PtiloFeedDensityPanel(props: PtiloFeedDensityPanelProps) {
         width: 308,
         maxHeight: 560,
         borderRadius: 20,
-        backgroundColor: c().surfaceContainerHigh,
+        backgroundColor: material.paint("overlay", c().surfaceContainerHigh),
         borderWidth: 1,
         borderColor: withAlpha(c().outlineVariant, 0.35),
         overflow: "hidden",

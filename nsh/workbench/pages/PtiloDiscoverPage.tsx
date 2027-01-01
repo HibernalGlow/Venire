@@ -1,3 +1,4 @@
+import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { SiteChrome, SiteScroll, SiteTitle } from "../src/MobileSiteChrome";
 import { openUrl } from "nsh";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
@@ -86,6 +87,7 @@ const DISCOVER_MEDIA_LENSES: readonly {
 ];
 
 function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
+  const material = SystemMaterial();
   const chrome = SiteChrome();
   const measuredWidth = signal(1200);
   const subChannel = signal<PtiloDiscoverChannel | null>(props.initialSubChannel ?? null);
@@ -229,7 +231,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
       testID="ptilo-discover-page"
       accessibilityLabel={tr("discover.page_label")}
       class="flex-1 flex-col"
-      style={{ backgroundColor: p().canvas }}
+      style={{ backgroundColor: material.content(p().canvas) }}
       onLayout={(e) => {
         if (e.bounds.size.width > 0 && Math.abs(e.bounds.size.width - measuredWidth()) > 4) {
           measuredWidth.set(e.bounds.size.width);
@@ -456,6 +458,7 @@ export function PtiloDiscoverPage(props: PtiloDiscoverPageProps) {
       preset={resolvedPreset()}
       customSeedColor={resolvedCustomSeed()}
       amoledBlack={resolvedAmoled()}
+      containerColor={null}
       scheme="tonalSpot"
       appearanceOverride={isDark() ? "dark" : "light"}
     >
