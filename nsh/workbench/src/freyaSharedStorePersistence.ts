@@ -6,6 +6,7 @@
  */
 
 import { FREYA_PTILO_DEFAULTS } from "../../packages/venire-ui/src/tokens/freya_defaults";
+import { materializeDirectSiteWorkspace } from "./directSiteCatalog";
 import {
   DEFAULT_VENIRE_SHAPE_CONFIG,
   type VenireShapeConfig,
@@ -174,8 +175,29 @@ export function createFreyaCardReaders(readers: FreyaKvReaders) {
   const masonryHorizontalMode = (): boolean =>
     boolValue("cards.masonryHorizontalMode", FREYA_PTILO_DEFAULTS.cards.masonryHorizontalMode);
 
+  const masonryHoverMagnifier = (): boolean =>
+    boolValue("cards.masonryHoverMagnifier", false);
+
   const masonrySwipeStepScroll = (): boolean =>
     boolValue("cards.masonrySwipeStepScroll", FREYA_PTILO_DEFAULTS.cards.masonrySwipeStepScroll);
+
+  const socialFeedMinWidthDp = (): number =>
+    clampInt(numberValue("cards.socialFeedMinWidthDp", 460), 220, 760);
+
+  const socialMultiColumnThresholdDp = (): number =>
+    clampInt(numberValue("cards.socialMultiColumnThresholdDp", 600), 320, 1200);
+
+  const socialPostColumnMode = (): string =>
+    stringValue("cards.socialPostColumnMode", "SINGLE").toUpperCase();
+
+  const mergeSingleImagePosts = (): boolean =>
+    boolValue("cards.mergeSingleImagePosts", false);
+
+  const socialHorizontalMode = (): boolean =>
+    boolValue("cards.socialHorizontalMode", false);
+
+  const socialSwipeStepScroll = (): boolean =>
+    boolValue("cards.socialSwipeStepScroll", false);
 
   const cardDensityConfig = () => ({
     layoutMode: cardLayoutMode(),
@@ -191,7 +213,14 @@ export function createFreyaCardReaders(readers: FreyaKvReaders) {
     cardCompactBookmarkCount: cardCompactBookmarkCount(),
     masonryMultiImageCarousel: masonryMultiImageCarousel(),
     masonryHorizontalMode: masonryHorizontalMode(),
+    masonryHoverMagnifier: masonryHoverMagnifier(),
     masonrySwipeStepScroll: masonrySwipeStepScroll(),
+    socialFeedMinWidthDp: socialFeedMinWidthDp(),
+    socialMultiColumnThresholdDp: socialMultiColumnThresholdDp(),
+    socialPostColumnMode: socialPostColumnMode(),
+    mergeSingleImagePosts: mergeSingleImagePosts(),
+    socialHorizontalMode: socialHorizontalMode(),
+    socialSwipeStepScroll: socialSwipeStepScroll(),
   });
 
   return {
@@ -208,7 +237,14 @@ export function createFreyaCardReaders(readers: FreyaKvReaders) {
     cardCompactBookmarkCount,
     masonryMultiImageCarousel,
     masonryHorizontalMode,
+    masonryHoverMagnifier,
     masonrySwipeStepScroll,
+    socialFeedMinWidthDp,
+    socialMultiColumnThresholdDp,
+    socialPostColumnMode,
+    mergeSingleImagePosts,
+    socialHorizontalMode,
+    socialSwipeStepScroll,
     cardDensityConfig,
   };
 }
@@ -502,8 +538,36 @@ export function createFreyaStorePersistence(
     await setSettingValue("cards.masonryHorizontalMode", Boolean(enabled));
   };
 
+  const setMasonryHoverMagnifier = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("cards.masonryHoverMagnifier", Boolean(enabled));
+  };
+
   const setMasonrySwipeStepScroll = async (enabled: boolean): Promise<void> => {
     await setSettingValue("cards.masonrySwipeStepScroll", Boolean(enabled));
+  };
+
+  const setSocialFeedMinWidthDp = async (widthDp: number): Promise<void> => {
+    await setSettingValue("cards.socialFeedMinWidthDp", clampInt(widthDp, 220, 760));
+  };
+
+  const setSocialMultiColumnThresholdDp = async (thresholdDp: number): Promise<void> => {
+    await setSettingValue("cards.socialMultiColumnThresholdDp", clampInt(thresholdDp, 320, 1200));
+  };
+
+  const setSocialPostColumnMode = async (mode: string): Promise<void> => {
+    await setSettingValue("cards.socialPostColumnMode", mode.trim().toUpperCase() === "DOUBLE" ? "DOUBLE" : "SINGLE");
+  };
+
+  const setMergeSingleImagePosts = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("cards.mergeSingleImagePosts", Boolean(enabled));
+  };
+
+  const setSocialHorizontalMode = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("cards.socialHorizontalMode", Boolean(enabled));
+  };
+
+  const setSocialSwipeStepScroll = async (enabled: boolean): Promise<void> => {
+    await setSettingValue("cards.socialSwipeStepScroll", Boolean(enabled));
   };
 
   const setCardDensityConfig = async (patch: FreyaCardDensityPatch): Promise<void> => {
@@ -521,7 +585,14 @@ export function createFreyaStorePersistence(
     if (patch.cardCompactBookmarkCount !== undefined) writes.push(setCardCompactBookmarkCount(patch.cardCompactBookmarkCount));
     if (patch.masonryMultiImageCarousel !== undefined) writes.push(setMasonryMultiImageCarousel(patch.masonryMultiImageCarousel));
     if (patch.masonryHorizontalMode !== undefined) writes.push(setMasonryHorizontalMode(patch.masonryHorizontalMode));
+    if (patch.masonryHoverMagnifier !== undefined) writes.push(setMasonryHoverMagnifier(patch.masonryHoverMagnifier));
     if (patch.masonrySwipeStepScroll !== undefined) writes.push(setMasonrySwipeStepScroll(patch.masonrySwipeStepScroll));
+    if (patch.socialFeedMinWidthDp !== undefined) writes.push(setSocialFeedMinWidthDp(patch.socialFeedMinWidthDp));
+    if (patch.socialMultiColumnThresholdDp !== undefined) writes.push(setSocialMultiColumnThresholdDp(patch.socialMultiColumnThresholdDp));
+    if (patch.socialPostColumnMode !== undefined) writes.push(setSocialPostColumnMode(patch.socialPostColumnMode));
+    if (patch.mergeSingleImagePosts !== undefined) writes.push(setMergeSingleImagePosts(patch.mergeSingleImagePosts));
+    if (patch.socialHorizontalMode !== undefined) writes.push(setSocialHorizontalMode(patch.socialHorizontalMode));
+    if (patch.socialSwipeStepScroll !== undefined) writes.push(setSocialSwipeStepScroll(patch.socialSwipeStepScroll));
     await Promise.all(writes);
   };
 
@@ -542,7 +613,21 @@ export function createFreyaStorePersistence(
     currentSessionPatch?: WorkspaceSessionSnapshot,
   ): Promise<FreyaWorkspaceSwitchResult> => {
     const prevId = activeWorkspaceId();
-    const active = workspaces().find(item => item.id === targetWorkspaceId);
+    let active = workspaces().find(item => item.id === targetWorkspaceId);
+    let materialized = false;
+    if (!active) {
+      const created = materializeDirectSiteWorkspace(targetWorkspaceId);
+      if (created) {
+        const existingById = workspaces().find(item => item.id === created.id);
+        if (existingById) {
+          active = existingById;
+        } else {
+          active = created;
+          materialized = true;
+          acceptLists([...workspaces(), created], [...orderedWorkspaces(), created]);
+        }
+      }
+    }
     if (!active) throw new Error("站点已不可用");
     const ticket = ++selection;
     // Switch both panes on the same tick. Serialize writes so a slow RPC cannot
@@ -554,7 +639,9 @@ export function createFreyaStorePersistence(
       }
       if (ticket !== selection) return;
       const payload = await adapter.switchWorkspace(active.id);
-      if (ticket === selection) acceptLists(payload.workspaces, payload.orderedWorkspaces);
+      if (ticket === selection && !materialized) {
+        acceptLists(payload.workspaces, payload.orderedWorkspaces);
+      }
     }).catch(() => {
       // Offline shells retain the requested local workspace.
     });
@@ -653,7 +740,14 @@ export function createFreyaStorePersistence(
     setCardCompactBookmarkCount,
     setMasonryMultiImageCarousel,
     setMasonryHorizontalMode,
+    setMasonryHoverMagnifier,
     setMasonrySwipeStepScroll,
+    setSocialFeedMinWidthDp,
+    setSocialMultiColumnThresholdDp,
+    setSocialPostColumnMode,
+    setMergeSingleImagePosts,
+    setSocialHorizontalMode,
+    setSocialSwipeStepScroll,
     setCardDensityConfig,
     exportCustomizersSnapshot,
     importCustomizersSnapshot,

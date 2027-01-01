@@ -11,7 +11,7 @@
 
 import { rossiPageEdge, rossiPageStyle, type RossiPageEdge, type RossiPageStyle } from "../../packages/site-shell/src/shell/ptilo_top_bar_config";
 import type { VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
-import type { VenireSegmentOption } from "../../packages/venire-ui/src/components/chrome";
+import { VenireNavigationLayers, type VenireSegmentOption } from "../../packages/venire-ui/src/components/chrome";
 import type { VenireShapeConfig } from "../../packages/venire-ui/src/components/expressive";
 import {
   PTILO_WATERFALL_MIN_WIDTH_MAX,
@@ -58,6 +58,7 @@ export interface TopBarHeaderItemRule {
 export interface TopBarZoneConfig {
   readonly rossiPageEdge?: RossiPageEdge;
   readonly rossiPageStyle?: RossiPageStyle;
+  readonly rossiTabCloseButton?: boolean;
   readonly showSearchBox: boolean;
   readonly mergeHeaderRows: boolean;
   readonly tabDisplayMode: "expanded" | "compact" | "selectedOnly";
@@ -85,21 +86,54 @@ export interface TabCatalogEntry {
 
 export const TAB_CATALOG: readonly TabCatalogEntry[] = [
   { id: "recommend", label: "推荐", glyph: "sparkle", group: "探索", family: "blue", isTopBrowseTab: true },
-  { id: "discover", label: "发现", glyph: "apps", group: "探索", family: "red", isTopBrowseTab: true },
+  { id: "discover", label: "发现", glyph: "dashboard", group: "探索", family: "red", isTopBrowseTab: true },
   { id: "ranking", label: "榜单", glyph: "leaderboard", group: "探索", family: "yellow", isTopBrowseTab: true },
-  { id: "following", label: "动态", glyph: "sparkle", group: "个人资产", family: "cyan", isTopBrowseTab: true },
+  { id: "following", label: "动态", glyph: "viewAgenda", group: "个人资产", family: "cyan", isTopBrowseTab: true },
   { id: "search", label: "搜索", glyph: "search", group: "探索", family: "yellow" },
   { id: "library", label: "收藏", glyph: "heart", group: "个人资产", family: "violet" },
-  { id: "keep", label: "留存", glyph: "bookmark", group: "个人资产", family: "green" },
-  { id: "watchLater", label: "收件", glyph: "clock", group: "个人资产", family: "yellow" },
-  { id: "quickReview", label: "回顾", glyph: "play", group: "个人资产", family: "red" },
-  { id: "stats", label: "数据", glyph: "leaderboard", group: "个人资产", family: "cyan" },
+  { id: "keep", label: "本地留存", glyph: "box", group: "个人资产", family: "green" },
+  { id: "watchLater", label: "稍后再看", glyph: "clock", group: "个人资产", family: "yellow" },
+  { id: "quickReview", label: "回顾", glyph: "playCircle", group: "个人资产", family: "red" },
+  { id: "stats", label: "数据", glyph: "signalBars", group: "个人资产", family: "cyan" },
   { id: "me", label: "我的", glyph: "person", group: "个人资产", family: "violet" },
-  { id: "downloads", label: "下载", glyph: "download", group: "工具", family: "green" },
+  { id: "downloads", label: "下载", glyph: "cloudDownload", group: "工具", family: "green" },
   { id: "settings", label: "设置", glyph: "settings", group: "工具", family: "blue" },
-  { id: "browser", label: "浏览器", glyph: "compass", group: "工具", family: "cyan" },
+  { id: "browser", label: "浏览器", glyph: "globe", group: "工具", family: "cyan" },
   { id: "wulfperl", label: "Wulfperl", glyph: "folder", group: "个人资产", family: "green" },
 ];
+
+/** 1:1 port of Flutter `_tabLayers` (`ptilo_navigation_shell.dart`). */
+export function defaultPtiloTabLayers(id: string): VenireNavigationLayers {
+  switch (id) {
+    case "recommend":
+      return new VenireNavigationLayers("square", "circle");
+    case "discover":
+      return new VenireNavigationLayers("clover4Leaf", "cookie6Sided");
+    case "search":
+      return new VenireNavigationLayers("diamond", "circle");
+    case "following":
+      return new VenireNavigationLayers("arch", "flower");
+    case "me":
+      return new VenireNavigationLayers("softBurst", "circle");
+    default:
+      return VenireNavigationLayers.forId(id);
+  }
+}
+
+/** Resolves unified site glyph for sidebar workspace header & quick strip. */
+export function resolveWorkspaceGlyph(ws: WorkspaceDefRecord): VenireGlyphName | undefined {
+  const id = ws.id.trim().toLowerCase();
+  if (id === "ptilo" || id === "pixiv" || ws.providers.some((p) => p.providerId === "pixiv")) {
+    return "pixiv";
+  }
+  if (id === "rossi" || id.startsWith("rossi:")) {
+    return "book";
+  }
+  if (ws.providers.length > 1) {
+    return "connections";
+  }
+  return undefined;
+}
 
 export const TAB_BY_ID: Readonly<Record<string, TabCatalogEntry>> = Object.fromEntries(
   TAB_CATALOG.map((entry) => [entry.id, entry]),
@@ -356,6 +390,7 @@ export function parseTopBarZoneConfig(raw: unknown): TopBarZoneConfig {
   return {
     ...(rossiPageEdge(obj.rossiPageEdge) ? {rossiPageEdge:rossiPageEdge(obj.rossiPageEdge)} : {}),
     ...(rossiPageStyle(obj.rossiPageStyle) ? {rossiPageStyle:rossiPageStyle(obj.rossiPageStyle)} : {}),
+    ...(typeof obj.rossiTabCloseButton === "boolean" ? {rossiTabCloseButton:obj.rossiTabCloseButton} : {}),
     showSearchBox:
       typeof obj.showSearchBox === "boolean"
         ? obj.showSearchBox

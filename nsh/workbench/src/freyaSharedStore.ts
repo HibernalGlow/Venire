@@ -17,7 +17,7 @@ import type { VenireMobileDockDestination } from "../../packages/venire-ui/src/c
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import type { VenireSidebarWorkspaceSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebarWorkspaceHeader";
 import type { VenireSwitcherWorkspaceItem } from "../../packages/venire-ui/src/components/bubbles";
-import type { VenireSegmentOption } from "../../packages/venire-ui/src/components/chrome";
+import { VenireNavigationLayers, type VenireSegmentOption } from "../../packages/venire-ui/src/components/chrome";
 import {
   FREYA_PTILO_DEFAULTS,
   type DetailModuleId,
@@ -26,6 +26,8 @@ import type {
   WorkspaceDefRecord,
   WorkspaceSessionSnapshot,
 } from "./ptiloBackend";
+import { ptiloSiteGlyphForKey } from "../../packages/venire-ui/src";
+import { buildDirectSiteSwitcherItems, canonicalSiteKeyForWorkspace } from "./directSiteCatalog";
 import { resolveActiveSiteContext } from "./siteArchetype";
 import {
   resolveDefaultRouteForSite,
@@ -48,9 +50,11 @@ import {
   THEME_PRESET_SEEDS,
   decodeJsonObject,
   decodeStringList,
+  defaultPtiloTabLayers,
   normalizeHexSeed,
   parseTopBarZoneConfig,
   readNested,
+  resolveWorkspaceGlyph,
   toTopBarGlyph,
   workspaceAllowsTab,
   type PtiloNavTabId,
@@ -447,14 +451,34 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       orderedIds.push(fallback in TAB_BY_ID ? fallback : "recommend");
     }
 
+    const defaultOrderedIds = TAB_CATALOG.filter(
+      (e) =>
+        (e.id !== "wulfperl" || includeWulfperl) &&
+        !hiddenSet.has(e.id) &&
+        workspaceAllowsTab(ws, e.id),
+    ).map((e) => e.id);
+    const hasCustomTabOrder =
+      orderedIds.length !== defaultOrderedIds.length ||
+      orderedIds.some((id, idx) => id !== defaultOrderedIds[idx]);
+
+    const globalLayers = VenireNavigationLayers.decode(
+      decodeJsonObject(readNested(snapshot(), "navigation.tabLayers") ?? kvCache()["navigation.tabLayers"]),
+    );
+    const siteLayers = scoped
+      ? VenireNavigationLayers.decode(decodeJsonObject(siteLayout?.tabLayers))
+      : {};
+    const activeLayers = Object.keys(siteLayers).length > 0 ? siteLayers : globalLayers;
+
     return orderedIds.map((id) => {
       const entry = TAB_BY_ID[id];
+      const lyr = activeLayers[id] ?? defaultPtiloTabLayers(id);
       return {
         id: entry.id,
         label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
         glyph: entry.glyph,
-        group: entry.group,
+        group: hasCustomTabOrder ? "" : entry.group,
         family: entry.family,
+        layers: { back: lyr.back, front: lyr.front, overlap: lyr.overlap },
       };
     });
   };
@@ -513,14 +537,24 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       pushIfAllowed("wulfperl");
     }
 
+    const globalLayers = VenireNavigationLayers.decode(
+      decodeJsonObject(readNested(snapshot(), "navigation.tabLayers") ?? kvCache()["navigation.tabLayers"]),
+    );
+    const siteLayers = scoped
+      ? VenireNavigationLayers.decode(decodeJsonObject(siteLayout?.tabLayers))
+      : {};
+    const activeLayers = Object.keys(siteLayers).length > 0 ? siteLayers : globalLayers;
+
     const siteCtx = activeSiteContext(ws);
     return orderedIds.slice(0, 5).map((id) => {
       const entry = TAB_BY_ID[id];
+      const lyr = activeLayers[id] ?? defaultPtiloTabLayers(id);
       return {
         id: entry.id,
         label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
         glyph: entry.glyph,
         family: entry.family === "cyan" ? "blue" : entry.family,
+        layers: { back: lyr.back, front: lyr.front, overlap: lyr.overlap },
       };
     });
   };
@@ -570,25 +604,21 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   };
 
   const sidebarWorkspaces = (): readonly VenireSidebarWorkspaceSpec[] =>
-    orderedWorkspaces().map((w) => ({
-      id: w.id,
-      name: w.name,
-      iconText: w.icon,
-      subtitle: w.subtitle,
-      accentColor: w.accentColorHex,
-      pinned: w.pinned,
-    }));
+    orderedWorkspaces().map((w) => {
+      const siteKey = canonicalSiteKeyForWorkspace(w);
+      return {
+        id: w.id,
+        name: w.name,
+        iconText: w.icon,
+        glyph: ptiloSiteGlyphForKey(siteKey) ?? resolveWorkspaceGlyph(w),
+        subtitle: w.subtitle,
+        accentColor: w.accentColorHex,
+        pinned: w.pinned,
+      };
+    });
 
   const popoverWorkspaces = (): readonly VenireSwitcherWorkspaceItem[] =>
-    orderedWorkspaces().map((w) => ({
-      id: w.id,
-      name: w.name,
-      iconText: w.icon,
-      subtitle: w.subtitle,
-      badgeText: w.badgeText,
-      accentColor: w.accentColorHex,
-      pinned: w.pinned,
-    }));
+    buildDirectSiteSwitcherItems(orderedWorkspaces());
 
   const resolveStartupTab = (
     ws: WorkspaceDefRecord = activeWorkspace(),

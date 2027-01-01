@@ -108,7 +108,14 @@ export interface FreyaCardDensityConfig {
   readonly cardCompactBookmarkCount: boolean;
   readonly masonryMultiImageCarousel: boolean;
   readonly masonryHorizontalMode: boolean;
+  readonly masonryHoverMagnifier: boolean;
   readonly masonrySwipeStepScroll: boolean;
+  readonly socialFeedMinWidthDp: number;
+  readonly socialMultiColumnThresholdDp: number;
+  readonly socialPostColumnMode: string;
+  readonly mergeSingleImagePosts: boolean;
+  readonly socialHorizontalMode: boolean;
+  readonly socialSwipeStepScroll: boolean;
 }
 
 export type FreyaCardDensityPatch = Partial<FreyaCardDensityConfig>;
