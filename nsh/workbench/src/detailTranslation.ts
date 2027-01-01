@@ -1,3 +1,4 @@
+import {dictionaryRevision} from "./dictionaryRevision";
 import type {DictionaryReply} from "../../packages/venire-ui/src/components/detail/detail_dictionary";
 import {batch, cleanup, computed, effect, signal, untracked, type Signal} from "nsh";
 import type {PtiloArtworkDetailData} from "../../packages/venire-ui/src/components/detail/detail_tokens";
@@ -10,8 +11,7 @@ import {detailTextInput, projectText, readCapabilities, saveTranslationCredentia
 
 const preference = "ptiloExtensions.detailTranslation";
 let nextSession = 0;
-// Invalidate every mounted projection, including detached detail bubbles.
-export const dictionaryRevision = signal(0);
+
 interface PreferenceWriter {
   pending: Promise<void>;
   // Keep all mounted detail panels on the last confirmed preference while

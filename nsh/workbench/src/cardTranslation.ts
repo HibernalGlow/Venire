@@ -5,6 +5,7 @@
  */
 
 import { context, signal } from "nsh";
+import {dictionaryRevision} from "./dictionaryRevision";
 import type {
   PtiloArtworkTagChip,
   PtiloOverlayArtworkData,
@@ -170,6 +171,7 @@ export function classifyAndSortArtworkTags(
 const MAX_CACHE_ENTRIES = 2000;
 const textCache = new Map<string, string>();
 const textPending = new Set<string>();
+let seenDictionaryRevision = 0;
 const tagCache = new Map<string, string>();
 const tagPending = new Set<string>();
 const translationRevision = signal(0);
@@ -221,7 +223,8 @@ function flushTextBatch(batchKey: string, rpc: RpcDispatcher = dispatchRpc): voi
       for (let i = 0; i < entries.length; i++) {
         const [cacheKey, raw] = entries[i];
         textPending.delete(cacheKey);
-        const trText = typeof translatedList[i] === "string" ? translatedList[i].trim() : "";
+        const translated = translatedList[i];
+        const trText = typeof translated === "string" ? translated.trim() : "";
         if (trText && trText !== raw) {
           setBoundedCache(textCache, cacheKey, trText);
           changed = true;
@@ -242,6 +245,7 @@ function flushTagBatch(batchKey: string, rpc: RpcDispatcher = dispatchRpc): void
   const batch = tagBatches.get(batchKey);
   if (!batch) return;
   tagBatches.delete(batchKey);
+  const revision = seenDictionaryRevision;
   const tagList = [...batch.tags];
   if (tagList.length === 0) return;
 
@@ -253,6 +257,7 @@ function flushTagBatch(batchKey: string, rpc: RpcDispatcher = dispatchRpc): void
     allowLlmFallback: false,
   })
     .then((res) => {
+      if (revision !== dictionaryRevision()) return;
       const items = Array.isArray(res?.items) ? res.items : [];
       const byTag = new Map<string, string>();
       for (const item of items) {
@@ -275,6 +280,7 @@ function flushTagBatch(batchKey: string, rpc: RpcDispatcher = dispatchRpc): void
       if (changed) translationRevision.update((v) => v + 1);
     })
     .catch(() => {
+      if (revision !== dictionaryRevision()) return;
       for (const rawTag of tagList) {
         tagPending.delete(`${batch.site}:${batch.locale}:${rawTag}`);
       }
@@ -325,6 +331,14 @@ export function scheduleTagBatchLookup(
   locale: string,
   rpc: RpcDispatcher = dispatchRpc,
 ): ReadonlyMap<string, string> {
+  const revision = dictionaryRevision();
+  if (seenDictionaryRevision !== revision) {
+    seenDictionaryRevision = revision;
+    tagCache.clear();
+    tagPending.clear();
+    for (const batch of tagBatches.values()) if (batch.timer) clearTimeout(batch.timer);
+    tagBatches.clear();
+  }
   const resolved = new Map<string, string>();
   if (!tags || tags.length === 0) return resolved;
   const backendOk = getBackendStatus().available || rpc !== dispatchRpc;

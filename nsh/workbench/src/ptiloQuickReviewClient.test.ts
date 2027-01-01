@@ -1,4 +1,5 @@
 import { expect, test } from "nsh/test";
+import {mapIllustSummary} from "./ptiloBackendCodec";
 import type { LivePtiloArtwork, RpcDispatcher } from "./ptiloBackend";
 import {
   advanceQuickReviewRpc,
@@ -19,20 +20,12 @@ import {
 } from "./ptiloQuickReviewClient";
 
 function makeArtwork(id: string, illustId: number, sourceLabel = "Pixiv"): LivePtiloArtwork {
-  return {
-    id,
-    illustId,
-    title: `Title ${id}`,
-    artistId: "100",
-    artistName: "Artist",
-    sourceLabel,
-    width: 1000,
-    height: 1200,
-    pageCount: 2,
-    bookmarkCount: 42,
-    tags: [],
-    previewUrl: `https://example.invalid/${id}.jpg`,
-  };
+  const previewUrl = `https://example.invalid/${id}.jpg`;
+  return {...mapIllustSummary({
+    id:illustId, authorId:100, title:`Title ${id}`, authorName:"Artist", width:1000,
+    height:1200, pageCount:2, totalBookmarks:42, tags:[], previewUrl,
+  },previewUrl), id,sourceLabel};
+
 }
 
 test("quickReview RPC helpers dispatch canonical method names and payloads", async () => {

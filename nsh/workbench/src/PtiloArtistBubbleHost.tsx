@@ -29,6 +29,8 @@ import {
   parsePixivUserId,
   toggleArtistMuteRpc,
 } from "./ptiloArtistClient";
+import { sharedReactionsBridge } from "./reactionsCruxBridge";
+import { VenireReactionInlineRow } from "../../packages/venire-ui/src/components/reactions";
 import { detailActions } from "./ptilo/detailActions";
 import { downloadArtwork, hydrateArtworkCoverUrls, resolveCachedImageUrl, type LivePtiloArtwork } from "./ptiloBackend";
 
@@ -43,6 +45,17 @@ export interface PtiloArtistBubbleHostProps {
 export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
   const { item, bubbles: b, pages } = props;
   const userId = parsePixivUserId(item.contentId ?? item.artistId ?? item.workspaceId);
+
+  // Ptilo's resolve_artist_subject_key maps this handle to any linked identity.
+  // Never derive a subject from a display name or the currently open artwork.
+  const artistKey = userId ? `pixiv:${userId}` : "";
+  sharedReactionsBridge.bindFreyaStore(pages.sharedStore);
+  effect(() => {
+    const account = sharedReactionsBridge.account();
+    if (!artistKey || !pages.backendReady() || account !== pages.activeAccountId()) return;
+    void sharedReactionsBridge.hydrateFromBackend();
+    void sharedReactionsBridge.hydrateSubjectFromBackend("artist", artistKey);
+  });
 
   const activeTab = signal<ArtistWorkspaceTabId>("all");
   const manualTabPicked = signal(false);
@@ -397,6 +410,10 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
     >
       <PtiloArtistWorkspace
         artistId={String(userId ?? item.workspaceId)}
+        reactionSlot={artistKey && pages.backendReady() && sharedReactionsBridge.account() === pages.activeAccountId()
+          ? () => <VenireReactionInlineRow subject="artist" subjectKey={artistKey}
+              controller={sharedReactionsBridge} isDark={pages.isDark}/>
+          : undefined}
         artistName={item.displayTitle}
         profile={profile()}
         avatar={avatarUrl()}

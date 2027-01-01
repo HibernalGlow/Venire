@@ -223,3 +223,46 @@ test("selected-only tabs pass the scene width to the shared rail",()=>{
   assert.equal(rail.mode,"selectedOnly");
   assert.equal(rail.itemWidth,230);
 });
+
+test("dictionary lists virtualize all rows and delete only the confirmed service entry",async()=>{
+  const source=readFileSync(new URL("./DetailDictionaryManager.tsx",import.meta.url),"utf8")
+    .replace("return <Overlay", "return () => <Overlay");
+  const {outputText}=ts.transpileModule(source,{fileName:"DetailDictionaryManager.tsx",compilerOptions:{
+    module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React,jsxFactory:"jsx",
+  }});
+  const exports={};
+  const host={...modules.nsh,cleanup:()=>{},List:"List",Overlay:"Overlay",windowSize:()=>({width:800,height:640})};
+  new Function("exports","require","jsx",outputText)(exports,key=>key==="nsh"?host:modules[key]??symbols,jsx);
+  const entries=Array.from({length:10000},(_,i)=>({rawTag:String(i),displayName:"tag"+i,
+    siteNamespace:"pawchive",subScope:i===9999?"fanbox":"other"}));
+  const edits=[];
+  const render=exports.DetailDictionaryManager({close:()=>{},dispatch:async input=>{
+    if(input.kind==="status")return {sites:[]};
+    if(input.kind==="presets")return {items:[]};
+    if(input.kind==="overrides")return {items:entries};
+    if(input.kind==="lookup")return {items:[entries[0]]};
+    edits.push(input);
+  }});
+  const drain=async()=>{for(let i=0;i<10;i++)await Promise.resolve();};
+  await drain();
+  const field=key=>[...nodes(render())].find(n=>n.label==="detail.translation."+key);
+  field("dictSite").onChange({value:""});
+  assert.equal(find(render(),"dictionary-dictOverrides").disabled,true);
+  field("dictSite").onChange({value:"pawchive"});
+  find(render(),"dictionary-dictOverrides").onPress();
+  await drain();
+  const list=find(render(),"detail-dictionary-entries");
+  assert.equal(list.each.length,10000);
+  assert.ok([...nodes(render())].length<100);
+  const row=list.children[0](()=>list.each[9999]);
+  find(row,"dictionary-remove").onPress();
+  assert.deepEqual(edits,[]);
+  find(render(),"dictionary-save").onPress();
+  await drain();
+  assert.deepEqual(edits,[{kind:"removeOverride",tag:"9999",site:"pawchive",service:"fanbox"}]);
+  field("dictTag").onChange({value:"x"});
+  find(render(),"dictionary-dictLookup").onPress();
+  await drain();
+  const result=find(render(),"detail-dictionary-entries");
+  assert.equal(find(result.children[0](()=>result.each[0]),"dictionary-remove"),undefined);
+});

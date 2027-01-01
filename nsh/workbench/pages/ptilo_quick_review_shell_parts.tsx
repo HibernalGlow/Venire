@@ -211,7 +211,10 @@ export function QuickReviewFeedView(props: QuickReviewFeedViewProps): JSX.Elemen
           onOpenDetail={(page) => props.onTapWork(art, page)}
           onOpenReader={props.onOpenReader ? (page) => props.onOpenReader?.(art, page) : undefined}
           onToggleBookmark={() => props.onToggleBookmark(art)}
-          onOpenArtist={() => props.onOpenArtist?.(art.artistId ?? art.artistName, art.artistName)}
+          onOpenArtist={() => {
+            if (art.authorId > 0 && props.onOpenArtist) props.onOpenArtist(String(art.authorId), art.artistName);
+            else props.onOpenDetail(art);
+          }}
           onTagPress={() => props.onOpenDetail(art)}
         />
         {readBadge() ? (

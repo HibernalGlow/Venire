@@ -240,6 +240,7 @@ export function PtiloArtistWorkspaceDock(props: PtiloArtistWorkspaceDockProps) {
 }
 
 export interface PtiloArtistWorkspaceProps {
+  readonly reactionSlot?: () => import("nsh").JSX.Element;
   readonly artistName?: string;
   readonly artistId?: string;
   readonly profile?: PtiloArtistProfileData | null;
@@ -537,6 +538,9 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
             }
           />
 
+          {props.reactionSlot ? <View class="px-[12px] pt-[4px] pb-[6px]">
+            {props.reactionSlot()}
+          </View> : null}
           {/* Tag Filter Bar (when filter open or active) */}
           {props.filterOpen || hasFilterActive() ? (
             <View style={{ flexDirection: "column", gap: 4, paddingBottom: 6 }}>

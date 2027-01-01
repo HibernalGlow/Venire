@@ -597,7 +597,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
               textOverflow: "ellipsis",
             }}
           >
-            {`${artwork.artistName}${artwork.pageCount > 1 ? ` · ${artwork.pageCount}P` : ""} · 点击恢复原图`}
+            {`${artwork.artistName}${artwork.pageCount > 1 ? ` · ${artwork.pageCount}P` : ""} · ${tr("detail.restore_hint")}`}
           </Text>
         </View>
         <View
@@ -610,7 +610,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         >
           <DetailGlyph name="chevronDown" size={14} color={() => s.onPrimaryContainer} />
           <Text class="text-[11.5px] font-bold" style={{ color: s.onPrimaryContainer }}>
-            恢复
+            {tr("detail.restore_button")}
           </Text>
         </View>
       </View>

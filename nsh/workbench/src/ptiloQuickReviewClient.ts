@@ -11,7 +11,7 @@ import type {
 import { mapIllustSummary, type RawIllustSummary } from "./ptiloBackendCodec";
 import type { QuickReviewResetScope } from "./flutter_parity/venire_quick_review/quick_review_widgets";
 
-const defaultRpc: RpcDispatcher = async <T,>(method: string, params?: unknown) => {
+const defaultRpc: RpcDispatcher = async <T,>(method: string, params?: Record<string, unknown>) => {
   const { dispatchRpc } = await import("./ptiloBackend");
   return dispatchRpc<T>(method, params);
 };

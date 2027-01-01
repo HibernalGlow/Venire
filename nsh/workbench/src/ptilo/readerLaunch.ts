@@ -247,6 +247,7 @@ export function downloadReaderLaunch(task: {
 
 interface ProgressBridge {
   dispatch(event: string): string;
+  getDomain?(key: string): string;
   getViewModel(): string;
 }
 
@@ -306,7 +307,7 @@ export function openReaderProgress(
     }
   }
   function view(): {key: string; page: number; bookmarks: number[]} {
-    return JSON.parse(bridge.getViewModel()).data.reader_progress;
+    return JSON.parse(bridge.getDomain?.("reader_progress") ?? bridge.getViewModel()).data.reader_progress;
   }
   send({action: "open", requested: launch.requested, preview: launch.preview, count: launch.count, restored});
   return {

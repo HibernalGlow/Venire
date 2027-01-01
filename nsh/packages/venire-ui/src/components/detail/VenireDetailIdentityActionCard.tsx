@@ -192,7 +192,8 @@ export function VenireDetailIdentityActionCard(
         </View>
 
         <View
-          accessibilityLabel={props.comic ? (props.isFollowed() ? "取消追更" : "追更") : (props.isFollowed() ? "取消关注画师" : "关注画师")}
+          accessibilityLabel={tr(props.comic ? (props.isFollowed() ? "detail.comic_unfollow" : "detail.comic_follow")
+            : (props.isFollowed() ? "detail.unfollow_artist" : "detail.follow_artist"))}
           accessibilityState={{ selected: props.isFollowed() }}
           style={{ flexShrink: 0 }}
         >
@@ -202,7 +203,7 @@ export function VenireDetailIdentityActionCard(
             shape={props.isFollowed() ? "square" : "round"}
             radius={props.isFollowed() ? 10 : 999}
             testID={props.comic ? "rossi-follow-comic" : undefined}
-            label={props.comic ? (props.isFollowed() ? "已追更" : "追更") : props.isFollowed() ? tr("detail.following") : "+ " + tr("detail.follow")}
+            label={props.comic ? tr(props.isFollowed() ? "detail.comic_following" : "detail.comic_follow") : props.isFollowed() ? tr("detail.following") : "+ " + tr("detail.follow")}
             onPress={props.onToggleFollow}
           />
         </View>
@@ -212,7 +213,7 @@ export function VenireDetailIdentityActionCard(
       {props.seriesTitle && props.seriesTitle.trim().length > 0 ? (
         <View class="mt-[8px] flex-row">
           <View
-            accessibilityLabel={`打开系列《${props.seriesTitle.trim()}》`}
+            accessibilityLabel={tr("detail.open_series_title",{title:props.seriesTitle.trim()})}
             onPress={() => props.onOpenSeries?.()}
             class="px-[11px] py-[6px] rounded-full flex-row items-center gap-[5px]"
             style={{ cursor: "pointer",
@@ -232,7 +233,7 @@ export function VenireDetailIdentityActionCard(
               class="text-[12px] leading-[16px] font-bold truncate"
               style={{ color: scheme().onSecondaryContainer, flexShrink: 1, minWidth: 0 }}
             >
-              {`系列 · 《${props.seriesTitle.trim()}》`}
+              {tr("detail.card_series_title",{title:props.seriesTitle.trim()})}
             </Text>
             <View style={{ flexShrink: 0 }}>
               <DetailGlyph

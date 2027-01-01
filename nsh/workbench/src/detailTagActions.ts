@@ -1,5 +1,5 @@
 import {cleanup,computed,effect,signal} from "nsh";
-import {dictionaryRevision} from "./detailTranslation";
+import {dictionaryRevision} from "./dictionaryRevision";
 import {StateFacade} from "venire-state-nshm";
 import {tr} from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import type {DetailTagProjection} from "../../packages/venire-ui/src/components/detail/PtiloDetailTagGroups";

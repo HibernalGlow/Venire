@@ -1,3 +1,4 @@
+import type {RpcDispatcher} from "./ptiloBackend";
 import { describe, expect, test } from "nsh/test";
 import {
   classifyAndSortArtworkTags,
@@ -119,4 +120,23 @@ describe("cardTranslation & tag classification", () => {
     const resolvedTags = scheduleTagBatchLookup([{ name: "空崎ヒナ" }], "pixiv", "zh_CN", mockRpc);
     expect(resolvedTags.get("空崎ヒナ")).toBe("空崎阳奈 (蔚蓝档案)");
   });
+});
+
+test("a late lookup cannot replace the label saved from detail settings",async()=>{
+  const {dictionaryRevision}=await import("./dictionaryRevision");
+  resetCardTranslationCachesForTest();
+  let finish!:(value:unknown)=>void;
+  const delayed = new Promise<unknown>(resolve=>{finish=resolve;});
+  const old:RpcDispatcher=async<T,>()=>await delayed as T;
+  const current:RpcDispatcher=async<T,>()=>({items:[{tag:"猫",displayName:"cat"}]} as T);
+  const tags=[{name:"猫"}];
+  scheduleTagBatchLookup(tags,"pixiv","en_US",old);
+  await new Promise(r=>setTimeout(r,55));
+  dictionaryRevision.update(r=>r+1);
+  scheduleTagBatchLookup(tags,"pixiv","en_US",current);
+  await new Promise(r=>setTimeout(r,55));
+  finish({items:[{tag:"猫",displayName:"stale"}]});
+  await delayed;
+  await new Promise(r=>setTimeout(r,0));
+  expect(scheduleTagBatchLookup(tags,"pixiv","en_US",current).get("猫")).toBe("cat");
 });
