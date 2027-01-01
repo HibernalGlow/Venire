@@ -11,7 +11,7 @@
  *   (settings) and `ptiloBackend` (`reactions.*` RPCs) asynchronously.
  */
 
-import { signal } from "nsh";
+import { signal, untracked } from "nsh";
 import {
   EMPTY_REACTIONS_VIEW,
   type ReactionController,
@@ -64,6 +64,7 @@ function resolveReactionsFacade(explicit?: ReactionsFacadePort): ReactionsFacade
 
 interface ReactionsFacadeResponse {
   readonly ok: boolean;
+  readonly artworkKey?: string;
   readonly changed?: boolean;
   readonly revision?: number;
   readonly view?: ReactionsView;
@@ -94,7 +95,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
   const enableBackendRpc = options.enableBackendRpc ?? true;
   const dispatchRpc = (method: string, params: Record<string, unknown>): Promise<unknown> => {
     const fn = options.rpcDispatcher ?? registeredRpcDispatcher;
-    if (!fn) return Promise.resolve(null);
+    if (!fn) return Promise.reject(new Error("reactions_rpc_unavailable"));
     return fn(method, params);
   };
 
@@ -121,7 +122,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
       if (!parsed.ok) {
         lastError.set(parsed.error ?? "reactions_facade_error");
         if (parsed.error && onErrorSink) onErrorSink(parsed.error);
-      } else {
+      } else if (payload.op === "dispatch") {
         lastError.set(null);
       }
       if (parsed.view) viewSignal.set(parsed.view);
@@ -134,7 +135,71 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     }
   };
 
-  const forwardEffects = (effects: readonly Record<string, unknown>[]) => {
+  const account = signal(0);
+  let epoch = 0;
+  let onKeep: ((key: string, kept: boolean) => void) | undefined;
+  let onBookmark: ((key: string) => void) | undefined;
+  const report = (error: unknown) => {
+    const message = String(error);
+    lastError.set(message);
+    onErrorSink?.(message);
+  };
+  const artworkKey = (id: string) => callFacade({op: "artwork_key", id})?.artworkKey ?? "";
+  // RPCs for one subject must reach the database in click order. Only the
+  // newest response may overwrite that subject's optimistic Crux projection.
+  const queues = new Map<string, Promise<void>>();
+  const enqueue = (key: string, run: (current: () => boolean, accountId: number) => Promise<void>) => {
+    const session = epoch, accountId = untracked(account);
+    const next: Promise<void> = (queues.get(key) ?? Promise.resolve()).then(async () => {
+      if (session !== epoch) return;
+      try { await run(() => session === epoch && queues.get(key) === next, accountId); }
+      catch (e) { if (session === epoch) report(e); }
+      finally { if (queues.get(key) === next) queues.delete(key); }
+    });
+    queues.set(key, next);
+    return next;
+  };
+  const readSubject = async (subject: ReactionSubject, subjectKey: string, accountId: number,
+    current: () => boolean) => {
+    const res = await dispatchRpc("reactions.get", {subjectType: subject, subjectKey, accountId}) as SubjectReactionState;
+    if (!current()) return;
+    if (!Array.isArray(res?.emojiIds) || typeof res.isKept !== "boolean") throw Error("invalid_reaction_state");
+    const snap = dispatchEvent({type: "hydrate_subject_state", state: {...res, subject, subjectKey}});
+    if (snap?.ok && subject === "artwork") onKeep?.(subjectKey, res.isKept);
+  };
+  const persist = (eff: Record<string, unknown>, undo?: ReactionsView["lastUndo"]) => {
+    const isUndo = eff.op === "undo_reaction";
+    const subject = (isUndo ? undo?.subject : eff.subject) as ReactionSubject;
+    const key = String((isUndo ? undo?.subjectKey : eff.subject_key) ?? "");
+    if (!key) return;
+    const token = !isUndo ? undo?.token : undefined;
+    const session = epoch;
+    const ack = (failed: boolean, undoToken?: string) => {
+      if (session === epoch && token) dispatchEvent({type:"acknowledge_mutation",
+        local_token:token, undo_token:undoToken ?? null, failed});
+    };
+    void enqueue(subject + ":" + key, async (current, accountId) => {
+      const address = {subjectType: subject, subjectKey: key, accountId};
+      const toggle = eff.op === "persist_reaction_toggle";
+      let result: {undoToken?: string; restored?: boolean; active?: boolean; isKept?: boolean};
+      try {
+        result = await (isUndo ? dispatchRpc("reactions.undo", {undoToken: eff.token})
+          : toggle ? dispatchRpc("reactions.toggle", {...address, emojiId: eff.emoji_id})
+          : dispatchRpc("reactions.rating.set", {...address,
+              rating: typeof eff.rating_tenths === "number" ? eff.rating_tenths / 10 : null})) as typeof result;
+        if (session !== epoch) return;
+        if (isUndo ? !result?.restored : typeof result?.isKept !== "boolean") throw Error("invalid_reaction_reply");
+        ack(false, result.undoToken);
+      } catch (e) {
+        ack(true);
+        if (current()) await readSubject(subject, key, accountId, current).catch(report);
+        throw e;
+      }
+      if (toggle && eff.auto_bookmark && result.active) onBookmark?.(key);
+      if (current()) await readSubject(subject, key, accountId, current);
+    });
+  };
+  const forwardEffects = (effects: readonly Record<string, unknown>[], undo?: ReactionsView["lastUndo"]) => {
     lastEffects.set(effects);
     for (const eff of effects) {
       options.onHostEffect?.(eff);
@@ -152,42 +217,23 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
           });
       }
       if (!enableBackendRpc) continue;
-      if (op === "persist_reaction_toggle") {
-        void dispatchRpc("reactions.toggle", {
-          subject: eff.subject,
-          subjectKey: eff.subject_key,
-          emojiId: eff.emoji_id,
-          autoBookmark: Boolean(eff.auto_bookmark),
-        }).catch(() => {});
-      } else if (op === "persist_reaction_rating") {
-        const tenths = typeof eff.rating_tenths === "number" ? eff.rating_tenths : null;
-        void dispatchRpc("reactions.rating.set", {
-          subject: eff.subject,
-          subjectKey: eff.subject_key,
-          rating: tenths === null ? null : tenths / 10,
-        }).catch(() => {});
-      } else if (op === "persist_custom_reaction_emoji") {
-        void dispatchRpc("reactions.emoji.upsert", {
-          emojiId: eff.emoji_id,
-          glyph: eff.glyph,
-          imageRef: eff.image_ref,
-          label: eff.label,
-          groupKey: eff.group_key,
-          sortOrder: eff.sort_order,
-          equivalentTag: eff.equivalent_tag ?? null,
-        }).catch(() => {});
-      } else if (op === "delete_custom_reaction_emoji") {
-        void dispatchRpc("reactions.emoji.delete", {
-          emojiId: eff.emoji_id,
-        }).catch(() => {});
-      } else if (op === "reorder_reaction_catalog") {
-        void dispatchRpc("reactions.emoji.reorder", {
-          orderedIds: eff.ordered_ids,
-        }).catch(() => {});
-      } else if (op === "undo_reaction") {
-        void dispatchRpc("reactions.undo", {
-          token: eff.token,
-        }).catch(() => {});
+      if (op === "persist_reaction_toggle" || op === "persist_reaction_rating" || op === "undo_reaction") {
+        persist(eff, undo);
+      } else if (op === "persist_custom_reaction_emoji" || op === "delete_custom_reaction_emoji" || op === "reorder_reaction_catalog") {
+        void enqueue("catalog", async current => {
+          try {
+            if (op === "persist_custom_reaction_emoji") {
+              await dispatchRpc("reactions.emoji.upsert", {
+                emojiId: eff.emoji_id, glyph: eff.glyph, imageRef: eff.image_ref, label: eff.label,
+                groupKey: eff.group_key, sortOrder: eff.sort_order, equivalentTag: eff.equivalent_tag ?? null,
+              });
+            } else if (op === "delete_custom_reaction_emoji") {
+              await dispatchRpc("reactions.emoji.delete", {emojiId: eff.emoji_id});
+            } else await dispatchRpc("reactions.emoji.reorder", {emojiIds: eff.ordered_ids});
+          } finally {
+            if (current()) await loadCatalog(current);
+          }
+        });
       }
     }
   };
@@ -197,6 +243,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     subject?: ReactionSubject,
     subjectKey?: string,
   ): ReactionsFacadeResponse | null => {
+    const undo = event.type === "undo_last" ? untracked(viewSignal).lastUndo : undefined;
     const res = callFacade({
       op: "dispatch",
       event,
@@ -204,7 +251,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
       ...(subjectKey ? { subjectKey } : {}),
     });
     if (res?.ok && Array.isArray(res.effects) && res.effects.length > 0) {
-      forwardEffects(res.effects);
+      forwardEffects(res.effects, undo ?? res.view?.lastUndo);
     }
     return res;
   };
@@ -215,8 +262,9 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
   };
 
   const bindFreyaStore = (store: FreyaSharedStore, onError?: (msg: string) => void) => {
+    if (onError) onErrorSink = onError;
+    if (boundStore === store) return;
     boundStore = store;
-    onErrorSink = onError ?? null;
     const rawWheel = store.stringValue("reactions.wheelConfig", "");
     const autoBookmark = store.boolValue("reactions.autoBookmarkOnReact", false);
     dispatchEvent({
@@ -226,53 +274,38 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
     });
   };
 
-  const hydrateFromBackend = async () => {
-    if (!enableBackendRpc) return;
-    try {
-      const cat = (await dispatchRpc("reactions.catalog.list", {})) as {
-        items?: ReactionEmoji[];
-      } | null;
-      if (cat?.items && Array.isArray(cat.items) && cat.items.length > 0) {
-        dispatchEvent({ type: "hydrate_catalog", items: cat.items });
-      }
-      const recentArt = (await dispatchRpc("reactions.recent.list", {
-        subject: "artwork",
-      })) as { emojiIds?: string[] } | null;
-      if (recentArt?.emojiIds && Array.isArray(recentArt.emojiIds)) {
-        dispatchEvent({
-          type: "hydrate_recent",
-          subject: "artwork",
-          emoji_ids: recentArt.emojiIds,
-        });
-      }
-    } catch {
-      // Offline or mock runtime — keep Crux built-in defaults seamlessly.
-    }
+  let catalogRequest: Promise<void> | undefined;
+  const bindAccount = (id: number, keep?: typeof onKeep, bookmark?: typeof onBookmark) => {
+    onKeep = keep;
+    onBookmark = bookmark;
+    if (untracked(account) === id) return;
+    epoch++;
+    queues.clear();
+    catalogRequest = undefined;
+    dispatchEvent({type:"reset_subjects"});
+    account.set(id);
   };
-
-  const hydrateSubjectFromBackend = async (subject: ReactionSubject, subjectKey: string) => {
-    if (!enableBackendRpc || !subjectKey.trim()) return;
-    try {
-      const res = (await dispatchRpc("reactions.get", {
-        subject,
-        subjectKey,
-      })) as Partial<SubjectReactionState> | null;
-      if (res && Array.isArray(res.emojiIds)) {
-        dispatchEvent({
-          type: "hydrate_subject_state",
-          state: {
-            subject,
-            subjectKey,
-            emojiIds: res.emojiIds,
-            rating: typeof res.rating === "number" ? res.rating : null,
-            isKept: Boolean(res.isKept),
-            explicitKeep: Boolean(res.explicitKeep),
-          },
-        });
-      }
-    } catch {
-      // Keep current Crux state.
-    }
+  const loadCatalog = async (current: () => boolean) => {
+    const cat = await dispatchRpc("reactions.catalog.list", {includeDeleted:false}) as {items?: ReactionEmoji[]};
+    if (current() && cat?.items?.length) dispatchEvent({type:"hydrate_catalog",items:cat.items});
+  };
+  const hydrateFromBackend = () => {
+    if (!enableBackendRpc) return Promise.resolve();
+    return catalogRequest ??= enqueue("catalog", async current => {
+      try {
+        await loadCatalog(current);
+        for (const subject of ["artwork","artist"]) {
+          const recent = await dispatchRpc("reactions.recent.list", {subjectType:subject, limit:12}) as {emojiIds?:string[]};
+          if (current() && Array.isArray(recent?.emojiIds)) {
+            dispatchEvent({type:"hydrate_recent",subject,emoji_ids:recent.emojiIds});
+          }
+        }
+      } catch (e) { if (current()) catalogRequest = undefined; throw e; }
+    });
+  };
+  const hydrateSubjectFromBackend = (subject: ReactionSubject, key: string) => {
+    if (!enableBackendRpc || !key.trim()) return Promise.resolve();
+    return enqueue(subject + ":" + key, (current, id) => readSubject(subject,key,id,current));
   };
 
   // Initial sync with Rust Crux core
@@ -443,6 +476,7 @@ export function createReactionsCruxBridge(options: ReactionsCruxBridgeOptions = 
 
   return {
     ...controller,
+    account, bindAccount, artworkKey,
     lastError,
     lastEffects,
     refreshView,

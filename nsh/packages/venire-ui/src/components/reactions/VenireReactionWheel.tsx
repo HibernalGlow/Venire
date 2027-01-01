@@ -7,6 +7,7 @@
  */
 
 import { Canvas, type CanvasRenderingContext2D, computed, signal, Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { detailHexAlpha } from "../detail/detail_tokens";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import type {
@@ -14,6 +15,7 @@ import type {
   ReactionEmoji,
   ReactionWheelConfig,
   WheelLayout,
+  WheelPoint,
   WheelSlotLayout,
 } from "./types";
 
@@ -25,6 +27,8 @@ export interface VenireReactionWheelProps {
   readonly configOverride?: () => ReactionWheelConfig;
   readonly hasRatingBar?: boolean;
   readonly previewMode?: boolean;
+  readonly anchor?: WheelPoint;
+  readonly bindPointer?: (handler: (pointer: WheelPoint, commit: boolean) => void) => void;
   readonly stageWidth?: number;
   readonly stageHeight?: number;
   readonly onSelectEmoji: (emojiId: string) => void;
@@ -32,8 +36,6 @@ export interface VenireReactionWheelProps {
   readonly onOpenMore?: () => void;
   readonly onClose?: () => void;
 }
-
-const QUICK_RATING_STOPS: readonly number[] = [10, 9.5, 9, 8.5, 8, 7.5, 7, 6, 5, 4, 2];
 
 function drawAnnularSector(
   ctx: CanvasRenderingContext2D,
@@ -112,8 +114,8 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
   const layout = computed<WheelLayout>(() =>
     props.controller.computeLayout(
       {
-        anchorX: hasRating() ? stageW() * 0.44 : stageW() * 0.5,
-        anchorY: stageH() * 0.5,
+        anchorX: props.anchor?.x ?? stageW() * (hasRating() ? 0.44 : 0.5),
+        anchorY: props.anchor?.y ?? stageH() * 0.5,
         viewportWidth: stageW(),
         viewportHeight: stageH(),
         innerCount: innerItems().length,
@@ -128,15 +130,44 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
 
   const effectiveRating = () => previewRating() ?? props.currentRating();
 
+  // One native hit test for both hold-drag and sticky selection. The original
+  // trigger keeps touch ownership while the overlay is mounted.
+  const pointAt = (pointer: WheelPoint, commit: boolean, dismissOutside = false) => {
+    const hit = props.controller.hitTest(pointer, layout(), props.currentRating() !== null, cfg());
+    hoveredKey.set(hit.kind === "slot" && !commit ? hit.ring + ":" + hit.index : null);
+    previewRating.set(hit.kind === "rating_bar" && !commit ? hit.rating : null);
+    if (!commit) return;
+    if (hit.kind === "rating_bar") props.onSelectRating(hit.rating);
+    else if (hit.kind === "rating_clear") props.onSelectRating(null);
+    else if (hit.kind === "slot") {
+      const item = [innerItems(), outerItems(), shortcutItems()][hit.ring]?.[hit.index];
+      if (item) props.onSelectEmoji(item.emojiId);
+    } else if (dismissOutside) props.onClose?.();
+  };
+  props.bindPointer?.(pointAt);
+
+  // Keep the drawing surface bounded to the wheel even on a 5K display.
+  const paintBox = computed(() => {
+    const l = layout();
+    const r = (l.shortcutSlots[0] ?? l.outerSlots[0] ?? l.innerSlots[0])?.endRadius ?? l.hubRadius;
+    const bar = l.ratingBarRect;
+    const left = Math.floor(Math.min(l.origin.x - r, bar?.left ?? Infinity) - 14);
+    const top = Math.floor(Math.min(l.origin.y - r, bar?.top ?? Infinity) - 14);
+    const right = Math.max(l.origin.x + r, bar ? bar.left + bar.width : 0);
+    const bottom = Math.max(l.origin.y + r, bar ? bar.top + bar.height : 0);
+    return {left, top, width: Math.ceil(right - left + 14), height: Math.ceil(bottom - top + 14)};
+  });
+
   const drawWheelBackdrop = (ctx: CanvasRenderingContext2D) => {
-    const w = stageW();
-    const h = stageH();
+    const box = paintBox();
     const l = layout();
     const c = theme().colors;
     const activeSet = new Set(props.activeEmojiIds());
     const hovered = hoveredKey();
 
-    ctx.clearRect(0, 0, w, h);
+    ctx.clearRect(0, 0, box.width, box.height);
+    ctx.save();
+    ctx.translate(-box.left, -box.top);
 
     // Subtle radial halo behind wheel
     const maxR =
@@ -231,6 +262,7 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
         ctx.stroke();
       }
     }
+    ctx.restore();
   };
 
   const renderSlotNodes = (
@@ -255,7 +287,7 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
           accessibilityLabel={`${item.glyph} ${item.label}${isActive ? "（已选）" : ""}`}
           accessibilityState={{ selected: isActive }}
           onPress={() => {
-            hoveredKey.set(key);
+            hoveredKey.set(null);
             props.onSelectEmoji(item.emojiId);
           }}
           class="absolute items-center justify-center"
@@ -310,17 +342,20 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
       style={{
         width: stageW(),
         height: stageH(),
-        borderRadius: 22,
-        backgroundColor: detailHexAlpha(c().surfaceContainerLow, 0.96),
-        borderWidth: 1,
-        borderColor: detailHexAlpha(c().outlineVariant, 0.45),
+        borderRadius: props.anchor ? 0 : 22,
+        backgroundColor: props.anchor ? "#00000033" : c().surfaceContainerLow,
       }}
     >
       <Canvas
-        style={{ width: stageW(), height: stageH() }}
+        style={{ position: "absolute", ...paintBox() }}
         draw={drawWheelBackdrop}
       />
 
+      <View class="absolute inset-0"
+        onPress={e => pointAt(e.position, true, !!props.anchor)}
+        onMouseMove={e => pointAt(e.position, false)}
+        onMouseLeave={() => { hoveredKey.set(null); previewRating.set(null); }}
+      />
       {renderSlotNodes(layout().innerSlots, innerItems(), 0)}
       {renderSlotNodes(layout().outerSlots, outerItems(), 1)}
       {renderSlotNodes(layout().shortcutSlots, shortcutItems(), 2)}
@@ -343,7 +378,7 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
         }}
       >
         <Text class="text-[13px] font-extrabold" style={{ color: c().onSurface }}>
-          {props.onOpenMore ? "更多" : "轮盘"}
+          {props.onOpenMore ? tr("detail.more") : "轮盘"}
         </Text>
       </View>
 
@@ -372,40 +407,33 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
                   color: score !== null ? c().onPrimaryContainer : c().onSurfaceVariant,
                 }}
               >
-                {score !== null ? `★${score.toFixed(1)}` : "评分"}
+                {score !== null ? `★${score.toFixed(1)}` : tr("detail.rating")}
               </Text>
             </View>
 
-            {/* Stepped interactive zones along the vertical bar (10.0 -> 2.0) */}
             <View
               testID="reaction-wheel-rating-bar"
-              class="absolute flex-col"
-              style={{
-                left: Math.round(bar.left),
-                top: Math.round(bar.top),
-                width: Math.round(bar.width),
-                height: Math.round(bar.height),
+              accessibilityLabel={tr("detail.rating")}
+              role="adjustable"
+              accessibilityValue={{min: 0, max: 10, now: score ?? 0}}
+              accessibilityActions={[{name:"increment"}, {name:"decrement"}]}
+              onAccessibilityAction={e => props.onSelectRating(Math.max(0, Math.min(10,
+                ((score ?? 0) * 10 + (e.actionName === "increment" ? 1 : -1)) / 10)))}
+              class="absolute"
+              style={{left: bar.left, top: bar.top, width: bar.width, height: bar.height, cursor: "pointer"}}
+              onPress={e => pointAt({x: bar.left + e.position.x, y: bar.top + e.position.y}, true)}
+              onTouchMove={e => pointAt({x: bar.left + e.locationX, y: bar.top + e.locationY}, false)}
+              onTouchEnd={e => {
+                if (previewRating() !== null) pointAt({x: bar.left + e.locationX, y: bar.top + e.locationY}, true);
               }}
-            >
-              {QUICK_RATING_STOPS.map((stop) => (
-                <View
-                  testID={`reaction-wheel-rate-${stop}`}
-                  accessibilityLabel={`评分 ${stop.toFixed(1)}`}
-                  onPress={() => {
-                    previewRating.set(null);
-                    props.onSelectRating(stop);
-                  }}
-                  class="flex-1 w-full items-center justify-center"
-                  style={{ cursor: "pointer" }}
-                />
-              ))}
-            </View>
+              onTouchCancel={() => previewRating.set(null)}
+            />
 
             {/* Clear rating button docked below bar */}
             {clear ? (
               <View
                 testID="reaction-wheel-rating-clear"
-                accessibilityLabel="清除评分"
+                accessibilityLabel={tr("detail.rating_clear")}
                 onPress={() => {
                   previewRating.set(null);
                   props.onSelectRating(null);
@@ -418,7 +446,7 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
                   width: Math.round(clear.width),
                   height: Math.round(clear.height),
                   backgroundColor:
-                    score !== null ? c().errorContainer : c().surfaceContainerHigh,
+                    score !== null ? detailHexAlpha(c().error, 0.16) : c().surfaceContainerHigh,
                   borderWidth: 1,
                   borderColor: detailHexAlpha(c().outlineVariant, 0.45),
                 }}
@@ -426,7 +454,7 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
                 <Text
                   class="text-[13px] font-bold"
                   style={{
-                    color: score !== null ? c().onErrorContainer : c().onSurfaceVariant,
+                    color: score !== null ? c().error : c().onSurfaceVariant,
                   }}
                 >
                   ✕
@@ -441,7 +469,7 @@ export function VenireReactionWheel(props: VenireReactionWheelProps) {
       {!props.previewMode && props.onClose ? (
         <View
           testID="reaction-wheel-close"
-          accessibilityLabel="关闭轮盘"
+          accessibilityLabel={tr("detail.wheel_close")}
           onPress={props.onClose}
           class="absolute right-[8px] top-[8px] w-[26px] h-[26px] rounded-full items-center justify-center"
           style={{
