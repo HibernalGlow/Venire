@@ -171,6 +171,13 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     try { invoke(); if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: true})); }
     catch (error) { if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: false})); throw error; }
   };
+  const runCruxDownload = (invoke: () => void) => {
+    const data = currentDetail(); if (!data) return invoke();
+    let ticket: number | undefined; try { const reply = JSON.parse(StateFacade.detailPanel(JSON.stringify({op: "toggle", action: "download", key: data.id, selected: false})));
+      ticket = typeof reply?.output?.ticket === "number" ? reply.output.ticket : undefined; } catch {}
+    try { invoke(); if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: true})); }
+    catch (error) { if (ticket !== undefined) StateFacade.detailPanel(JSON.stringify({op: "finish", ticket, ok: false})); throw error; }
+  };
   let generation = 0;
   let retryOpen: (() => void) | undefined;
   const favoriteRevision = signal(0);
@@ -397,7 +404,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
               const linked = props.inspector?.linkedArtwork(item.id);
               if (linked) props.onOpenLinkedArtwork?.(linked.id, linked);
             }}
-            onDownload={props.inspector?.canDownload() ? props.inspector.downloadOriginal : undefined}
+            onDownload={props.inspector?.canDownload() ? () => runCruxDownload(props.inspector!.downloadOriginal) : undefined}
             downloadState={props.inspector?.download}
             activePage={props.activePage}
             isBookmarked={() => data.breezePluginId ? favorite(data) : props.bookmarkedIds().includes(art.id)}
@@ -846,7 +853,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
               onClose={props.onClose}
             />
           ) : null}
-
           {orderEditorOpen() ? (
             <DesktopDetailModuleOrderSection
               modules={moduleEntries()}
@@ -858,7 +864,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
               onReset={setModules}
             />
           ) : null}
-
           <PtiloDetailViewHost
             inspector={props.inspector} editZone={props.editZone} detailStore={props.detailStore}
             onOpenLinkedArtwork={props.onOpenLinkedArtwork}
@@ -944,7 +949,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             onClose={props.onClose}
           />
         </View>
-
         {docked() ? (
           <PtiloSidebarResizeHandle
             mode={effectiveMode() === "dockedLeft" ? "dockedLeft" : "dockedRight"}
@@ -955,14 +959,12 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       </View>
     );
   };
-
   const presentationState = computed(() =>
     resolveDesktopSidebarPresentationState({
       hasArtwork: Boolean(props.detailData() && props.artwork()),
       isFloating: isFloating(),
       expanded: props.expanded(),
     }));
-
   return (
     <>
       {presentationState() === "hidden" ? null : isFloating() ? (
