@@ -6,7 +6,13 @@ import { Text, View } from "nsh";
 import { BottomSheet, Button, Dialog, Divider, IconButton } from "nsh-m3";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
-import { dispatchRpc, fetchFeed, type LivePtiloArtwork } from "../src/ptiloBackend";
+import {
+  dispatchRpc,
+  fetchFeed,
+  fetchFollowingNovels,
+  mergeFollowingStreams,
+  type LivePtiloArtwork,
+} from "../src/ptiloBackend";
 import {
   evaluateTimelineQuery,
   mapLiveArtworkToTimelineQueryItem,
@@ -37,24 +43,31 @@ export async function executeFollowingFeedFetch(
   fallbackCovers: readonly string[],
 ): Promise<{ items: LivePtiloArtwork[]; source: "live" | "walkthrough" }> {
   if (nextRestrict !== "all") {
-    const raw = await dispatchRpc<{ items?: Array<Record<string, unknown>> }>(
-      "feed.following",
-      { restrict: nextRestrict, limit: 24 },
-    );
-    const list = Array.isArray(raw?.items) ? raw.items : [];
-    if (list.length > 0) {
-      const res = await fetchFeed(
-        "following",
-        fallbackCovers,
-        undefined,
-        async () => ({ items: list }) as never,
-      );
-      return {
-        items: res.items,
-        source: res.sourceMethod === "feed.walkthrough" ? "walkthrough" : "live",
-      };
-    }
-    return { items: [], source: "live" };
+    const [illustSettled, novelSettled] = await Promise.allSettled([
+      dispatchRpc<{ items?: Array<Record<string, unknown>> }>(
+        "feed.following",
+        { restrict: nextRestrict, limit: 30 },
+      ),
+      fetchFollowingNovels({ restrict: nextRestrict, limit: 30 }, fallbackCovers),
+    ]);
+    const list =
+      illustSettled.status === "fulfilled" && Array.isArray(illustSettled.value?.items)
+        ? illustSettled.value.items
+        : [];
+    const illustItems =
+      list.length > 0
+        ? (
+            await fetchFeed(
+              "following",
+              fallbackCovers,
+              undefined,
+              async (method) =>
+                (method === "feed.following" ? { items: list } : { items: [] }) as never,
+            )
+          ).items
+        : [];
+    const novelItems = novelSettled.status === "fulfilled" ? novelSettled.value.items : [];
+    return { items: mergeFollowingStreams(illustItems, novelItems), source: "live" };
   }
   const res = await fetchFeed("following", fallbackCovers);
   return {

@@ -75,6 +75,8 @@ export {
   type PtiloRecommendedArtistCardData,
 };
 
+const recommendedArtistsSessionCache = new Map<number, readonly PtiloRecommendedArtistCardData[]>();
+
 function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const chrome = SiteChrome();
   const isDark = () =>
@@ -273,17 +275,30 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const showTags = () => densityView().card_show_tags ?? true;
   const showAiBadge = () => cardConfig()?.cardShowAiBadge ?? true;
   const enableMultiCarousel = () => densityView().masonry_multi_image_carousel ?? true;
-  const artists = signal<readonly PtiloRecommendedArtistCardData[]>([]);
+  const initialCachedArtists = () => {
+    const id = props.accountId?.() ?? 0;
+    return id > 0 ? (recommendedArtistsSessionCache.get(id) ?? []) : [];
+  };
+  const artists = signal<readonly PtiloRecommendedArtistCardData[]>(initialCachedArtists());
   const recommendationError = signal("");
   let request = 0;
   cleanup(() => { ++request; });
   effect(() => {
     const accountId = props.accountId?.() ?? 0;
     const current = ++request;
-    artists.set([]);
     recommendationError.set("");
-    if (!accountId || props.recommendedArtists) return;
+    if (!accountId || props.recommendedArtists) {
+      artists.set([]);
+      return;
+    }
     const onEnter = props.sharedStore?.recommendedArtistsRefreshOnEnter() ?? false;
+    const cached = recommendedArtistsSessionCache.get(accountId);
+    if (cached && cached.length > 0) {
+      artists.set(cached);
+      if (!onEnter) return;
+    } else {
+      artists.set([]);
+    }
     void fetchAuxiliaryRecommendations("artist", { accountId, onEnter }).then(items => {
       if (current !== request) return;
       const mapped = items.flatMap(item => {
@@ -293,6 +308,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
           avatarUrl: item.avatarUrl ?? item.authorAvatarUrl,
           previews: (item.works ?? []).flatMap(w => w.previewUrl ? [w.previewUrl] : []) }];
       });
+      if (mapped.length > 0) recommendedArtistsSessionCache.set(accountId, mapped);
       artists.set(mapped);
       for (const artist of mapped) {
         const avatar = artist.avatarUrl;
