@@ -305,6 +305,14 @@ pub struct ReactionUndoEntry {
 
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ReactionsEvent {
+    /// Drop account-scoped hints and undo history before hydrating a new account.
+    ResetSubjects,
+    /// Only the backend can mint a token usable by reactions.undo.
+    AcknowledgeMutation {
+        local_token: String,
+        undo_token: Option<String>,
+        failed: bool,
+    },
     HydrateConfig {
         raw_wheel_json: String,
         auto_bookmark_on_react: bool,
@@ -419,4 +427,13 @@ pub struct ReactionsView {
     pub tracked_subject_count: usize,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_undo: Option<ReactionUndoEntry>,
+}
+
+/// Normalize workbench keys to the artwork identity shared with Ptilo's local store.
+pub fn reaction_artwork_key(raw: &str) -> String {
+    let id = raw.trim();
+    if let Some(native) = id.strip_prefix("illust:") {
+        return format!("pixiv:{native}");
+    }
+    id.strip_prefix("booru:").unwrap_or(id).to_string()
 }

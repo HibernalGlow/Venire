@@ -361,6 +361,31 @@ impl RossiPluginsState {
                 }
                 Ok(())
             }
+            RossiPluginsEvent::ReorderPlugins { uuids } => {
+                if uuids.iter().any(|u| u.trim().is_empty()) {
+                    return Err(StateError::EmptyIdentifier {
+                        field: "uuid".into(),
+                    });
+                }
+                Ok(())
+            }
+            RossiPluginsEvent::SetSceneFilters { scene_key, .. } => {
+                if scene_key.trim().is_empty() {
+                    return Err(StateError::EmptyIdentifier {
+                        field: "scene_key".into(),
+                    });
+                }
+                Ok(())
+            }
+            RossiPluginsEvent::ApplySubscriptionCheck { unique_key, .. }
+            | RossiPluginsEvent::MarkSubscriptionRead { unique_key, .. } => {
+                if unique_key.trim().is_empty() {
+                    return Err(StateError::EmptyIdentifier {
+                        field: "unique_key".into(),
+                    });
+                }
+                Ok(())
+            }
             RossiPluginsEvent::RequestWebLogin {
                 plugin_id,
                 login_url,
@@ -372,17 +397,32 @@ impl RossiPluginsState {
                 }
                 Ok(())
             }
-            _ => Ok(()),
+            RossiPluginsEvent::CompleteWebLogin { plugin_id, .. }
+            | RossiPluginsEvent::FailWebLogin { plugin_id, .. } => {
+                if plugin_id.trim().is_empty() {
+                    return Err(StateError::EmptyIdentifier {
+                        field: "plugin_id".into(),
+                    });
+                }
+                Ok(())
+            }
+            RossiPluginsEvent::HydrateRegistry { .. }
+            | RossiPluginsEvent::ApplyCloudCatalog { .. }
+            | RossiPluginsEvent::HydrateSubscriptions { .. } => Ok(()),
         }
     }
 
     pub fn apply(&mut self, event: RossiPluginsEvent) -> bool {
         match event {
             RossiPluginsEvent::HydrateRegistry { plugins } => {
-                self.plugins.clear();
+                let mut next = BTreeMap::new();
                 for p in plugins {
-                    self.plugins.insert(p.uuid.clone(), p);
+                    next.insert(p.uuid.clone(), p);
                 }
+                if self.plugins == next {
+                    return false;
+                }
+                self.plugins = next;
                 true
             }
             RossiPluginsEvent::ApplyCloudCatalog { items } => {
@@ -415,12 +455,17 @@ impl RossiPluginsState {
                 false
             }
             RossiPluginsEvent::ReorderPlugins { uuids } => {
+                let mut changed = false;
                 for (idx, uuid) in uuids.iter().enumerate() {
                     if let Some(entry) = self.plugins.get_mut(uuid.trim()) {
-                        entry.sort_order = idx as i32;
+                        let next_order = idx as i32;
+                        if entry.sort_order != next_order {
+                            entry.sort_order = next_order;
+                            changed = true;
+                        }
                     }
                 }
-                true
+                changed
             }
             RossiPluginsEvent::InvalidateBytecodeCache { uuid } => {
                 if let Some(entry) = self.plugins.get_mut(uuid.trim()) {
@@ -433,15 +478,22 @@ impl RossiPluginsState {
                 false
             }
             RossiPluginsEvent::SetSceneFilters { scene_key, fields } => {
-                self.scene_filters
-                    .insert(scene_key.trim().to_string(), fields);
+                let key = scene_key.trim().to_string();
+                if self.scene_filters.get(&key) == Some(&fields) {
+                    return false;
+                }
+                self.scene_filters.insert(key, fields);
                 true
             }
             RossiPluginsEvent::HydrateSubscriptions { subscriptions } => {
-                self.subscriptions.clear();
+                let mut next = BTreeMap::new();
                 for s in subscriptions {
-                    self.subscriptions.insert(s.unique_key.clone(), s);
+                    next.insert(s.unique_key.clone(), s);
                 }
+                if self.subscriptions == next {
+                    return false;
+                }
+                self.subscriptions = next;
                 true
             }
             RossiPluginsEvent::ApplySubscriptionCheck {
@@ -457,6 +509,9 @@ impl RossiPluginsState {
                         first_chapter_count,
                         now_ms,
                     );
+                    if res.subscription == *sub {
+                        return false;
+                    }
                     self.subscriptions
                         .insert(res.subscription.unique_key.clone(), res.subscription);
                     return true;
@@ -477,23 +532,35 @@ impl RossiPluginsState {
                 plugin_id,
                 login_url,
             } => {
-                self.web_login = WebLoginStatus::AwaitingWebView {
+                let next = WebLoginStatus::AwaitingWebView {
                     plugin_id: plugin_id.trim().to_string(),
                     login_url: login_url.trim().to_string(),
                 };
+                if self.web_login == next {
+                    return false;
+                }
+                self.web_login = next;
                 true
             }
             RossiPluginsEvent::CompleteWebLogin { plugin_id, .. } => {
-                self.web_login = WebLoginStatus::Completed {
+                let next = WebLoginStatus::Completed {
                     plugin_id: plugin_id.trim().to_string(),
                 };
+                if self.web_login == next {
+                    return false;
+                }
+                self.web_login = next;
                 true
             }
             RossiPluginsEvent::FailWebLogin { plugin_id, message } => {
-                self.web_login = WebLoginStatus::Failed {
+                let next = WebLoginStatus::Failed {
                     plugin_id: plugin_id.trim().to_string(),
                     message,
                 };
+                if self.web_login == next {
+                    return false;
+                }
+                self.web_login = next;
                 true
             }
         }
@@ -523,18 +590,27 @@ impl RossiPluginsState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::{VenireApp, VenireEvent, VenireModel};
+    use crate::effect::{HostOperation, ShellBridgeOperation, VenireEffect};
+    use crux_core::App;
 
-    #[test]
-    fn version_comparison_matches_dart_semantics() {
-        assert_eq!(compare_version("v1.2.10", "1.2.2"), Ordering::Greater);
-        assert_eq!(compare_version("1.0.0", "1.0.0-beta.1"), Ordering::Greater);
-        assert_eq!(compare_version("V2.0", "2.0.0"), Ordering::Equal);
+    fn sample_plugin(uuid: &str, name: &str, version: &str, sort_order: i32) -> PluginRegistryEntry {
+        PluginRegistryEntry {
+            uuid: uuid.into(),
+            name: name.into(),
+            version: version.into(),
+            enabled: true,
+            sort_order,
+            declared_restricted: false,
+            repo: "https://example.org/repo".into(),
+            bytecode_hash: Some("sha256:abc".into()),
+            available_update_version: None,
+        }
     }
 
-    #[test]
-    fn search_subscription_detection_preserves_unread_on_network_failure() {
-        let sub = SearchSubscriptionRecord {
-            unique_key: "bika:witch".into(),
+    fn sample_subscription(key: &str) -> SearchSubscriptionRecord {
+        SearchSubscriptionRecord {
+            unique_key: key.into(),
             plugin_id: "bika".into(),
             keyword: "witch".into(),
             last_first_comic_id: "c1".into(),
@@ -548,7 +624,19 @@ mod tests {
             deleted: false,
             update_time_ms: 0,
             updated_at_ms: 0,
-        };
+        }
+    }
+
+    #[test]
+    fn version_comparison_matches_dart_semantics() {
+        assert_eq!(compare_version("v1.2.10", "1.2.2"), Ordering::Greater);
+        assert_eq!(compare_version("1.0.0", "1.0.0-beta.1"), Ordering::Greater);
+        assert_eq!(compare_version("V2.0", "2.0.0"), Ordering::Equal);
+    }
+
+    #[test]
+    fn search_subscription_detection_preserves_unread_on_network_failure() {
+        let sub = sample_subscription("bika:witch");
         let res = resolve_search_subscription_check(
             &sub,
             Some(&SubscriptionFirstComic {
@@ -570,5 +658,332 @@ mod tests {
         let read = resolve_search_subscription_read(&failed.subscription, 3000).unwrap();
         assert!(!read.has_update);
         assert_eq!(read.last_first_comic_id, "c2");
+    }
+
+    #[test]
+    fn validate_rejects_empty_identifiers_without_mutation() {
+        let state = RossiPluginsState::default();
+        let invalid_events = vec![
+            RossiPluginsEvent::SetPluginEnabled {
+                uuid: "  ".into(),
+                enabled: false,
+            },
+            RossiPluginsEvent::InvalidateBytecodeCache { uuid: "".into() },
+            RossiPluginsEvent::ReorderPlugins {
+                uuids: vec!["ok".into(), " ".into()],
+            },
+            RossiPluginsEvent::SetSceneFilters {
+                scene_key: "".into(),
+                fields: vec![],
+            },
+            RossiPluginsEvent::ApplySubscriptionCheck {
+                unique_key: " ".into(),
+                first_comic: None,
+                first_chapter_count: None,
+                now_ms: 1,
+            },
+            RossiPluginsEvent::MarkSubscriptionRead {
+                unique_key: "".into(),
+                now_ms: 1,
+            },
+            RossiPluginsEvent::RequestWebLogin {
+                plugin_id: "".into(),
+                login_url: "https://example.org".into(),
+            },
+            RossiPluginsEvent::RequestWebLogin {
+                plugin_id: "p1".into(),
+                login_url: " ".into(),
+            },
+            RossiPluginsEvent::CompleteWebLogin {
+                plugin_id: " ".into(),
+                cookies_json: "{}".into(),
+            },
+            RossiPluginsEvent::FailWebLogin {
+                plugin_id: "".into(),
+                message: "err".into(),
+            },
+        ];
+        for ev in invalid_events {
+            assert!(state.validate(&ev).is_err(), "expected error for {ev:?}");
+        }
+    }
+
+    #[test]
+    fn hydrate_and_cloud_catalog_track_updates_and_skip_noops() {
+        let mut state = RossiPluginsState::default();
+        let plugins = vec![
+            sample_plugin("bika", "Bika", "1.2.0", 0),
+            sample_plugin("jm", "JM", "2.0.0", 1),
+        ];
+        assert!(state.apply(RossiPluginsEvent::HydrateRegistry {
+            plugins: plugins.clone()
+        }));
+        assert!(!state.apply(RossiPluginsEvent::HydrateRegistry { plugins }));
+
+        // Only newer cloud version populates available_update_version
+        assert!(state.apply(RossiPluginsEvent::ApplyCloudCatalog {
+            items: vec![
+                CloudPluginCatalogItem {
+                    uuid: "bika".into(),
+                    version: "v1.2.10".into(),
+                    channel: "stable".into(),
+                },
+                CloudPluginCatalogItem {
+                    uuid: "jm".into(),
+                    version: "1.9.9".into(),
+                    channel: "stable".into(),
+                },
+                CloudPluginCatalogItem {
+                    uuid: "unknown".into(),
+                    version: "9.9.9".into(),
+                    channel: "stable".into(),
+                },
+            ]
+        }));
+        let view = state.view();
+        assert_eq!(view.updatable_count, 1);
+        assert_eq!(
+            view.plugins[0].available_update_version.as_deref(),
+            Some("v1.2.10")
+        );
+        assert_eq!(view.plugins[1].available_update_version, None);
+
+        // Re-applying identical catalog is a no-op
+        assert!(!state.apply(RossiPluginsEvent::ApplyCloudCatalog {
+            items: vec![CloudPluginCatalogItem {
+                uuid: "bika".into(),
+                version: "v1.2.10".into(),
+                channel: "stable".into(),
+            }]
+        }));
+    }
+
+    #[test]
+    fn enable_reorder_and_bytecode_invalidation_respect_noop_invariants() {
+        let mut state = RossiPluginsState::default();
+        state.apply(RossiPluginsEvent::HydrateRegistry {
+            plugins: vec![
+                sample_plugin("p1", "Beta", "1.0.0", 0),
+                sample_plugin("p2", "Alpha", "1.0.0", 1),
+            ],
+        });
+
+        assert!(!state.apply(RossiPluginsEvent::SetPluginEnabled {
+            uuid: "p1".into(),
+            enabled: true
+        }));
+        assert!(state.apply(RossiPluginsEvent::SetPluginEnabled {
+            uuid: "p1".into(),
+            enabled: false
+        }));
+        assert!(!state.apply(RossiPluginsEvent::SetPluginEnabled {
+            uuid: "missing".into(),
+            enabled: true
+        }));
+
+        assert!(!state.apply(RossiPluginsEvent::ReorderPlugins {
+            uuids: vec!["p1".into(), "p2".into()]
+        }));
+        assert!(state.apply(RossiPluginsEvent::ReorderPlugins {
+            uuids: vec!["p2".into(), "p1".into()]
+        }));
+        assert_eq!(state.view().plugins[0].uuid, "p2");
+
+        assert!(state.apply(RossiPluginsEvent::InvalidateBytecodeCache {
+            uuid: "p1".into()
+        }));
+        assert!(!state.apply(RossiPluginsEvent::InvalidateBytecodeCache {
+            uuid: "p1".into()
+        }));
+    }
+
+    #[test]
+    fn scene_filters_and_web_login_deduplicate_identical_state() {
+        let mut state = RossiPluginsState::default();
+        let fields = vec![DynamicFilterField {
+            key: "sort".into(),
+            label: "Sort".into(),
+            field_type: "select".into(),
+            value: serde_json::json!("latest"),
+        }];
+        assert!(state.apply(RossiPluginsEvent::SetSceneFilters {
+            scene_key: " home ".into(),
+            fields: fields.clone()
+        }));
+        assert!(!state.apply(RossiPluginsEvent::SetSceneFilters {
+            scene_key: "home".into(),
+            fields
+        }));
+
+        assert!(state.apply(RossiPluginsEvent::RequestWebLogin {
+            plugin_id: "bika".into(),
+            login_url: "https://example.org/login".into()
+        }));
+        assert!(!state.apply(RossiPluginsEvent::RequestWebLogin {
+            plugin_id: " bika ".into(),
+            login_url: "https://example.org/login".into()
+        }));
+        assert!(state.apply(RossiPluginsEvent::CompleteWebLogin {
+            plugin_id: "bika".into(),
+            cookies_json: "{}".into()
+        }));
+        assert!(!state.apply(RossiPluginsEvent::CompleteWebLogin {
+            plugin_id: "bika".into(),
+            cookies_json: "{}".into()
+        }));
+    }
+
+    #[test]
+    fn subscription_events_handle_chapters_deleted_and_read_noop() {
+        let mut state = RossiPluginsState::default();
+        let mut deleted = sample_subscription("bika:deleted");
+        deleted.deleted = true;
+        deleted.has_update = true;
+        let active = sample_subscription("bika:witch");
+
+        assert!(state.apply(RossiPluginsEvent::HydrateSubscriptions {
+            subscriptions: vec![active.clone(), deleted.clone()]
+        }));
+        assert!(!state.apply(RossiPluginsEvent::HydrateSubscriptions {
+            subscriptions: vec![active, deleted]
+        }));
+        // Deleted subscription is excluded from unread count
+        assert_eq!(state.view().unread_subscription_count, 0);
+
+        // Same comic id with higher chapter count marks unread
+        assert!(state.apply(RossiPluginsEvent::ApplySubscriptionCheck {
+            unique_key: "bika:witch".into(),
+            first_comic: Some(SubscriptionFirstComic {
+                id: "c1".into(),
+                title: "Book 1".into(),
+            }),
+            first_chapter_count: Some(8),
+            now_ms: 100,
+        }));
+        assert_eq!(state.view().unread_subscription_count, 1);
+
+        // Identical check with same timestamp is a no-op
+        assert!(!state.apply(RossiPluginsEvent::ApplySubscriptionCheck {
+            unique_key: "bika:witch".into(),
+            first_comic: Some(SubscriptionFirstComic {
+                id: "c1".into(),
+                title: "Book 1".into(),
+            }),
+            first_chapter_count: Some(8),
+            now_ms: 100,
+        }));
+
+        // Deleted subscription cannot be marked read
+        assert!(!state.apply(RossiPluginsEvent::MarkSubscriptionRead {
+            unique_key: "bika:deleted".into(),
+            now_ms: 200,
+        }));
+        assert!(state.apply(RossiPluginsEvent::MarkSubscriptionRead {
+            unique_key: "bika:witch".into(),
+            now_ms: 200,
+        }));
+        assert_eq!(state.view().unread_subscription_count, 0);
+        assert!(!state.apply(RossiPluginsEvent::MarkSubscriptionRead {
+            unique_key: "bika:witch".into(),
+            now_ms: 300,
+        }));
+    }
+
+    #[test]
+    fn crux_venire_app_rossi_plugins_revision_monotonic_and_effects() {
+        let app = VenireApp;
+        let mut model = VenireModel::default();
+        assert_eq!(model.revision(), 0);
+
+        // Hydrate -> rev 1
+        let _cmd = app.update(
+            VenireEvent::RossiPlugins(RossiPluginsEvent::HydrateRegistry {
+                plugins: vec![sample_plugin("bika", "Bika", "1.0.0", 0)],
+            }),
+            &mut model,
+        );
+        assert_eq!(model.revision(), 1);
+
+        // No-op enable -> rev stays 1
+        let mut cmd_noop = app.update(
+            VenireEvent::RossiPlugins(RossiPluginsEvent::SetPluginEnabled {
+                uuid: "bika".into(),
+                enabled: true,
+            }),
+            &mut model,
+        );
+        assert_eq!(model.revision(), 1);
+        assert!(cmd_noop.is_done());
+
+        // Disable -> rev 2 + HostOperation::PersistRossiPluginState
+        let mut cmd = app.update(
+            VenireEvent::RossiPlugins(RossiPluginsEvent::SetPluginEnabled {
+                uuid: "bika".into(),
+                enabled: false,
+            }),
+            &mut model,
+        );
+        assert_eq!(model.revision(), 2);
+        let effects: Vec<VenireEffect> = cmd.effects().collect();
+        assert!(effects.iter().any(|e| matches!(
+            e,
+            VenireEffect::Host(req) if matches!(
+                req.operation,
+                HostOperation::PersistRossiPluginState { ref uuid, enabled: false } if uuid == "bika"
+            )
+        )));
+
+        // Invalidate bytecode -> rev 3 + HostOperation::InvalidateRossiPluginBytecode
+        let mut cmd = app.update(
+            VenireEvent::RossiPlugins(RossiPluginsEvent::InvalidateBytecodeCache {
+                uuid: "bika".into(),
+            }),
+            &mut model,
+        );
+        assert_eq!(model.revision(), 3);
+        let effects: Vec<VenireEffect> = cmd.effects().collect();
+        assert!(effects.iter().any(|e| matches!(
+            e,
+            VenireEffect::Host(req) if matches!(
+                req.operation,
+                HostOperation::InvalidateRossiPluginBytecode { ref uuid } if uuid == "bika"
+            )
+        )));
+
+        // RequestWebLogin -> rev 4 + ShellBridgeOperation::OpenPluginWebLogin
+        let mut cmd = app.update(
+            VenireEvent::RossiPlugins(RossiPluginsEvent::RequestWebLogin {
+                plugin_id: "bika".into(),
+                login_url: "https://example.org/login".into(),
+            }),
+            &mut model,
+        );
+        assert_eq!(model.revision(), 4);
+        let effects: Vec<VenireEffect> = cmd.effects().collect();
+        assert!(effects.iter().any(|e| matches!(
+            e,
+            VenireEffect::ShellBridge(req) if matches!(
+                req.operation,
+                ShellBridgeOperation::OpenPluginWebLogin { ref plugin_id, .. } if plugin_id == "bika"
+            )
+        )));
+
+        // CompleteWebLogin -> rev 5 + HostOperation::PersistRossiPluginCookies
+        let mut cmd = app.update(
+            VenireEvent::RossiPlugins(RossiPluginsEvent::CompleteWebLogin {
+                plugin_id: "bika".into(),
+                cookies_json: r#"{"sid":"1"}"#.into(),
+            }),
+            &mut model,
+        );
+        assert_eq!(model.revision(), 5);
+        let effects: Vec<VenireEffect> = cmd.effects().collect();
+        assert!(effects.iter().any(|e| matches!(
+            e,
+            VenireEffect::Host(req) if matches!(
+                req.operation,
+                HostOperation::PersistRossiPluginCookies { ref plugin_id, .. } if plugin_id == "bika"
+            )
+        )));
     }
 }

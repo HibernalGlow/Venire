@@ -3,7 +3,9 @@
 //!
 //! Zero UI / FFI / I/O dependencies.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+#[path = "reactions_cache.rs"]
+mod cache;
 
 
 use crate::revision::StateError;
@@ -21,6 +23,7 @@ pub struct ReactionsState {
     pub recent_artwork_ids: Vec<String>,
     pub recent_artist_ids: Vec<String>,
     pub last_undo: Option<ReactionUndoEntry>,
+    recency: VecDeque<(ReactionSubject, String)>,
     next_custom_seq: u64,
     next_undo_seq: u64,
 }
@@ -36,6 +39,7 @@ impl Default for ReactionsState {
             recent_artwork_ids: Vec::new(),
             recent_artist_ids: Vec::new(),
             last_undo: None,
+            recency: VecDeque::new(),
             next_custom_seq: 1,
             next_undo_seq: 1,
         }
@@ -57,6 +61,7 @@ impl ReactionsState {
 
     pub fn validate(&self, event: &ReactionsEvent) -> Result<(), StateError> {
         match event {
+            ReactionsEvent::ResetSubjects | ReactionsEvent::AcknowledgeMutation { .. } => Ok(()),
             ReactionsEvent::HydrateConfig { raw_wheel_json, .. } => {
                 ReactionWheelConfig::from_raw_json(raw_wheel_json)?;
                 Ok(())
@@ -269,6 +274,30 @@ impl ReactionsState {
     ) -> Result<(bool, Option<ReactionMutationEffect>), StateError> {
         self.validate(&event)?;
         match event {
+            ReactionsEvent::ResetSubjects => {
+                self.recency.clear();
+                self.artwork_states.clear();
+                self.artist_states.clear();
+                self.last_undo = None;
+                self.recent_artwork_ids.clear();
+                self.recent_artist_ids.clear();
+                Ok((true, None))
+            }
+            ReactionsEvent::AcknowledgeMutation { local_token, undo_token, failed } => {
+                let Some(entry) = self.last_undo.as_mut().filter(|u| u.token == local_token) else {
+                    return Ok((false, None));
+                };
+                if failed {
+                    let previous = entry.previous.clone();
+                    self.project_subject(previous);
+                    self.last_undo = None;
+                } else if let Some(token) = undo_token.filter(|v| !v.trim().is_empty()) {
+                    entry.token = token;
+                } else {
+                    self.last_undo = None;
+                }
+                Ok((true, None))
+            }
             ReactionsEvent::HydrateConfig {
                 raw_wheel_json,
                 auto_bookmark_on_react,
@@ -295,11 +324,7 @@ impl ReactionsState {
             }
             ReactionsEvent::HydrateSubjectState { mut state } => {
                 state.subject_key = state.subject_key.trim().to_string();
-                let key = state.subject_key.clone();
-                let map = self.map_mut(state.subject);
-                let changed = map.get(&key) != Some(&state);
-                map.insert(key, state);
-                Ok((changed, None))
+                Ok((self.project_subject(state), None))
             }
             ReactionsEvent::HydrateRecent { subject, emoji_ids } => {
                 let mut cleaned = Vec::new();
@@ -488,11 +513,11 @@ impl ReactionsState {
                 };
                 let auto_exited_keep = next.recompute_keep();
                 let is_kept = next.is_kept;
-                self.map_mut(subject).insert(key.clone(), next);
+                self.project_subject(next);
                 if active {
                     self.record_recent(subject, &eid);
                 }
-                let token = format!("undo:{}", self.next_undo_seq);
+                let token = format!("pending:{}", self.next_undo_seq);
                 self.next_undo_seq = self.next_undo_seq.saturating_add(1);
                 let summary = if !active && auto_exited_keep {
                     format!("已移除 {emoji_label} 并移出暂存")
@@ -538,8 +563,8 @@ impl ReactionsState {
                 next.rating = rounded;
                 let auto_exited_keep = next.recompute_keep();
                 let is_kept = next.is_kept;
-                self.map_mut(subject).insert(key.clone(), next);
-                let token = format!("undo:{}", self.next_undo_seq);
+                self.project_subject(next);
+                let token = format!("pending:{}", self.next_undo_seq);
                 self.next_undo_seq = self.next_undo_seq.saturating_add(1);
                 let summary = match rounded {
                     Some(s) => format!("已评分 {s:.1}"),
@@ -573,7 +598,7 @@ impl ReactionsState {
                 next.explicit_keep = kept;
                 next.recompute_keep();
                 let effective_kept = next.is_kept;
-                self.artwork_states.insert(key.clone(), next);
+                self.project_subject(next);
                 Ok((
                     true,
                     Some(ReactionMutationEffect::PersistKeepState {
@@ -699,8 +724,7 @@ impl ReactionsState {
                 let Some(entry) = self.last_undo.take() else {
                     return Ok((false, None));
                 };
-                self.map_mut(entry.subject)
-                    .insert(entry.subject_key.clone(), entry.previous);
+                self.project_subject(entry.previous);
                 Ok((
                     true,
                     Some(ReactionMutationEffect::UndoReaction { token: entry.token }),
