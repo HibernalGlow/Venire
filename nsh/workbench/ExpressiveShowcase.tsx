@@ -154,10 +154,10 @@ function ShowcaseContent(props: {
                 />
               </View>
               <View style={{ flex: 1, minWidth: 0, rowGap: 2 }}>
-                <Text style={{ fontSize: 18, fontWeight: "700", color: theme().colors.onSurface, numberOfLines: 1 }}>
+                <Text style={{ fontSize: 18, fontWeight: "700", color: theme().colors.onSurface }}>
                   Venire M3 Expressive
                 </Text>
-                <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant, numberOfLines: 1 }}>
+                <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
                   {`nsh-m3 0.3.3 复用 + 缺失表现力薄适配 · ζ=${ratio}`}
                 </Text>
               </View>
