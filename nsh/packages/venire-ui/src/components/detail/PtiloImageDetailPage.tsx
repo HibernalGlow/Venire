@@ -158,10 +158,10 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     handleZoomChange(resolvePtiloDetailDoubleTapZoom(effectiveZoom()));
   };
 
-  const currentConfig = (): PtiloDetailCustomizerConfig =>
+  const currentConfig = computed((): PtiloDetailCustomizerConfig =>
     props.customizerConfig
       ? normalizePtiloDetailCustomizerConfig(props.customizerConfig())
-      : internalConfig();
+      : internalConfig());
 
   const updateConfig = (next: PtiloDetailCustomizerConfig) => {
     const normalized = normalizePtiloDetailCustomizerConfig(next);
@@ -172,12 +172,12 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     }
   };
 
-  const activeZone = () =>
-    resolvePtiloDetailZone(currentConfig(), props.contextId ?? "other");
-  const visibleModuleOrder = (): readonly PtiloDetailModuleId[] => {
+  const activeZone = computed(() =>
+    resolvePtiloDetailZone(currentConfig(), props.contextId ?? "other"));
+  const visibleModuleOrder = computed((): readonly PtiloDetailModuleId[] => {
     const zone = activeZone();
     return zone.moduleOrder.filter(id => (id !== "tabs" || zone.tabsMode === "module") && !(source && id === "tags") && !zone.hiddenModules.includes(id));
-  };
+  });
 
   const safePageIndex = () => clampPtiloDetailPageIndex(props.activePage(), artwork.pageCount);
 
@@ -330,7 +330,9 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const mediaStage = (height: () => number) => (
     <PtiloDetailMediaStage
-      artwork={props.artwork}
+      artwork={props.translation?.displayed() ?? props.artwork}
+      danmakuEnabled={() => interaction().danmakuEnabled}
+      commentsFloors={props.commentsFloors}
       activePage={props.activePage}
       safePageIndex={safePageIndex}
       mediaHeight={height()}
@@ -479,8 +481,9 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onBatchSearchTags={props.onBatchSearchTags}
           onBatchFavoriteTags={props.onBatchFavoriteTags}
           onBatchMuteTags={props.onBatchMuteTags}
+          onArtworkDrag={activeZone().showDragOut ? props.onArtworkDrag : undefined}
           onDownload={downloadAction}
-          downloadState={props.downloadState}
+          downloadState={props.downloadState} downloadFeedback={props.downloadFeedback}
           onOpenReader={props.onOpenReader}
           tagProjection={props.tagProjection} reactionController={props.reactionController}
           onOpenCommentsInspector={() => openInspector("comments")}
@@ -752,7 +755,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         availableWidth={props.viewportWidth ?? 1280}
         availableHeight={760}
         sidebarWidth={drawerWidth()}
-        keepPlaceholderWhenCollapsed={true}
+        keepPlaceholderWhenCollapsed={props.keepPlaceholderWhenCollapsed?.() ?? true}
         background={mainStage}
         sidebar={sidebarDrawerContent}
         onChangeMode={(nextMode) => {

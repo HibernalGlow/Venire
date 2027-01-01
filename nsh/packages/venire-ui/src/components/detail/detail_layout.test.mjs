@@ -1,0 +1,225 @@
+// Node only. Exercise TSX callbacks and persistence adapters without loading NSH.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import ts from "../../../../../migration/ptilo_ast/audit/node_modules/typescript/lib/typescript.js";
+
+const jsx = (type, props, ...children) => ({type, ...props, children});
+const signal = value => Object.assign(() => value, {set: v => { value = v; },update: fn => {value=fn(value);}});
+const symbols = new Proxy({}, {get: (_, key) => key});
+const bridge = {};
+const modules = {
+  nsh: { ...Object.fromEntries(["View","Text","Scroll","Canvas"].map(k => [k,k])),
+    signal, computed: read => read, batch: run => run() },
+  "venire-state-nshm": {StateFacade: bridge},
+  "./freyaSharedStoreHelpers": {readNested:(obj,k)=>obj[k],writeNested:(obj,k,v)=>({...obj,[k]:v})},
+  "../../i18n/nsh_i18n": {tr: key => key},
+  "../expressive/expressive_theme": {useVenireExpressiveTheme: () => () => ({colors: symbols})},
+  "./detail_tokens": {detailHexAlpha: c => c},
+};
+function load(file) {
+  const {outputText} = ts.transpileModule(readFileSync(new URL(file,import.meta.url), "utf8"), {
+    fileName:file, compilerOptions: {target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,
+      jsx:ts.JsxEmit.React, jsxFactory:"jsx", jsxFragmentFactory:"Fragment"},
+  });
+  const exports = {};
+  const resolve = name => modules[name] ?? modules["./" + name.split("/").pop()] ?? symbols;
+  new Function("exports","require","jsx","Fragment",outputText)(exports,resolve,jsx,"Fragment");
+  modules[file.replace(/\.tsx?$/,"")] = exports;
+  return exports;
+}
+function* nodes(node) {
+  if (Array.isArray(node)) {
+    for (const child of node) yield* nodes(child);
+  } else if (node && typeof node === "object") {
+    yield node;
+    yield* nodes(node.children);
+  }
+}
+const find = (tree,id) => [...nodes(tree)].find(n=>n.testID===id);
+const placement = load("./detail_zone.ts");
+const contract = load("./detail_customizer_contract.ts");
+const {DetailPositionMenu} = load("./DetailPositionMenu.tsx");
+const tabs = load("./PtiloDetailSidebarTabsAndOrder.tsx");
+const {PtiloDetailInspectorPanel} = load("./PtiloDetailInspectorPanel.tsx");
+const {createDetailPresentation} = load("../../../../../workbench/src/detailPanel.ts");
+const decode = contract.decodePtiloDetailCustomizerConfig;
+const encode = contract.encodePtiloDetailCustomizerConfig;
+
+test("Flutter defaults, saved scenes, hidden tool placement and malformed input", () => {
+  const defaults = decode(null);
+  assert.deepEqual(defaults.contextOverrides,{});
+  assert.equal(defaults.globalZone.tabsStyle,"standard");
+  assert.equal(defaults.globalZone.sidebarWidth,420);
+  assert.equal(defaults.imageInteraction.wheelHorizontalScroll,true);
+  for (const wide of [true,false]) {
+    const flow = contract.resolvePtiloDetailToolbarOverflow(defaults.globalZone.toolbarActions,wide ? 1200 : 330,wide);
+    assert.deepEqual(flow.primary.map(t=>t.id),["pin","bubble","layout"]);
+    assert.deepEqual(flow.overflow.map(t=>t.id),["danmaku","close","customize"]);
+  }
+  const cfg = decode(JSON.stringify({default:{sidebarWidth:417},contexts:{
+    artist:{tabsMode:"module",moduleOrder:["tags","tabs","identity"],sidebarWidth:399,
+      narrowWidthFallbackStyle:"dome_expand",hiddenModules:["stats","stats"],
+      toolbarActions:[{id:"close",placement:"hidden",overflowOnly:true,shaped:true}]},
+    search:{tabsStyle:"selectedOnly",tabsMode:"belowImage",tabsMaxWidth:299},
+  }}));
+  const saved = encode(cfg);
+  assert.equal(saved.version,1);
+  assert.deepEqual(decode(saved),cfg);
+  assert.equal(saved.contexts.artist.narrowWidthFallbackStyle,"domeSheet");
+  assert.equal(saved.contexts.artist.toolbarActions[0].placement,"hidden");
+  assert.equal(saved.contexts.search.tabsMaxWidth,280);
+  assert.equal(contract.resolvePtiloDetailZone(cfg,"other").sidebarWidth,417);
+  assert.equal(decode({globalZone:{toolbarActions:[null],moduleOrder:42,hiddenModules:42}}).globalZone.toolbarActions.length,6);
+});
+
+test("seven direct position buttons and stored projection survive reload", () => {
+  const modes = {
+    dockedLeft:{sidebarSide:"left"},dockedRight:{sidebarSide:"right"},
+    floatingLeft:{sidebarSide:"left",sidebarPinned:false},floatingRight:{sidebarPinned:false},
+    floatingCenter:{presentationStyle:"floating_center"},domeSheet:{presentationStyle:"dome_expand"},
+    fullFloating:{freeFloating:true,sidebarPinned:false},
+  };
+  for (const [id,raw] of Object.entries(modes)) {
+    const zone = decode(encode(decode({default:raw}))).globalZone;
+    assert.equal(zone.position,id);
+    const names = [];
+    const tree = DetailPositionMenu({position:()=>id,select:name=>names.push(name)});
+    const buttons = [...nodes(tree)].filter(n=>n.type==="Button");
+    assert.equal(buttons.length,7);
+    assert.equal(buttons.filter(n=>n.accessibilityState.selected).length,1);
+    find(tree,"detail-position-"+id).onPress();
+    assert.deepEqual(names,[id]);
+    if (id==="domeSheet") assert.equal(placement.flutterDetailPreferences(zone)["cards.detailPresentationStyle"],"dome_expand");
+  }
+});
+
+test("inspector routes scoped drags, reset, tab width, pin and overflow to Crux", () => {
+  const edits=[];
+  const cfg=decode({default:{},contexts:{artist:{sidebarWidth:399,tabsMode:"module"}}});
+  const tree=PtiloDetailInspectorPanel({activeContextId:"artist",config:()=>cfg,scheme:()=>symbols,
+    drawerWidth:()=>340,wideLayout:true,editZone:(...args)=>edits.push(args)});
+  const source=find(tree,"detail-module-row-tabs");
+  const dest=find(tree,"detail-module-row-tags");
+  assert.equal(dest.canDrop(source.dragValue),true);
+  assert.equal(dest.canDrop("detail:search:module:tabs"),false);
+  assert.equal(dest.canDrop("detail:artist:tool:pin"),false);
+  dest.onDrop({value:source.dragValue});
+  find(tree,"detail-tool-more-pin").onPress();
+  find(tree,"detail-zone-pin").onChange({checked:false});
+  find(tree,"detail-tabs-mode-hover").onPress();
+  find(tree,"detail-tabs-style-compact").onPress();
+  find(tree,"detail-tabs-max-width").onChange({value:220});
+  find(tree,"detail-footer-reset").onPress();
+  assert.deepEqual(edits.map(([scope])=>scope),Array(7).fill("artist"));
+  assert.deepEqual(edits.map(([,change])=>change),[
+    {kind:"reorder",tool:false,id:"tabs",target:"tags"},
+    {kind:"place",id:"pin",placement:"overflow"},{kind:"pin"},
+    {kind:"patch",fields:{tabsMode:"hover"}},{kind:"patch",fields:{tabsStyle:"compact"}},
+    {kind:"patch",fields:{tabsMaxWidth:220}},{kind:"reset"},
+  ]);
+  assert.equal([...nodes(tree)].find(n=>n.type==="PtiloDetailLivePreviewStage").zone().sidebarWidth,399);
+});
+
+test("tab caps apply to every mode and module reset emits only once",()=>{
+  for (const style of contract.PTILO_DETAIL_TABS_STYLES) {
+    assert.ok(tabs.resolveDetailTabWidth(style,280)<=280);
+    assert.ok(tabs.resolveDetailTabWidth(style,120)<=120);
+  }
+  assert.equal(tabs.resolveDetailTabWidth("standard"),176);
+  assert.equal(tabs.resolveDetailTabWidth("standard",999),280);
+  assert.equal(tabs.resolveDetailTabWidth("standard",0),120);
+  const calls=[];
+  const tree=tabs.PtiloDetailModuleOrderCustomizer({modules:tabs.DEFAULT_DETAIL_SIDEBAR_MODULES.slice(1).reverse(),
+    onChange:list=>calls.push(list),onReset:()=>calls.push([])});
+  find(tree,"detail-module-order-reset").onPress();
+  assert.deepEqual(calls,[tabs.DEFAULT_DETAIL_SIDEBAR_MODULES.slice(1)]);
+});
+
+test("a burst of optimistic edits keeps one pending snapshot and does not publish scoped legacy keys",async()=>{
+  const saved = new Map();
+  const writes = [];
+  const key = "detail.toolbarCustomization";
+  const store={
+    snapshot:signal({}),kvCache:signal({}),
+    stringValue:(k,v)=>saved.get(k) ?? v, boolValue:(_,v)=>v, numberValue:(_,v)=>v,
+    hasKey:()=>false,detailModuleOrderJson:()=>undefined,
+    detailCustomizerConfig:()=>decode(saved.get(key)),
+    setSettingValue:(k,v)=>{saved.set(k,JSON.stringify(v));writes.push(k);return Promise.resolve();},
+  };
+  // The Rust integration suite exercises the reducer. Only stub wire responses here.
+  bridge.detailPanel = raw => {
+    const {op,config,scope,change}=JSON.parse(raw);
+    if(op==="context") return JSON.stringify({output:{context:"artist"}});
+    if(change.kind==="hydrate") return JSON.stringify({output:{config:decode(config)}});
+    const next={...(config.contextOverrides[scope] ?? config.globalZone),...change.fields};
+    return JSON.stringify({output:{config:{...config,contextOverrides:{...config.contextOverrides,[scope]:next}}}});
+  };
+  const errors=[];
+  const view=createDetailPresentation(store,()=>"artist",e=>errors.push(e));
+  for(let i=0;i<100;i++) view.resize(350+i);
+  assert.equal(view.width(),449);
+  view.edit("search",{kind:"patch",fields:{sidebarWidth:380}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(writes,[key,key]);
+  assert.equal(decode(saved.get(key)).contextOverrides.artist.sidebarWidth,449);
+  assert.equal(decode(saved.get(key)).contextOverrides.search.sidebarWidth,380);
+});
+
+test("failed canonical save restores both mirrors and skips the global legacy writes", async()=>{
+  const key="detail.toolbarCustomization";
+  const initial=JSON.stringify({default:{sidebarWidth:417},contexts:{}});
+  const snapshot=signal({[key]:initial});
+  const kvCache=signal({[key]:initial});
+  const writes=[];
+  const store={
+    snapshot,kvCache,stringValue:(k,v)=>kvCache()[k] ?? v,
+    detailCustomizerConfig:()=>decode(kvCache()[key]),
+    async setSettingValue(k,v){
+      writes.push(k);
+      snapshot.update(prev=>({...prev,[k]:v}));
+      kvCache.update(prev=>({...prev,[k]:JSON.stringify(v)}));
+      throw Error("storage unavailable");
+    },
+  };
+  bridge.detailPanel = raw => {
+    const {op,config,change}=JSON.parse(raw);
+    if(op==="context") return JSON.stringify({output:{context:"artist"}});
+    const result=change.kind==="hydrate" ? decode(config)
+      : {...config,globalZone:{...config.globalZone,...change.fields}};
+    return JSON.stringify({output:{config:result}});
+  };
+  const errors=[];
+  const view=createDetailPresentation(store,()=>"artist",e=>errors.push(e));
+  view.edit("global",{kind:"patch",fields:{sidebarWidth:517}});
+  assert.equal(view.width(),517);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(writes,[key]);
+  assert.equal(errors.length,1);
+  assert.equal(view.width(),417);
+  assert.equal(snapshot()[key],initial);
+  assert.equal(kvCache()[key],initial);
+});
+
+test("both pinned and unpinned sidebars yield below 420 + 560, free windows stay free", () => {
+  const {resolveSidebarModePolicy} = load("./detail_sidebar_modes_contract.ts");
+  for (const mode of ["dockedLeft","dockedRight","fullFloating"]) {
+    const input = {mode, expanded:true, sidebarWidth:420, availableWidth:979, sideFloating:mode==="fullFloating"};
+    const result = resolveSidebarModePolicy(input);
+    assert.equal(result.effectiveMode,"floatingCenter");
+    assert.equal(result.requestedMode,mode);
+    assert.equal(result.isFallbackActive,true);
+    assert.equal(resolveSidebarModePolicy({...input,availableWidth:980}).effectiveMode,mode);
+    assert.equal(resolveSidebarModePolicy({...input,autoAdaptForNarrowWidth:false}).effectiveMode,mode);
+  }
+  assert.equal(resolveSidebarModePolicy({mode:"fullFloating",expanded:true,availableWidth:600}).effectiveMode,"fullFloating");
+});
+
+test("selected-only tabs pass the scene width to the shared rail",()=>{
+  const tree = tabs.PtiloDetailSidebarTabStrip({tabs:[{id:"one",title:"A"},{id:"two",title:"B"}],
+    activeTabId:"one",tabStyle:"selectedOnly",maxTabWidth:230,bare:true});
+  const rail = [...nodes(tree)].find(n=>n.railTestID==="detail-sidebar-tab-rail");
+  assert.equal(rail.mode,"selectedOnly");
+  assert.equal(rail.itemWidth,230);
+});

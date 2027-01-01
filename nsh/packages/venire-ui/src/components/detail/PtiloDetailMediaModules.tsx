@@ -136,6 +136,8 @@ export interface PtiloDetailModuleCardProps {
   readonly onBatchFavoriteTags?: (tags: string[]) => void;
   readonly onBatchMuteTags?: (tags: string[]) => void;
   readonly onDownload?: () => void;
+  readonly onArtworkDrag?:()=>void;
+  readonly downloadFeedback?:import("./ptilo_detail_download_feedback").DownloadFeedback;
   readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: () => void;
   readonly tagProjection?: () => import("./PtiloDetailTagGroups").DetailTagProjection | undefined;
@@ -202,8 +204,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           onOpenPixivArtist={props.onOpenPixivArtist}
           onOpenInBrowser={props.onOpenInBrowser}
           onToggleTranslate={props.onToggleTranslate}
-          onDownload={props.onDownload}
-          downloadState={props.downloadState}
+          onArtworkDrag={props.onArtworkDrag} onDownload={props.onDownload}
+          downloadState={props.downloadState} downloadFeedback={props.downloadFeedback}
           onOpenReader={props.onOpenReader}
           artworkId={artwork.id}
           reactionController={props.reactionController}

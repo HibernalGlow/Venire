@@ -1,280 +1,105 @@
-// 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_detail_download_feedback.dart
+// Flutter ptilo_detail_download_feedback.dart. The core supplies determinate
+// progress only above the original threshold and below completion.
+import {Text, View} from "nsh";
+import {Button, CircularProgressIndicator, LinearProgressIndicator} from "nsh-m3";
+import {useVenireExpressiveTheme} from "../expressive/expressive_theme";
+import {tr} from "../../i18n/nsh_i18n";
+import {DetailGlyph} from "./DetailGlyph";
+import {detailHexAlpha} from "./detail_tokens";
 
-import { Text, View } from "nsh";
-import { useVenireExpressiveTheme } from "../expressive";
-import { DetailGlyph } from "./DetailGlyph";
-
-export type DownloadTaskStatus =
-  | "idle"
-  | "queued"
-  | "running"
-  | "downloading"
-  | "completed"
-  | "failed"
-  | "cancelled";
-
+export type DownloadTaskStatus = "idle"|"queued"|"running"|"downloading"|"completed"|"failed"|"cancelled";
 export interface PtiloDownloadTaskInfo {
-  readonly taskId: string;
-  readonly status: DownloadTaskStatus;
-  readonly progress?: number;
-  readonly outputPath?: string;
-  readonly errorMessage?: string;
+  readonly taskId:string;
+  readonly status:DownloadTaskStatus;
+  readonly progress?:number;
+  readonly outputPath?:string;
+  readonly errorMessage?:string;
 }
-
-export function isPtiloDownloadTaskActive(
-  task?: PtiloDownloadTaskInfo | null,
-): boolean {
-  return Boolean(
-    task &&
-      (task.status === "downloading" ||
-        task.status === "queued" ||
-        task.status === "running"),
-  );
+export interface DownloadSnapshot {
+  readonly taskId:string;
+  readonly state:"pending"|"ready"|"failed";
+  readonly progress?: number|null;
+  readonly outputPath?:string|null;
+  readonly error?:string|null;
 }
-
+export interface DownloadFeedback {
+  readonly task:()=>DownloadSnapshot|null;
+  readonly state:()=>DownloadSnapshot["state"]|"idle";
+  readonly reveal:(path:string)=>void;
+}
+export function isPtiloDownloadTaskActive(task?:PtiloDownloadTaskInfo|null) {
+  return task?.status === "downloading" || task?.status === "queued" || task?.status === "running";
+}
 export interface PtiloDetailDownloadButtonIconProps {
-  readonly task?: PtiloDownloadTaskInfo | null;
-  readonly size?: number;
+  readonly task?:PtiloDownloadTaskInfo|null;
+  readonly size?:number;
+  readonly state?:DownloadFeedback["state"];
+  readonly progress?:number|null;
 }
-
-export function PtiloDetailDownloadButtonIcon(
-  props: PtiloDetailDownloadButtonIconProps,
-) {
+export function PtiloDetailDownloadButtonIcon(props:PtiloDetailDownloadButtonIconProps) {
   const theme = useVenireExpressiveTheme();
-  const size = () => props.size ?? 18;
-  const active = () => isPtiloDownloadTaskActive(props.task);
-  const completed = () => props.task?.status === "completed";
-  const failed = () =>
-    props.task?.status === "failed" || props.task?.status === "cancelled";
-
-  return active() ? (
-    <DetailGlyph
-      name="clock"
-      size={size()}
-      color={() => theme().scheme.primary}
-    />
-  ) : completed() ? (
-    <DetailGlyph
-      name="check"
-      size={size()}
-      color={() => theme().scheme.primary}
-    />
-  ) : failed() ? (
-    <DetailGlyph
-      name="refresh"
-      size={size()}
-      color={() => theme().scheme.error}
-    />
-  ) : (
-    <DetailGlyph
-      name="download"
-      size={size()}
-      color={() => theme().scheme.onSurface}
-    />
-  );
+  const pending = () => props.state ? props.state()==="pending" : isPtiloDownloadTaskActive(props.task);
+  const ready = () => props.state ? props.state()==="ready" : props.task?.status==="completed";
+  const failed = () => props.state ? props.state()==="failed" : props.task?.status==="failed" || props.task?.status==="cancelled";
+  return <>{pending() ? <CircularProgressIndicator size={props.size ?? 18} thickness={2.2}
+    value={props.progress ?? props.task?.progress ?? undefined} accessibilityLabel={tr("detail.downloading")}/> :
+    <DetailGlyph name={ready() ? "check" : failed() ? "refresh" : "download"} size={props.size ?? 18}
+      color={()=>failed() ? theme().colors.error : ready() ? theme().colors.primary : theme().colors.onSurfaceVariant}/>}</>;
 }
 
-export interface PtiloDetailDownloadProgressCardProps {
-  readonly task: PtiloDownloadTaskInfo;
-  readonly onOpenFile?: (outputPath: string) => void;
-  readonly onRetry?: (taskId: string) => void;
-}
-
-export function PtiloDetailDownloadProgressCard(
-  props: PtiloDetailDownloadProgressCardProps,
-) {
+export function DetailDownloadFeedback(props:{
+  state:DownloadFeedback["state"]; task:()=>DownloadSnapshot|null;
+  onRetry?:()=>void; onOpenFile?:(path:string)=>void;
+}) {
   const theme = useVenireExpressiveTheme();
-  const active = () => isPtiloDownloadTaskActive(props.task);
-  const completed = () => props.task.status === "completed";
-  const failed = () =>
-    props.task.status === "failed" || props.task.status === "cancelled";
-  const progress = () => Math.max(0, Math.min(1, props.task.progress ?? 0));
-  const pct = () => Math.round(progress() * 100);
-  const bgColor = () =>
-    failed()
-      ? theme().scheme.error
-      : completed()
-        ? theme().scheme.secondaryContainer
-        : theme().scheme.primaryContainer;
-  const fgColor = () =>
-    failed()
-      ? theme().scheme.onError
-      : completed()
-        ? theme().scheme.onSecondaryContainer
-        : theme().scheme.onPrimaryContainer;
-  const statusLabel = () => {
-    if (props.task.status === "queued") {
-      return "排队等待下载原图…";
-    }
-    if (active()) {
-      return progress() > 0.12 && progress() < 1
-        ? `正在下载原图 · ${pct()}%`
-        : "正在下载原图…";
-    }
-    if (completed()) {
-      return "原图已下载完成";
-    }
-    const err = (props.task.errorMessage ?? "").trim();
-    if (props.task.status === "cancelled") {
-      return err.length > 0 ? `下载已取消 · ${err}` : "下载已取消";
-    }
-    if (props.task.status === "idle") {
-      return "等待开始下载原图";
-    }
-    return err.length > 0 ? `下载失败 · ${err}` : "下载失败";
+  const colors = () => theme().colors;
+  const pending = () => props.state()==="pending";
+  const failed = () => props.state()==="failed";
+  const path = () => props.task()?.outputPath;
+  const progress = () => props.task()?.progress;
+  const label = () => {
+    if (pending()) return progress() == null ? tr("detail.downloading_original") :
+      tr("detail.downloading")+" · "+Math.round(progress()!*100)+"%";
+    if (!failed()) return tr("detail.saved");
+    return props.task()?.error ? tr("detail.save_failed")+" · "+props.task()?.error : tr("detail.save_failed");
   };
-
-  return (
-    <View
-      accessibilityLabel={statusLabel()}
-      accessibilityState={() => ({
-        busy: active(),
-        disabled: props.task.status === "idle",
-      })}
-      style={() => ({
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        borderRadius: 14,
-        backgroundColor: bgColor(),
-        gap: 6,
-        minWidth: 0,
-      })}
-    >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          minWidth: 0,
-        }}
-      >
-        <PtiloDetailDownloadButtonIcon task={props.task} size={16} />
-        <Text
-          style={() => ({
-            flex: 1,
-            minWidth: 0,
-            flexShrink: 1,
-            maxLines: 1,
-            textOverflow: "ellipsis",
-            fontSize: 12,
-            fontWeight: "700",
-            color: fgColor(),
-          })}
-        >
-          {statusLabel()}
+  return <>{props.state()!=="idle" ? (
+    <View testID="detail-download-feedback" class="mt-[10px] rounded-[14px] px-[12px] py-[8px] gap-[5px]"
+      style={{backgroundColor:failed() ? detailHexAlpha(colors().error,0.12) :
+        pending() ? detailHexAlpha(colors().primaryContainer,0.62) : detailHexAlpha(colors().secondaryContainer,0.68)}}>
+      <View class="flex-row items-center gap-[8px]">
+        <PtiloDetailDownloadButtonIcon size={16} state={props.state} progress={progress()}/>
+        <Text class="flex-1 text-[12px] font-bold line-clamp-1" accessibilityLiveRegion="polite"
+          style={{color:failed()? colors().error : pending()? colors().onPrimaryContainer : colors().onSecondaryContainer}}>
+          {label()}
         </Text>
-
-        {completed() && props.task.outputPath && props.onOpenFile ? (
-          <View
-            accessibilityLabel="定位已下载的原图文件"
-            accessibilityState={{ disabled: false }}
-            onClick={() => props.onOpenFile?.(props.task.outputPath ?? "")}
-            style={{
-              cursor: "pointer",
-              paddingHorizontal: 8,
-              paddingVertical: 4,
-              flexShrink: 0,
-            }}
-          >
-            <Text
-              style={() => ({
-                maxLines: 1,
-                textOverflow: "ellipsis",
-                fontSize: 12,
-                fontWeight: "700",
-                color: fgColor(),
-              })}
-            >
-              定位文件
-            </Text>
-          </View>
-        ) : null}
-
-        {failed() && props.onRetry ? (
-          <View
-            accessibilityLabel="重试下载原图"
-            accessibilityState={{ disabled: false }}
-            onClick={() => props.onRetry?.(props.task.taskId)}
-            style={{
-              cursor: "pointer",
-              paddingHorizontal: 8,
-              paddingVertical: 4,
-              flexShrink: 0,
-            }}
-          >
-            <Text
-              style={() => ({
-                maxLines: 1,
-                textOverflow: "ellipsis",
-                fontSize: 12,
-                fontWeight: "700",
-                color: fgColor(),
-              })}
-            >
-              重试
-            </Text>
-          </View>
-        ) : null}
+        {props.state()==="ready" && path() && props.onOpenFile ?
+          <Button variant="text" size="extraSmall" label={tr("downloads.reveal")} onPress={()=>props.onOpenFile?.(path()!)}/> :
+          failed() && props.onRetry ? <Button variant="text" size="extraSmall" label={tr("common.retry")} onPress={props.onRetry}/> : null}
       </View>
-
-      {active() ? (
-        <View
-          accessibilityLabel={`原图下载进度 ${pct()}%`}
-          style={() => ({
-            height: 4,
-            borderRadius: 999,
-            overflow: "hidden",
-            backgroundColor: theme().scheme.surfaceContainerHighest,
-          })}
-        >
-          <View
-            style={() => ({
-              width: `${Math.max(4, pct())}%`,
-              height: 4,
-              borderRadius: 999,
-              backgroundColor: theme().scheme.primary,
-            })}
-          />
-        </View>
-      ) : null}
+      {pending() ? <LinearProgressIndicator value={progress() ?? undefined} accessibilityLabel={label()}/> : null}
     </View>
-  );
+  ) : null}</>;
 }
 
+// Keep existing standalone previews and AST entry points compatible.
 export interface PtiloDetailDownloadProgressBannerProps {
-  readonly task?: PtiloDownloadTaskInfo | null;
-  readonly onOpenFile?: (outputPath: string) => void;
-  readonly onRetry?: (taskId: string) => void;
+  readonly task?:PtiloDownloadTaskInfo|null;
+  readonly onOpenFile?:(outputPath:string)=>void;
+  readonly onRetry?:(taskId:string)=>void;
 }
-
-export function PtiloDetailDownloadProgressBanner(
-  props: PtiloDetailDownloadProgressBannerProps,
-) {
-  return props.task ? (
-    <View style={{ paddingTop: 10 }}>
-      <PtiloDetailDownloadProgressCard
-        task={props.task}
-        onOpenFile={props.onOpenFile}
-        onRetry={props.onRetry}
-      />
-    </View>
-  ) : null;
+export interface PtiloDetailDownloadProgressCardProps extends PtiloDetailDownloadProgressBannerProps {
+  readonly task:PtiloDownloadTaskInfo;
 }
-
-export function Tree_PtiloDetailDownloadButtonIcon_build(
-  props: PtiloDetailDownloadButtonIconProps,
-) {
-  return <PtiloDetailDownloadButtonIcon {...props} />;
+export function PtiloDetailDownloadProgressCard(props:PtiloDetailDownloadProgressCardProps) {
+  const state = () => isPtiloDownloadTaskActive(props.task) ? "pending" as const :
+    props.task.status==="completed" ? "ready" as const : "failed" as const;
+  return <DetailDownloadFeedback state={state} task={()=>({...props.task,state:state(),error:props.task.errorMessage})}
+    onOpenFile={props.onOpenFile} onRetry={props.onRetry ? ()=>props.onRetry?.(props.task.taskId) : undefined}/>;
 }
-
-export function Tree_PtiloDetailDownloadProgressBanner_build(
-  props: PtiloDetailDownloadProgressBannerProps,
-) {
-  return <PtiloDetailDownloadProgressBanner {...props} />;
+export function PtiloDetailDownloadProgressBanner(props:PtiloDetailDownloadProgressBannerProps) {
+  return <>{props.task ? <PtiloDetailDownloadProgressCard {...props} task={props.task}/> : null}</>;
 }
-
-export function Tree__ProgressCard_build(
-  props: PtiloDetailDownloadProgressCardProps,
-) {
-  return <PtiloDetailDownloadProgressCard {...props} />;
-}
+export const Tree_PtiloDetailDownloadButtonIcon_build = PtiloDetailDownloadButtonIcon;
+export const Tree_PtiloDetailDownloadProgressBanner_build = PtiloDetailDownloadProgressBanner;
+export const Tree__ProgressCard_build = PtiloDetailDownloadProgressCard;

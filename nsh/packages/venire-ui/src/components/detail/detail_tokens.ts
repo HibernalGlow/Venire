@@ -531,6 +531,9 @@ export interface PtiloArtworkDetailData {
   readonly views: number;
   readonly resolution: string;
   readonly publishDate: string;
+  readonly sourceId?: string;
+  readonly translatedTitle?: string;
+  readonly translatedArtistName?: string;
   readonly sourceLabel?: string;
   readonly seriesTitle?: string;
   readonly pixivUserId?: string;

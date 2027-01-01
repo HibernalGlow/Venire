@@ -112,6 +112,8 @@ export interface PtiloImageDetailPageProps {
   readonly onToggleTranslate?: () => void;
   readonly onToggleTag?: (tagLabel: string) => void;
   readonly onDownload?: () => void;
+  readonly onArtworkDrag?:()=>void;
+  readonly downloadFeedback?:import("./ptilo_detail_download_feedback").DownloadFeedback;
   readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: (index?: number) => void;
   readonly resolveUgoira?: (illustId: number) => Promise<import("./ptilo_detail_ugoira_player_parts").UgoiraResolvedGif | null>;

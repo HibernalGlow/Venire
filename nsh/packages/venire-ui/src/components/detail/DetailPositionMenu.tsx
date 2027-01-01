@@ -1,5 +1,6 @@
 import { View } from "nsh";
-import { Button } from "nsh-m3";
+import { CHECK } from "nsh-m3/icons/rounded";
+import { Button, Icon } from "nsh-m3";
 import { tr } from "../../i18n/nsh_i18n";
 import type { DetailPosition } from "./detail_zone";
 
@@ -15,7 +16,9 @@ export function DetailPositionMenu(props:{
   select: (position:DetailPosition)=>void;
 }) {
   return <View testID="detail-position-menu" class="flex-row flex-wrap gap-[4px]">
-    {positions.map(([id,key]) => <Button testID={`detail-position-${id}`} size="extraSmall"
+    {positions.map(([id,key]) => <Button testID={`detail-position-${id}`} size="small"
+      accessibilityLabel={tr("detail.sidebar_mode_switch_a11y", {label: tr(key)})}
+      leadingIcon={props.position() === id ? <Icon source={CHECK} size={14} color="onPrimary" /> : undefined}
       variant={props.position() === id ? "filled" : "tonal"}
       accessibilityState={{selected: props.position() === id}} label={tr(key)}
       onPress={() => props.select(id)} />)}

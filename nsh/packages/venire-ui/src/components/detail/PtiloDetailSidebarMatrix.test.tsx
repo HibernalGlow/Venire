@@ -313,7 +313,7 @@ test("multi-tab switching state machine and tab style width matrix", () => {
     for (const mw of maxWidths) {
       const w = resolveDetailTabWidth(style, mw);
       expect(w).toBeGreaterThanOrEqual(44);
-      expect(w).toBeLessThanOrEqual(240);
+      expect(w).toBeLessThanOrEqual(280);
     }
   }
 

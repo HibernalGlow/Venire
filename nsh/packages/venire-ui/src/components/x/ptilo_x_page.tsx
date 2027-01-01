@@ -1,3 +1,4 @@
+import { VenireWindowChromeContext } from "../chrome/venire_window_chrome_parity";
 import { SystemMaterial } from "../chrome/system_material";
 // Full NSH TSX replica of vendor/ptilo/flutter/lib/features/x/ptilo_x_page.dart
 // Uses shared VenireSidebar (matching PtiloStandaloneSiteShell in ptilo_workspace_sites.dart),
@@ -174,6 +175,7 @@ export function Tree__PtiloXPageState_build(
   props: PtiloXPageProps = {},
 ): JSX.Element {
   const material = SystemMaterial();
+  const chrome = VenireWindowChromeContext();
   const theme = useVenireExpressiveTheme();
   const scheme = () => theme().colors;
   const localSection = signal<PtiloXSectionId>(props.activeSection ?? "home");
@@ -228,6 +230,7 @@ export function Tree__PtiloXPageState_build(
       {showTopBar && !collapsed ? (
         <View
           testID="x_page_top_chrome"
+          desktop={!embedded && chrome().contentUnderTitleBar ? { windowDrag: true } : undefined}
           style={{
             paddingHorizontal: compact ? 12 : 16,
             paddingTop: embedded ? 0 : 10,

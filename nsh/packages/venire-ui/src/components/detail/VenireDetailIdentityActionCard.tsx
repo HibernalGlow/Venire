@@ -12,11 +12,12 @@
  */
 
 import { computed, createMotion, Overlay, Scroll, signal, Text, View, windowSize, type Point } from "nsh";
+import {DetailDownloadFeedback, PtiloDetailDownloadButtonIcon} from "./ptilo_detail_download_feedback";
 import { DetailTranslationMenu } from "./DetailTranslationMenu";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Icon } from "nsh-m3";
 import { identityActionMetrics } from "./detail_action_metrics";
-import { MORE_HORIZ, PICTURE_IN_PICTURE } from "nsh-m3/icons/rounded";
+import { OPEN_WITH, MORE_HORIZ, PICTURE_IN_PICTURE } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireMotionRole } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -64,6 +65,8 @@ export interface VenireDetailIdentityActionCardProps {
   readonly onOpenInBrowser?: () => void;
   readonly onToggleTranslate?: () => void;
   readonly onDownload?: () => void;
+  readonly onArtworkDrag?:()=>void;
+  readonly downloadFeedback?:import("./ptilo_detail_download_feedback").DownloadFeedback;
   readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: () => void;
   readonly artworkId?: string;
@@ -78,6 +81,7 @@ export function VenireDetailIdentityActionCard(
   const scheme = () => detailSchemeFromExpressiveColors(theme().colors, props.isDark(), theme().amoledBlack);
   const accent = () => props.artistAccentHex ?? scheme().primary;
   const actionWidth = signal(320);
+  let dragArmed = false;
   const height = () => metrics().height;
   const iconSize = () => height() >= 42 ? 18 : 16;
   const heart = createMotion();
@@ -115,7 +119,8 @@ export function VenireDetailIdentityActionCard(
   const handleToggleWatchLater = () => {
     props.onToggleWatchLater?.();
   };
-  const handleToggleTranslate = () => {
+  const handleToggleTranslate = (event: {pagePosition: Point}) => {
+    if (props.translation?.mode() === "originalOnly") return showTranslationMenu(event);
     props.onToggleTranslate?.();
   };
   const heartScale = () =>
@@ -240,13 +245,6 @@ export function VenireDetailIdentityActionCard(
         </View>
       ) : null}
 
-      {props.onDownload && props.downloadState && props.downloadState() !== "idle" ? (
-        <Text class="mt-[6px] text-[12px]" style={{color: props.downloadState() === "failed" ? scheme().error : scheme().primary}}>
-          {props.downloadState() === "pending" ? tr("detail.downloading_original")
-            : props.downloadState() === "ready" ? tr("detail.saved") : tr("detail.save_failed")}
-        </Text>
-      ) : null}
-
       {/* ConnectedButtonGroup (Download · Bookmark · WatchLater · Keep · Reader · External)
           + Connected Translate Split Pill (`文A | ∨`) + Rating Star (`☆`) + `+ 添加评价` */}
       <View class="mt-[10px] flex-row flex-wrap items-center gap-[8px]"
@@ -287,13 +285,8 @@ export function VenireDetailIdentityActionCard(
                   accessibilityLabel={tr("detail.download_work")}
                   selected={ready}
                   disabled={props.downloadState?.() === "pending"}
-                  leadingIcon={
-                    <DetailGlyph
-                      name="download"
-                      size={iconSize()}
-                      color={() => (ready ? scheme().onSecondaryContainer : scheme().onSurfaceVariant)}
-                    />
-                  }
+                  leadingIcon={<PtiloDetailDownloadButtonIcon state={props.downloadState} size={iconSize()}
+                    progress={props.downloadFeedback?.task()?.progress}/>}
                   onPress={props.onDownload}
                 />
               );
@@ -496,6 +489,21 @@ export function VenireDetailIdentityActionCard(
           </Overlay>
         ) : null}
 
+        {props.onArtworkDrag ? (
+          <View testID="detail-drag-out" accessibilityLabel={tr("detail.drag_export")}
+            class="flex-row items-center rounded-full px-[10px] gap-[4px]"
+            style={{height:height(),backgroundColor:scheme().surfaceContainerHigh, cursor:"grab"}}
+            onTouchStart={()=>{ dragArmed = true; }}
+            onTouchMove={()=>{
+              if (!dragArmed) return;
+              dragArmed = false;
+              props.onArtworkDrag?.();
+            }}
+            onTouchEnd={()=>{dragArmed = false;}} onTouchCancel={()=>{dragArmed = false;}}>
+            <Icon source={OPEN_WITH} size={iconSize()} color="onSurfaceVariant"/>
+            <Text style={{color:scheme().onSurfaceVariant,fontSize:12}}>{tr("detail.drag_export")}</Text>
+          </View>
+        ) : null}
         {/* Rating Star Badge (`☆`) + `+ 添加评价` Radial Wheel (Crux-backed Keep upgrade) */}
         {props.reactionController ? (
           <VenireReactionInlineRow
@@ -507,6 +515,10 @@ export function VenireDetailIdentityActionCard(
           />
         ) : null}
       </View>
+      {props.onDownload && props.downloadState ? (
+        <DetailDownloadFeedback state={props.downloadState} task={props.downloadFeedback?.task ?? (() => null)}
+          onOpenFile={props.downloadFeedback?.reveal} onRetry={props.onDownload}/>
+      ) : null}
     </VenireDetailBentoSurface>
   );
 }

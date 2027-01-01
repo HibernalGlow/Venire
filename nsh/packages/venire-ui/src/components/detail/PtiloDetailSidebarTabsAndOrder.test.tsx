@@ -17,11 +17,11 @@ import {
 
 test("resolveDetailTabWidth respects tab style and width bounds", () => {
   expect(resolveDetailTabWidth("coverOnly", 180)).toBe(44);
-  expect(resolveDetailTabWidth("compact", 180)).toBe(128);
-  expect(resolveDetailTabWidth("labelOnly", 180)).toBe(140);
+  expect(resolveDetailTabWidth("compact", 176)).toBe(128);
+  expect(resolveDetailTabWidth("labelOnly", 176)).toBe(140);
   expect(resolveDetailTabWidth("standard", 180)).toBe(180);
-  expect(resolveDetailTabWidth("standard", 999)).toBe(240);
-  expect(resolveDetailTabWidth("standard", 10)).toBe(48);
+  expect(resolveDetailTabWidth("standard", 999)).toBe(280);
+  expect(resolveDetailTabWidth("standard", 10)).toBe(120);
 });
 
 test("moveDetailSidebarModule reorders cleanly and guards out-of-range moves", () => {

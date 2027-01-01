@@ -13,7 +13,6 @@
  * Zero runtime JSX or NSH widget imports — safe for direct consumption in stores,
  * tests, and desktop/mobile detail page hosts.
  */
-
 import { flutterZones, readPlacement, type ZonePlacement } from "./detail_zone";
 import type {
   VenireControlDialBarDisplayMode,
@@ -21,11 +20,9 @@ import type {
   VenireControlDialPlacement,
 } from "../expressive/VenireControlDial";
 import type { VenireNonModalSideDrawerVariant } from "../expressive/VenireNonModalSideDrawer";
-
 // ---------------------------------------------------------------------------
 // 1. Canonical `~/.freya/` persistence keys
 // ---------------------------------------------------------------------------
-
 /**
  * Keys persisted under `~/.freya/` (matching `ptilo_detail_toolbar_config.dart`
  * where `kPtiloDetailCustomizationKey = 'detail.toolbarCustomization'`).
@@ -56,14 +53,11 @@ export const PTILO_DETAIL_FREYA_KEYS = {
   carouselDistanceThresholdPercent: "appearance.detailCarouselDistanceThresholdPercent",
   tagsGroupByCategory: "appearance.detailTagsGroupByCategory",
 } as const;
-
 export type PtiloDetailFreyaKey =
   (typeof PTILO_DETAIL_FREYA_KEYS)[keyof typeof PTILO_DETAIL_FREYA_KEYS];
-
 // ---------------------------------------------------------------------------
 // 2. Canonical IDs & enums (1:1 with `ptilo_detail_toolbar_config.dart`)
 // ---------------------------------------------------------------------------
-
 export const PTILO_DETAIL_CONTEXT_IDS = [
   "recommend",
   "following",
@@ -75,9 +69,7 @@ export const PTILO_DETAIL_CONTEXT_IDS = [
   "library",
   "other",
 ] as const;
-
 export type PtiloDetailContextId = (typeof PTILO_DETAIL_CONTEXT_IDS)[number];
-
 export const PTILO_DETAIL_TOOLBAR_ACTION_IDS = [
   "pin",
   "bubble",
@@ -86,19 +78,15 @@ export const PTILO_DETAIL_TOOLBAR_ACTION_IDS = [
   "close",
   "customize",
 ] as const;
-
 export type PtiloDetailToolbarActionId =
   (typeof PTILO_DETAIL_TOOLBAR_ACTION_IDS)[number];
-
 export const PTILO_DETAIL_TABS_MODES = [
   "inline",
   "hover",
   "belowImage",
   "module",
 ] as const;
-
 export type PtiloDetailTabsMode = (typeof PTILO_DETAIL_TABS_MODES)[number];
-
 export const PTILO_DETAIL_TABS_STYLES = [
   "auto",
   "selectedOnly",
@@ -107,12 +95,9 @@ export const PTILO_DETAIL_TABS_STYLES = [
   "coverOnly",
   "labelOnly",
 ] as const;
-
 export type PtiloDetailTabsStyle = (typeof PTILO_DETAIL_TABS_STYLES)[number];
-
 /** Minimum container width (px) at which `auto` tab style expands the active tab label. */
 export const PTILO_DETAIL_TABS_AUTO_EXPAND_WIDTH = 360;
-
 export function resolveAdaptiveDetailTabStyle(
   style: PtiloDetailTabsStyle,
   containerWidthPx: number,
@@ -350,15 +335,17 @@ export interface PtiloDetailCustomizerConfig {
 export const PTILO_DETAIL_DEFAULT_TOOLBAR_ACTIONS: readonly PtiloDetailToolbarActionRule[] =
   [
     // Matches PtiloDetailZoneConfig.defaultToolbarActions.
-    { id: "pin", visible: true },
-    { id: "bubble", visible: true },
-    { id: "layout", visible: true },
-    { id: "danmaku", visible: true, overflowOnly: true },
-    { id: "close", visible: true, overflowOnly: true },
-    { id: "customize", visible: true, overflowOnly: true },
+    { id: "pin", visible: true, shaped: false, overflowOnly: false },
+    { id: "bubble", visible: true, shaped: false, overflowOnly: false },
+    { id: "layout", visible: true, shaped: false, overflowOnly: false },
+    { id: "danmaku", visible: true, shaped: false, overflowOnly: true },
+    { id: "close", visible: true, shaped: false, overflowOnly: true },
+    { id: "customize", visible: true, shaped: false, overflowOnly: true },
   ];
 
 export const PTILO_DETAIL_DEFAULT_ZONE_CONFIG: PtiloDetailZoneConfig = {
+  position: "dockedRight",
+  freeFloating: false,
   presentationStyle: "sidePanel",
   sidebarSide: "right",
   sidebarPinned: true,
@@ -404,21 +391,12 @@ export const PTILO_DETAIL_DEFAULT_LAYOUT_CONFIG: PtiloDetailLayoutConfig = {
   mobileCollapseSecondarySections: true,
 };
 
-const PTILO_DETAIL_MODULE_TABS_ZONE_DEFAULT: PtiloDetailZoneConfig = {
-  ...PTILO_DETAIL_DEFAULT_ZONE_CONFIG,
-  moduleOrder: PTILO_DETAIL_DEFAULT_MODULE_ORDER_WITH_TABS,
-  tabsMode: "module",
-};
-
 export const PTILO_DETAIL_CUSTOMIZER_DEFAULTS: PtiloDetailCustomizerConfig = {
   schemaVersion: 1,
   layout: PTILO_DETAIL_DEFAULT_LAYOUT_CONFIG,
   globalZone: PTILO_DETAIL_DEFAULT_ZONE_CONFIG,
-  // Matches ~/.freya/ per-context preferences: multi-tab record module enabled in artist & search only.
-  contextOverrides: {
-    artist: PTILO_DETAIL_MODULE_TABS_ZONE_DEFAULT,
-    search: PTILO_DETAIL_MODULE_TABS_ZONE_DEFAULT,
-  },
+  // User overrides are loaded from Freya. New installations inherit globally.
+  contextOverrides: {},
   controlDial: PTILO_DETAIL_DEFAULT_DIAL_BINDINGS,
   sideDrawer: PTILO_DETAIL_DEFAULT_SIDE_DRAWER_CONFIG,
   imageLoadFrame: PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
@@ -510,24 +488,11 @@ export function resolvePtiloDetailToolbarOverflow(
   const primary: PtiloDetailToolbarActionRule[] = [];
   const overflow: PtiloDetailToolbarActionRule[] = [];
 
+  // Keep explicit overflow items in More even when the panel is wide.
+  // Preserve the user's order within both rows as available space changes.
   for (const rule of visible) {
-    const pinnedCore = rule.id === "close" || rule.id === "customize";
-    if (!isWide && rule.overflowOnly && !pinnedCore) {
-      overflow.push(rule);
-    } else {
-      primary.push(rule);
-    }
+    (rule.overflowOnly || primary.length >= maxPrimary ? overflow : primary).push(rule);
   }
-
-  while (primary.length > maxPrimary) {
-    const candidateIdx = primary.findIndex(
-      (rule) => rule.id !== "close" && rule.id !== "customize",
-    );
-    const removeIdx = candidateIdx >= 0 ? candidateIdx : 0;
-    const [moved] = primary.splice(removeIdx, 1);
-    overflow.unshift(moved);
-  }
-
   return { primary, overflow };
 }
 
@@ -551,7 +516,7 @@ export function normalizePtiloDetailZoneConfig(
 
   const tabsMaxWidth = Math.round(
     clamp(
-      raw?.tabsMaxWidth ?? PTILO_DETAIL_TABS_WIDTH_BOUNDS.default,
+      typeof raw?.tabsMaxWidth === "number" && Number.isFinite(raw.tabsMaxWidth) ? raw.tabsMaxWidth : PTILO_DETAIL_TABS_WIDTH_BOUNDS.default,
       PTILO_DETAIL_TABS_WIDTH_BOUNDS.min,
       PTILO_DETAIL_TABS_WIDTH_BOUNDS.max,
     ),
@@ -559,14 +524,14 @@ export function normalizePtiloDetailZoneConfig(
 
   const seenActions = new Set<PtiloDetailToolbarActionId>();
   const toolbarActions: PtiloDetailToolbarActionRule[] = [];
-  for (const item of raw?.toolbarActions ?? PTILO_DETAIL_DEFAULT_TOOLBAR_ACTIONS) {
-    if (TOOLBAR_ID_SET.has(item.id) && !seenActions.has(item.id)) {
+  for (const item of Array.isArray(raw?.toolbarActions) ? raw.toolbarActions : PTILO_DETAIL_DEFAULT_TOOLBAR_ACTIONS) {
+    if (item && TOOLBAR_ID_SET.has(item.id) && !seenActions.has(item.id)) {
       seenActions.add(item.id);
       toolbarActions.push({
         id: item.id,
-        visible: Boolean(item.visible),
-        shaped: item.shaped,
-        ...(item.overflowOnly !== undefined ? { overflowOnly: Boolean(item.overflowOnly) } : {}),
+        visible: item.visible !== false,
+        shaped: item.shaped === true,
+        overflowOnly: item.overflowOnly === true,
       });
     }
   }
@@ -583,7 +548,7 @@ export function normalizePtiloDetailZoneConfig(
       : PTILO_DETAIL_DEFAULT_MODULE_ORDER;
   const seenModules = new Set<PtiloDetailModuleId>();
   const moduleOrder: PtiloDetailModuleId[] = [];
-  for (const id of raw?.moduleOrder ?? baseOrder) {
+  for (const id of Array.isArray(raw?.moduleOrder) ? raw.moduleOrder : baseOrder) {
     if (
       MODULE_ID_SET.has(id) &&
       !seenModules.has(id)
@@ -602,7 +567,7 @@ export function normalizePtiloDetailZoneConfig(
 
   const hiddenModules: PtiloDetailModuleId[] = [];
   const seenHidden = new Set<PtiloDetailModuleId>();
-  for (const id of raw?.hiddenModules ?? []) {
+  for (const id of Array.isArray(raw?.hiddenModules) ? raw.hiddenModules : []) {
     if (MODULE_ID_SET.has(id) && !seenHidden.has(id)) {
       seenHidden.add(id);
       hiddenModules.push(id);
@@ -702,7 +667,7 @@ export function normalizePtiloDetailCustomizerConfig(
   };
 
   const dialRaw = raw?.controlDial;
-  const radialRaw = (dialRaw?.radialActions ?? PTILO_DETAIL_DEFAULT_DIAL_BINDINGS.radialActions)
+  const radialRaw = (Array.isArray(dialRaw?.radialActions) ? dialRaw.radialActions : PTILO_DETAIL_DEFAULT_DIAL_BINDINGS.radialActions)
     .filter((id): id is PtiloDetailDialActionId => DIAL_ACTION_SET.has(id))
     .slice(0, 8);
   const controlDial: PtiloDetailControlDialBindings = {
@@ -846,6 +811,9 @@ function bridgeFlutterZoneJson(raw: unknown): Partial<PtiloDetailZoneConfig> | u
 export function decodePtiloDetailCustomizerConfig(
   json: unknown,
 ): PtiloDetailCustomizerConfig {
+  if (typeof json === "string") {
+    try { json = JSON.parse(json); } catch { json = null; }
+  }
   if (!isRecord(json)) return PTILO_DETAIL_CUSTOMIZER_DEFAULTS;
   if ("default" in json || "contexts" in json) {
     const contextsRaw = isRecord(json.contexts) ? json.contexts : {};

@@ -75,6 +75,8 @@ export interface SidebarPolicyInput {
   readonly availableWidth: number;
   readonly sidebarWidth?: number;
   readonly isPhone?: boolean;
+  /** An unpinned Flutter sidePanel shares the floating host with free windows. */
+  readonly sideFloating?: boolean;
   readonly autoAdaptForNarrowWidth?: boolean;
   readonly narrowFallbackMode?: PtiloDetailSidebarMode;
 }
@@ -264,7 +266,7 @@ export function resolveSidebarModePolicy(input: SidebarPolicyInput): ResolvedSid
 
   const wantsDocked = isDockedSidebarMode(input.mode);
   const needsFallback =
-    wantsDocked &&
+    (wantsDocked || (input.mode === "fullFloating" && input.sideFloating === true)) &&
     autoAdapt &&
     needsNarrowWidthFallback(input.availableWidth, requestedWidth);
 

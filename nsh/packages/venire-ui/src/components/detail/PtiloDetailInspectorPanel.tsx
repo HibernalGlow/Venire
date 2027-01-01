@@ -29,18 +29,18 @@ import {
   Switch,
 } from "nsh-m3";
 import {
-  ARROW_BACK as ARROW_DOWNWARD,
-  CHEVRON_RIGHT as ARROW_UPWARD,
+  ARROW_DOWNWARD,
+  ARROW_UPWARD,
+  REFRESH,
   CLOSE,
-  REFRESH as RESTART_ALT,
-  CLOSE as VISIBILITY_OFF,
+  VISIBILITY,
+  VISIBILITY_OFF,
 } from "nsh-m3/icons/rounded";
 import {
   PTILO_DETAIL_CUSTOMIZER_DEFAULTS,
   PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION,
   PTILO_DETAIL_DEFAULT_IMAGE_LOAD_FRAME,
   PTILO_DETAIL_DESKTOP_LAYOUT_MODES,
-  PTILO_DETAIL_FREYA_KEYS,
   PTILO_DETAIL_MOBILE_LAYOUT_MODES,
   PTILO_DETAIL_SIDE_DRAWER_BOUNDS,
   PTILO_DETAIL_TABS_MODES,
@@ -67,18 +67,18 @@ import {
   type PtiloDetailModuleEntry,
 } from "./PtiloDetailSidebarTabsAndOrder";
 
-const SCENE_SCOPE_OPTIONS: readonly { readonly id: "global" | PtiloDetailContextId; readonly label: string }[] = [
-  { id: "global", label: "全局默认" },
-  { id: "recommend", label: "推荐" },
-  { id: "following", label: "动态" },
-  { id: "quickReview", label: "快速回顾" },
-  { id: "artist", label: "画师页" },
-  { id: "discover", label: "发现" },
-  { id: "search", label: "搜索" },
-  { id: "ranking", label: "榜单" },
-  { id: "library", label: tr("detail.library_scope") },
-  { id: "other", label: tr("detail.other_scope") },
-];
+const SCENE_SCOPE_OPTIONS = [
+  { id: "global", key: "detail.scope_global" },
+  { id: "recommend", key: "ptilo.tab_recommend" },
+  { id: "following", key: "ptilo.tab_following" },
+  { id: "quickReview", key: "settings.quick_review" },
+  { id: "artist", key: "detail.scope_artist" },
+  { id: "discover", key: "ptilo.tab_discover" },
+  { id: "search", key: "ptilo.tab_search" },
+  { id: "ranking", key: "ptilo.tab_ranking" },
+  { id: "library", key: "detail.library_scope" },
+  { id: "other", key: "detail.other_scope" },
+] as const;
 
 const TABS_MODE_LABELS: Readonly<Record<PtiloDetailTabsMode, string>> = {
   inline: "内联",
@@ -249,7 +249,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
   };
   const scopeLabel = () => {
     const scope = selectedScope();
-    return SCENE_SCOPE_OPTIONS.find((o) => o.id === scope)?.label ?? "全局默认";
+    return tr(SCENE_SCOPE_OPTIONS.find((o) => o.id === scope)?.key ?? "detail.scope_global");
   };
 
   const imageLoadFrame = (): PtiloImageLoadFrameConfig =>
@@ -306,6 +306,28 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
   const toolbarActions = () => activeZone().toolbarActions;
   const moduleOrder = () => activeZone().moduleOrder.filter(id => id !== "tabs" || activeZone().tabsMode === "module");
   const width = () => activeZone().sidebarWidth ?? 420;
+  const sidePanel = () => (activeZone().presentationStyle ?? "sidePanel") === "sidePanel";
+  // Limit drag payloads to the originating scope and list. Crux validates IDs,
+  // handles the dormant tab slot and calculates the resulting insertion order.
+  const dropTarget = signal<string | null>(null);
+  const dragRow = (target: string, tool: boolean) => {
+    if (!props.editZone) return {dragValue: undefined};
+    const prefix = `detail:${selectedScope()}:${tool ? "tool" : "module"}:`;
+    const value = prefix + target;
+    const canDrop = (source: unknown) =>
+      typeof source === "string" && source.startsWith(prefix) && source !== value;
+    return {
+      dragValue: value, canDrop,
+      onDragOver: () => dropTarget.set(value),
+      onDragLeave: () => dropTarget.set(null),
+      onDrop: (event: {value: unknown}) => {
+        dropTarget.set(null);
+        if (typeof event.value === "string" && canDrop(event.value)) {
+          props.editZone?.(selectedScope(), {kind:"reorder", id:event.value.slice(prefix.length), target, tool});
+        }
+      },
+    };
+  };
   const zoneSwitches = [
     ["autoAdaptForNarrowWidth","detail.auto_switch_narrow_layout"],
     ["compactButtons","detail.compact_toolbar_icons"],
@@ -334,10 +356,10 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
           />
           <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
             <Text class="text-[14.5px] leading-[19px] font-bold" style={{ color: s().onSurface }}>
-              自定义详情页与工具区
+              {tr("detail.live_settings_title")}
             </Text>
             <Text class="text-[11px] leading-[15px]" style={{ color: s().onSurfaceVariant }}>
-              支持全局默认与按场景独立覆盖，修改即时持久化生效
+              {tr("detail.live_settings_subtitle")}
             </Text>
           </View>
         </View>
@@ -365,35 +387,15 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
             const isSelected = () => selectedScope() === opt.id;
             const isOverridden = () =>
               opt.id !== "global" && Boolean(cfg().contextOverrides[opt.id]);
-            const pillLabel = () => (isOverridden() ? `${opt.label} · 独立` : opt.label);
+            const pillLabel = () => (isOverridden() ? `${tr(opt.key)} · 独立` : tr(opt.key));
             return (
-              <View
+              <Button
                 testID={`detail-scope-pill-${opt.id}`}
-                accessibilityLabel={`作用范围：${pillLabel()}`}
-                accessibilityState={{ selected: isSelected() }}
-                class="px-[11px] h-[32px] items-center justify-center"
-                style={{
-                  cursor: "pointer",
-                  borderRadius: 11,
-                  backgroundColor: isSelected()
-                    ? s().primaryContainer
-                    : s().surfaceContainerHigh,
-                  borderWidth: 1,
-                  borderColor: isSelected()
-                    ? s().primary
-                    : detailHexAlpha(s().outlineVariant, 0.28),
-                }}
-                onPress={() => selectedScope.set(opt.id)}
-              >
-                <Text
-                  class="text-[11.5px] font-semibold"
-                  style={{
-                    color: isSelected() ? s().onPrimaryContainer : s().onSurfaceVariant,
-                  }}
-                >
-                  {pillLabel()}
-                </Text>
-              </View>
+                accessibilityLabel={pillLabel()}
+                accessibilityState={{selected: isSelected()}}
+                size="small" variant={isSelected() ? "filled" : "tonal"}
+                label={pillLabel()} onPress={() => selectedScope.set(opt.id)}
+              />
             );
           })}
         </View>
@@ -421,6 +423,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
 
       {/* 4. Live Preview Stage (detail-customize.png) */}
       <PtiloDetailLivePreviewStage
+        zone={activeZone}
         scheme={props.scheme}
         imageLoadFrame={imageLoadFrame}
         danmakuEnabled={() => imageInteraction().danmakuEnabled}
@@ -574,25 +577,34 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
       {/* 8. 「展开方式与固定（持久化）」 Card */}
       <View class="flex-col" style={cardStyle()}>
         <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
-          {props.wideLayout ? "展开方式与固定（持久化）" : tr("detail.mobile_layout_mode")}
+          {tr(props.wideLayout ? "detail.expand_and_pin" : "detail.mobile_layout_mode")}
         </Text>
         {props.editZone ? <>
           <DetailPositionMenu position={() => activeZone().position ?? props.sidebarMode?.() ?? "dockedRight"}
             select={mode => props.editZone?.(selectedScope(),{kind:"position",mode})} />
           {zoneSwitches.map(([key,label]) => <View class="flex-row items-center justify-between gap-[8px]">
             <Text class="text-[12px] flex-1" style={{color:s().onSurface}}>{tr(label)}</Text>
-            <Switch checked={activeZone()[key] === true} accessibilityLabel={tr(label)}
+            <Switch testID={`detail-zone-${key}`} checked={activeZone()[key] === true} accessibilityLabel={tr(label)}
               onChange={e => updateZone({[key]:e.checked})}/>
           </View>)}
           {activeZone().autoAdaptForNarrowWidth ? <ButtonGroup variant="connected" size="small">
             {(["floatingCenter","domeSheet"] as const).map(style => <ButtonGroupItem
               label={tr(style === "domeSheet" ? "detail.layout_dome_sheet" : "detail.layout_floating_center")}
-              selected={activeZone().narrowWidthFallbackStyle === style}
+              testID={`detail-narrow-fallback-${style}`} selected={activeZone().narrowWidthFallbackStyle === style}
               onPress={() => updateZone({narrowWidthFallbackStyle:style})} />)}
           </ButtonGroup> : null}
-          <Text class="text-[12px]" style={{color:s().onSurface}}>{tr("detail.sidebar_width")} {width()}px</Text>
-          <Slider value={width()} min={280} max={820} step={1} accessibilityLabel={tr("detail.sidebar_width")}
-            onChange={e => updateZone({sidebarWidth:typeof e.value === "number" ? e.value : e.value[0]})}/>
+          {sidePanel() ? <>
+            <View class="flex-row items-center justify-between gap-[8px]">
+              <Text class="text-[12px] flex-1" style={{color:s().onSurface}}>{tr("detail.pin_sidebar_label")}</Text>
+              <Switch testID="detail-zone-pin" checked={activeZone().sidebarPinned !== false}
+                accessibilityLabel={tr("detail.pin_sidebar_label")}
+                onChange={() => props.editZone?.(selectedScope(),{kind:"pin"})}/>
+            </View>
+            <Text class="text-[12px]" style={{color:s().onSurface}}>{tr("detail.sidebar_width")} {width()}dp</Text>
+            <Slider testID="detail-sidebar-width" value={width()} min={280} max={820} step={1}
+              accessibilityLabel={tr("detail.sidebar_width")}
+              onChange={e => updateZone({sidebarWidth:typeof e.value === "number" ? e.value : e.value[0]})}/>
+          </> : null}
         </> : null}
         {props.wideLayout ? (
           <View class="flex-col gap-[8px]">
@@ -605,7 +617,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
             <View class="flex-col gap-[4px]">
               <View class="flex-row items-center justify-between">
                 <Text class="text-[12px]" style={{ color: s().onSurfaceVariant }}>
-                  {tr("detail.sidebar_width")}
+                  {tr("detail.customize_detail")} · {tr("detail.sidebar_width")}
                 </Text>
                 <Text
                   class="text-[11.5px] font-bold"
@@ -627,7 +639,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 step={10}
                 ticks={true}
                 valueIndicator={true}
-                accessibilityLabel={tr("detail.sidebar_width")}
+                accessibilityLabel={`${tr("detail.customize_detail")} · ${tr("detail.sidebar_width")}`}
                 onChange={(event) => {
                   const nextW = typeof event.value === "number" ? event.value : event.value[0];
                   if (Number.isFinite(nextW)) {
@@ -677,28 +689,22 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
           详情页多标签
         </Text>
-        <ButtonGroup variant="connected" size="small">
-          {PTILO_DETAIL_TABS_MODES.map((mode) => (
-            <ButtonGroupItem
-              label={TABS_MODE_LABELS[mode]}
-              selected={activeZone().tabsMode === mode}
-              accessibilityLabel={`多标签位置：${TABS_MODE_LABELS[mode]}`}
-              accessibilityState={{ selected: activeZone().tabsMode === mode }}
-              onPress={() => updateZone({ tabsMode: mode })}
-            />
+        <View class="flex-row flex-wrap gap-[4px]">
+          {PTILO_DETAIL_TABS_MODES.map(mode => (
+            <Button testID={`detail-tabs-mode-${mode}`} size="small" label={TABS_MODE_LABELS[mode]}
+              variant={activeZone().tabsMode === mode ? "filled" : "tonal"}
+              accessibilityLabel={TABS_MODE_LABELS[mode]} accessibilityState={{selected: activeZone().tabsMode === mode}}
+              onPress={() => updateZone({tabsMode: mode})}/>
           ))}
-        </ButtonGroup>
-        <ButtonGroup variant="connected" size="small">
-          {PTILO_DETAIL_TABS_STYLES.map((style) => (
-            <ButtonGroupItem
-              label={TABS_STYLE_LABELS[style]}
-              selected={activeZone().tabsStyle === style}
-              accessibilityLabel={`多标签样式：${TABS_STYLE_LABELS[style]}`}
-              accessibilityState={{ selected: activeZone().tabsStyle === style }}
-              onPress={() => updateZone({ tabsStyle: style })}
-            />
+        </View>
+        <View class="flex-row flex-wrap gap-[4px]">
+          {PTILO_DETAIL_TABS_STYLES.map(style => (
+            <Button testID={`detail-tabs-style-${style}`} size="small" label={TABS_STYLE_LABELS[style]}
+              variant={activeZone().tabsStyle === style ? "filled" : "tonal"}
+              accessibilityLabel={TABS_STYLE_LABELS[style]} accessibilityState={{selected: activeZone().tabsStyle === style}}
+              onPress={() => updateZone({tabsStyle: style})}/>
           ))}
-        </ButtonGroup>
+        </View>
         <View class="flex-col gap-[4px]">
           <View class="flex-row items-center justify-between">
             <Text class="text-[11.5px]" style={{ color: s().onSurfaceVariant }}>
@@ -709,10 +715,10 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
             </Text>
           </View>
           <Slider
-            value={activeZone().tabsMaxWidth}
+            testID="detail-tabs-max-width" value={activeZone().tabsMaxWidth}
             min={PTILO_DETAIL_TABS_WIDTH_BOUNDS.min}
             max={PTILO_DETAIL_TABS_WIDTH_BOUNDS.max}
-            step={8}
+            step={20}
             accessibilityLabel="标签最大宽度"
             onChange={(event) => {
               const v = typeof event.value === "number" ? event.value : event.value[0];
@@ -729,17 +735,18 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         </Text>
         {moduleOrder().map((id, idx) => {
           const hidden = activeZone().hiddenModules.includes(id);
+          const drag = dragRow(id, false);
           const label = detailModuleLabel(id);
           const atTop = idx === 0;
           const atBottom = idx === moduleOrder().length - 1;
           return (
-            <View
+            <View {...drag} testID={`detail-module-row-${id}`}
               class="flex-row items-center justify-between gap-[4px]"
               style={{
                 paddingHorizontal: 8,
                 paddingVertical: 3,
                 borderRadius: 10,
-                backgroundColor: hidden ? s().surfaceContainerLowest : s().surfaceContainer,
+                backgroundColor: dropTarget() === drag.dragValue ? s().primaryContainer : hidden ? s().surfaceContainerLowest : s().surfaceContainer,
               }}
             >
               <Text
@@ -776,7 +783,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 onPress={() => props.editZone ? props.editZone(selectedScope(),{kind:"visibility",tool:false,id}) : props.onToggleModuleHidden(id)}
               >
                 <Icon
-                  source={VISIBILITY_OFF}
+                  source={hidden ? VISIBILITY_OFF : VISIBILITY}
                   size={14}
                   color={hidden ? "error" : "onSurfaceVariant"}
                 />
@@ -813,16 +820,17 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         </Text>
         {toolbarActions().map((rule, idx) => {
           const label = detailToolbarLabel(rule.id);
+          const drag = dragRow(rule.id, true);
           const atTop = idx === 0;
           const atBottom = idx === toolbarActions().length - 1;
           return (
-            <View
+            <View {...drag} testID={`detail-tool-row-${rule.id}`}
               class="flex-row items-center justify-between gap-[4px]"
               style={{
                 paddingHorizontal: 8,
                 paddingVertical: 3,
                 borderRadius: 10,
-                backgroundColor: rule.visible ? s().surfaceContainer : s().surfaceContainerLowest,
+                backgroundColor: dropTarget() === drag.dragValue ? s().primaryContainer : rule.visible ? s().surfaceContainer : s().surfaceContainerLowest,
               }}
             >
               <Text
@@ -851,9 +859,12 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
               >
                 <Icon source={ARROW_DOWNWARD} size={14} color={s().onSurfaceVariant} />
               </IconButton>
-              {props.editZone ? <Button size="extraSmall" variant={rule.overflowOnly ? "filled" : "text"}
+              {props.editZone ? <Button testID={`detail-tool-more-${rule.id}`} size="extraSmall"
+                accessibilityState={{selected:rule.visible && !!rule.overflowOnly}}
+                variant={rule.visible && rule.overflowOnly ? "filled" : "text"}
                 label={tr("detail.more")} accessibilityLabel={tr("detail.tool_overflow",{label})}
-                onPress={() => props.editZone?.(selectedScope(),{kind:"overflow",id:rule.id})}/> : null}
+                onPress={() => props.editZone?.(selectedScope(),{kind:"place",id:rule.id,
+                  placement:rule.visible && rule.overflowOnly ? "visible" : "overflow"})}/> : null}
               <IconButton
                 accessibilityLabel={tr("detail.toggle_tool", { label })}
                 accessibilityState={{ checked: rule.visible, selected: !rule.visible }}
@@ -862,7 +873,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
                 onPress={() => props.editZone ? props.editZone(selectedScope(),{kind:"visibility",tool:true,id:rule.id}) : props.onToggleToolbarAction(rule.id)}
               >
                 <Icon
-                  source={VISIBILITY_OFF}
+                  source={rule.visible ? VISIBILITY : VISIBILITY_OFF}
                   size={14}
                   color={rule.visible ? "onSurfaceVariant" : "error"}
                 />
@@ -895,18 +906,19 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         </ButtonGroup>
       </View>
 
-      {/* Footer persistence key + Reset */}
+      {/* Keep the footer action scoped just like the live preview. */}
       <View class="flex-row items-center justify-between gap-[8px] pt-[2px]">
         <Text class="flex-1 text-[10px]" style={{ color: s().onSurfaceVariant }}>
-          {PTILO_DETAIL_FREYA_KEYS.toolbarCustomization}
+          {scopeLabel()}
         </Text>
         <Button
           variant="outlined"
           size="small"
           label={tr("detail.reset_default")}
           accessibilityLabel={tr("detail.reset_default")}
-          leadingIcon={<Icon source={RESTART_ALT} size={14} color={s().onSurfaceVariant} />}
-          onPress={() => props.onUpdateConfig(PTILO_DETAIL_CUSTOMIZER_DEFAULTS)}
+          leadingIcon={<Icon source={REFRESH} size={14} color={s().onSurfaceVariant} />}
+          testID="detail-footer-reset" disabled={selectedScope() !== "global" && !hasSceneOverride()}
+          onPress={handleResetScope}
         />
       </View>
     </View>

@@ -6,6 +6,7 @@
  * - `vendor/ptilo/flutter/lib/features/detail/ptilo_detail_module_order_editor.dart`
  */
 
+import { resolveAdaptiveDetailTabStyle, PTILO_DETAIL_TABS_WIDTH_BOUNDS } from "./detail_customizer_contract";
 import { signal, Text, View, type ImageAsset, type WheelEvent } from "nsh";
 import { Badge, Button, Card, Divider, IconButton, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -57,10 +58,13 @@ export interface PtiloDetailSidebarTabStripProps {
 }
 
 export function resolveDetailTabWidth(style: PtiloDetailTabStyle, maxTabWidth?: number): number {
-  const cap = Math.max(48, Math.min(280, maxTabWidth ?? 168));
+  const bounds = PTILO_DETAIL_TABS_WIDTH_BOUNDS;
+  const cap = Number.isFinite(maxTabWidth) ? Math.max(bounds.min, Math.min(bounds.max, maxTabWidth!)) : bounds.default;
   if (style === "coverOnly") return 44;
-  if (style === "compact") return Math.min(cap, 128);
-  if (style === "labelOnly") return Math.min(cap, 140);
+  if (style === "labelOnly") return Math.min(cap - 36, 240);
+  // The shared rail uses a fixed item width. Keep its 128dp compact density
+  // while allowing wider labels when the user raises the Flutter width limit.
+  if (style === "compact") return Math.max(120, cap - 48);
   return cap;
 }
 
@@ -140,12 +144,7 @@ export function resolveOrderedVisibleModules(
 
 export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProps) {
   const themeState = useVenireExpressiveTheme();
-  const rawStyle = () => props.tabStyle ?? "auto";
-  const style = () => {
-    const s = rawStyle();
-    if (s !== "auto") return s;
-    return (props.containerWidth ?? 420) >= 360 ? "selectedOnly" : "coverOnly";
-  };
+  const style = () => resolveAdaptiveDetailTabStyle(props.tabStyle ?? "standard", props.containerWidth ?? 420);
   const expanded = () => style() !== "coverOnly";
   const railMode = (): VenireBubbleTabMode => {
     const s = style();
@@ -154,14 +153,9 @@ export function PtiloDetailSidebarTabStrip(props: PtiloDetailSidebarTabStripProp
     if (s === "compact") return "compact";
     return "expanded";
   };
-  const itemWidth = () => {
-    const s = style();
-    if (s === "coverOnly" || s === "selectedOnly") return undefined;
-    if (props.maxTabWidth !== undefined) return resolveDetailTabWidth(s, props.maxTabWidth);
-    if (s === "compact") return 144;
-    if (s === "labelOnly") return 148;
-    return 194;
-  };
+  // The shared rail handles selected-only expansion with per-item widths.
+  const itemWidth = () => style() === "coverOnly"
+    ? undefined : resolveDetailTabWidth(style(), props.maxTabWidth);
   const items = (): readonly VenireBubbleTabItem[] =>
     props.tabs.map((tab) => ({
       id: tab.id,
@@ -425,7 +419,10 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
     props.modules ?? DEFAULT_DETAIL_SIDEBAR_MODULES,
   );
   const currentModules = () => props.modules ?? localModules();
-  const isDefault = () => isDefaultDetailSidebarOrder(currentModules());
+  // The host omits tabs when its strip lives outside the Bento modules.
+  const defaults = () => currentModules().some(m => m.id === "tabs")
+    ? DEFAULT_DETAIL_SIDEBAR_MODULES : DEFAULT_DETAIL_SIDEBAR_MODULES.slice(1);
+  const isDefault = () => isDefaultDetailSidebarOrder(currentModules(), defaults());
 
   const emit = (next: PtiloDetailModuleEntry[]) => {
     localModules.set(next);
@@ -433,9 +430,8 @@ export function PtiloDetailModuleOrderCustomizer(props: PtiloDetailModuleOrderCu
   };
 
   const handleReset = () => {
-    const defaults = [...DEFAULT_DETAIL_SIDEBAR_MODULES];
-    emit(defaults);
-    props.onReset?.();
+    if (props.onChange || !props.onReset) emit([...defaults()]);
+    else props.onReset();
   };
 
   return (
