@@ -3,6 +3,13 @@
  */
 
 export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
+  "detail.close_right": "Close tabs to the right",
+  "detail.close_all": "Close all tabs",
+  "detail.add_reaction": "Add reaction",
+  "detail.rating": "Rating",
+  "detail.rating_clear": "Clear rating",
+  "detail.wheel_close": "Close wheel",
+  "detail.undo": "Undo",
   "detail.library_scope": "Library",
   "detail.other_scope": "Other pages",
   "detail.tab_close_button": "Show tab close buttons",
@@ -282,6 +289,13 @@ export const DICT_DETAIL_EN: Readonly<Record<string, string>> = {
 };
 
 export const DICT_DETAIL_ZH_CN: Readonly<Record<string, string>> = {
+  "detail.close_right": "关闭右侧标签页",
+  "detail.close_all": "关闭全部标签页",
+  "detail.add_reaction": "添加评价",
+  "detail.rating": "评分",
+  "detail.rating_clear": "清除评分",
+  "detail.wheel_close": "关闭轮盘",
+  "detail.undo": "撤销",
   "detail.library_scope": "收藏",
   "detail.other_scope": "其他页面",
   "detail.tab_close_button": "显示标签关闭按钮",
