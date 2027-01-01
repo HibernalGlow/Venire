@@ -47,7 +47,7 @@ ext_deps = sorted(
     for v in nsh_cfg["dependencies"].values()
     if isinstance(v, dict) and "path" in v
 )
-assert len(ext_deps) == 8, f"expected 8 ext/* deps in nsh.json, got {len(ext_deps)}: {ext_deps}"
+assert len(ext_deps) == 9, f"expected 9 ext/* deps in nsh.json, got {len(ext_deps)}: {ext_deps}"
 
 job = wf["jobs"]["build-gpui-host"]
 steps = job["steps"]
@@ -63,7 +63,7 @@ assert "refs/heads/main" in str(cache_step["with"].get("save-if", "")), "rust-ca
 
 print(f"YAML & parity OK ({len(ext_deps)} ext/* deps, {len(steps)} steps)")
 PY
-pass "workflow YAML, 8 ext/* workspaces, main-only save-if, no invalid nsh package --target gpui"
+pass "workflow YAML, 9 ext/* workspaces, main-only save-if, no invalid nsh package --target gpui"
 
 echo "==> 3. Lock Hash determinism, config inclusion & target/TSX exclusion"
 H1="$(bash "$HASH_SCRIPT")"
@@ -83,7 +83,7 @@ if printf '%s\n' "$MANIFEST" | grep -E '\.tsx$' >/dev/null; then
 fi
 pass "manifest includes nsh/.cargo/config.toml & nsh.lock, excludes target/ and .tsx"
 
-H_OTHER="$(bash "$HASH_SCRIPT" --nsh-version 0.12.0)"
+H_OTHER="$(bash "$HASH_SCRIPT" --nsh-version 0.11.1)"
 [[ "$H_OTHER" != "$H1" ]] || fail "hash did not change when nsh version changed"
 pass "hash sensitive to --nsh-version ($H1 vs $H_OTHER)"
 
@@ -113,9 +113,10 @@ done
 
 STAGE="$TMP_ROOT/stage"
 mkdir -p "$STAGE"
-cp -p "$SAMPLE_BIN" "$STAGE/nsh-app-test-gpui-host"
+cp "$SAMPLE_BIN" "$STAGE/nsh-app-test-gpui-host"
+chmod 755 "$STAGE/nsh-app-test-gpui-host"
 cat > "$STAGE/host-manifest.json" <<EOF
-{"hash":"$H1","nsh_version":"0.11.1","arch":"arm64","binary_name":"nsh-app-test-gpui-host"}
+{"hash":"$H1","nsh_version":"0.12.0","arch":"arm64","binary_name":"nsh-app-test-gpui-host"}
 EOF
 
 ARCHIVE="$TMP_ROOT/venire-nsh-gpui-host-macos-arm64-${H1}.tar.gz"
