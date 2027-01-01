@@ -1,4 +1,9 @@
-//! Reader engine policy with a hard host allocation limit, including force mode.
+//! Reader engine upscale gate policy.
+//!
+//! Per latest OpenSpec (`add-reader-force-upscale-and-quick-settings`), when
+//! `force = true` the gate bypasses the 1.1x display-gain threshold, 48MP output
+//! pixel cap, resolution threshold, and conditional skip rules, while keeping
+//! invalid-dimension protection (`<= 0`).
 pub use policy::MAX_UPSCALE_OUTPUT_PIXELS;
 use rossi_reader_engine::enhance as policy;
 pub use venire_state_core::reader_enhancement::*;
@@ -22,9 +27,6 @@ pub fn evaluate_upscale_gate(
     let scale = scale.clamp(2, 4);
     let decision =
         policy::evaluate_upscale_gate(src_w, src_h, dst_w, dst_h, u32::from(scale), force);
-    if force && decision.output_pixels > MAX_UPSCALE_OUTPUT_PIXELS {
-        return UpscaleGateDecision::Skip("exceeds_48mp_cap");
-    }
     match decision.decision {
         policy::UpscaleGateDecision::Run => UpscaleGateDecision::Run {
             scale,
@@ -97,7 +99,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn gate_skips_high_res_unless_forced_and_enforces_48mp_cap() {
+    fn gate_skips_high_res_unless_forced_and_enforces_48mp_only_when_unforced() {
+        assert_eq!(
+            evaluate_upscale_gate(0, 1000, 1280, 800, 4, true),
+            UpscaleGateDecision::Skip("empty_source")
+        );
         assert_eq!(
             evaluate_upscale_gate(2000, 3000, 1280, 800, 4, false),
             UpscaleGateDecision::Skip("already_high_res")
@@ -111,8 +117,16 @@ mod tests {
             }
         );
         assert_eq!(
-            evaluate_upscale_gate(3000, 3000, 4000, 4000, 4, true),
+            evaluate_upscale_gate(3000, 3000, 4000, 4000, 4, false),
             UpscaleGateDecision::Skip("exceeds_48mp_cap")
+        );
+        assert_eq!(
+            evaluate_upscale_gate(3000, 3000, 4000, 4000, 4, true),
+            UpscaleGateDecision::Run {
+                scale: 4,
+                out_w: 12000,
+                out_h: 12000
+            }
         );
     }
 

@@ -75,6 +75,26 @@ fn supported_source(src: &str) -> bool {
         .iter()
         .any(|prefix| src.starts_with(prefix))
 }
+fn apply_command_state(state: &mut Value, cmd: &Command) {
+    match cmd {
+        Command::Play => state["playing"] = json!(true),
+        Command::Pause => state["playing"] = json!(false),
+        Command::Seek { position_ms } => {
+            state["currentTimeSec"] = json!((*position_ms as f64 / 1000.0).max(0.0));
+        }
+        Command::SetMuted { muted } => state["muted"] = json!(*muted),
+        Command::SetVolume { percent } => {
+            state["volume"] = json!((*percent as f64 / 100.0).clamp(0.0, 1.0));
+        }
+        Command::SetRate { rate } => {
+            if rate.is_finite() {
+                state["rate"] = json!(rate.clamp(0.25, 4.0));
+            }
+        }
+        Command::SetLoopFile { enabled } => state["repeat"] = json!(*enabled),
+        _ => {}
+    }
+}
 pub fn mount(input: Value) -> u32 {
     let Some(key) = input["mediaKey"].as_str().filter(|s| !s.is_empty()) else {
         return 0;
@@ -211,9 +231,7 @@ impl Worker {
                 for op in translate_transport_command(&cmd) {
                     player.op(op)?
                 }
-                if let Command::SetLoopFile { enabled } = cmd {
-                    self.state["repeat"] = json!(enabled);
-                }
+                apply_command_state(&mut self.state, &cmd);
                 self.last_tick = None;
                 return Ok(());
             }

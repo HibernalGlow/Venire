@@ -19,6 +19,48 @@ fn resume_lru_is_bounded_and_updates_recency() {
     assert_eq!(worker.resume[0].0, "32");
 }
 
+#[test]
+fn apply_command_state_syncs_before_tick_and_preserves_lru_fields() {
+    let mut worker = Worker::default();
+    worker.key = "media:a".into();
+    worker.state = json!({
+        "ready": true,
+        "error": null,
+        "playing": true,
+        "muted": true,
+        "volume": 1.0,
+        "rate": 1.0,
+        "repeat": true,
+        "currentTimeSec": 1.25
+    });
+    apply_command_state(&mut worker.state, &Command::Pause);
+    apply_command_state(&mut worker.state, &Command::Seek { position_ms: 14_500 });
+    apply_command_state(&mut worker.state, &Command::SetMuted { muted: false });
+    apply_command_state(&mut worker.state, &Command::SetVolume { percent: 65 });
+    apply_command_state(&mut worker.state, &Command::SetRate { rate: 1.5 });
+    apply_command_state(&mut worker.state, &Command::SetLoopFile { enabled: false });
+    worker.save();
+
+    let saved = worker
+        .resume
+        .iter()
+        .find(|(k, _)| k == "media:a")
+        .map(|(_, v)| v)
+        .expect("media:a saved in LRU");
+    assert_eq!(saved["playing"], false);
+    assert_eq!(saved["currentTimeSec"], 14.5);
+    assert_eq!(saved["muted"], false);
+    assert_eq!(saved["volume"], 0.65);
+    assert_eq!(saved["rate"], 1.5);
+    assert_eq!(saved["repeat"], false);
+
+    // Out-of-range volume/rate clamp cleanly.
+    apply_command_state(&mut worker.state, &Command::SetVolume { percent: 200 });
+    apply_command_state(&mut worker.state, &Command::SetRate { rate: 9.0 });
+    assert_eq!(worker.state["volume"], 1.0);
+    assert_eq!(worker.state["rate"], 4.0);
+}
+
 fn wait_until(mut check: impl FnMut() -> bool) {
     for _ in 0..250 {
         if check() {

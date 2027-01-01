@@ -635,6 +635,8 @@ impl ReaderCore {
             return false;
         }
         next.upscale.resolution_threshold = canonical.to_string();
+        let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
+        next.upscale.reset_page((sw, sh));
         self.commit(next)
     }
 
@@ -644,6 +646,8 @@ impl ReaderCore {
             return false;
         }
         next.upscale.conditional_enabled = enabled;
+        let (sw, sh) = (next.upscale.source_width, next.upscale.source_height);
+        next.upscale.reset_page((sw, sh));
         self.commit(next)
     }
 
