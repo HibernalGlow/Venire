@@ -235,7 +235,16 @@ pub(crate) fn invalidation_prefixes_for_method(method: &str) -> &'static [&'stat
         "mute.tag.add" | "mute.tag.remove" | "mute.user.add" | "mute.user.remove" => {
             &["mute", "feed", "following", "ranking", "recommend", "search"]
         }
+        "illustration.comment.add" => &["comments"],
         "tags.favorites.toggle" => &["tags.favorites"],
+        "dictionary.sync"
+        | "dictionary.import"
+        | "dictionary.rollback"
+        | "dictionary.override.set"
+        | "dictionary.override.delete"
+        | "dictionary.alias.add"
+        | "dictionary.alias.delete"
+        | "dictionary.crosslink.build" => &["dictionary"],
         "keep.toggle" => &["detail"],
         "auth.switch"
         | "auth.logout"
@@ -735,6 +744,20 @@ pub(crate) fn cache_stats_json() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dictionary_mutations_expire_tag_lookups_but_reads_do_not() {
+        for method in [
+            "dictionary.sync",
+            "dictionary.override.set",
+            "dictionary.alias.delete",
+            "dictionary.rollback",
+        ] {
+            assert_eq!(invalidation_prefixes_for_method(method), &["dictionary"]);
+        }
+        assert!(invalidation_prefixes_for_method("dictionary.status").is_empty());
+        assert_eq!(invalidation_prefixes_for_method("illustration.comment.add"), &["comments"]);
+    }
 
     fn temp_cache_dir(label: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
