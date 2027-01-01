@@ -34,6 +34,7 @@ export interface PtiloTagActionMenuItemSpec {
   readonly dividerBefore?: boolean;
   readonly sectionTitle?: string;
   readonly disabled?: boolean;
+  readonly onSelect?: (tag: string) => void;
 }
 
 export interface PtiloTagActionMenuOptions {
@@ -48,11 +49,90 @@ export interface PtiloTagActionMenuOptions {
   readonly canSelect?: boolean;
   readonly canCopy?: boolean;
   readonly canCopyLink?: boolean;
+  readonly copyLinkLabel?: string;
+  readonly items?: readonly PtiloTagActionMenuItemSpec[];
+  readonly extraItems?: readonly PtiloTagActionMenuItemSpec[];
+}
+
+export type VenireTagTapAction =
+  | "toggleSelection"
+  | "openMenu"
+  | "directTap"
+  | "none";
+
+export function cleanTagName(raw: string): string {
+  return raw.trim().replace(/^#+/, "").trim();
 }
 
 /**
+ * Default tag link builder grounded in `ptilo_tag_action_menu.dart` (`pixiv`).
+ * Non-Pixiv sites should supply a custom `buildCopyUrl(cleanTag, siteId)` prop.
+ */
+export function defaultTagCopyUrl(
+  rawTag: string,
+  siteId?: string,
+): string | null {
+  const clean = cleanTagName(rawTag);
+  if (!clean) return null;
+  const site = (siteId ?? "pixiv").trim().toLowerCase();
+  if (site === "pixiv") {
+    return `https://www.pixiv.net/tags/${encodeURIComponent(clean)}`;
+  }
+  return null;
+}
+
+export function resolveTagTapAction(opts: {
+  readonly multiSelectMode?: boolean;
+  readonly hasToggleSelection?: boolean;
+  readonly openMenuOnTap?: boolean;
+  readonly hasDirectTap?: boolean;
+}): VenireTagTapAction {
+  if (opts.multiSelectMode && opts.hasToggleSelection) {
+    return "toggleSelection";
+  }
+  if (opts.openMenuOnTap) {
+    return "openMenu";
+  }
+  if (opts.hasDirectTap) {
+    return "directTap";
+  }
+  return "none";
+}
+
+/**
+ * 1:1 port of `PtiloContextMenuGuard` (`ptilo_tag_action_menu.dart#L11-L24`).
+ * Prevents nested tag context menus from bubbling/re-entering parent card menus.
+ */
+export function createVenireContextMenuGuard() {
+  let opening = false;
+  return {
+    isOpening: () => opening,
+    runExclusive<T>(action: () => T): T | null {
+      if (opening) return null;
+      opening = true;
+      try {
+        return action();
+      } finally {
+        opening = false;
+      }
+    },
+    async runExclusiveAsync<T>(action: () => Promise<T>): Promise<T | null> {
+      if (opening) return null;
+      opening = true;
+      try {
+        return await action();
+      } finally {
+        opening = false;
+      }
+    },
+  };
+}
+
+export const VenireContextMenuGuard = createVenireContextMenuGuard();
+
+/**
  * 1:1 port of the `VenireMoreMenuItem` list built in
- * `PtiloTagMenuRegion._openMenu` (`ptilo_tag_action_menu.dart#L89-L157`).
+ * `PtiloTagMenuRegion._showTagMenu` (`ptilo_tag_action_menu.dart`).
  */
 export function buildPtiloTagActionMenuItems(
   opts: PtiloTagActionMenuOptions,
@@ -111,10 +191,27 @@ export function buildPtiloTagActionMenuItems(
     items.push({
       id: "ptilo_tag_menu_copy_link",
       icon: "link_rounded",
-      label: "复制标签链接",
+      label: opts.copyLinkLabel ?? "复制标签链接",
     });
   }
   return items;
+}
+
+/**
+ * Resolves the final menu item list supporting full custom replacement (`items`)
+ * or appending custom items (`extraItems`) to the default builder output.
+ */
+export function resolveTagMenuItems(
+  opts: PtiloTagActionMenuOptions,
+): readonly PtiloTagActionMenuItemSpec[] {
+  if (opts.items) {
+    return opts.items;
+  }
+  const base = buildPtiloTagActionMenuItems(opts);
+  if (opts.extraItems && opts.extraItems.length > 0) {
+    return [...base, ...opts.extraItems];
+  }
+  return base;
 }
 
 /**

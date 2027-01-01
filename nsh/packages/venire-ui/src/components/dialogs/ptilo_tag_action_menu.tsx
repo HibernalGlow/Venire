@@ -1,98 +1,275 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_tag_action_menu.dart
-// Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
+// Generic customizable tag action menu reusing nsh-m3 Menu/MenuItem and VenireContextMenuGuard (NSH-118).
 
-import { Text, View, signal } from "nsh";
+import { Clipboard, Text, View, signal } from "nsh";
 import { Menu, MenuItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import {
+  VenireContextMenuGuard,
+  cleanTagName,
+  defaultTagCopyUrl,
+  resolveTagMenuItems,
+  resolveTagTapAction,
+  type PtiloTagActionMenuItemSpec,
+} from "./ptilo_dialog_models";
 
-export interface PtiloTagMenuRegionProps {
-  tag: string;
-  zhLabel?: string;
-  isStarred?: boolean;
-  isBlocked?: boolean;
-  isSelected?: boolean;
-  disabled?: boolean;
-  children?: unknown;
-  onShowMeaning?: (tag: string) => void;
-  onToggleStar?: (tag: string) => void;
-  onToggleBlock?: (tag: string) => void;
-  onSearchTag?: (tag: string) => void;
-  onToggleSelect?: (tag: string) => void;
-  onCopyTag?: (tag: string) => void;
-  onCopyPixivLink?: (tag: string) => void;
+export {
+  VenireContextMenuGuard,
+  cleanTagName,
+  defaultTagCopyUrl,
+  resolveTagMenuItems,
+  resolveTagTapAction,
+  type PtiloTagActionMenuItemSpec,
+} from "./ptilo_dialog_models";
+
+export interface VenireTagActionMenuTriggerContext {
+  readonly cleanTag: string;
+  readonly menuOpen: () => boolean;
+  readonly openMenu: () => void;
+  readonly closeMenu: () => void;
 }
 
-export function Tree_PtiloTagMenuRegion_build(props: PtiloTagMenuRegionProps) {
+export interface VenireTagActionMenuProps {
+  readonly tag: string;
+  readonly zhLabel?: string;
+  readonly siteId?: string;
+  readonly isFavorite?: boolean;
+  readonly isMuted?: boolean;
+  readonly isSelected?: boolean;
+  readonly isStarred?: boolean;
+  readonly isBlocked?: boolean;
+  readonly multiSelectMode?: boolean;
+  readonly openMenuOnTap?: boolean;
+  readonly disabled?: boolean;
+  readonly copyLinkLabel?: string;
+  readonly buildCopyUrl?: (cleanTag: string, siteId?: string) => string | null;
+  readonly items?: readonly PtiloTagActionMenuItemSpec[];
+  readonly extraItems?: readonly PtiloTagActionMenuItemSpec[];
+  readonly children?: unknown;
+  readonly renderTrigger?: (ctx: VenireTagActionMenuTriggerContext) => unknown;
+  readonly onTapDirect?: (tag: string) => void;
+  readonly onShowMeaning?: (tag: string) => void;
+  readonly onInspectMeaning?: (tag: string) => void;
+  readonly onToggleFavorite?: (tag: string) => void;
+  readonly onToggleStar?: (tag: string) => void;
+  readonly onToggleMute?: (tag: string) => void;
+  readonly onToggleBlock?: (tag: string) => void;
+  readonly onSearchTag?: (tag: string) => void;
+  readonly onToggleSelection?: (tag: string) => void;
+  readonly onToggleSelect?: (tag: string) => void;
+  readonly onCopyTag?: (tag: string) => void;
+  readonly onCopyLink?: (url: string, tag: string) => void;
+  readonly onCopyPixivLink?: (tag: string) => void;
+  readonly onCopiedFeedback?: (message: string) => void;
+  readonly onSelectItem?: (item: PtiloTagActionMenuItemSpec, tag: string) => void;
+}
+
+export type PtiloTagMenuRegionProps = VenireTagActionMenuProps;
+
+export function VenireTagActionMenu(props: VenireTagActionMenuProps) {
   const theme = useVenireExpressiveTheme();
   const menuOpen = signal(false);
 
-  const handleAction = (fn?: (tag: string) => void) => {
+  const cleanTag = () => cleanTagName(props.tag);
+  const isFav = () => Boolean(props.isFavorite ?? props.isStarred);
+  const isMuted = () => Boolean(props.isMuted ?? props.isBlocked);
+  const handleMeaning = () => props.onInspectMeaning ?? props.onShowMeaning;
+  const handleFavorite = () => props.onToggleFavorite ?? props.onToggleStar;
+  const handleMute = () => props.onToggleMute ?? props.onToggleBlock;
+  const handleSelect = () => props.onToggleSelection ?? props.onToggleSelect;
+
+  const copyUrl = (): string | null => {
+    const clean = cleanTag();
+    if (!clean) return null;
+    if (props.buildCopyUrl) {
+      return props.buildCopyUrl(clean, props.siteId);
+    }
+    return defaultTagCopyUrl(clean, props.siteId);
+  };
+
+  const openMenu = () => {
+    if (props.disabled || !cleanTag()) return;
+    VenireContextMenuGuard.runExclusive(() => {
+      menuOpen.set(true);
+    });
+  };
+
+  const closeMenu = () => {
     menuOpen.set(false);
-    fn?.(props.tag);
+  };
+
+  const handleOpenChange = (e: { open: boolean; reason?: string }) => {
+    if (!e.open) {
+      closeMenu();
+      return;
+    }
+    if (props.disabled) {
+      closeMenu();
+      return;
+    }
+    const clean = cleanTag();
+    if (!clean) {
+      closeMenu();
+      return;
+    }
+    if (e.reason === "triggerPress") {
+      const action = resolveTagTapAction({
+        multiSelectMode: props.multiSelectMode,
+        hasToggleSelection: Boolean(handleSelect()),
+        openMenuOnTap: props.openMenuOnTap ?? true,
+        hasDirectTap: Boolean(props.onTapDirect),
+      });
+      if (action === "toggleSelection") {
+        handleSelect()?.(clean);
+        closeMenu();
+        return;
+      }
+      if (action === "directTap") {
+        props.onTapDirect?.(clean);
+        closeMenu();
+        return;
+      }
+      if (action === "noop") {
+        closeMenu();
+        return;
+      }
+    }
+    openMenu();
+  };
+
+  const handleItemPress = (item: PtiloTagActionMenuItemSpec) => {
+    if (item.disabled) return;
+    const clean = cleanTag();
+    closeMenu();
+    if (item.onSelect) {
+      item.onSelect(clean);
+      props.onSelectItem?.(item, clean);
+      return;
+    }
+    switch (item.id) {
+      case "ptilo_tag_menu_meaning":
+        handleMeaning()?.(clean);
+        break;
+      case "ptilo_tag_menu_favorite":
+        handleFavorite()?.(clean);
+        break;
+      case "ptilo_tag_menu_mute":
+        handleMute()?.(clean);
+        break;
+      case "ptilo_tag_menu_search":
+        props.onSearchTag?.(clean);
+        break;
+      case "ptilo_tag_menu_select":
+        handleSelect()?.(clean);
+        break;
+      case "ptilo_tag_menu_copy":
+        if (props.onCopyTag) {
+          props.onCopyTag(clean);
+        } else {
+          void Clipboard.writeText(clean).catch(() => {});
+        }
+        props.onCopiedFeedback?.(`已复制「${clean}」`);
+        break;
+      case "ptilo_tag_menu_copy_link": {
+        const url = copyUrl();
+        if (props.onCopyLink && url) {
+          props.onCopyLink(url, clean);
+        } else if (props.onCopyPixivLink) {
+          props.onCopyPixivLink(clean);
+        } else if (url) {
+          void Clipboard.writeText(url).catch(() => {});
+        }
+        if (url || props.onCopyPixivLink) {
+          props.onCopiedFeedback?.("已复制标签链接");
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    props.onSelectItem?.(item, clean);
+  };
+
+  const resolvedItems = (): readonly PtiloTagActionMenuItemSpec[] => {
+    const url = copyUrl();
+    return resolveTagMenuItems({
+      tag: cleanTag(),
+      isFavorite: isFav(),
+      isMuted: isMuted(),
+      isSelected: Boolean(props.isSelected),
+      canViewMeaning: Boolean(handleMeaning()),
+      canToggleFavorite: Boolean(handleFavorite()),
+      canToggleMute: Boolean(handleMute()),
+      canSearch: Boolean(props.onSearchTag),
+      canSelect: Boolean(handleSelect()),
+      canCopy: true,
+      canCopyLink: Boolean(url || props.onCopyPixivLink || props.onCopyLink),
+      copyLinkLabel: props.copyLinkLabel,
+      items: props.items,
+      extraItems: props.extraItems,
+    });
+  };
+
+  const triggerCtx: VenireTagActionMenuTriggerContext = {
+    get cleanTag() {
+      return cleanTag();
+    },
+    menuOpen,
+    openMenu,
+    closeMenu,
   };
 
   return (
-    <View class="relative">
-      <View
-        role="button"
-        accessibilityLabel={`标签操作菜单：${props.zhLabel ?? props.tag}`}
-        accessibilityState={{ disabled: Boolean(props.disabled) }}
-        onPress={() => {
-          if (!props.disabled) menuOpen.set(!menuOpen());
-        }}
-      >
-        {props.children ?? (
-          <Text class="text-[13px]" style={{ color: theme().colors.primary }}>
-            #{props.zhLabel ?? props.tag}
-          </Text>
-        )}
-      </View>
-      {menuOpen() ? (
-        <Menu open={menuOpen()} onDismiss={() => menuOpen.set(false)}>
-          {props.onShowMeaning ? (
-            <MenuItem
-              label="查看中文含义 / 百科解释"
-              onPress={() => handleAction(props.onShowMeaning)}
-            />
-          ) : null}
-          {props.onToggleStar ? (
-            <MenuItem
-              label={props.isStarred ? "取消收藏标签" : "收藏此标签"}
-              onPress={() => handleAction(props.onToggleStar)}
-            />
-          ) : null}
-          {props.onToggleBlock ? (
-            <MenuItem
-              label={props.isBlocked ? "解除标签屏蔽" : "屏蔽此标签"}
-              onPress={() => handleAction(props.onToggleBlock)}
-            />
-          ) : null}
-          {props.onSearchTag ? (
-            <MenuItem
-              label="搜索此标签"
-              onPress={() => handleAction(props.onSearchTag)}
-            />
-          ) : null}
-          {props.onToggleSelect ? (
-            <MenuItem
-              label={props.isSelected ? "取消选中此标签" : "选中此标签"}
-              onPress={() => handleAction(props.onToggleSelect)}
-            />
-          ) : null}
-          {props.onCopyTag ? (
-            <MenuItem
-              label="复制标签原名"
-              onPress={() => handleAction(props.onCopyTag)}
-            />
-          ) : null}
-          {props.onCopyPixivLink ? (
-            <MenuItem
-              label="复制 Pixiv 标签链接"
-              onPress={() => handleAction(props.onCopyPixivLink)}
-            />
-          ) : null}
-        </Menu>
-      ) : null}
-    </View>
+    <Menu
+      testID={`ptilo_tag_menu_${cleanTag()}`}
+      open={menuOpen()}
+      presentation="auto"
+      placement="bottom"
+      align="start"
+      onOpenChange={handleOpenChange}
+      trigger={
+        <View
+          testID={`ptilo_tag_region_${cleanTag()}`}
+          role="button"
+          focusable={!props.disabled}
+          accessibilityLabel={`标签操作菜单：${props.zhLabel ?? cleanTag()}`}
+          accessibilityState={{
+            disabled: Boolean(props.disabled),
+            selected: Boolean(props.isSelected),
+            expanded: menuOpen(),
+          }}
+          onLongPress={() => openMenu()}
+          onKeyDown={(e) => {
+            if (e.key === "F10" && e.modifiers.shift) {
+              openMenu();
+            }
+          }}
+        >
+          {props.renderTrigger ? (
+            props.renderTrigger(triggerCtx)
+          ) : props.children ? (
+            props.children
+          ) : (
+            <Text class="text-[13px]" style={{ color: theme().colors.primary }}>
+              #{props.zhLabel ?? cleanTag()}
+            </Text>
+          )}
+        </View>
+      }
+    >
+      {resolvedItems().map((item) => (
+        <MenuItem
+          testID={item.id}
+          label={item.label}
+          disabled={item.disabled}
+          onSelect={() => handleItemPress(item)}
+        />
+      ))}
+    </Menu>
   );
+}
+
+/** Backward-compatible export alias for AST-ported callers. */
+export function Tree_PtiloTagMenuRegion_build(props: PtiloTagMenuRegionProps) {
+  return <VenireTagActionMenu {...props} />;
 }
