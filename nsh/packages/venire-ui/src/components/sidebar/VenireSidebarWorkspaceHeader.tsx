@@ -8,8 +8,9 @@ import { Icon } from "nsh-m3";
 import { STAR } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { VenireGlyph } from "../icons/VenireGlyph";
+import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import {
+  alphaBlendCss,
   alphaBlendRgb,
   lerpTupleToCss,
   resolveSidebarPalette,
@@ -20,6 +21,7 @@ export interface VenireSidebarWorkspaceSpec {
   readonly id: string;
   readonly name: string;
   readonly iconText: string;
+  readonly glyph?: VenireGlyphName;
   readonly subtitle: string;
   readonly accentColor: string;
   readonly pinned?: boolean;
@@ -31,6 +33,8 @@ export function VenireSidebarWorkspaceHeader(props: {
   progress: () => number;
   isDark: () => boolean;
   themeMode?: () => VenireThemeMode;
+  sideInset?: number;
+  itemWidth?: number;
   onPress: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
@@ -42,13 +46,17 @@ export function VenireSidebarWorkspaceHeader(props: {
   const headerStyle = () => {
     const progress = props.progress();
     const pal = palette();
+    const calm = isCalm();
     const collapsed = alphaBlendRgb(accentColor(), props.isDark() ? 0.14 : 0.09, pal.paneBg);
+    const expandedFill = calm
+      ? alphaBlendCss(accentColor(), props.isDark() ? 0.16 : 0.10, pal.surfaceHigh)
+      : pal.headerFillExpanded;
     const [r, g, b] = pal.borderRgbTuple;
     return {
       pointerEvents: "none" as const,
-      backgroundColor: lerpTupleToCss(collapsed, pal.headerFillExpanded, progress),
-      borderColor: `rgba(${r},${g},${b},${(0.4 + 0.6 * progress).toFixed(3)})`,
-      borderWidth: 1,
+      backgroundColor: lerpTupleToCss(collapsed, expandedFill, progress),
+      borderColor: calm ? "transparent" : `rgba(${r},${g},${b},${(0.4 + 0.6 * progress).toFixed(3)})`,
+      borderWidth: calm ? 0 : 1,
       borderRadius: 14 + 4 * progress,
     };
   };
@@ -60,8 +68,11 @@ export function VenireSidebarWorkspaceHeader(props: {
     return parts.join("，");
   };
 
+  const sideInset = props.sideInset ?? 12;
+  const leftInset = Math.max(0, ((props.itemWidth ?? 40) - 32) / 2);
+
   return (
-    <View class="px-[12px] pt-[4px] pb-[6px]">
+    <View style={{ paddingLeft: sideInset, paddingRight: sideInset, paddingTop: 4, paddingBottom: 6 }}>
       <View
         role="button"
         testID="sidebar-workspace-switcher"
@@ -78,13 +89,21 @@ export function VenireSidebarWorkspaceHeader(props: {
         <View class="absolute inset-0" style={headerStyle()} />
 
         <View
-          class="flex-1 min-w-0 flex-row items-center pl-[4px] pr-[8px] overflow-hidden"
-          style={{ flexShrink: 1 }}
+          class={`flex-1 min-w-0 flex-row items-center overflow-hidden ${
+            showExpanded() ? "" : "justify-center"
+          }`}
+          style={{
+            flexShrink: 1,
+            paddingLeft: showExpanded() ? leftInset : 0,
+            paddingRight: showExpanded() ? 8 : 0,
+          }}
         >
           <View style={{ flexShrink: 0 }}>
             <VenireWorkspaceEmblem
               id={props.workspace().id}
               iconText={props.workspace().iconText}
+              glyph={props.workspace().glyph}
+              themeMode={props.themeMode}
               accentColor={accentColor()}
               index={props.workspaceIndex()}
               size={32}
@@ -102,7 +121,7 @@ export function VenireSidebarWorkspaceHeader(props: {
                 <View class="flex-row items-center gap-[3px] min-w-0">
                   <Text
                     class="flex-1 min-w-0 text-[14px] font-extrabold leading-[16px] whitespace-nowrap truncate"
-                    style={{ color: palette().onSurface, flexShrink: 1 }}
+                    style={{ color: isCalm() ? accentColor() : palette().onSurface, flexShrink: 1 }}
                   >
                     {props.workspace().name}
                   </Text>
@@ -111,7 +130,7 @@ export function VenireSidebarWorkspaceHeader(props: {
                       <Icon
                         source={STAR}
                         size={12}
-                        color={isCalm() ? palette().primary : palette().onSurface}
+                        color={isCalm() ? accentColor() : palette().onSurface}
                       />
                     </View>
                   ) : null}

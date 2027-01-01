@@ -6,8 +6,9 @@
  */
 
 import { Canvas, View } from "nsh";
+import type { MaterialShape } from "nsh-m3";
+import { traceMaterialShapeUnitPath } from "../chrome/navigation_dock_parity_part2";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { traceM3EShapePath, type M3EShapeKind } from "../icons/M3EShapes";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import {
   colorLuminance,
@@ -17,8 +18,8 @@ import {
 } from "./sidebar_theme";
 
 export interface VenireNavigationLayersSpec {
-  readonly back: M3EShapeKind;
-  readonly front: M3EShapeKind;
+  readonly back: MaterialShape;
+  readonly front: MaterialShape;
   readonly overlap?: boolean;
 }
 
@@ -95,7 +96,7 @@ export function VenireNavigationMark(props: {
           // 1. Back silhouette
           ctx.save();
           posBack();
-          traceM3EShapePath(ctx, props.layers.back);
+          traceMaterialShapeUnitPath(ctx, props.layers.back);
           ctx.fillStyle = rgbaColor(backHex, 0.62 + t * 0.38);
           ctx.fill();
           ctx.restore();
@@ -103,7 +104,7 @@ export function VenireNavigationMark(props: {
           // 2. Front silhouette
           ctx.save();
           posFront();
-          traceM3EShapePath(ctx, props.layers.front);
+          traceMaterialShapeUnitPath(ctx, props.layers.front);
           ctx.fillStyle = frontStr;
           ctx.fill();
           ctx.restore();
@@ -111,13 +112,13 @@ export function VenireNavigationMark(props: {
           // 3. 1+1=3 intersection clipped to back, painted with Energy RadialGradient
           ctx.save();
           posBack();
-          traceM3EShapePath(ctx, props.layers.back);
+          traceMaterialShapeUnitPath(ctx, props.layers.back);
           ctx.clip();
           ctx.translate(0.5, 0.5);
           ctx.scale(1 / rearSize, 1 / rearSize);
           ctx.translate(0.2, 0.18);
           posFront();
-          traceM3EShapePath(ctx, props.layers.front);
+          traceMaterialShapeUnitPath(ctx, props.layers.front);
           const grad = ctx.createRadialGradient(0.12, 0.165, 0, 0.12, 0.165, 0.84);
           grad.addColorStop(0, lerpColorCss(jointHex, lightPal.onPrimary, 0.25));
           grad.addColorStop(0.5, lerpColorCss(jointHex, props.family.topColor, 0.6));

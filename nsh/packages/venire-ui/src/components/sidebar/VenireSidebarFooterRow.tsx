@@ -17,6 +17,9 @@ export function VenireSidebarFooterRow(props: {
   progress: () => number;
   isDark: () => boolean;
   themeMode?: () => VenireThemeMode;
+  sideInset?: number;
+  iconInset?: number;
+  fontWeight?: "medium" | "semibold";
   verticalPadding?: boolean;
   focused?: () => boolean;
   accessibilityState?: () => {
@@ -33,10 +36,13 @@ export function VenireSidebarFooterRow(props: {
   const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
-  const padClass = props.verticalPadding === false ? "px-[12px]" : "px-[12px] py-[2px]";
+  const sideInset = props.sideInset ?? 12;
+  const iconInset = props.iconInset ?? 8;
+  const vPad = props.verticalPadding === false ? 0 : 2;
+  const weightClass = props.fontWeight === "semibold" ? "font-semibold" : "font-medium";
 
   return (
-    <View class={padClass}>
+    <View style={{ paddingLeft: sideInset, paddingRight: sideInset, paddingTop: vPad, paddingBottom: vPad }}>
       <View
         role="button"
         testID={props.testID}
@@ -52,8 +58,12 @@ export function VenireSidebarFooterRow(props: {
             props.onPress();
           }
         }}
-        class="h-[40px] rounded-[14px] flex-row items-center pl-[8px] pr-[12px] overflow-hidden min-w-0"
+        class={`h-[40px] flex-row items-center overflow-hidden min-w-0 ${
+          isCalm() ? "rounded-[10px]" : "rounded-[14px]"
+        } ${showLabel() ? "" : "justify-center"}`}
         style={{
+          paddingLeft: showLabel() ? iconInset : 0,
+          paddingRight: showLabel() ? 12 : 0,
           borderWidth: props.focused?.() ? 2 : 0,
           borderColor: props.focused?.() ? palette().primary : "transparent",
         }}
@@ -71,7 +81,7 @@ export function VenireSidebarFooterRow(props: {
             style={{ opacity: labelOpacity(), flexShrink: 1 }}
           >
             <Text
-              class="pl-[12px] text-[14px] font-medium truncate"
+              class={`pl-[12px] text-[14px] ${weightClass} truncate`}
               style={{ color: palette().onSurface, flexShrink: 1 }}
             >
               {props.label}

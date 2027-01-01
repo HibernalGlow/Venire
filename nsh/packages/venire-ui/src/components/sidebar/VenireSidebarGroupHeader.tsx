@@ -14,6 +14,7 @@ export function VenireSidebarGroupHeader(props: {
   progress: () => number;
   isDark: () => boolean;
   themeMode?: () => VenireThemeMode;
+  sideInset?: number;
 }) {
   const theme = useVenireExpressiveTheme();
   const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
@@ -21,6 +22,7 @@ export function VenireSidebarGroupHeader(props: {
   const showText = () => props.progress() >= 0.35;
   const textOpacity = () =>
     Math.max(0, Math.min(1, (props.progress() - 0.35) / 0.65));
+  const sideInset = props.sideInset ?? 12;
 
   return (
     <View class="h-[28px] justify-center overflow-hidden">
@@ -28,8 +30,13 @@ export function VenireSidebarGroupHeader(props: {
         props.title.trim().length > 0 ? (
           <View
             accessibilityLabel={props.title}
-            class="pl-[18px] pr-[12px] pt-[8px] pb-[4px] min-w-0"
-            style={{ opacity: textOpacity(), flexShrink: 1 }}
+            class="pt-[8px] pb-[4px] min-w-0"
+            style={{
+              paddingLeft: sideInset + 6,
+              paddingRight: 12,
+              opacity: textOpacity(),
+              flexShrink: 1,
+            }}
           >
             <Text
               class="text-[11px] font-bold tracking-[0.4px] truncate"
@@ -43,7 +50,10 @@ export function VenireSidebarGroupHeader(props: {
           </View>
         ) : null
       ) : (
-        <View class="px-[22px] items-center justify-center">
+        <View
+          class="items-center justify-center"
+          style={{ paddingLeft: sideInset + 10, paddingRight: sideInset + 10 }}
+        >
           <Divider orientation="horizontal" thickness={1} />
         </View>
       )}

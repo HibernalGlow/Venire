@@ -156,8 +156,12 @@ export function VenireSidebar(props: {
     props.progress ? props.progress() : props.expanded() ? 1 : 0;
   const effectiveProgress = () =>
     resolveSidebarRailProgress(rawProgress(), props.expanded(), railSpec());
+  const compactW = props.compactWidth ?? 64;
+  const sideInset = Math.min(12, Math.max(4, (compactW - 40) / 2));
+  const itemWidth = compactW - sideInset * 2;
+  const iconInset = Math.max(0, (itemWidth - 24) / 2);
   const paneWidth = () =>
-    computeSidebarRailWidth(rawProgress(), props.expanded(), railSpec(), props.compactWidth, props.expandedWidth);
+    computeSidebarRailWidth(rawProgress(), props.expanded(), railSpec(), compactW, props.expandedWidth);
 
   const handleSelectNav = (id: string) => {
     configureVenireLayoutSpring("navTab", effectiveTier(), isReduced());
@@ -203,7 +207,9 @@ export function VenireSidebar(props: {
       progress={effectiveProgress}
       isDark={props.isDark}
       themeMode={mode}
-      verticalPadding={false}
+      sideInset={sideInset}
+      iconInset={iconInset}
+      fontWeight="semibold"
       accessibilityState={() => ({ expanded: effectiveProgress() >= 0.5 })}
       onPress={handleToggleExpand}
     />
@@ -229,7 +235,6 @@ export function VenireSidebar(props: {
     >
       {/* Only a fused desktop title bar shares space with the sidebar header. */}
       <View style={{ height: 4 + (props.togglePlacement === "top" ? 0 : VenireWindowChromeScope.sidebarTrafficLightsAreaOf().height), flexShrink: 0 }} />
-      {props.togglePlacement === "top" ? <View style={{ paddingBottom: 8 }}>{toggle()}</View> : null}
 
       {/* Workspace Header Card (guarded against empty workspaces) */}
       {props.workspaces.length > 0 ? (
@@ -241,6 +246,8 @@ export function VenireSidebar(props: {
               progress={effectiveProgress}
               isDark={props.isDark}
               themeMode={mode}
+              sideInset={sideInset}
+              itemWidth={itemWidth}
               onPress={() => props.onManageWorkspaces?.()}
             />
           </View>
@@ -252,6 +259,8 @@ export function VenireSidebar(props: {
           ) : null}
         </View>
       ) : null}
+
+      {props.togglePlacement === "top" ? <View style={{ paddingBottom: 8 }}>{toggle()}</View> : null}
 
       {/* Scrollable Destination List */}
       <Scroll class="flex-1">
@@ -275,6 +284,7 @@ export function VenireSidebar(props: {
                   progress={effectiveProgress}
                   isDark={props.isDark}
                   themeMode={mode}
+                  sideInset={sideInset}
                 /> : null}
                 {grp.items.map((item) => (
                   <VenireSidebarNavItem
@@ -286,6 +296,8 @@ export function VenireSidebar(props: {
                     progress={effectiveProgress}
                     isDark={props.isDark}
                     themeMode={mode}
+                    sideInset={sideInset}
+                    iconInset={iconInset}
                     layers={() => {
                       if (!props.backgroundShapes?.() || !item.layers) return undefined;
                       return {
@@ -311,21 +323,25 @@ export function VenireSidebar(props: {
         progress={effectiveProgress}
         isDark={props.isDark}
         themeMode={mode}
+        sideInset={sideInset}
         onSelect={handleSelectWorkspace}
         onManage={props.onManageWorkspaces}
       /> : null}
 
       {/* Customize Row */}
-      <VenireSidebarFooterRow
-        glyph="sliders"
-        testID={props.customizeTestID}
-        label={props.customizeLabel ?? tr("sidebar.dock_customize")}
-        progress={effectiveProgress}
-        isDark={props.isDark}
-        themeMode={mode}
-        verticalPadding={false}
-        onPress={() => props.onCustomize?.()}
-      />
+      {props.onCustomize ? (
+        <VenireSidebarFooterRow
+          glyph="sliders"
+          testID={props.customizeTestID}
+          label={props.customizeLabel ?? tr("sidebar.dock_customize")}
+          progress={effectiveProgress}
+          isDark={props.isDark}
+          themeMode={mode}
+          sideInset={sideInset}
+          iconInset={iconInset}
+          onPress={() => props.onCustomize?.()}
+        />
+      ) : null}
 
       {props.togglePlacement !== "top" ? <View style={{ paddingTop: 8 }}>{toggle()}</View> : null}
 

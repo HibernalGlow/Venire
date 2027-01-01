@@ -130,6 +130,8 @@ export function VenireSidebar(props: {
           onSelectWorkspace={(id) => wsCfg?.onSelectWorkspace(id)}
           onManageWorkspaces={wsCfg?.onManageWorkspaces}
           expanded={() => props.expanded}
+          togglePlacement={props.togglePlacement}
+          customizeLabel={props.customizeLabel}
           onToggleExpand={() => props.onToggle?.()}
           onCustomize={props.onCustomize}
           isDark={() => isDark}

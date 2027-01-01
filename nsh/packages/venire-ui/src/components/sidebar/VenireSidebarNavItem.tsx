@@ -6,8 +6,8 @@
 
 import { Canvas, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
+import { traceMaterialShapeUnitPath } from "../chrome/navigation_dock_parity_part2";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { traceM3EShapePath } from "../icons/M3EShapes";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import {
   lerpColorCss,
@@ -69,6 +69,8 @@ export function VenireSidebarNavItem(props: {
   progress: () => number;
   isDark: () => boolean;
   themeMode?: () => VenireThemeMode;
+  sideInset?: number;
+  iconInset?: number;
   layers?: () => VenireNavigationLayersSpec | undefined;
   layeredIcon?: () => boolean;
   onPress: () => void;
@@ -107,8 +109,11 @@ export function VenireSidebarNavItem(props: {
     return p.onSurface;
   };
 
+  const sideInset = props.sideInset ?? 12;
+  const iconInset = props.iconInset ?? 8;
+
   return (
-    <View class="px-[12px] py-[2px]">
+    <View style={{ paddingLeft: sideInset, paddingRight: sideInset, paddingTop: 2, paddingBottom: 2 }}>
       <View
         role="button"
         testID={props.testID}
@@ -163,16 +168,19 @@ export function VenireSidebarNavItem(props: {
                     ctx.rotate(rot);
                     ctx.scale(sw, sh);
                     ctx.translate(-0.5, -0.5);
-                    traceM3EShapePath(ctx, kind);
+                    traceMaterialShapeUnitPath(ctx, kind);
                     ctx.fillStyle = rgbaColor(color, opacity);
                     ctx.fill();
                     ctx.restore();
                   };
 
+                  const backAlpha = (calm ? 0.21 : 0.25) - overlap * 0.09;
+                  const frontAlpha = (calm ? 0.18 : 0.21) * overlap;
+
                   drawSil(
                     lyr.back,
                     overlap > 0 ? rearTint : faceTint,
-                    0.25 - overlap * 0.09,
+                    backAlpha,
                     0.24 + overlap * 0.14,
                     0.73,
                     span * 0.62,
@@ -184,7 +192,7 @@ export function VenireSidebarNavItem(props: {
                     drawSil(
                       lyr.front,
                       faceTint,
-                      0.21 * overlap,
+                      frontAlpha,
                       0.13,
                       0.69,
                       span * 0.54,
@@ -212,8 +220,12 @@ export function VenireSidebarNavItem(props: {
 
         <View
           class={`flex-1 min-w-0 flex-row items-center ${
-            showLabel() ? "pl-[8px] pr-[12px]" : "px-[8px] justify-center"
+            showLabel() ? "" : "justify-center"
           }`}
+          style={{
+            paddingLeft: showLabel() ? iconInset : 0,
+            paddingRight: showLabel() ? 12 : 0,
+          }}
         >
           <View style={{ flexShrink: 0 }}>
             {props.layeredIcon?.() && props.layers?.() ? (
