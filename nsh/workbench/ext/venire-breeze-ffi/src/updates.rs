@@ -8,12 +8,64 @@ use breeze_core::db::{
 };
 use serde_json::{Value, json};
 use std::time::Duration;
+use venire_state_core::domain::rossi_plugins::{
+    SearchSubscriptionRecord, SubscriptionFirstComic, resolve_search_subscription_check,
+    resolve_search_subscription_read,
+};
 
 fn text<'a>(row: &'a Value, field: &str) -> Result<&'a str> {
     row[field]
         .as_str()
         .filter(|s| !s.trim().is_empty())
         .context("missing field")
+}
+
+fn row_to_subscription_record(row: &Value) -> SearchSubscriptionRecord {
+    SearchSubscriptionRecord {
+        unique_key: row["uniqueKey"].as_str().unwrap_or_default().to_owned(),
+        plugin_id: row["source"].as_str().unwrap_or_default().to_owned(),
+        keyword: row["keyword"].as_str().unwrap_or_default().to_owned(),
+        last_first_comic_id: row["lastFirstComicId"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        last_first_comic_title: row["lastFirstComicTitle"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        last_first_chapter_count: row["lastFirstChapterCount"]
+            .as_i64()
+            .unwrap_or_default() as i32,
+        detected_first_comic_id: row["detectedFirstComicId"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        detected_first_comic_title: row["detectedFirstComicTitle"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        detected_first_chapter_count: row["detectedFirstChapterCount"]
+            .as_i64()
+            .unwrap_or_default() as i32,
+        has_update: row["hasUpdate"].as_bool().unwrap_or(false),
+        last_check_failed: row["lastCheckFailed"].as_bool().unwrap_or(false),
+        deleted: row["deleted"].as_bool().unwrap_or(false),
+        update_time_ms: row["updateTime"].as_i64().unwrap_or_default(),
+        updated_at_ms: row["updatedAt"].as_i64().unwrap_or_default(),
+    }
+}
+
+fn apply_subscription_record(row: &mut Value, rec: &SearchSubscriptionRecord) {
+    row["lastFirstComicId"] = json!(rec.last_first_comic_id);
+    row["lastFirstComicTitle"] = json!(rec.last_first_comic_title);
+    row["lastFirstChapterCount"] = json!(rec.last_first_chapter_count);
+    row["detectedFirstComicId"] = json!(rec.detected_first_comic_id);
+    row["detectedFirstComicTitle"] = json!(rec.detected_first_comic_title);
+    row["detectedFirstChapterCount"] = json!(rec.detected_first_chapter_count);
+    row["hasUpdate"] = json!(rec.has_update);
+    row["lastCheckFailed"] = json!(rec.last_check_failed);
+    row["updateTime"] = json!(rec.update_time_ms);
+    row["updatedAt"] = json!(rec.updated_at_ms);
 }
 
 pub fn save(tx: i64, record: &Value, sub: bool) -> Result<Value> {
@@ -26,6 +78,7 @@ pub fn save(tx: i64, record: &Value, sub: bool) -> Result<Value> {
             "createdAt":now,"schemaVersion":1,"deleted":false,"hasUpdate":false,
             "lastFirstComicId":"","lastFirstComicTitle":"","detectedFirstComicId":"",
             "detectedFirstComicTitle":"","lastFirstChapterCount":0,"detectedFirstChapterCount":0,
+            "lastCheckFailed":false,
             "cover":{},"updateTime":now,"anchorComicId":"","anchorTitle":"","anchorCover":{},"anchorIndex":0,"anchorPage":1}));
     row["updatedAt"] = json!(now);
     if sub {
@@ -54,15 +107,21 @@ pub fn save(tx: i64, record: &Value, sub: bool) -> Result<Value> {
 }
 
 fn acknowledge(row: &mut Value, sub: bool) {
+    let now = now_millis();
     if sub {
-        for field in ["FirstComicId", "FirstComicTitle", "FirstChapterCount"] {
-            row[format!("last{field}")] = row[format!("detected{field}")].clone();
+        let rec = row_to_subscription_record(row);
+        if let Some(updated) = resolve_search_subscription_read(&rec, now) {
+            apply_subscription_record(row, &updated);
+            return;
         }
+        row["hasUpdate"] = json!(false);
+        row["lastCheckFailed"] = json!(false);
+        row["updatedAt"] = json!(now);
     } else {
         row["lastChapterCount"] = row["detectedChapterCount"].clone();
+        row["hasUpdate"] = json!(false);
+        row["updatedAt"] = json!(now);
     }
-    row["hasUpdate"] = json!(false);
-    row["updatedAt"] = json!(now_millis());
 }
 
 fn active(tx: i64, key: &str, sub: bool) -> Result<Value> {
@@ -121,23 +180,23 @@ async fn check(handle: i64, row: Value, sub: bool) -> Result<()> {
             .or_else(|| id.as_i64().map(|n| n.to_string()))
             .context("invalid id")?;
         ensure!(!id.is_empty(), "empty id");
+        let first_title = first["title"].as_str().unwrap_or("").to_owned();
+        let first_chapters = first["chapterCount"].as_u64().map(|n| n as i32);
+        let first_cover = first["cover"].clone();
         transaction(handle, |tx| {
             let mut r = active(tx, key, true)?;
-            r["detectedFirstComicId"] = json!(id);
-            r["detectedFirstComicTitle"] = json!(first["title"].as_str().unwrap_or(""));
-            r["detectedFirstChapterCount"] =
-                json!(first["chapterCount"].as_u64().unwrap_or_default());
-            r["cover"] = first["cover"].clone();
-            if r["lastFirstComicId"].as_str().unwrap_or("").is_empty() {
+            let now = now_millis();
+            let rec = row_to_subscription_record(&r);
+            let comic = SubscriptionFirstComic {
+                id,
+                title: first_title,
+            };
+            let checked = resolve_search_subscription_check(&rec, Some(&comic), first_chapters, now);
+            apply_subscription_record(&mut r, &checked.subscription);
+            r["cover"] = first_cover;
+            if rec.last_first_comic_id.trim().is_empty() {
                 acknowledge(&mut r, true);
             }
-            r["hasUpdate"] = json!(
-                r["lastFirstComicId"] != id
-                    || r["detectedFirstChapterCount"].as_u64()
-                        > r["lastFirstChapterCount"].as_u64()
-            );
-            r["updateTime"] = json!(now_millis());
-            r["updatedAt"] = r["updateTime"].clone();
             Ok(json!(subs::put(tx, &r)?))
         })?;
     } else {

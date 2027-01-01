@@ -19,6 +19,14 @@ import {
   setBreezePluginEnabled,
   type BreezePluginInfoRecord,
 } from "../../src/rossiBackend";
+import {
+  applyRossiCloudCatalog,
+  compareRossiPluginVersions,
+  hydrateRossiPluginRegistry,
+  reorderRossiPluginsCrux,
+  requestRossiWebLoginCrux,
+  setRossiPluginEnabledCrux,
+} from "../../src/rossiCruxBridge";
 
 export interface RossiPluginsPageProps {
   readonly compact: boolean;
@@ -44,7 +52,16 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
         choice.set("");
         reload();
         statusMsg.set(tr("rossi.installed"));
-      } else store.set(result);
+      } else {
+        store.set(result);
+        applyRossiCloudCatalog(
+          result.map((item) => ({
+            uuid: item.uuid,
+            version: item.version,
+            channel: "stable",
+          })),
+        );
+      }
     } catch (e) { statusMsg.set(String(e)); }
     finally { pending.set(false); }
   };
@@ -56,7 +73,17 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
   const statusMsg = signal<string | null>(null);
 
   const reload = () => {
-    plugins.set(listInstalledBreezePlugins());
+    const next = listInstalledBreezePlugins();
+    plugins.set(next);
+    hydrateRossiPluginRegistry(
+      next.map((p, idx) => ({
+        uuid: p.uuid,
+        name: p.name,
+        version: p.version,
+        enabled: p.isEnabled,
+        sort_order: p.sortOrder ?? idx,
+      })),
+    );
     props.onPluginsChanged?.();
   };
 
@@ -95,7 +122,9 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
     if (target < 0 || target >= list.length) return;
     const [item] = list.splice(idx, 1);
     list.splice(target, 0, item);
-    reorderBreezePlugins(list.map((p) => p.uuid));
+    const uuids = list.map((p) => p.uuid);
+    reorderBreezePlugins(uuids);
+    reorderRossiPluginsCrux(uuids);
     reload();
   };
 
@@ -160,9 +189,22 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
                   <Text style={{color:c().onSurface}}>{item.name} {item.version}</Text>
                   <Text style={{color:c().onSurfaceVariant,fontSize:12}}>{item.repo}</Text>
                 </View>
-                {plugins().some(p => p.uuid === item.uuid) ? <Text style={{color:c().primary}}>{tr("rossi.installed_badge")}</Text> :
-                  <Button size="small" disabled={pending()} label={choice() === item.uuid ? tr("rossi.confirm") : tr("rossi.install")}
-                    onPress={() => {if (choice() === item.uuid) void browse(item.uuid); else choice.set(item.uuid);}} />}
+                {(() => {
+                  const installed = plugins().find(p => p.uuid === item.uuid);
+                  if (installed) {
+                    const hasUpdate = compareRossiPluginVersions(item.version, installed.version) === 1;
+                    return hasUpdate ? (
+                      <Button size="small" disabled={pending()} label={choice() === item.uuid ? tr("rossi.confirm") : `更新 v${item.version}`}
+                        onPress={() => {if (choice() === item.uuid) void browse(item.uuid); else choice.set(item.uuid);}} />
+                    ) : (
+                      <Text style={{color:c().primary}}>{tr("rossi.installed_badge")}</Text>
+                    );
+                  }
+                  return (
+                    <Button size="small" disabled={pending()} label={choice() === item.uuid ? tr("rossi.confirm") : tr("rossi.install")}
+                      onPress={() => {if (choice() === item.uuid) void browse(item.uuid); else choice.set(item.uuid);}} />
+                  );
+                })()}
               </View>
             ))}
           </View>
@@ -228,7 +270,7 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
                 </View>
                 <View class="flex-row flex-wrap items-center" style={{ columnGap: 6 }}>
                   <Button testID={`rossi-config-${p.uuid}`} variant="text" size="small" disabled={!p.isEnabled} label={tr("rossi.settings")} onPress={() => modal.set({plugin:p,login:false})} />
-                  <Button testID={`rossi-login-${p.uuid}`} variant="text" size="small" disabled={!p.isEnabled} label={tr("rossi.login")} onPress={() => modal.set({plugin:p,login:true})} />
+                  <Button testID={`rossi-login-${p.uuid}`} variant="text" size="small" disabled={!p.isEnabled} label={tr("rossi.login")} onPress={() => { requestRossiWebLoginCrux(p.uuid, p.debugUrl || `plugin://${p.uuid}/login`); modal.set({plugin:p,login:true}); }} />
                   <Button variant="text" size="small" label="↑" disabled={idx === 0} onPress={() => move(idx, -1)} />
                   <Button
                     variant="text"
@@ -241,6 +283,7 @@ export function RossiPluginsPage(props: RossiPluginsPageProps) {
                     checked={p.isEnabled}
                     onChange={(e) => {
                       setBreezePluginEnabled(p.uuid, e.checked);
+                      setRossiPluginEnabledCrux(p.uuid, e.checked);
                       reload();
                     }}
                   />

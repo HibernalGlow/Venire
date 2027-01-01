@@ -13,6 +13,10 @@ import {
   queryBookshelf,
   type BreezeComicSummary,
 } from "../../src/rossiBackend";
+import {
+  hydrateRossiSubscriptions,
+  markRossiSubscriptionReadCrux,
+} from "../../src/rossiCruxBridge";
 
 export interface RossiUpdatesPageProps {
   readonly compact: boolean;
@@ -48,7 +52,26 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
   };
   const subscriptions = () => {
     refreshTick();
-    return queryBookshelf("subscriptions.list") as Record<string, unknown>[];
+    const rows = queryBookshelf("subscriptions.list") as Record<string, unknown>[];
+    hydrateRossiSubscriptions(
+      rows.map((s) => ({
+        unique_key: String(s.uniqueKey ?? `${s.source ?? ""}:${s.keyword ?? ""}`),
+        plugin_id: String(s.source ?? ""),
+        keyword: String(s.keyword ?? ""),
+        last_first_comic_id: String(s.lastFirstComicId ?? ""),
+        last_first_comic_title: String(s.lastFirstComicTitle ?? ""),
+        last_first_chapter_count: Number(s.lastFirstChapterCount ?? 0),
+        detected_first_comic_id: String(s.detectedFirstComicId ?? ""),
+        detected_first_comic_title: String(s.detectedFirstComicTitle ?? ""),
+        detected_first_chapter_count: Number(s.detectedFirstChapterCount ?? 0),
+        has_update: Boolean(s.hasUpdate),
+        last_check_failed: Boolean(s.lastCheckFailed),
+        deleted: Boolean(s.deleted),
+        update_time_ms: Number(s.updateTime ?? 0),
+        updated_at_ms: Number(s.updatedAt ?? 0),
+      })),
+    );
+    return rows;
   };
 
   return (
@@ -133,11 +156,16 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
             subscriptions().map((sub, idx) => {
               const source = String(sub.source ?? "");
               const kw = String(sub.keyword ?? "");
+              const key = String(sub.uniqueKey ?? `${source}:${kw}`);
               const hasUpdate = Boolean(sub.hasUpdate);
+              const openSub = () => {
+                if (hasUpdate) markRossiSubscriptionReadCrux(key);
+                props.onRunSearch?.(source, kw);
+              };
               return (
                 <View
                   role="button"
-                  onPress={() => props.onRunSearch?.(source, kw)}
+                  onPress={openSub}
                   class="flex-row items-center justify-between rounded-[14px] px-[14px] py-[12px]"
                   style={{
                     backgroundColor: hasUpdate ? c().tertiaryContainer : c().surfaceContainerLow,
@@ -158,7 +186,7 @@ export function RossiUpdatesPage(props: RossiUpdatesPageProps) {
                     variant="text"
                     size="small"
                     label={tr("rossi.open_search")}
-                    onPress={() => props.onRunSearch?.(source, kw)}
+                    onPress={openSub}
                   />
                 </View>
               );
