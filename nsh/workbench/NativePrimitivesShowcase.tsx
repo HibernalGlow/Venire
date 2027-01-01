@@ -1,6 +1,6 @@
 /**
  * NSH-70 Native Primitives Verification Showcase.
- * Verifies all 6 native capabilities in one isolated view:
+ * Verifies all 6 native capabilities in one isolated view (responsive desktop + mobile):
  * 1. Scroll native zoom (`minimumZoomScale={1} maximumZoomScale={4}` + `zoomTo`)
  * 2. List native `stickyHeaderIndices` + `onViewableItemsChange`
  * 3. Native pull-to-refresh (`refreshing` + `onRefresh`)
@@ -60,6 +60,9 @@ const INITIAL_DOCK_LAYOUT: DockAreaLayout = {
 
 function NativePrimitivesShowcaseBody() {
   const theme = useVenireExpressiveTheme();
+  const viewportWidth = signal(1280);
+  const isCompact = () => viewportWidth() < 760;
+
   const zoomScale = signal(1);
   let zoomScrollRef: ScrollRef | undefined;
 
@@ -92,12 +95,16 @@ function NativePrimitivesShowcaseBody() {
   };
 
   return (
-    <View
+    <Scroll
       testID="native_primitives_showcase_root"
-      class="flex-1 flex-col p-[14px] gap-[12px]"
+      class="flex-1 w-full"
       style={{ backgroundColor: theme().colors.surface }}
+      contentStyle={{ padding: 14, gap: 12 }}
+      onLayout={(e) => {
+        if (e.bounds.size.width > 0) viewportWidth.set(e.bounds.size.width);
+      }}
     >
-      <View class="flex-row items-center justify-between">
+      <View class={isCompact() ? "flex-col gap-[8px]" : "flex-row items-center justify-between"}>
         <Text class="text-[16px] font-bold" style={{ color: theme().colors.onSurface }}>
           NSH-70 原生能力验证面板
         </Text>
@@ -123,11 +130,15 @@ function NativePrimitivesShowcaseBody() {
         </View>
       </View>
 
-      <View class="flex-row gap-[12px]" style={{ height: 220 }}>
+      <View
+        class={isCompact() ? "flex-col gap-[12px]" : "flex-row gap-[12px]"}
+        style={isCompact() ? undefined : { height: 220 }}
+      >
         {/* 1. Native Scroll Zoom */}
         <View
-          class="flex-1 rounded-[14px] overflow-hidden p-[8px]"
+          class={isCompact() ? "w-full rounded-[14px] overflow-hidden p-[8px]" : "flex-1 rounded-[14px] overflow-hidden p-[8px]"}
           style={{
+            height: isCompact() ? 160 : undefined,
             backgroundColor: theme().colors.surfaceContainerLow,
             borderWidth: 1,
             borderColor: theme().colors.outlineVariant,
@@ -146,7 +157,7 @@ function NativePrimitivesShowcaseBody() {
             }}
           >
             <View
-              class="w-full h-[160px] items-center justify-center rounded-[10px]"
+              class="w-full h-[140px] items-center justify-center rounded-[10px]"
               style={{ backgroundColor: theme().colors.primaryContainer }}
             >
               <Text class="text-[13px] font-semibold" style={{ color: theme().colors.onPrimaryContainer }}>
@@ -158,8 +169,9 @@ function NativePrimitivesShowcaseBody() {
 
         {/* 2 & 3. Sticky List + Pull-to-Refresh */}
         <View
-          class="flex-1 rounded-[14px] overflow-hidden p-[8px]"
+          class={isCompact() ? "w-full rounded-[14px] overflow-hidden p-[8px]" : "flex-1 rounded-[14px] overflow-hidden p-[8px]"}
           style={{
+            height: isCompact() ? 200 : undefined,
             backgroundColor: theme().colors.surfaceContainerLow,
             borderWidth: 1,
             borderColor: theme().colors.outlineVariant,
@@ -192,7 +204,7 @@ function NativePrimitivesShowcaseBody() {
 
         {/* 4. Native Drag & Drop */}
         <View
-          class="flex-1 rounded-[14px] p-[8px] gap-[8px]"
+          class={isCompact() ? "w-full rounded-[14px] p-[8px] gap-[8px]" : "flex-1 rounded-[14px] p-[8px] gap-[8px]"}
           style={{
             backgroundColor: theme().colors.surfaceContainerLow,
             borderWidth: 1,
@@ -244,11 +256,15 @@ function NativePrimitivesShowcaseBody() {
       </View>
 
       {/* 5. DockArea & ResizablePanelGroup */}
-      <View class="flex-row gap-[12px]" style={{ height: 220 }}>
-        <View class="flex-1">
+      <View
+        class={isCompact() ? "flex-col gap-[12px]" : "flex-row gap-[12px]"}
+        style={isCompact() ? undefined : { height: 220 }}
+      >
+        <View class={isCompact() ? "w-full" : "flex-1"} style={isCompact() ? { height: 180 } : undefined}>
           <VenireDockLayoutView
             layout={dockLayout}
             locked={dockLocked}
+            compact={isCompact}
             panelTitles={{
               toc: "目录",
               reader: "阅读器",
@@ -265,7 +281,7 @@ function NativePrimitivesShowcaseBody() {
             onLayoutChange={(next) => dockLayout.set(next)}
           />
         </View>
-        <View style={{ width: 380 }}>
+        <View style={isCompact() ? { width: "100%", height: 130 } : { width: 380 }}>
           <VenireSplitPane
             leftTitle="左侧导航"
             rightTitle="右侧详情"
@@ -277,13 +293,13 @@ function NativePrimitivesShowcaseBody() {
       </View>
 
       {/* 6. nsh/base ColorPicker, TextView, ToastStack */}
-      <View class="flex-row gap-[12px] items-start">
+      <View class={isCompact() ? "flex-col gap-[12px]" : "flex-row gap-[12px] items-start"}>
         <VenireColorPickerPanel
           value={selectedHex}
           swatches={["#4C662B", "#6750A4", "#006874", "#B3261E"]}
           onChange={(hex) => selectedHex.set(hex)}
         />
-        <View class="flex-1">
+        <View class={isCompact() ? "w-full" : "flex-1"}>
           <VenireMarkdownView
             markdown={() => `### nsh/base TextView\n支持 **Markdown** 与 [文档链接](https://nsh.dev)（${lastLink()}）`}
             onLinkPress={(url) => lastLink.set(url)}
@@ -294,7 +310,7 @@ function NativePrimitivesShowcaseBody() {
           onDismiss={(id) => toasts.set(toasts().filter((t) => t.id !== id))}
         />
       </View>
-    </View>
+    </Scroll>
   );
 }
 
