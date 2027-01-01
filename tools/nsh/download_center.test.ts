@@ -12,7 +12,17 @@ import type {
 let palette = { primary: "red", error: "error1", onError: "fg1" };
 const calls: Record<string, unknown>[] = [];
 let response: unknown = { items: [], pages: 1, matched: 0 };
+let timelineInput: {id: string; ingestedAtMs: number | null}[] = [];
+let timelineConfig: Record<string, unknown> = {};
+let bucketIds = ["chapter","task"];
 mock.module("venire-ptilo-native", () => ({
+  PtiloTimelineFacade: {
+    buildSections(raw: string, config: string) {
+      timelineInput = JSON.parse(raw);
+      timelineConfig = JSON.parse(config);
+      return JSON.stringify({ok:true, data:[{bucketKey:"day:2027-01-01", itemIds:bucketIds}]});
+    },
+  },
   PtiloDownloadFacade: {
     async centerRequest(raw: string) {
       calls.push(JSON.parse(raw));
@@ -153,4 +163,19 @@ test("queue mutations wake idle views, reads and released observers stay quiet",
   }
   await downloadRequest({ op: "submit" });
   expect(changes).toBe(4);
+});
+
+test("download timeline keeps task identities, local dates and native ordering", async () => {
+  const {downloadTimeline} = await import("../../nsh/workbench/src/downloadTimeline");
+  const date = new Date(2027,0,1,2,25,26,843);
+  const task = {taskId:"task",updatedAt: date.getTime(),title:"private"} as CenterTask;
+  const chapter = {...task, taskId:"chapter",isFromRossi:true};
+  const groups = downloadTimeline([task,chapter],true);
+  expect(timelineConfig).toMatchObject({axis:"ingestedAt", order:"ascending",granularity:"day"});
+  expect(timelineInput[0]).toEqual({id:"task",ingestedAtMs:Date.UTC(2027,0,1,2,25,26,843)});
+  expect(groups[0].label).toBe("2027-01-01");
+  expect(groups[0].items[0]).toBe(chapter);
+  bucketIds=["chapter"];
+  expect(downloadTimeline([task,chapter],false)).toEqual([]);
+  expect(timelineConfig.order).toBe("descending");
 });

@@ -81,7 +81,7 @@ mock.module("venire-state-nshm",()=>({StateFacade}));
 mock.module("nsh/mobile",()=>({Haptics:{}}));
 mock.module("../../nsh/workbench/src/AppBubblePages",()=>({AppBubblePages:"PixivPages"}));
 mock.module("../../nsh/packages/venire-ui/src/components/bubbles/BubbleDrag",()=>({
-  BubbleDragScope:{},BubbleDragTarget:"DragTarget",BubbleDragOverlay:"DragOverlay",
+  BubbleDragScope:Object.assign(()=>null,{Provider:"Provider"}),BubbleDragTarget:"DragTarget",BubbleDragOverlay:"DragOverlay",
   createBubbleDrag:()=>({cancel(){}}),
 }));
 mock.module("../../nsh/workbench/src/reactionsCruxBridge",()=>({registerReactionsStateFacade(){},sharedReactionsBridge:{}}));
@@ -341,7 +341,7 @@ test("expanding a long Book title and previewing another default keeps the selec
   find(open,"rossi-rail-toggle").props.onPress();
   const expanded=render(find(panel(workspace(true)),RossiPageRail));
   const list=find(expanded,"rossi-open-pages");
-  const card=render(list.props.children(()=>pages.view().tabs[0]));
+  const card=render(list.props.children(()=>pages.view().tabs[0])).props.trigger;
   expect(find(card,"Image").props.style.objectFit).toBe("contain");
   const caption=find(card,"rossi-title-"+id);
   expect(caption.props.style.numberOfLines).toBeUndefined();

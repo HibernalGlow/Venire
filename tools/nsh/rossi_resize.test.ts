@@ -17,12 +17,15 @@ for (const name of ["react/jsx-dev-runtime","nsh/jsx-dev-runtime","nsh/jsx-runti
   mock.module(name, () => ({jsxDEV:jsx, jsx, jsxs:jsx, Fragment:"Fragment"}));
 }
 const cleanups: Array<() => void> = [];
+let dragScope: unknown;
+let observeEffect: ((f:()=>void)=>void) | undefined;
 let restore: () => void;
 let progressOpens = 0;
 mock.module("nsh", () => ({
+  context:(initial:unknown)=>Object.assign(()=>dragScope ?? initial,{Provider:"Provider"}),
   signal, computed, batch:(f:Function)=>f(), untracked:(f:Function)=>f(),
   Text:"Text", Image:"Image", View:"View", Scroll:"Scroll", List:"List", Overlay:"Overlay",
-  safeArea:()=>({top:0,bottom:0}), effect:()=>{}, windowSize:()=>({width:1200,height:800}),
+  safeArea:()=>({top:0,bottom:0}), effect:(f:()=>void)=>observeEffect?.(f), windowSize:()=>({width:1200,height:800}),
   cleanup:(fn:()=>void)=>cleanups.push(fn),
   Storage:{getItem:()=>new Promise<void>(resolve => { restore=resolve; })},
 }));
@@ -34,6 +37,13 @@ const StateFacade = {
   },
   getViewModel:()=>JSON.stringify({data:{reader_progress:{page:11,bookmarks:[]}}}),
 };
+mock.module("nsh/base",()=>({ResizablePanel:"Panel",ResizablePanelGroup:"PanelGroup",ContextMenu:"ContextMenu",MenuItem:"MenuItem",MenuSeparator:"MenuSeparator"}));
+mock.module("nsh/mobile",()=>({Haptics:{impact(){}}}));
+mock.module("venire-bubbles-nshm",()=>({BubblesFacade:{dragFeedback:()=> "idle"}}));
+mock.module("../../nsh/workbench/src/downloadClient",()=>({}));
+mock.module("../../nsh/packages/venire-ui/src/components/expressive/expressive_motion",()=>({
+  configureVenireLayoutSpring(){},useVenireMotion:()=>()=>({}),buildVenireTransitionStyle:()=>({}),useVenireMotionRole:()=>()=>({}),
+}));
 mock.module("venire-state-nshm", () => ({StateFacade}));
 mock.module("nsh-m3", () => ({Icon:"Icon", IconButton:"IconButton", Chip:"Chip", Button:"Button", Card:"Card", ButtonGroup:"Group", ButtonGroupItem:"Item"}));
 mock.module("nsh-m3/icons/rounded",()=>({BOOK:"book-icon",HISTORY:"history",UPDATE:"update",EMOJI_EVENTS:"trophy",KEYBOARD_ARROW_DOWN:"down",KEYBOARD_ARROW_UP:"up",KEYBOARD_ARROW_LEFT:"left",KEYBOARD_ARROW_RIGHT:"right",DARK_MODE:"dark",SETTINGS:"settings",TUNE:"tune",SEARCH:"search",MENU_BOOK:"book",CLOSE:"close",HOME:"home",MENU_OPEN:"menu",PICTURE_IN_PICTURE:"pip",VIEW_SIDEBAR:"sidebar"}));
@@ -81,6 +91,8 @@ function setup(callPlugin: Function, resolvePictureFile?: Function) {
   } as unknown as Parameters<typeof backend.setBreezeFacadeForRuntime>[0]);
 }
 afterEach(() => {
+  observeEffect = undefined;
+  dragScope = undefined;
   cleanups.splice(0).reverse().forEach(dispose=>dispose());
   backend.setBreezeFacadeForRuntime(null);
 });
@@ -88,6 +100,7 @@ afterEach(() => {
 function find(tree:any, id:string):any {
   if (!tree || typeof tree !== "object") return;
   if (tree.type === id || tree.props?.testID === id) return tree;
+  if (tree.type === "ContextMenu") return find(tree.props.trigger,id);
   if (tree.type === "Actions") return find(tree.props.actions.map((props:any)=>({type:"Button",props})),id);
   if (tree.type === RossiPluginHome) return find(RossiPluginHome(tree.props), id);
   const children = tree.type === "List" ? tree.props.each.map((p:any) => tree.props.children(() => p))
@@ -228,11 +241,13 @@ test("retained shortcut survives returning home and remounting the compact works
   const calls:string[] = [];
   const events:string[] = [];
   let route:unknown;
+  let position:unknown;
   const id = "rossi-page-1";
   StateFacade.rossiPages = raw => {
     const event = JSON.parse(raw);
     if (event.op === "route") return JSON.stringify(route);
     events.push(event.op);
+    if (event.op === "checkpoint") position = event.position;
     if (event.op === "open") route = event.route;
     return JSON.stringify({revision:events.length, data:{
       active:event.op === "home" ? null : id, mounted:[id],
@@ -253,7 +268,7 @@ test("retained shortcut survives returning home and remounting the compact works
   expect(find(rendered,"rossi-nav-group")).toBeUndefined();
   expect(find(rendered,"rossi-source-rail")).toBeUndefined();
   expect(find(rendered,"rossi-page-title").props.children).toBe("two · latest (2)");
-  find(rendered,"SiteScroll").props.onScroll({offset:{y:210}});
+  find(rendered,"SiteScroll").props.onScroll(motion(210));
   const rail = (width:number) => RossiPageRail({pages,plugins:new Map(),width,icons:true,horizontal:false,
     expanded:pages.expanded() ?? true,edge:"left",onToggle:()=>pages.expanded.set(false)});
   find(rail(180),"rossi-rail-toggle").props.onPress();
@@ -266,7 +281,8 @@ test("retained shortcut survives returning home and remounting the compact works
   expect(restored).toBe(viewport);
   expect(find(RossiDiscoverPage({...props,compact:true,viewport:restored}),"SiteScroll").props.contentOffset.y).toBe(210);
   expect(restored.scene()?.result()?.items[0].comicId).toBe("a");
-  expect(events).toEqual(["open","home","select"]);
+  expect(events).toEqual(["open","checkpoint","home","select"]);
+  expect(position).toEqual({first:1,last:1,y:210,width:400,height:4000});
   expect(calls).toEqual(["two/latest"]);
 });
 
@@ -291,8 +307,44 @@ test("bundle failure and retry preserve the requested tab without changing books
   expect(calls).toEqual(["getPluginCloudFavoritePagesBundle","getPluginHomePagesBundle","getPluginHomePagesBundle"]);
 });
 
+test("a remounted search restores its page, ignores loading offsets and resets on a new query", async () => {
+  mock.module("../../nsh/packages/venire-ui/src/components/detail/detail_tokens",()=>({detailSchemeFromExpressiveColors:()=>({})}));
+  mock.module("../../nsh/packages/venire-ui/src/components/search_workspace",()=>({
+    PtiloSearchBar:"SearchBar",PtiloSearchSourceScopeStrip:"Scope",
+  }));
+  mock.module("../../nsh/packages/venire-ui/src/components/search_workspace/PtiloSearchHistoryAdapters",()=>({PtiloSearchHistoryCardAdapter:"History"}));
+  mock.module("../../nsh/packages/venire-ui/src/components/search_workspace/PtiloSearchFavoriteTagsCardAdapter",()=>({PtiloSearchFavoriteTagsCardAdapter:"Tags"}));
+  mock.module("../../nsh/workbench/pages/rossi/RossiFeed",()=>({RossiFeed:"Feed"}));
+  const {RossiSearchPage} = await import("../../nsh/workbench/pages/rossi/RossiSearchPage");
+  const requests:string[] = [];
+  backend.setBreezeFacadeForRuntime({
+    initStorage:()=>ok({}),bookshelfQuery:()=>ok([]),
+    aggregateSearch:async (raw:string)=>{
+      const request=JSON.parse(raw);
+      requests.push([request.pluginIds[0],request.keyword,request.page].join("/"));
+      return ok({outcomes:[{pluginId:"one",ok:true,items:[{id:"book"}]}]});
+    },
+  } as unknown as Parameters<typeof backend.setBreezeFacadeForRuntime>[0]);
+  observeEffect = f => f();
+  const saved:any[] = [];
+  const position = createFeedScroll({first:4,last:4,y:810,width:400,height:4000},()=>true,p=>!!saved.push(p));
+  const tree = RossiSearchPage({scroll:position,source:sources[0] as any,compact:true,
+    search:()=>({keyword:"flowers",pluginId:"one"}),onOpenComic(){},onSearch(){}});
+  const props = find(tree,"SiteScroll").props;
+  expect(props.contentOffset.y).toBe(810);
+  expect(props.onScroll(motion(0))).toBe(false);
+  await Bun.sleep(0);
+  expect(requests).toEqual(["one/flowers/4"]);
+  expect(saved).toHaveLength(0);
+  const bar = find(tree,"SearchBar").props;
+  bar.onQueryChange("birds");
+  bar.onSubmit();
+  await Bun.sleep(0);
+  expect(requests).toEqual(["one/flowers/4","one/birds/1"]);
+  expect(saved).toEqual([{first:1,last:1,y:0,width:0,height:0}]);
+});
+
 test("desktop and compact home issue one immediate open for each press, including repeats and non-list routes", async () => {
-  mock.module("nsh/base",()=>({ResizablePanel:"Panel",ResizablePanelGroup:"PanelGroup"}));
   mock.module("../../nsh/packages/venire-ui/src/components/expressive/expressive_motion",()=>({
     configureVenireLayoutSpring(){},useVenireMotion:()=>()=>({}),buildVenireTransitionStyle:()=>({}),useVenireMotionRole:()=>()=>({}),
   }));
@@ -402,7 +454,7 @@ test("page rail connects cover selection, drop location, keyboard and detach for
     const list = find(rail,"rossi-open-pages");
     expect(list.props.horizontal).toBe(horizontal);
     const row = list.props.children(()=>tabs[0]);
-    const cover = row.type(row.props);
+    const cover = find(row.type(row.props),"rossi-cover-one");
     expect(find(cover,"Image").props.src).toBe("file:///one");
     expect(find(cover,"Image").props.style.objectFit).toBe("contain");
     expect(find(cover,"rossi-title-one").props.children).toBe("one");
@@ -562,4 +614,231 @@ test("actual Rossi home puts the cover list below its header or on the chosen ed
     Reflect.deleteProperty(globalThis,"Each");
     Reflect.deleteProperty(globalThis,"If");
   }
+});
+
+const frame = (width:number,height:number) => ({bounds:{size:{width,height}}});
+const motion = (y:number,width=400,content=4000) => ({
+  size:{width,height:600}, contentSize:{width,height:content}, offset:{x:0,y}, zoomScale:1,
+});
+const {createFeedScroll} = await import("../../nsh/workbench/pages/rossi/feedScroll");
+
+test("rankings survive a book, zero-sized hidden layouts, reflow and a stale dock host", () => {
+  const commits:any[] = [], commands:number[] = [];
+  let active = true;
+  const scroll = createFeedScroll(undefined,()=>active,position=>!!commits.push(position));
+  const dock = scroll.bind();
+  dock.onScrollDragStart();
+  for (let y=1;y<=1200;y++) dock.onScroll(motion(y));
+  expect(commits).toHaveLength(0);
+  dock.onScrollEnd();
+  dock.onMomentumEnd();
+  expect(commits).toEqual([{first:1,last:1,y:1200,width:400,height:4000}]);
+  active = false;
+  expect(dock.onScroll(motion(0))).toBe(false);
+  dock.onLayout(frame(0,0) as any);
+  active = true;
+  dock.scrollRef({scrollTo:({y}:any)=>commands.push(y)} as any);
+  dock.onContentLayout(frame(400,200) as any);
+  dock.onLayout(frame(400,600) as any);
+  dock.onScroll(motion(0,400,200));
+  expect(commands).toEqual([]);
+  dock.onContentLayout(frame(400,4000) as any);
+  expect(commands).toEqual([1200]);
+  dock.onScroll(motion(1200));
+  dock.onLayout(frame(800,600) as any);
+  dock.onContentLayout(frame(800,2000) as any);
+  expect(commands.at(-1)).toBe(600);
+  dock.onScroll(motion(600,800,2000));
+  dock.onScrollEnd();
+  const bubble = scroll.bind();
+  dock.onWheel();
+  expect(dock.onScroll(motion(3))).toBe(false);
+  expect(bubble.contentOffset.y).toBe(1200);
+  bubble.onScroll(motion(0));
+  bubble.onScrollEnd();
+  expect(commits).toHaveLength(1);
+  bubble.onWheel();
+  expect(bubble.onScroll(motion(0))).toBe(true);
+  bubble.onScrollEnd();
+  expect(commits.at(-1).y).toBe(0);
+});
+
+test("evicted ranking resumes its jumped range, retries only the missing page and ignores old hosts", async () => {
+  const calls:number[] = [];
+  let saved:any;
+  const id = "ranking";
+  let revision = 0;
+  StateFacade.rossiPages = raw => {
+    const e = JSON.parse(raw);
+    if (e.op === "route") return JSON.stringify({kind:"shortcut",action:shortcut("ranking").action});
+    if (e.op === "checkpoint") { saved=e.position; return JSON.stringify({revision:++revision}); }
+    const hidden = e.op === "home";
+    return JSON.stringify({revision:++revision,data:{tabs:[{id,pluginId:"one",title:"Ranking",position:saved}],
+      active:hidden ? null : id, mounted:hidden ? [] : [id], bubbles:[]}});
+  };
+  let offline = false;
+  setup(async (_plugin:string,_fn:string,raw:string) => {
+    const page = JSON.parse(raw).page;
+    calls.push(page);
+    if (offline && page === 6) return JSON.stringify({ok:false,error:"offline"});
+    return ok({data:{items:[{id:"book"+page}],paging:{totalPages:10}}});
+  });
+  const pages = createRossiPages();
+  pages.send({op:"view"});
+  const original = pages.mount(id,"one").viewport!;
+  await Bun.sleep(0);
+  expect(await original.scene()!.jumpToPage(5)).toBe(true);
+  await original.scene()!.load();
+  const old = original.scroll.bind();
+  old.onScroll(motion(2134));
+  pages.home();
+  expect(saved).toEqual({first:5,last:6,y:2134,width:400,height:4000});
+  offline = true;
+  pages.send({op:"select",id});
+  const restored = pages.mount(id,"one").viewport!;
+  const scene = restored.scene()!;
+  const props = find(RossiDiscoverPage({compact:true,viewport:restored,pages,
+    onOpenPlugins(){},onOpenSearch(){},onOpenComic(){}}),"SiteScroll").props;
+  expect(props.contentOffset.y).toBe(2134);
+  props.onScroll(motion(0));
+  await Bun.sleep(0);
+  expect(scene.error()).toContain("offline");
+  expect(saved.y).toBe(2134);
+  expect(old.onScroll(motion(1))).toBe(false);
+  offline = false;
+  await scene.retry();
+  expect(calls).toEqual([1,5,6,5,6,6]);
+  expect(scene.result()!.items.map(i=>i.comicId)).toEqual(["book5","book6"]);
+  const commands:any[]=[];
+  props.scrollRef({scrollTo:(cmd:any)=>commands.push(cmd)});
+  props.onLayout(frame(400,600));
+  props.children.props.onLayout(frame(400,4000));
+  expect(commands).toEqual([{y:2134,animated:false}]);
+  offline = true;
+  expect(await scene.jumpToPage(6)).toBe(false);
+  expect(restored.scroll.read().y).toBe(2134);
+  expect(await scene.jumpToPage(7)).toBe(true);
+  expect(saved).toEqual({first:7,last:7,y:0,width:0,height:0});
+  expect(commands.at(-1)).toEqual({y:0,animated:false});
+});
+
+test("reflow corrects the proportional estimate using the same visible comic and offset within it", async () => {
+  const commands:number[] = [], saved:any[] = [];
+  const measureAt = (y:number) => async () => ({pagePosition:{y},bounds:{size:{height:200}}});
+  const position = createFeedScroll(undefined,()=>true,p=>!!saved.push(p));
+  const scroll = position.bind();
+  scroll.scrollRef({measure:measureAt(80),scrollTo:({y}:any)=>commands.push(y)} as any);
+  scroll.onLayout(frame(400,600) as any);
+  scroll.onContentLayout(frame(400,4000) as any);
+  scroll.tracker.cell(()=>"breeze:a:27")({measure:measureAt(56)} as any);
+  scroll.tracker.firstVisible("breeze:a:27");
+  scroll.onWheel();
+  scroll.onScroll(motion(1200));
+  scroll.onScrollEnd();
+  await Bun.sleep(0);
+  expect(saved[0].anchor).toEqual({key:"breeze:a:27",inset:24});
+  const remounted = createFeedScroll(saved[0]).bind();
+  remounted.contentRef({measure:measureAt(-520)} as any);
+  remounted.scrollRef({scrollTo:({y}:any)=>commands.push(y)} as any);
+  remounted.onLayout(frame(800,600) as any);
+  remounted.onContentLayout(frame(800,2000) as any);
+  expect(commands).toEqual([600]);
+  remounted.tracker.cell(()=>"breeze:a:27")({measure:measureAt(155)} as any);
+  await Bun.sleep(0);
+  expect(commands).toEqual([600,699]);
+  remounted.onContentLayout(frame(800,2010) as any);
+  remounted.onScrollDragStart();
+  remounted.onScroll(motion(80,800,2010));
+  await Bun.sleep(0);
+  expect(commands).toEqual([600,699]);
+});
+
+test("same-size activation reapplies after a native reset without creating a scroll feedback loop", () => {
+  let active = true;
+  let refresh!: ()=>void;
+  observeEffect = f => { refresh=f; f(); };
+  const commands:number[]=[];
+  const position = createFeedScroll(undefined,()=>active);
+  const bound = position.bind();
+  bound.scrollRef({scrollTo:({y}:any)=>commands.push(y)} as any);
+  bound.onLayout(frame(400,600) as any);
+  bound.onContentLayout(frame(400,4000) as any);
+  bound.onScrollDragStart();
+  bound.onScroll(motion(1920));
+  active = false;
+  refresh();
+  bound.onScroll(motion(0));
+  bound.onScrollEnd();
+  expect(commands).toEqual([]);
+  active = true;
+  refresh();
+  expect(commands).toEqual([1920]);
+  for (let i=0;i<100;i++) bound.onScroll(motion(0));
+  expect(commands).toEqual([1920,1920]);
+  expect(position.read().y).toBe(1920);
+  bound.onScroll(motion(1920));
+  bound.onScrollDragStart();
+  bound.onScroll(motion(0));
+  expect(position.read().y).toBe(0);
+});
+
+test("a late ranking jump cannot reset the latest list or its checkpoint", async () => {
+  let release!: (v:string)=>void;
+  const held = new Promise<string>(done=>{release=done;});
+  setup(async (_id:string,fn:string,raw:string) => {
+    if (fn === "ranking" && JSON.parse(raw).page === 8) return held;
+    return ok({data:{items:[{id:fn}],paging:{totalPages:10}}});
+  });
+  const view=createDiscoverViewport();
+  view.openShortcut("one",shortcut("ranking"));
+  await Bun.sleep(0);
+  const late = view.scene()!.jumpToPage(8);
+  view.openShortcut("one",shortcut("latest"));
+  await Bun.sleep(0);
+  view.scroll.bind().onScroll(motion(1111));
+  release(ok({data:{items:[{id:"stale"}]}}));
+  expect(await late).toBe(false);
+  expect(view.scene()?.result()?.items[0].comicId).toBe("latest");
+  expect(view.scroll.read()).toEqual({first:1,last:1,y:1111,width:400,height:4000});
+});
+
+test("shared bubble drag routes a top tab swipe and dismissal separately from floating bubbles", async()=>{
+  const {createBubbleDrag,BubbleDragTarget} = await import("../../nsh/packages/venire-ui/src/components/bubbles/BubbleDrag");
+  const pages=createRossiPages();
+  const events:any[]=[];
+  const tab={id:"rank",pluginId:"one",title:"Ranking",badge:"ranking",cover:null,detached:false};
+  StateFacade.rossiPages=raw=>{
+    events.push(JSON.parse(raw));
+    return JSON.stringify({revision:events.length,data:{tabs:[tab],active:"rank",mounted:["rank"],bubbles:[]}});
+  };
+  pages.send({op:"view"});
+  const floating:any[]=[];
+  let feedback="idle";
+  const drag=createBubbleDrag({width:()=>400,height:()=>700,classify:()=>feedback,
+    cycle:step=>floating.push(step),dismiss:id=>floating.push(id)});
+  dragScope=drag;
+  const rail=RossiPageRail({pages,plugins:new Map(),horizontal:true,edge:"top",width:400,
+    expanded:false,icons:true,onToggle(){}});
+  const row=find(rail,"rossi-open-pages").props.children(()=>tab);
+  const target=find(row.type(row.props),BubbleDragTarget as any);
+  expect(target.props.edge).toBe("down");
+  const touch=(x:number,y:number)=>({identifier:0,pageX:x,pageY:y,touches:[],timestamp:80});
+  const handlers=(target.type(target.props) as any).props;
+  handlers.onTouchStartCapture(touch(200,30));
+  feedback="next";
+  handlers.onTouchEndCapture(touch(130,30));
+  expect(events.at(-1)).toEqual({op:"cycleTabs",step:1});
+  handlers.onTouchStartCapture(touch(200,30));
+  feedback="overDropZone";
+  handlers.onTouchMoveCapture(touch(200,110));
+  expect(drag.preview()?.hot).toBe(true);
+  handlers.onTouchCancelCapture();
+  expect(events).toHaveLength(2);
+  handlers.onTouchStartCapture(touch(200,30));
+  handlers.onTouchEndCapture(touch(200,110));
+  expect(events.at(-1)).toEqual({op:"close",id:"rank"});
+  expect(floating).toEqual([]);
+  drag.start({...target.props.item,workspaceId:"bubble"},"down",touch(200,30) as any);
+  drag.move(touch(200,110) as any,true);
+  expect(floating).toEqual(["bubble"]);
 });
