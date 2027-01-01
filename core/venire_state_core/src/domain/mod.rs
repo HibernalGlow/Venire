@@ -27,6 +27,7 @@ pub mod widget_board;
 pub mod widget_feed;
 pub mod widget_gesture;
 pub mod widget_settings;
+pub mod rossi_detail_layout;
 pub mod rossi_download;
 pub mod rossi_highlights;
 pub mod rossi_pages;
