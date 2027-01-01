@@ -90,7 +90,7 @@ describe("NSH-118 VenireTagActionMenu & PtiloDetailTagGroups", () => {
     expect(appended[6].id).toBe("extra_1");
   });
 
-  test("createVenireContextMenuGuard blocks re-entrant calls", () => {
+  test("createVenireContextMenuGuard blocks re-entrant calls and holds lock across acquire/release", () => {
     const guard = createVenireContextMenuGuard();
     let nestedResult: string | null = "uncalled";
 
@@ -102,6 +102,22 @@ describe("NSH-118 VenireTagActionMenu & PtiloDetailTagGroups", () => {
 
     expect(outer).toBe("outer");
     expect(nestedResult).toBeNull();
+    expect(guard.isOpening()).toBe(false);
+
+    const releaseFirst = guard.acquire();
+    expect(releaseFirst).not.toBeNull();
+    expect(guard.isOpening()).toBe(true);
+    expect(guard.acquire()).toBeNull();
+    expect(guard.runExclusive(() => "blocked")).toBeNull();
+
+    releaseFirst?.();
+    expect(guard.isOpening()).toBe(false);
+    // Double release must be idempotent and not unlock a subsequent owner.
+    const releaseSecond = guard.acquire();
+    expect(releaseSecond).not.toBeNull();
+    releaseFirst?.();
+    expect(guard.isOpening()).toBe(true);
+    releaseSecond?.();
     expect(guard.isOpening()).toBe(false);
   });
 

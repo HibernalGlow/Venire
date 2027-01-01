@@ -2,16 +2,50 @@
 // Generic customizable tag action menu reusing nsh-m3 Menu/MenuItem and VenireContextMenuGuard (NSH-118).
 
 import { Clipboard, Text, View, signal } from "nsh";
-import { Menu, MenuItem } from "nsh-m3";
+import { Menu, MenuDivider, MenuItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import {
   VenireContextMenuGuard,
   cleanTagName,
   defaultTagCopyUrl,
   resolveTagMenuItems,
   resolveTagTapAction,
+  type PtiloDialogIconName,
   type PtiloTagActionMenuItemSpec,
 } from "./ptilo_dialog_models";
+
+function mapDialogIconToGlyph(icon?: PtiloDialogIconName): VenireGlyphName | null {
+  switch (icon) {
+    case "translate_rounded":
+      return "translate";
+    case "star_rounded":
+    case "star_outline_rounded":
+      return "star";
+    case "block_rounded":
+      return "block";
+    case "check_circle_outline_rounded":
+      return "checkCircle";
+    case "search_rounded":
+      return "search";
+    case "check_box_rounded":
+      return "checkBox";
+    case "check_box_outline_blank_rounded":
+      return "cropSquare";
+    case "content_copy_rounded":
+      return "copy";
+    case "link_rounded":
+      return "link";
+    case "check_rounded":
+      return "check";
+    case "close_rounded":
+      return "close";
+    case "delete_outline_rounded":
+      return "delete";
+    default:
+      return null;
+  }
+}
 
 export {
   VenireContextMenuGuard,
@@ -70,6 +104,7 @@ export function VenireTagActionMenu(props: VenireTagActionMenuProps) {
   const theme = useVenireExpressiveTheme();
   const menuOpen = signal(false);
 
+  let releaseGuard: (() => void) | null = null;
   const cleanTag = () => cleanTagName(props.tag);
   const isFav = () => Boolean(props.isFavorite ?? props.isStarred);
   const isMuted = () => Boolean(props.isMuted ?? props.isBlocked);
@@ -88,14 +123,18 @@ export function VenireTagActionMenu(props: VenireTagActionMenuProps) {
   };
 
   const openMenu = () => {
-    if (props.disabled || !cleanTag()) return;
-    VenireContextMenuGuard.runExclusive(() => {
-      menuOpen.set(true);
-    });
+    if (props.disabled || !cleanTag() || menuOpen()) return;
+    const release = VenireContextMenuGuard.acquire();
+    if (!release) return;
+    releaseGuard = release;
+    menuOpen.set(true);
   };
 
   const closeMenu = () => {
     menuOpen.set(false);
+    const release = releaseGuard;
+    releaseGuard = null;
+    release?.();
   };
 
   const handleOpenChange = (e: { open: boolean; reason?: string }) => {
@@ -227,6 +266,8 @@ export function VenireTagActionMenu(props: VenireTagActionMenuProps) {
       placement="bottom"
       align="start"
       onOpenChange={handleOpenChange}
+      onClose={closeMenu}
+      onCancel={closeMenu}
       trigger={
         <View
           testID={`ptilo_tag_region_${cleanTag()}`}
@@ -257,14 +298,39 @@ export function VenireTagActionMenu(props: VenireTagActionMenuProps) {
         </View>
       }
     >
-      {resolvedItems().map((item) => (
-        <MenuItem
-          testID={item.id}
-          label={item.label}
-          disabled={item.disabled}
-          onSelect={() => handleItemPress(item)}
-        />
-      ))}
+      {resolvedItems().flatMap((item, index) => {
+        const glyphName = mapDialogIconToGlyph(item.icon);
+        const iconFilled =
+          item.checked === true &&
+          (item.icon === "star_rounded" || item.icon === "check_box_rounded");
+        const menuItem = (
+          <MenuItem
+            testID={item.id}
+            label={item.label}
+            disabled={item.disabled}
+            destructive={item.danger}
+            checked={item.checked}
+            role={item.checked !== undefined ? "menuitemcheckbox" : undefined}
+            trailingText={item.detail}
+            leadingIcon={
+              glyphName ? (
+                <VenireGlyph
+                  name={glyphName}
+                  size={18}
+                  filled={iconFilled}
+                  color={() =>
+                    item.danger ? theme().colors.error : theme().colors.onSurface
+                  }
+                />
+              ) : undefined
+            }
+            onSelect={() => handleItemPress(item)}
+          />
+        );
+        return item.dividerBefore && index > 0
+          ? [<MenuDivider />, menuItem]
+          : [menuItem];
+      })}
     </Menu>
   );
 }

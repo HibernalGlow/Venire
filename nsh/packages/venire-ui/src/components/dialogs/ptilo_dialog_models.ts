@@ -107,6 +107,16 @@ export function createVenireContextMenuGuard() {
   let opening = false;
   return {
     isOpening: () => opening,
+    acquire(): (() => void) | null {
+      if (opening) return null;
+      opening = true;
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        opening = false;
+      };
+    },
     runExclusive<T>(action: () => T): T | null {
       if (opening) return null;
       opening = true;
