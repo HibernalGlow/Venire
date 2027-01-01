@@ -129,7 +129,7 @@ export function VenireTagActionMenu(props: VenireTagActionMenuProps) {
         closeMenu();
         return;
       }
-      if (action === "noop") {
+      if (action === "none") {
         closeMenu();
         return;
       }
