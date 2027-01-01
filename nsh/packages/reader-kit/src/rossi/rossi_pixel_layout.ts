@@ -17,6 +17,8 @@ export type ReaderImageRequest = {
   density: number;
 };
 
+export type HorizontalAlign = "start" | "center" | "end";
+
 // Absolute child of the transformed leaf. Fit in screen axes, then return
 // the unrotated box. The parent applies rotation, pan and magnification once.
 // Use the original extent even when Rosier supplies a smaller backing texture
@@ -24,6 +26,7 @@ export type ReaderImageRequest = {
 export function readerImageBox(
   { width, height, rotation, fit, density }: ReaderImageRequest,
   source?: PixelSize,
+  align: HorizontalAlign = "center",
 ) {
   if (!source || !(source.width > 0 && source.height > 0)) {
     return { position: "absolute" as const, left: 0, top: 0, width, height };
@@ -36,11 +39,12 @@ export function readerImageBox(
     : fit === "fit_height" ? sy : Math.min(sx, sy);
   const w = source.width * scale;
   const h = source.height * scale;
-  const align = (value: number) => fit === "original" ? Math.round(value * ratio) / ratio : value;
+  const snap = (value: number) => fit === "original" ? Math.round(value * ratio) / ratio : value;
+  const rawLeft = align === "start" ? 0 : align === "end" ? width - w : (width - w) / 2;
   return {
     position: "absolute" as const,
-    left: align((width - w) / 2),
-    top: align((height - h) / 2),
+    left: snap(rawLeft),
+    top: snap((height - h) / 2),
     width: w, height: h,
   };
 }
@@ -50,8 +54,12 @@ export function readerImageBox(
 // center so the parent still owns all visible pan, rotation and zoom.
 const MAX_GPUI_IMAGE_SIDE = 8192;
 
-export function enhancedImageBox(request: ReaderImageRequest, source?: PixelSize) {
-  const box = readerImageBox(request, source);
+export function enhancedImageBox(
+  request: ReaderImageRequest,
+  source?: PixelSize,
+  align: HorizontalAlign = "center",
+) {
+  const box = readerImageBox(request, source, align);
   const zoom = request.zoom * request.pinch;
   const side = Math.max(box.width, box.height) * request.density;
   if (!(zoom > 1 && side > 0 && side < MAX_GPUI_IMAGE_SIDE)) return {...box, scale: 1};

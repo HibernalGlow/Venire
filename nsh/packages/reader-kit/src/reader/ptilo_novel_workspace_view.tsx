@@ -11,6 +11,10 @@ import {
   MORE_VERT,
 } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../../../venire-ui/src/components/expressive/VenireSuperellipseButtons";
 
 export interface PtiloNovelWorkspaceViewProps {
   /** Whether novel content is currently loading from backend. */
@@ -151,64 +155,83 @@ export function Tree__PtiloNovelWorkspaceViewState_build(
         )}
       </View>
 
-      {/* Floating top-right action capsule */}
+      {/* Floating top-right connected action group */}
       <View
-        class="flex-row items-center gap-[4px]"
         style={{
           position: "absolute",
           top: 12,
           right: 12,
-          paddingHorizontal: 6,
-          paddingVertical: 4,
-          borderRadius: 999,
-          backgroundColor: theme().colors.surfaceContainerHigh,
         }}
       >
-        {props.onBack ? (
-          <IconButton
-            size="small"
-            tooltip="返回"
-            icon={<Icon source={ARROW_BACK} size={18} color="onSurface" />}
-            onPress={props.onBack}
-          />
-        ) : null}
-        <IconButton
-          testID="novel-workspace-bookmark-btn"
-          size="small"
-          tooltip={bookmarked() ? "取消收藏" : "收藏小说"}
-          icon={
-            <Icon
-              source={bookmarked() ? BOOKMARK : BOOKMARK_BORDER}
-              size={18}
-              color={bookmarked() ? "primary" : "onSurfaceVariant"}
-            />
+        {(() => {
+          const actions: {
+            testID?: string;
+            label: string;
+            selected?: boolean;
+            icon: any;
+            onPress: () => void;
+          }[] = [];
+          if (props.onBack) {
+            actions.push({
+              label: "返回",
+              icon: <Icon source={ARROW_BACK} size={18} color="onSurface" />,
+              onPress: props.onBack,
+            });
           }
-          onPress={() => {
-            if (props.onToggleBookmark) {
-              props.onToggleBookmark();
-            } else {
-              localBookmarked.update((v) => !v);
-            }
-          }}
-        />
-        {props.onDownload ? (
-          <IconButton
-            testID="novel-workspace-download-btn"
-            size="small"
-            tooltip="导出或合并下载"
-            icon={<Icon source={DOWNLOAD} size={18} color="onSurfaceVariant" />}
-            onPress={props.onDownload}
-          />
-        ) : null}
-        {props.onOpenMoreMenu ? (
-          <IconButton
-            testID="novel-workspace-more-btn"
-            size="small"
-            tooltip="更多操作"
-            icon={<Icon source={MORE_VERT} size={18} color="onSurfaceVariant" />}
-            onPress={props.onOpenMoreMenu}
-          />
-        ) : null}
+          actions.push({
+            testID: "novel-workspace-bookmark-btn",
+            label: bookmarked() ? "取消收藏" : "收藏小说",
+            selected: bookmarked(),
+            icon: (
+              <Icon
+                source={bookmarked() ? BOOKMARK : BOOKMARK_BORDER}
+                size={18}
+                color={bookmarked() ? "onPrimary" : "onSurfaceVariant"}
+              />
+            ),
+            onPress: () => {
+              if (props.onToggleBookmark) {
+                props.onToggleBookmark();
+              } else {
+                localBookmarked.update((v) => !v);
+              }
+            },
+          });
+          if (props.onDownload) {
+            actions.push({
+              testID: "novel-workspace-download-btn",
+              label: "导出或合并下载",
+              icon: <Icon source={DOWNLOAD} size={18} color="onSurfaceVariant" />,
+              onPress: props.onDownload,
+            });
+          }
+          if (props.onOpenMoreMenu) {
+            actions.push({
+              testID: "novel-workspace-more-btn",
+              label: "更多操作",
+              icon: <Icon source={MORE_VERT} size={18} color="onSurfaceVariant" />,
+              onPress: props.onOpenMoreMenu,
+            });
+          }
+          return (
+            <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+              {actions.map((act, idx) => (
+                <VenireSuperellipseConnectedItem
+                  testID={act.testID}
+                  index={idx}
+                  count={actions.length}
+                  size={34}
+                  outerRadius={17}
+                  selected={act.selected}
+                  label=""
+                  accessibilityLabel={act.label}
+                  leadingIcon={act.icon}
+                  onPress={act.onPress}
+                />
+              ))}
+            </VenireSuperellipseConnectedGroup>
+          );
+        })()}
       </View>
     </View>
   );

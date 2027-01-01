@@ -10,7 +10,7 @@ import { RossiPageOverview, type OverviewChapters } from "./RossiPageOverview";
 import { useVenireMotionRole } from "../../../venire-ui/src/components/expressive/expressive_motion";
 import { createPageMotion } from "./rossi_page_motion";
 import { createImageBuffer, type ImageSpread, type PageImage } from "./rossi_image_buffer";
-import { enhancedImageBox, readerImageBox, type ReaderImageRequest } from "./rossi_pixel_layout";
+import { enhancedImageBox, readerImageBox, type HorizontalAlign, type ReaderImageRequest } from "./rossi_pixel_layout";
 import { imageEnhancement } from "./rossi_image_enhancement";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
 import { RossiReaderTopBar } from "./RossiReaderTopBar";
@@ -550,7 +550,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     });
   }
 
-  function projectedImage(item: () => PageImage, slots: number) {
+  function projectedImage(item: () => PageImage, slots: number, slotIndex: () => number) {
     const pixels = signal<PixelSize | undefined>(undefined);
     const slot = signal<{width: number; height: number} | undefined>(undefined);
     const request = (): ReaderImageRequest => ({
@@ -559,7 +559,11 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
       fit: layoutLabel() === "vertical" ? "fit_width" : fitLabel(),
       zoom: zoom(), pinch: pinchLabel(), density: pixelRatio(),
     });
-    const box = () => readerImageBox(request(), pixels());
+    const align = (): HorizontalAlign => {
+      if (slots !== 2) return "center";
+      return slotIndex() === 0 ? "end" : "start";
+    };
+    const box = () => readerImageBox(request(), pixels(), align());
     const index = item().index;
     // Keep the last enhanced image while the next spread decodes. Publishing
     // its load acknowledgement must not rebuild the Image that just loaded.
@@ -584,7 +588,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
         enhanced.loaded(index, src, ok);
       };
       return <Image src={src} testID={`rossi-enhanced-page-${index}`}
-        fadeDuration={0} style={{...enhancedImageBox(request(), pixels()), objectFit: "fill", opacity: showEnhanced() ? 1 : 0}}
+        fadeDuration={0} style={{...enhancedImageBox(request(), pixels(), align()), objectFit: "fill", opacity: showEnhanced() ? 1 : 0}}
         onLoad={() => settle(true)} onError={() => settle(false)} />;
     }
     return (
@@ -689,7 +693,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                   {(layer, slot) => (
                     <View class="absolute inset-0 flex-row" style={turn.style(slot())}>
                       <Each of={layer().items}>
-                        {item => projectedImage(item, layer().items.length)}
+                        {(item, idx) => projectedImage(item, layer().items.length, idx)}
                       </Each>
                     </View>
                   )}
