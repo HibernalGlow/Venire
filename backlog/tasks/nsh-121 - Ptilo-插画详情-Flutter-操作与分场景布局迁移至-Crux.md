@@ -34,3 +34,13 @@ workflow_history:
 - [ ] #7 Crux 业务状态、nshm 桥与纯绘制组件分层，无界面回归与性能检查
 - [ ] #8 隔离环境真实交互、四联图、动画帧及迁移门禁
 <!-- AC:END -->
+
+## Implementation checklist
+
+- [x] Rust/Crux detail-panel domain with scoped context resolution, module and toolbar edits, position modes, stale-operation guards, translation planning, and work-action intents
+- [x] `nshm` facade exposes `StateFacade.detailPanel` and bridge regression coverage
+- [x] NSH detail host routes bookmark, follow, Keep, and watch-later intents through Crux before invoking persistence callbacks
+- [x] NSH position menu, context editor, module order editor, toolbar visibility/order, tab placement/style/width, and translation controls are wired
+- [x] Rust core tests `107 passed`, NSH bridge tests `19 passed`
+- [ ] Full NSH TypeScript check is green. Current workspace still has unrelated Rossi, Canvas, and legacy detail parity type errors
+- [ ] Real isolated UI interaction, screenshot parity, animation-frame parity, and performance sampling remain unverified
