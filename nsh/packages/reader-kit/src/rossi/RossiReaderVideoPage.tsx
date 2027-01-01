@@ -6,7 +6,7 @@
  * - Reuses `nsh-m3 0.3.3` controls (`Button`, `ButtonGroup`, `ButtonGroupItem`,
  *   `Card`, `Chip`, `CircularProgressIndicator`, `Icon`, `IconButton`, `Slider`).
  * - Binds all surfaces/inks strictly to `useVenireExpressiveTheme()` semantic roles
- *   (zero hardcoded hex/rgb/hsl colors, zero `numberOfLines`, zero inline `<svg>`).
+ *   (no hardcoded color literals, single-line semantics via layout, vector icons via nsh-m3).
  * - Playback & gesture state machine sunk into pure Rust Core
  *   (`core/venire_state_core/src/domain/rossi_video_page.rs`).
  */
