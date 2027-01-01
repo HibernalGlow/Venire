@@ -22,6 +22,8 @@ import type { QuillNativeCommand } from "./quillContract";
 import type { RossiSearchRequest } from "./rossiDetail";
 import { RossiWorkspaceHost } from "../pages/rossi/RossiWorkspaceHost";
 import { isRossiNavId } from "./rossiContract";
+import { isXNavId, resolveXSection } from "./xContract";
+import { XWorkspaceHost } from "./XWorkspaceHost";
 import { asArtwork } from "./rossiArtwork";
 import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import { FALLBACK_COVERS } from "./appFallbackData";
@@ -50,6 +52,7 @@ export interface AppWorkspacePagesProps {
   skwirEnabled: () => boolean;
   isTelegramWorkspace?: () => boolean;
   isRossiWorkspace?: () => boolean;
+  isXWorkspace?: () => boolean;
   onCloseTelegramDetail?: (id:string)=>void;
   onOpenExternalDetail?: (detail: PtiloArtworkDetailData, artwork: LivePtiloArtwork, page?: number) => void;
   quillPendingCommand?: () => { readonly seq: number; readonly command: QuillNativeCommand } | null;
@@ -92,7 +95,7 @@ export interface AppWorkspacePagesProps {
   onOpenNavCustomizer?: () => void;
   onToggleBubbles: () => void;
   onBubbleArtist?: (id: string | number, name: string, avatarUrl?: string) => void;
-  onBubbleNovel?: (workspaceId: string, title: string) => void;
+  onBubbleNovel?: (workspaceId: string, title: string, coverUrl?: string) => void;
   onBubbleTag?: (query: string) => void;
   initialSearchQuery?: string;
   onSpecialPanel?: (panel: "quickReview" | "settings" | "search") => void;
@@ -125,6 +128,20 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
     }
   });
   const openImage = async (art: LivePtiloArtwork, page?: number) => {
+    const isNovel =
+      Boolean(art.novelId && art.novelId > 0) ||
+      art.id.startsWith("novel:") ||
+      art.sourceLabel.toLowerCase().includes("novel");
+    if (isNovel) {
+      if (props.onBubbleNovel) {
+        const novelWorkspaceId = art.id.startsWith("novel:") ? art.id : `novel:${art.novelId ?? 0}`;
+        const coverUrl = typeof art.cover === "string" && art.cover.trim() ? art.cover : art.previewUrl;
+        props.onBubbleNovel(novelWorkspaceId, art.title, coverUrl);
+      } else {
+        props.onOpenDetail(art.id, art, page);
+      }
+      return;
+    }
     if (reader()) return;
     const id = ++pending;
     const nav = props.selectedNav();
@@ -233,6 +250,29 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
             if (event.type === "open_in_reader") void openImage(target.artwork,target.page);
             else props.onOpenExternalDetail?.(target.detail,target.artwork,target.page);
           }}
+        />
+      ) : props.isXWorkspace?.() && props.selectedNav() !== "downloads" && props.selectedNav() !== "x:settings" ? (
+        <XWorkspaceHost
+          activeSection={() => resolveXSection(props.selectedNav())}
+          compact={compact}
+          backendReady={props.backendReady}
+          onSelectSection={(sec) => props.onSelectNav(`x:${sec}`)}
+          onOpenSettings={() => props.onSelectNav("x:settings")}
+        />
+      ) : props.selectedNav() === "x:settings" ? (
+        <PtiloSettingsPage
+          account={props.activeAccount?.()}
+          onOpenProfile={() => props.onSelectNav("x:account")}
+          onOpenWorkspaces={props.onOpenMultiWindow}
+          onBack={() => {
+            if (props.onBubbleBack) return props.onBubbleBack();
+            props.onSelectNav("x:home");
+          }}
+          previewArtwork={props.artworks()[0]}
+          store={props.sharedStore}
+          compact={compact}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
+          onOpenNavCustomizer={props.onOpenNavCustomizer}
         />
       ) : props.isRossiWorkspace?.() &&
         (isRossiNavId(props.selectedNav()) ||

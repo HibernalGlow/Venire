@@ -2,7 +2,7 @@ import { acquireReaderLayer } from "./readerLayer";
 export { readerLayerVisible } from "./readerLayer";
 import { coverDetailPlayback } from "../../packages/venire-ui/src/components/detail/NativePlaybackSurface";
 import { computed, effect, cleanup, Overlay, safeArea, signal, Storage, Text, untracked, View, windowSize, type JSX } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { StateFacade } from "venire-state-nshm";
 
@@ -511,69 +511,11 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
     return (
       <View
         testID="ptilo-reader-media-stage"
-        class="flex-1 flex-col"
+        class="flex-1 relative overflow-hidden"
         style={{
           backgroundColor: c().surfaceContainerLowest,
-          paddingTop: safeArea().top,
-          paddingBottom: safeArea().bottom,
         }}
       >
-        <View
-          testID="ptilo-reader-media-topbar"
-          class="flex-row items-center justify-between px-4 py-2"
-          style={{
-            backgroundColor: c().surfaceContainer,
-            borderBottomWidth: 1,
-            borderColor: detailHexAlpha(c().outlineVariant, 0.3),
-            columnGap: 10,
-          }}
-        >
-          <Button
-            testID="ptilo-reader-media-back-btn"
-            variant="tonal"
-            size="small"
-            label="返回"
-            onPress={close}
-          />
-          <Text
-            class="flex-1"
-            style={{
-              fontSize: 13,
-              fontWeight: "700",
-              color: c().onSurface,
-              textOverflow: "ellipsis",
-            }}
-          >
-            {`${launch.title}${totalPages > 1 ? ` · ${currentPage() + 1}/${totalPages}` : ""}`}
-          </Text>
-          {totalPages > 1 ? (
-            <View class="flex-row items-center" style={{ columnGap: 6 }}>
-              <Button
-                testID="ptilo-reader-media-prev-btn"
-                variant="text"
-                size="small"
-                label="上一页"
-                disabled={currentPage() <= 0}
-                onPress={() => stepMediaPage(-1)}
-              />
-              <Button
-                testID="ptilo-reader-media-next-btn"
-                variant="text"
-                size="small"
-                label="下一页"
-                disabled={currentPage() >= totalPages - 1}
-                onPress={() => stepMediaPage(1)}
-              />
-            </View>
-          ) : null}
-          <Button
-            testID="ptilo-reader-media-detail-btn"
-            variant="text"
-            size="small"
-            label="详情"
-            onPress={() => showDetail(currentPage())}
-          />
-        </View>
         <View class="flex-1 overflow-hidden">
           {media.needsProbe ? (
             <View class="flex-1 items-center justify-center">
@@ -587,6 +529,48 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
             resolveUgoira={props.resolveUgoira ?? resolvePtiloUgoiraPlayback}
             fillContainer={true}
           />}
+        </View>
+        <View
+          testID="ptilo-reader-media-topbar"
+          class="flex-row items-center justify-between"
+          style={{
+            position: "absolute",
+            top: safeArea().top + 10,
+            left: 12,
+            right: 12,
+            zIndex: 20,
+            columnGap: 8,
+            pointerEvents: "box-none",
+          }}
+        >
+          <ButtonGroup variant="connected" size="small" accessibilityLabel="阅读器导航">
+            <ButtonGroupItem
+              testID="ptilo-reader-media-back-btn"
+              label="返回"
+              onPress={close}
+            />
+            {totalPages > 1 ? (
+              <ButtonGroupItem
+                testID="ptilo-reader-media-prev-btn"
+                label="上一页"
+                disabled={currentPage() <= 0}
+                onPress={() => stepMediaPage(-1)}
+              />
+            ) : null}
+            {totalPages > 1 ? (
+              <ButtonGroupItem
+                testID="ptilo-reader-media-next-btn"
+                label="下一页"
+                disabled={currentPage() >= totalPages - 1}
+                onPress={() => stepMediaPage(1)}
+              />
+            ) : null}
+            <ButtonGroupItem
+              testID="ptilo-reader-media-detail-btn"
+              label={totalPages > 1 ? `详情 · ${currentPage() + 1}/${totalPages}` : "详情"}
+              onPress={() => showDetail(currentPage())}
+            />
+          </ButtonGroup>
         </View>
       </View>
     );

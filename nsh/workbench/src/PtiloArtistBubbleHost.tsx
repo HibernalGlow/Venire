@@ -53,7 +53,7 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
   const failed = signal(false);
 
   const profile = signal<PtiloArtistProfileData | null>(null);
-  const avatarUrl = signal<string | undefined>(item.thumbnailUrl ?? undefined);
+  const avatarUrl = signal<string | undefined>(undefined);
   const backgroundUrl = signal<string | undefined>(undefined);
   const isFollowing = signal(false);
   const isMuted = signal(false);
@@ -99,8 +99,19 @@ export function PtiloArtistBubbleHost(props: PtiloArtistBubbleHostProps) {
       ]);
       if (seq !== generation) return;
       profile.set(bundle.profile);
-      if (bundle.avatarUrl) avatarUrl.set(bundle.avatarUrl);
-      backgroundUrl.set(bundle.backgroundImageUrl);
+      const rawAvatar = bundle.avatarUrl ?? item.thumbnailUrl ?? undefined;
+      if (rawAvatar) {
+        void resolveCachedImageUrl(rawAvatar, "pixiv").then((cached) => {
+          if (seq === generation && cached) avatarUrl.set(cached);
+        });
+      }
+      if (bundle.backgroundImageUrl) {
+        void resolveCachedImageUrl(bundle.backgroundImageUrl, "pixiv").then(
+          (cached) => {
+            if (seq === generation && cached) backgroundUrl.set(cached);
+          },
+        );
+      }
       isFollowing.set(bundle.isFollowed);
       illusts.set(bundle.illusts);
       nextIllustCursor.set(bundle.nextIllustCursor ?? null);

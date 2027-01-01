@@ -244,6 +244,9 @@ function MobileThemedFloatingDock(props: VenireEnergyFloatingDockProps) {
         onSelect={props.onSelect}
         labelMode="selectedOnly"
         layeredIcons={props.layeredIcons}
+        backgroundShapes={props.backgroundShapes}
+        overlapShapes={props.overlapShapes}
+        randomShapes={props.randomShapes}
         safeAreaBottom={0}
       />
       {props.bubbleSlot?.()}

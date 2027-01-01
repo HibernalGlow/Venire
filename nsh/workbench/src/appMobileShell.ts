@@ -52,14 +52,24 @@ export interface AppMobileSafeAreaState {
 }
 
 export interface AppRootBackHandlerOptions {
+  readonly searchOverlayOpen?: () => boolean;
   readonly topCustomizerOpen: () => boolean;
+  readonly drawerOpen?: () => boolean;
   readonly switcherOpen: () => boolean;
+  readonly detailSubModule?: () => string | null;
   readonly activeDetailId: () => string | null;
+  readonly settingsSubPage?: () => string | null;
   readonly selectedNav: () => string;
+  readonly rootNav?: () => string;
+  readonly onCloseSearchOverlay?: () => void;
   readonly onCloseTopCustomizer: () => void;
+  readonly onCloseDrawer?: () => void;
   readonly onCloseSwitcher: () => void;
+  readonly onCloseDetailSubModule?: () => void;
   readonly onBubbleBack?: () => boolean;
   readonly onCloseDetail: () => void;
+  readonly onCloseSettingsSubPage?: () => void;
+  readonly onReturnRoot?: (rootNav: string) => void;
   readonly onReturnRecommend: () => void;
 }
 
@@ -152,26 +162,51 @@ export function createAppRootBackHandler(
   options: AppRootBackHandlerOptions,
 ): () => boolean {
   return (): boolean => {
-    if (!options.topCustomizerOpen() && !options.switcherOpen() && options.onBubbleBack?.()) return true;
-    const step: PredictiveBackStepResult = resolvePredictiveBackStep({
-      modalOpen: options.topCustomizerOpen(),
-      switcherOpen: options.switcherOpen(),
+    const searchOpen = Boolean(options.searchOverlayOpen?.());
+    const modalOpen = options.topCustomizerOpen();
+    const drawerOpen = Boolean(options.drawerOpen?.());
+    const switcherOpen = options.switcherOpen();
+    if (!searchOpen && !modalOpen && !drawerOpen && !switcherOpen && options.onBubbleBack?.()) {
+      return true;
+    }
+    const targetRoot = options.rootNav?.() ?? "recommend";
+    const step: PredictiveBackStepResult<string> = resolvePredictiveBackStep<string>({
+      searchOverlayOpen: searchOpen,
+      modalOpen,
+      drawerOpen,
+      switcherOpen,
+      detailSubModule: options.detailSubModule?.() ?? null,
       activeDetailId: options.activeDetailId(),
-      selectedNav: toPredictiveBackNavId(options.selectedNav()),
+      settingsSubPage: options.settingsSubPage?.() ?? null,
+      selectedNav: options.selectedNav(),
+      rootNav: targetRoot,
     });
     if (!step.consumed) return false;
     switch (step.action) {
+      case "close_search_overlay":
+        options.onCloseSearchOverlay?.();
+        return true;
       case "close_modal":
         options.onCloseTopCustomizer();
+        return true;
+      case "close_drawer":
+        options.onCloseDrawer?.();
         return true;
       case "close_popover":
         options.onCloseSwitcher();
         return true;
+      case "close_detail_submodule":
+        options.onCloseDetailSubModule?.();
+        return true;
       case "close_detail":
         options.onCloseDetail();
         return true;
+      case "close_settings_subpage":
+        options.onCloseSettingsSubPage?.();
+        return true;
       case "return_recommend":
-        options.onReturnRecommend();
+        if (options.onReturnRoot) options.onReturnRoot(targetRoot);
+        else options.onReturnRecommend();
         return true;
       default:
         return false;

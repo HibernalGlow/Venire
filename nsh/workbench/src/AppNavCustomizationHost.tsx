@@ -34,6 +34,7 @@ import {
 import { resolveSidebarRouteLabel } from "./siteSwitchCoordinator";
 import { buildQuillSidebarDestinations } from "./quillContract";
 import { buildRossiSidebarDestinations } from "./rossiContract";
+import { buildXSidebarDestinations } from "./xContract";
 
 export const PTILO_NAV_ACTION_TOGGLE_UI_MODE = "action_toggle_ui_mode";
 export const PTILO_NAV_ACTION_QUICK_HUB = "action_quick_hub";
@@ -52,6 +53,7 @@ export interface AppNavCustomizationHostProps {
   readonly initialTab?: () => "desktop" | "mobile";
   readonly isTelegramWorkspace?: () => boolean;
   readonly isRossiWorkspace?: () => boolean;
+  readonly isXWorkspace?: () => boolean;
   readonly skwirEnabled?: () => boolean;
 }
 
@@ -96,9 +98,25 @@ function SidebarMaterialFooter(props: {
   readonly en: boolean;
 }) {
   const theme = useVenireExpressiveTheme();
-  const materialEnabled = signal(props.store.boolValue("appearance.sidebarMaterial", false));
+  const materialEnabled = signal(
+    props.store.boolValue(
+      "appearance.sidebarMaterial",
+      FREYA_PTILO_DEFAULTS.appearance.sidebarMaterial,
+    ),
+  );
   const opacity = signal(
-    Math.max(0, Math.min(100, Math.round(props.store.numberValue("appearance.sidebarMaterialOpacity", 50)))),
+    Math.max(
+      0,
+      Math.min(
+        100,
+        Math.round(
+          props.store.numberValue(
+            "appearance.sidebarMaterialOpacity",
+            FREYA_PTILO_DEFAULTS.appearance.sidebarMaterialOpacity,
+          ),
+        ),
+      ),
+    ),
   );
 
   return (
@@ -169,13 +187,14 @@ function AppNavCustomizationModalContent(props: {
   readonly initialTab: "desktop" | "mobile";
   readonly isTelegramWorkspace: boolean;
   readonly isRossiWorkspace: boolean;
+  readonly isXWorkspace: boolean;
   readonly skwirEnabled: boolean;
 }) {
   const theme = useVenireExpressiveTheme();
   const en = isEnglishLocale(props.store);
   const ws = props.store.activeWorkspace();
   const siteCtx = props.store.activeSiteContext(ws);
-  const isSpecialWorkspace = props.isTelegramWorkspace || props.isRossiWorkspace;
+  const isSpecialWorkspace = props.isTelegramWorkspace || props.isRossiWorkspace || props.isXWorkspace;
   const usesSiteScoped =
     !isSpecialWorkspace && ws.id.trim().length > 0 && ws.id.trim().toLowerCase() !== "ptilo";
 
@@ -205,6 +224,18 @@ function AppNavCustomizationModalContent(props: {
             kind: VenireNavigationEntryKind.page,
           }),
       )
+    : props.isXWorkspace
+      ? buildXSidebarDestinations().map(
+          (d) =>
+            new VenireNavigationEntrySpec({
+              id: d.id,
+              label: d.label,
+              icon: makeGlyphIcon(d.glyph),
+              defaultLayers: VenireNavigationLayers.forId(d.id),
+              energyFamily: toEnergyFamily(d.family),
+              kind: VenireNavigationEntryKind.page,
+            }),
+        )
     : props.isRossiWorkspace
       ? buildRossiSidebarDestinations(props.skwirEnabled).map(
           (d) =>
@@ -472,6 +503,7 @@ export function AppNavCustomizationHost(props: AppNavCustomizationHostProps) {
           initialTab={props.initialTab?.() ?? "desktop"}
           isTelegramWorkspace={props.isTelegramWorkspace?.() ?? false}
           isRossiWorkspace={props.isRossiWorkspace?.() ?? false}
+          isXWorkspace={props.isXWorkspace?.() ?? false}
           skwirEnabled={props.skwirEnabled?.() ?? true}
         />
       ) : null}

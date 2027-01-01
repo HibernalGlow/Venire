@@ -3,11 +3,13 @@
  * into the live `App.tsx` render tree.
  */
 import { bindDesktopReload } from "./devReload";
-import { platform, type JSX } from "nsh";
+import { computed, effect, platform, type JSX } from "nsh";
+import { currentWindow, isAvailable as isDesktopAvailable } from "nsh/desktop";
 import {
   VENIRE_ZERO_SIZE,
   VenireWindowChromeMetrics,
   VenireWindowChromeScope,
+  hidesNativeTitleBar,
   isVenireWindowMaterialSupported,
   reservesTrafficLightInset,
   type VenireTitleBarStyle,
@@ -23,6 +25,17 @@ import {
 } from "./flutter_parity/venire_notifications_widgets";
 
 export const APP_SHELL_ERROR_CHANNEL = "app_shell_error";
+
+export function normalizeVenireTitleBarStyle(
+  raw: string | null | undefined,
+  fallback: VenireTitleBarStyle = "fused",
+): VenireTitleBarStyle {
+  const normalized = (raw ?? "").trim().toLowerCase();
+  if (normalized === "native" || normalized === "transparent" || normalized === "fused") {
+    return normalized;
+  }
+  return fallback;
+}
 
 export function createAppNotificationCenter(): VenireNotificationCenter {
   return new VenireNotificationCenter({
@@ -53,10 +66,11 @@ export function publishAppShellErrorNotification(
 }
 
 export interface AppShellChromeScopeProps {
-  readonly isCompact: boolean;
+  readonly isCompact: boolean | (() => boolean);
   readonly notificationCenter: VenireNotificationCenter;
-  readonly styleOverride?: VenireTitleBarStyle;
-  readonly sidebarMaterialEnabled?: boolean;
+  readonly styleOverride?: VenireTitleBarStyle | (() => VenireTitleBarStyle);
+  readonly sidebarMaterialEnabled?: boolean | (() => boolean);
+  readonly windowTitle?: string | (() => string);
   readonly children?: JSX.Element;
 }
 
@@ -67,22 +81,91 @@ export function AppShellChromeScope(props: AppShellChromeScopeProps): JSX.Elemen
     targetPlatform === "macos" ||
     targetPlatform === "windows" ||
     targetPlatform === "linux";
-  const style: VenireTitleBarStyle =
-    props.styleOverride ?? (!props.isCompact && isDesktopOs ? "fused" : "native");
-  const reserve = reservesTrafficLightInset(style);
-  const topInset = VenireWindowChromeMetrics.topInsetFor(targetPlatform, reserve);
-  const trafficLightsArea =
-    topInset > 0 ? VenireWindowChromeMetrics.trafficLightsArea : VENIRE_ZERO_SIZE;
-  const sidebarMaterialEnabled =
-    (props.sidebarMaterialEnabled ?? false) &&
-    isVenireWindowMaterialSupported(targetPlatform);
+  const materialSupported = isVenireWindowMaterialSupported(targetPlatform);
+  const compact = () =>
+    typeof props.isCompact === "function" ? props.isCompact() : props.isCompact;
+  const style = computed<VenireTitleBarStyle>(() => {
+    const raw =
+      typeof props.styleOverride === "function"
+        ? props.styleOverride()
+        : props.styleOverride;
+    if (raw) return raw;
+    return !compact() && isDesktopOs ? "fused" : "native";
+  });
+  const topInset = computed(() =>
+    VenireWindowChromeMetrics.topInsetFor(
+      targetPlatform,
+      reservesTrafficLightInset(style()),
+    ),
+  );
+  const trafficLightsArea = computed(() =>
+    topInset() > 0 ? VenireWindowChromeMetrics.trafficLightsArea : VENIRE_ZERO_SIZE,
+  );
+  const sidebarMaterialEnabled = () => {
+    const raw =
+      typeof props.sidebarMaterialEnabled === "function"
+        ? props.sidebarMaterialEnabled()
+        : (props.sidebarMaterialEnabled ?? false);
+    return raw && materialSupported;
+  };
+  const resolvedWindowTitle = () => {
+    const raw =
+      typeof props.windowTitle === "function"
+        ? props.windowTitle()
+        : props.windowTitle;
+    return raw?.trim() || undefined;
+  };
+
+  // Capture the current desktop window during render so GPUI (and native desktop
+  // hosts) reactively apply both `titleBar` style (`native` / `transparent` /
+  // `fused`) and window-level `backdrop` vibrancy.
+  if (isDesktopOs && isDesktopAvailable) {
+    try {
+      const win = currentWindow();
+      effect(() => {
+        const currentStyle = style();
+        const hides = hidesNativeTitleBar(currentStyle);
+        const title = resolvedWindowTitle();
+        const attrs: {
+          titleBar: {
+            style: "default" | "hidden";
+            height?: number;
+            controls?: "system";
+          };
+          backdrop?: "sidebar" | "none";
+          title?: string;
+        } = {
+          titleBar: hides
+            ? {
+                style: "hidden",
+                height: VenireWindowChromeMetrics.titleBarHeight,
+                controls: "system",
+              }
+            : { style: "default" },
+        };
+        if (materialSupported) {
+          attrs.backdrop = sidebarMaterialEnabled() ? "sidebar" : "none";
+        }
+        if (title) {
+          attrs.title = title;
+        }
+        try {
+          win.set(attrs);
+        } catch (err) {
+          console.warn("[AppShellChromeScope] failed to update window chrome:", err);
+        }
+      });
+    } catch {
+      // Non-windowed or test runtime without an active desktop window.
+    }
+  }
 
   return (
     <VenireWindowChromeScope
-      style={style}
-      topInset={topInset}
-      trafficLightsArea={trafficLightsArea}
-      sidebarMaterialEnabled={sidebarMaterialEnabled}
+      style={style()}
+      topInset={topInset()}
+      trafficLightsArea={trafficLightsArea()}
+      sidebarMaterialEnabled={sidebarMaterialEnabled()}
     >
       <VenireNotificationScope center={props.notificationCenter}>
         {props.children}

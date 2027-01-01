@@ -1,4 +1,5 @@
 import { ROSSI_DEFAULT_TAB, isRossiWorkspaceId } from "./rossiContract";
+import { X_DEFAULT_TAB, isXWorkspaceId } from "./xContract";
 import { createImageDetail } from "./ptilo/imageDetail";
 import { createVenireStateBridge } from "./venireStateBridge";
 import { signal } from "nsh";
@@ -13,6 +14,7 @@ import {
   fetchAuxiliaryRecommendations,
   fetchFeed,
   fetchTrendingTags,
+  mergeFollowingStreams,
   getAndroidBackendPathStatus,
   getBackendStatus,
   prefetchRemoteImages,
@@ -57,6 +59,13 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   const feedSourceBadge = signal("");
   const recommendBatchId = signal<string | null>(null);
   const recommendHasLoaded = signal(false);
+  const artworksByTab = new Map<FeedTabKey, readonly LivePtiloArtwork[]>();
+  const loadedTabsInSession = new Set<FeedTabKey>();
+  let activeFeedTab: FeedTabKey = "recommend";
+  let followingIllustItems: LivePtiloArtwork[] = [];
+  let followingNovelItems: LivePtiloArtwork[] = [];
+  let followingNextCursor: string | null = null;
+  let followingNovelNextCursor: string | null = null;
 
   const stateBridge = createVenireStateBridge();
   const ensureStateAccount = (accountId: string, displayName: string, provider = "pixiv") => {
@@ -88,9 +97,14 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     if (!backendReady()) return;
     const currentArtworks = artworks();
     const currentTags = trendingTags();
-    if (currentArtworks.length === 0 && currentTags.length === 0) return;
+    if (currentArtworks.length === 0 && artworksByTab.size === 0 && currentTags.length === 0) return;
+    const byTabSnapshot: Partial<Record<FeedTabKey, readonly LivePtiloArtwork[]>> = {};
+    for (const [k, v] of artworksByTab.entries()) {
+      if (v.length > 0) byTabSnapshot[k] = v;
+    }
     void saveStartupCache({
       artworks: currentArtworks,
+      artworksByTab: byTabSnapshot,
       trendingTags: currentTags,
       bookmarkedIds: bookmarkedIds(),
       followedArtists: followedArtists(),
@@ -147,7 +161,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     for (const item of items) {
       if (typeof item.previewUrl !== "string" || !item.previewUrl.startsWith("http")) continue;
       const sourceLabel = typeof item.sourceLabel === "string" ? item.sourceLabel : "";
-      const sourceId = !sourceLabel || sourceLabel === "Pixiv" ? undefined : sourceLabel.toLowerCase();
+      const sourceId = !sourceLabel || sourceLabel === "Pixiv" || sourceLabel === "Pixiv Novel" ? undefined : sourceLabel.toLowerCase();
       void resolveCachedImageUrl(item.previewUrl, sourceId).then((localUri) => {
         if (!localUri || (seqGuard && !seqGuard())) return;
         targetSignal.update((prev) =>
@@ -193,14 +207,51 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
   ) => {
     if (!backendReady()) return;
+    activeFeedTab = tab;
+    const isRecommend = tab === "recommend";
+    const isFollowing = tab === "following";
+    const refresh = Boolean(opts?.refresh);
+    const restore = Boolean(opts?.restore);
+    const onEnter = Boolean(opts?.onEnter) && deps.sharedStore.recommendRefreshOnEnter();
+    const isFollowingLoadMore =
+      isFollowing && opts?.refresh === false && (Boolean(followingNextCursor) || Boolean(followingNovelNextCursor));
+
+    // Instantly restore cached per-tab list on tab switch so UI never flashes or reloads from scratch.
+    if (!refresh && !isFollowingLoadMore) {
+      const cachedTabItems = artworksByTab.get(tab);
+      if (cachedTabItems && cachedTabItems.length > 0) {
+        artworks.set(cachedTabItems);
+        if (loadedTabsInSession.has(tab) && !onEnter) {
+          feedError.set(null);
+          feedLoading.set(false);
+          return;
+        }
+      }
+    }
+
     const seq = ++feedSeq;
     feedLoading.set(true);
     feedError.set(null);
 
-    const isRecommend = tab === "recommend";
-    const refresh = Boolean(opts?.refresh);
-    const restore = Boolean(opts?.restore);
-    const onEnter = Boolean(opts?.onEnter) && deps.sharedStore.recommendRefreshOnEnter();
+    const appendUnique = (
+      prev: readonly LivePtiloArtwork[],
+      next: readonly LivePtiloArtwork[],
+    ): LivePtiloArtwork[] => {
+      const seen = new Set(prev.map((a) => a.id));
+      const merged = [...prev];
+      for (const item of next) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+      return merged;
+    };
+
+    if (isFollowing && refresh) {
+      followingNextCursor = null;
+      followingNovelNextCursor = null;
+    }
 
     void fetchFeed(tab, FALLBACK_COVERS, {
       accountId: activeAccountId(),
@@ -208,6 +259,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       restore,
       onEnter,
       batchId: isRecommend && !refresh ? (recommendBatchId() ?? undefined) : undefined,
+      cursor: isFollowing && !refresh ? followingNextCursor : undefined,
+      novelCursor: isFollowing && !refresh ? followingNovelNextCursor : undefined,
     })
       .then((res) => {
         if (seq !== feedSeq) return;
@@ -215,8 +268,23 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
           if (res?.batchId) recommendBatchId.set(res.batchId);
           recommendHasLoaded.set(true);
         }
-        const items = Array.isArray(res?.items) ? res.items : [];
+        let items = Array.isArray(res?.items) ? res.items : [];
+        if (isFollowing && res?.sourceMethod !== "feed.walkthrough") {
+          const nextIllusts = Array.isArray(res?.illustItems) ? res.illustItems : [];
+          const nextNovels = Array.isArray(res?.novelItems) ? res.novelItems : [];
+          followingIllustItems = refresh
+            ? nextIllusts
+            : appendUnique(followingIllustItems, nextIllusts);
+          followingNovelItems = refresh
+            ? nextNovels
+            : appendUnique(followingNovelItems, nextNovels);
+          followingNextCursor = res?.nextCursor ?? null;
+          followingNovelNextCursor = res?.nextNovelCursor ?? null;
+          items = mergeFollowingStreams(followingIllustItems, followingNovelItems);
+        }
         if (items.length > 0) {
+          artworksByTab.set(tab, items);
+          loadedTabsInSession.add(tab);
           artworks.set(items);
           feedSourceBadge.set(`${res.sourceMethod || "feed"} · ${items.length} 项`);
           const bm = items.filter((i) => i.isBookmarked).map((i) => i.id);
@@ -230,7 +298,10 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
           }
           persistStartupCache();
           hydrateArtworkCovers(items, artworks, () => seq === feedSeq, () => {
-            if (seq === feedSeq) persistStartupCache();
+            if (seq === feedSeq) {
+              artworksByTab.set(tab, artworks());
+              persistStartupCache();
+            }
           });
         }
       })
@@ -249,11 +320,13 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   ) => {
     if (typeof tabId !== "string" || tabId.trim().length === 0) return;
     const feedKey = toFeedTabKey(tabId);
+    const alreadyLoaded = feedKey ? loadedTabsInSession.has(feedKey) : false;
     if (feedKey) loadFeed(feedKey, opts);
-    if (tabId === "following" && backendReady() && activeAccountId() > 0) {
+    if (tabId === "following" && backendReady() && activeAccountId() > 0 && (!alreadyLoaded || opts?.refresh)) {
       auxiliaryError.set(null);
       void fetchAuxiliaryRecommendations("artist", {
         accountId: activeAccountId(),
+        refresh: Boolean(opts?.refresh),
         onEnter: deps.sharedStore.recommendedArtistsRefreshOnEnter(),
       }).catch((err) => {
         const msg = formatErrorMessage(err, "获取推荐画师失败，请稍后重试");
@@ -281,14 +354,22 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     backendReady.set(true);
     authLabel.set("Rust 原版后端 · 已连接");
 
-    // Hydrate the last persisted cache immediately so startup never flashes placeholder data.
+    // Hydrate the last persisted per-tab cache immediately so startup never flashes placeholder data.
     void fetchStartupCache().then((cached) => {
       if (!cached) return;
-      if (artworks().length === 0 && cached.artworks.length > 0) {
-        artworks.set(cached.artworks);
+      if (cached.artworksByTab) {
+        for (const [tabKey, list] of Object.entries(cached.artworksByTab)) {
+          if (Array.isArray(list) && list.length > 0 && !artworksByTab.has(tabKey as FeedTabKey)) {
+            artworksByTab.set(tabKey as FeedTabKey, list);
+          }
+        }
+      }
+      const initialList = artworksByTab.get(activeFeedTab) ?? cached.artworks;
+      if (artworks().length === 0 && initialList.length > 0) {
+        artworks.set(initialList);
         if (cached.feedSourceBadge) feedSourceBadge.set(cached.feedSourceBadge);
         if (cached.recommendBatchId) recommendBatchId.set(cached.recommendBatchId);
-        hydrateArtworkCovers(cached.artworks, artworks, () => true);
+        hydrateArtworkCovers(initialList, artworks, () => true);
       }
       if (trendingTags().length === 0 && cached.trendingTags.length > 0) {
         trendingTags.set(cached.trendingTags);
@@ -338,9 +419,15 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
       deps.onAccountReady?.(activeAccountId());
 
       const workspace = deps.sharedStore.activeWorkspaceId();
-      if (isRossiWorkspaceId(workspace) || workspace.toLowerCase() === "telegram") {
+      if (isRossiWorkspaceId(workspace) || workspace.toLowerCase() === "telegram" || isXWorkspaceId(workspace)) {
         if (!deps.hasUserSelectedTab()) {
-          deps.selectedNav.set(isRossiWorkspaceId(workspace) ? ROSSI_DEFAULT_TAB : "tg:chats");
+          deps.selectedNav.set(
+            isRossiWorkspaceId(workspace)
+              ? ROSSI_DEFAULT_TAB
+              : isXWorkspaceId(workspace)
+                ? X_DEFAULT_TAB
+                : "tg:chats",
+          );
         }
         return;
       }
@@ -414,7 +501,21 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     const next = !bookmarkedIds().includes(id);
     stateBridge.setBookmarked(id, next);
     const art = item?.id === id ? item : findArtworkById(id);
-    if (backendReady() && art && art.illustId > 0) {
+    if (!backendReady() || !art) return;
+    const novelId =
+      art.novelId && art.novelId > 0
+        ? art.novelId
+        : id.startsWith("novel:")
+          ? Number.parseInt(id.slice(6), 10) || 0
+          : 0;
+    if (novelId > 0) {
+      void dispatchRpc(
+        next ? "novel.bookmarks.add" : "novel.bookmarks.remove",
+        next ? { novelId, restrict: "public" } : { novelId },
+      ).catch(() => stateBridge.setBookmarked(id, !next));
+      return;
+    }
+    if (art.illustId > 0) {
       void setBookmark(art.illustId, next).catch(() => stateBridge.setBookmarked(id, !next));
     }
   };

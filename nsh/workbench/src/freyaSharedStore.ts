@@ -478,7 +478,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
         glyph: entry.glyph,
         group: hasCustomTabOrder ? "" : entry.group,
         family: entry.family,
-        layers: { back: lyr.back, front: lyr.front, overlap: lyr.overlap },
+        layers: { back: lyr.back, front: lyr.front, overlap: lyr.overlap, randomOnSelect: lyr.randomOnSelect },
       };
     });
   };
@@ -554,7 +554,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
         label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
         glyph: entry.glyph,
         family: entry.family === "cyan" ? "blue" : entry.family,
-        layers: { back: lyr.back, front: lyr.front, overlap: lyr.overlap },
+        layers: { back: lyr.back, front: lyr.front, overlap: lyr.overlap, randomOnSelect: lyr.randomOnSelect },
       };
     });
   };

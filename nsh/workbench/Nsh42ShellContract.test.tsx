@@ -561,3 +561,28 @@ test("Shell contract: portrait/landscape cutout + gesture-bar + back chain matri
     expect(s4.consumed).toBe(false);
   }
 });
+
+test("Shell contract: multi-workspace rootNav returns to workspace home tab", () => {
+  const rossiStep = resolvePredictiveBackStep<string>({
+    switcherOpen: false,
+    activeDetailId: null,
+    selectedNav: "rossi:search",
+    rootNav: "rossi:discover",
+  });
+  expect(rossiStep.consumed).toBe(true);
+  expect(rossiStep.action).toBe("return_recommend");
+  expect(rossiStep.next.selectedNav).toBe("rossi:discover");
+
+  const rossiRoot = resolvePredictiveBackStep<string>(rossiStep.next);
+  expect(rossiRoot.consumed).toBe(false);
+  expect(rossiRoot.action).toBe("yield_to_system");
+
+  const tgStep = resolvePredictiveBackStep<string>({
+    switcherOpen: false,
+    activeDetailId: null,
+    selectedNav: "tg:settings",
+    rootNav: "tg:chats",
+  });
+  expect(tgStep.consumed).toBe(true);
+  expect(tgStep.next.selectedNav).toBe("tg:chats");
+});

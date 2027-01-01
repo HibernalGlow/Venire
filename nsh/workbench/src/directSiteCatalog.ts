@@ -14,8 +14,7 @@ import {
   ptiloSiteGlyphForKey,
   type VenireSwitcherWorkspaceItem,
 } from "../../packages/venire-ui/src";
-import type { WorkspaceDefRecord } from "./ptiloBackendCodec";
-import { normalizeWorkspaceRecord } from "./freyaSharedStoreHelpers";
+import { normalizeWorkspaceRecord, type WorkspaceDefRecord } from "./ptiloBackendCodec";
 import type { PtiloSiteArchetype } from "./siteArchetypeMeta";
 
 export const DIRECT_SITE_PREFIX = "site:";

@@ -12,14 +12,16 @@
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { signal, View } from "nsh";
 import {
-  ButtonGroup,
-  ButtonGroupItem,
   Chip,
   Icon,
   IconButton,
   Menu,
   MenuItem,
 } from "nsh-m3";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+} from "../../packages/venire-ui/src/components/expressive/VenireSuperellipseButtons";
 import { MORE_VERT, SEARCH, TUNE } from "nsh-m3/icons/rounded";
 import type { JSX } from "nsh/jsx-runtime";
 import {
@@ -179,20 +181,28 @@ export function TopBarConfiguredActions(props: {
     );
   };
 
-  const renderConnectedItem = (entry: ResolvedConfiguredAction) => {
+  const renderConnectedItem = (
+    entry: ResolvedConfiguredAction,
+    index: number,
+    count: number,
+  ) => {
     const spec = entry.spec;
     const isSel = Boolean(spec.selected);
     const badgeText = spec.badgeCount && spec.badgeCount > 0 ? String(spec.badgeCount) : "";
+    const h = props.size();
     return (
-      <ButtonGroupItem
+      <VenireSuperellipseConnectedItem
+        index={index}
+        count={count}
+        size={h}
+        outerRadius={h * 0.5}
         testID={spec.testID}
         label={badgeText}
         accessibilityLabel={spec.accessibilityLabel ?? spec.label}
-        accessibilityState={{ selected: isSel, busy: Boolean(spec.loading) }}
         leadingIcon={spec.renderIcon(isSel)}
         selected={isSel}
         disabled={Boolean(spec.loading)}
-        style={badgeText ? { paddingHorizontal: 8 } : { width: props.size(), paddingHorizontal: 0 }}
+        style={badgeText ? { paddingHorizontal: 8 } : { width: h, paddingHorizontal: 0 }}
         onPress={spec.onPress}
       />
     );
@@ -208,9 +218,11 @@ export function TopBarConfiguredActions(props: {
     >
       {partitionConfiguredActionRuns(resolved().visible).map((run) =>
         run.connected ? (
-          <ButtonGroup variant="connected" size={props.size()} spacing={gap}>
-            {run.entries.map((entry) => renderConnectedItem(entry))}
-          </ButtonGroup>
+          <VenireSuperellipseConnectedGroup perItemContours spacing={gap}>
+            {run.entries.map((entry, idx) =>
+              renderConnectedItem(entry, idx, run.entries.length),
+            )}
+          </VenireSuperellipseConnectedGroup>
         ) : (
           renderStandaloneBtn(run.entries[0])
         ),

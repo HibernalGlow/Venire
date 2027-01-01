@@ -102,21 +102,21 @@ export const TAB_CATALOG: readonly TabCatalogEntry[] = [
   { id: "wulfperl", label: "Wulfperl", glyph: "folder", group: "个人资产", family: "green" },
 ];
 
-/** 1:1 port of Flutter `_tabLayers` (`ptilo_navigation_shell.dart`). */
+/** 1:1 port of Flutter `_tabLayers` (`ptilo_navigation_shell.dart`), defaulting to random-on-select. */
 export function defaultPtiloTabLayers(id: string): VenireNavigationLayers {
   switch (id) {
     case "recommend":
-      return new VenireNavigationLayers("square", "circle");
+      return new VenireNavigationLayers("square", "circle", { randomOnSelect: true });
     case "discover":
-      return new VenireNavigationLayers("clover4Leaf", "cookie6Sided");
+      return new VenireNavigationLayers("clover4Leaf", "cookie6Sided", { randomOnSelect: true });
     case "search":
-      return new VenireNavigationLayers("diamond", "circle");
+      return new VenireNavigationLayers("diamond", "circle", { randomOnSelect: true });
     case "following":
-      return new VenireNavigationLayers("arch", "flower");
+      return new VenireNavigationLayers("arch", "flower", { randomOnSelect: true });
     case "me":
-      return new VenireNavigationLayers("softBurst", "circle");
+      return new VenireNavigationLayers("softBurst", "circle", { randomOnSelect: true });
     default:
-      return VenireNavigationLayers.forId(id);
+      return VenireNavigationLayers.forId(id).copyWith({ randomOnSelect: true });
   }
 }
 
