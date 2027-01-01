@@ -411,10 +411,11 @@ export default function App() {
               <View class="flex-row items-center" style={{ gap: 2 }}>
                 {PREVIEW_TABS.map((t, idx) => {
                   const isSel = () => selectedTab() === t.id;
-                  const outer = 19;
-                  const inner = 8;
-                  const leftR = () => (isSel() || idx === 0 ? outer : inner);
-                  const rightR = () => (isSel() || idx === PREVIEW_TABS.length - 1 ? outer : inner);
+                  const szBtn = () => (isMobile() ? 29 : 38);
+                  const outer = () => szBtn() / 2;
+                  const inner = () => (isMobile() ? 6 : 8);
+                  const leftR = () => (isSel() || idx === 0 ? outer() : inner());
+                  const rightR = () => (isSel() || idx === PREVIEW_TABS.length - 1 ? outer() : inner());
                   return (
                     <View
                       role="button"
@@ -422,8 +423,8 @@ export default function App() {
                       onPress={() => selectedTab.set(t.id)}
                       class="items-center justify-center"
                       style={{
-                        width: 38,
-                        height: 38,
+                        width: szBtn(),
+                        height: szBtn(),
                         borderTopLeftRadius: leftR(),
                         borderBottomLeftRadius: leftR(),
                         borderTopRightRadius: rightR(),
@@ -432,14 +433,14 @@ export default function App() {
                       }}
                     >
                       <Canvas
-                        style={{ width: 17, height: 17 }}
+                        style={{ width: isMobile() ? 14 : 17, height: isMobile() ? 14 : 17 }}
                         draw={(cx, sz) => {
                           drawChromeGlyph(
                             cx,
                             t.glyph,
                             sz.width / 2,
                             sz.height / 2,
-                            17,
+                            isMobile() ? 14 : 17,
                             isSel() ? "#DDEAC9" : "#C4C8BA",
                             isSel(),
                           );
@@ -452,7 +453,7 @@ export default function App() {
 
               <ConnectedIconButtonGroup
                 items={PREVIEW_PAGE_ACTIONS}
-                size={38}
+                size={isMobile() ? 29 : 38}
               />
             </View>
           </View>
