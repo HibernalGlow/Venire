@@ -389,9 +389,8 @@ impl RossiRetirementModel {
                 let entry = self
                     .deferred
                     .get_mut(&capability)
-                    .ok_or_else(|| StateError::InvalidValue {
-                        field: "capability".to_string(),
-                        reason: "unknown deferred capability".to_string(),
+                    .ok_or_else(|| StateError::InvalidArgument {
+                        message: "unknown deferred capability".to_string(),
                     })?;
                 if entry.status == status {
                     return Ok(Vec::new());
