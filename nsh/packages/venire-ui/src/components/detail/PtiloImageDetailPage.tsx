@@ -173,9 +173,10 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const activeZone = computed(() =>
     resolvePtiloDetailZone(currentConfig(), props.contextId ?? "other"));
+  const hasTabs = () => !!props.tabsSlot && (props.tabsCount?.() ?? 0) > 1;
   const visibleModuleOrder = computed((): readonly PtiloDetailModuleId[] => {
     const zone = activeZone();
-    return zone.moduleOrder.filter(id => (id !== "tabs" || zone.tabsMode === "module") && !(source && id === "tags") && !zone.hiddenModules.includes(id));
+    return zone.moduleOrder.filter(id => (id !== "tabs" || (zone.tabsMode === "module" && hasTabs())) && !(source && id === "tags") && !zone.hiddenModules.includes(id));
   });
 
   const safePageIndex = () => clampPtiloDetailPageIndex(props.activePage(), artwork.pageCount);
@@ -484,7 +485,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           onDownload={downloadAction}
           downloadState={props.downloadState} downloadFeedback={props.downloadFeedback}
           onOpenReader={props.onOpenReader}
-          tagProjection={props.tagProjection} reactionController={props.reactionController}
+          planTagLayout={props.planTagLayout} tagProjection={props.tagProjection} reactionController={props.reactionController}
           onOpenCommentsInspector={() => openInspector("comments")}
           tabsSlot={activeZone().tabsMode === "module" && props.tabsSlot
             ? () => props.tabsSlot?.(contentWheelForward)
@@ -634,7 +635,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         gestures={gestures}
         projection={projection}
         collapsedDock={renderCollapsedDock}
-        belowImageTabs={activeZone().tabsMode === "belowImage" && props.tabsSlot
+        belowImageTabs={activeZone().tabsMode === "belowImage" && hasTabs()
           ? () => props.tabsSlot?.(stripWheelForward)
           : undefined}
         restore={() => (
@@ -665,7 +666,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
                 const ctx = props.contextId ?? "other";
                 props.editZone?.(ctx, change);
               } : undefined}
-              inlineTabs={props.tabsSlot ? () => props.tabsSlot?.(stripWheelForward) : undefined}
+              inlineTabs={hasTabs() ? () => props.tabsSlot?.(stripWheelForward) : undefined}
               danmaku={interaction()?.danmakuEnabled}
               toggleDanmaku={() => updateConfig({...currentConfig(),imageInteraction:{...PTILO_DETAIL_DEFAULT_IMAGE_INTERACTION,...interaction(),danmakuEnabled:!interaction()?.danmakuEnabled}})}
               onToggleArtist={gestures.toggleArtist}

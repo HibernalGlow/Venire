@@ -22,7 +22,7 @@ export interface PtiloDetailViewHostProps {
   rossiReader?: import("../pages/rossi/rossiPages").RossiPages["reader"];
   onOpenBubbleArtist?: (artistId: number, name: string) => void;
   onOpenBubbleNovel?: (workspaceId: string, novelTitle: string, coverUrl?: string) => void;
-  onOpenLinkedArtwork?: (id: string, item: LivePtiloArtwork) => void;
+  onOpenLinkedArtwork?: (id: string, item: LivePtiloArtwork, page?: number) => void;
   contextId?: () => PtiloDetailContextId;
   moduleOrder?: () => readonly DetailModuleId[];
   customizerConfig?: () => PtiloDetailCustomizerConfig;

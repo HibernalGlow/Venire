@@ -12,6 +12,12 @@ type Cache = Map<string, Tab>;
 // selection and pages. This cache holds only the data needed to paint or reopen.
 const caches = new Map<string,Cache>();
 
+// The tab id is a source-qualified cache key. Backend operations still use
+// the original artwork id, including on route restoration and closing a tab.
+function tabId(art: LivePtiloArtwork) {
+  return JSON.stringify([art.sourceId || art.sourceLabel || "pixiv", art.id]);
+}
+
 function scopeKey(scope:string) {
   return JSON.stringify([sharedReactionsBridge.account(),scope]);
 }
@@ -28,7 +34,7 @@ export function activateDetailRoute(
   const active = stack?.active ? caches.get(key)?.get(stack.active) : undefined;
   batch(() => {
     navigate();
-    if (active && stack) host.openDetail(active.id,active.artwork,stack.page);
+    if (active && stack) host.openDetail(active.artwork.id,active.artwork,stack.page);
     else host.closeDetail();
   });
 }
@@ -80,33 +86,36 @@ export function createDetailTabs(props: DesktopDetailSidebarHostProps) {
       projection.set({ids:[],active:null,page:0});
       return;
     }
+    const id = tabId(art);
     const title = art.title || "#" + art.id;
     const total = detailCount() ?? art.pageCount ?? 1;
     const entry: Tab = {
-      id: art.id, artwork: art, title, iconLabel: title.slice(0,1).toUpperCase(),
+      id, artwork: art, title, iconLabel: title.slice(0,1).toUpperCase(),
       subtitle: total > 1 ? total + "P" : art.artistName,
-      thumbnail: local(art.cover) ?? local(art.previewUrl) ?? items.get(art.id)?.thumbnail,
+      thumbnail: local(art.cover) ?? local(art.previewUrl) ?? items.get(id)?.thumbnail,
     };
-    items.set(art.id,entry);
+    items.set(id,entry);
     const page = untracked(props.activePage);
-    const result = send({kind:"open",id:art.id,page});
+    const result = send({kind:"open",id,page});
     if (result && result.page !== page) props.onSelectPage(result.page);
     if (entry.thumbnail || !art.previewUrl) return;
     void resolveCachedImageUrl(art.previewUrl, art.sourceLabel).then(url => {
-      if (!url || items.get(art.id) !== entry) return;
-      items.set(art.id,{...entry,thumbnail:url});
+      if (!url || items.get(id) !== entry) return;
+      items.set(id,{...entry,thumbnail:url});
       paint.update(n => n + 1);
     }).catch(() => { /* the tab retains its monogram */ });
   });
   effect(() => {
     const art = current();
-    if (!art || activeTabId() !== art.id) return;
+    if (!art) return;
+    const id = tabId(art);
+    if (activeTabId() !== id) return;
     const page = props.activePage();
-    send({kind:"page",id:art.id,page});
+    send({kind:"page",id,page});
     const cover = local(props.inspector?.image(0));
-    const entry = cache().get(art.id);
+    const entry = cache().get(id);
     if (entry && cover && entry.thumbnail !== cover) {
-      cache().set(art.id,{...entry,thumbnail:cover});
+      cache().set(id,{...entry,thumbnail:cover});
       paint.update(n => n + 1);
     }
   });
@@ -114,12 +123,22 @@ export function createDetailTabs(props: DesktopDetailSidebarHostProps) {
     const next = send({kind,id,target,after});
     if (!next) return;
     if (!next.active) props.onClose();
-    else if (next.active !== current()?.id) {
-      props.onSelectArtworkId?.(next.active,cache().get(next.active)?.artwork,next.page);
+    else {
+      const art = cache().get(next.active)?.artwork;
+      const previous = current();
+      if (art && (!previous || next.active !== tabId(previous))) {
+        props.onSelectArtworkId?.(art.id,art,next.page);
+      }
     }
   };
   return {
     tabs, activeTabId,
+    handleOpenLinked: props.onOpenLinkedArtwork ? (id: string, art: LivePtiloArtwork) => {
+      batch(() => {
+        const next = send({kind:"linked",id:tabId(art),page:0});
+        props.onOpenLinkedArtwork?.(id,art,next?.page ?? 0);
+      });
+    } : undefined,
     handleSelectTab:(id:string) => apply("select",id),
     handleCloseTab:(id:string) => apply("close",id),
     handleCloseOtherTabs:(id:string) => apply("others",id),

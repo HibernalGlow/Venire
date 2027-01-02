@@ -1,7 +1,7 @@
 import { createDetailTabs } from "./detailTabs";
 import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { createDetailTranslation } from "./detailTranslation";
-import { detailTagActions } from "./detailTagActions";
+import { detailTagActions, planTagLayout } from "./detailTagActions";
 import { StateFacade } from "venire-state-nshm";
 import type { PtiloDetailViewHostProps } from "./detailViewHostProps";
 import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_defaults";
@@ -426,7 +426,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             onToggleKeep={() => props.onToggleKeep(art)}
             onToggleWatchLater={props.onToggleWatchLater ? () => props.onToggleWatchLater!(art) : undefined}
             onToggleTranslate={translation?.toggle ?? (props.onToggleTranslate ? () => props.onToggleTranslate?.(art) : undefined)}
-            tagProjection={tagProjection} favoriteTags={effectiveFavoriteTags()}
+            planTagLayout={planTagLayout} tagProjection={tagProjection} favoriteTags={effectiveFavoriteTags()}
             mutedTags={effectiveMutedTags()}
             onInspectTagMeaning={handleInspectTag}
             onToggleFavoriteTag={handleFavoriteTag}
@@ -579,7 +579,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const userResized = signal<boolean>(false);
   const localFloatingPos = signal<FloatingPoint | undefined>(undefined);
   const currentFloatingPos = () => props.floatingPosition?.() ?? localFloatingPos();
-  const {tabs, activeTabId, handleSelectTab, handleCloseTab, handleCloseOtherTabs, handleMoveTab,
+  const {tabs, activeTabId, handleOpenLinked, handleSelectTab, handleCloseTab, handleCloseOtherTabs, handleMoveTab,
     handleCloseRight, handleCloseAll, handleCloseActive} = createDetailTabs(props);
   const vpWidth = () => Math.max(360, props.viewportWidth());
   const vpHeight = () => Math.max(540, props.viewportHeight?.() ?? Math.round(vpWidth() * 0.64));
@@ -749,7 +749,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           ) : null}
           <PtiloDetailViewHost
             backendReady={props.backendReady} inspector={props.inspector} editZone={props.editZone} detailStore={props.detailStore}
-            onOpenLinkedArtwork={props.onOpenLinkedArtwork}
+            onOpenLinkedArtwork={handleOpenLinked}
             onPopDetail={props.onPopDetail}
             rossiReader={props.rossiReader}
             rossiLayouts={props.rossiLayouts}
@@ -870,7 +870,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           <View
             testID="desktop_detail_sidebar_floating_scrim"
             accessibilityLabel={tr("common.close")}
-            onPress={props.onClose}
+            onPress={handleCloseActive}
             style={{
               cursor: "pointer",
               position: "absolute",
