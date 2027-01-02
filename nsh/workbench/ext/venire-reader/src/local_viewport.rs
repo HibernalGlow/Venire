@@ -59,9 +59,15 @@ fn open(input: Open) -> Result<(Arc<ReaderSource>, usize, Option<Vec<usize>>)> {
         .initial_page_name
         .as_deref()
         .and_then(|name| {
+            let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
             book.names()
                 .position(|p| p == name)
                 .filter(|idx| matched.as_deref().is_none_or(|sub| sub.contains(idx)))
+                .or_else(|| {
+                    book.names()
+                        .position(|p| p.rsplit(['/', '\\']).next().unwrap_or(p) == base)
+                        .filter(|idx| matched.as_deref().is_none_or(|sub| sub.contains(idx)))
+                })
         })
         .or_else(|| matched.as_deref().and_then(|sub| sub.first().copied()))
         .or(input.page)

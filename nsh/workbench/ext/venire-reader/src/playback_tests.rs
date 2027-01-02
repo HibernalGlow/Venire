@@ -59,6 +59,57 @@ fn apply_command_state_syncs_before_tick_and_preserves_lru_fields() {
     apply_command_state(&mut worker.state, &Command::SetRate { rate: 9.0 });
     assert_eq!(worker.state["volume"], 1.0);
     assert_eq!(worker.state["rate"], 4.0);
+
+    // Newly forwarded commands sync cleanly into worker state.
+    apply_command_state(&mut worker.state, &Command::SeekRelative { delta_ms: -2_500 });
+    assert_eq!(worker.state["currentTimeSec"], 12.0);
+    apply_command_state(
+        &mut worker.state,
+        &Command::SetAbLoop {
+            range: Some(venire_media_core::MediaAbLoop {
+                a_ms: 1_000,
+                b_ms: 5_000,
+            }),
+        },
+    );
+    assert_eq!(worker.state["abLoop"]["aMs"], 1_000);
+    assert_eq!(worker.state["abLoop"]["bMs"], 5_000);
+    apply_command_state(
+        &mut worker.state,
+        &Command::SetSubtitleDelay { delay_ms: 250 },
+    );
+    assert_eq!(worker.state["subtitleDelayMs"], 250);
+    apply_command_state(
+        &mut worker.state,
+        &Command::SelectSubtitleTrack {
+            track_id: Some("2".into()),
+        },
+    );
+    assert_eq!(worker.state["selectedSubtitleTrackId"], "2");
+    apply_command_state(
+        &mut worker.state,
+        &Command::SelectAudioTrack {
+            track_id: Some("1".into()),
+        },
+    );
+    assert_eq!(worker.state["selectedAudioTrackId"], "1");
+    apply_command_state(
+        &mut worker.state,
+        &Command::SetVideoEnabled { enabled: false },
+    );
+    assert_eq!(worker.state["audioOnly"], true);
+    apply_command_state(
+        &mut worker.state,
+        &Command::SetGlslShaders {
+            paths: vec!["/opt/venire/shaders/CAS-scaled.glsl".into()],
+        },
+    );
+    assert_eq!(
+        worker.state["glslShaders"],
+        json!(["/opt/venire/shaders/CAS-scaled.glsl"])
+    );
+    apply_command_state(&mut worker.state, &Command::ClearGlslShaders);
+    assert_eq!(worker.state["glslShaders"], json!([]));
 }
 
 fn wait_until(mut check: impl FnMut() -> bool) {

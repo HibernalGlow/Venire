@@ -21,6 +21,7 @@ pub mod reactions_types;
 pub mod reactions_wheel;
 pub mod reader_bindings;
 pub mod reader_preferences;
+pub mod reader_tile_budget;
 pub mod reader_transform;
 pub mod reader_wheel;
 pub mod rpc_cache;

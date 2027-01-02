@@ -363,12 +363,17 @@ impl Book {
             .as_ref()
             .zip(input.initial_page_name)
             .and_then(|(book, name)| {
-                if let Some(sub) = matched_indices.as_deref() {
-                    sub.iter()
-                        .position(|&p| book.page_name(p) == Some(name.as_str()))
-                } else {
-                    (0..raw_count).find(|&p| book.page_name(p) == Some(name.as_str()))
-                }
+                let target_base = name.rsplit(['/', '\\']).next().unwrap_or(name.as_str());
+                let find = |predicate: &dyn Fn(&str) -> bool| {
+                    if let Some(sub) = matched_indices.as_deref() {
+                        sub.iter()
+                            .position(|&p| book.page_name(p).is_some_and(predicate))
+                    } else {
+                        (0..raw_count).find(|&p| book.page_name(p).is_some_and(predicate))
+                    }
+                };
+                find(&|p| p == name)
+                    .or_else(|| find(&|p| p.rsplit(['/', '\\']).next().unwrap_or(p) == target_base))
             });
         let page = named.or(input.page).unwrap_or_default().min(count - 1);
         let pages = Arc::new(pages);

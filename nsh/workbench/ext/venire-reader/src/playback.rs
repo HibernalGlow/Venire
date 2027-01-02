@@ -82,6 +82,10 @@ fn apply_command_state(state: &mut Value, cmd: &Command) {
         Command::Seek { position_ms } => {
             state["currentTimeSec"] = json!((*position_ms as f64 / 1000.0).max(0.0));
         }
+        Command::SeekRelative { delta_ms } => {
+            let cur = state["currentTimeSec"].as_f64().unwrap_or(0.0);
+            state["currentTimeSec"] = json!((cur + *delta_ms as f64 / 1000.0).max(0.0));
+        }
         Command::SetMuted { muted } => state["muted"] = json!(*muted),
         Command::SetVolume { percent } => {
             state["volume"] = json!((*percent as f64 / 100.0).clamp(0.0, 1.0));
@@ -92,7 +96,23 @@ fn apply_command_state(state: &mut Value, cmd: &Command) {
             }
         }
         Command::SetLoopFile { enabled } => state["repeat"] = json!(*enabled),
-        _ => {}
+        Command::SetAbLoop { range } => state["abLoop"] = json!(range),
+        Command::SetFilter { filter } => state["filter"] = json!(filter),
+        Command::SetSubtitleStyle { style } => state["subtitleStyle"] = json!(style),
+        Command::SetSubtitleDelay { delay_ms } => state["subtitleDelayMs"] = json!(*delay_ms),
+        Command::SelectSubtitleTrack { track_id } => {
+            state["selectedSubtitleTrackId"] = json!(track_id);
+        }
+        Command::SelectAudioTrack { track_id } => {
+            state["selectedAudioTrackId"] = json!(track_id);
+        }
+        Command::SetVideoEnabled { enabled } => state["audioOnly"] = json!(!*enabled),
+        Command::SetGlslShaders { paths } => state["glslShaders"] = json!(paths),
+        Command::ClearGlslShaders => state["glslShaders"] = json!([]),
+        Command::StepFrame { .. }
+        | Command::JumpChapter { .. }
+        | Command::AddSubtitleFile { .. }
+        | Command::Screenshot => {}
     }
 }
 pub fn mount(input: Value) -> u32 {
@@ -215,18 +235,10 @@ impl Worker {
                 let Ok(cmd) = serde_json::from_value::<Command>(command) else {
                     return Ok(());
                 };
-                match cmd {
-                    Command::Play if player.flag(c"eof-reached") => player.op(MpvOp::Command {
+                if matches!(cmd, Command::Play) && player.flag(c"eof-reached") {
+                    player.op(MpvOp::Command {
                         args: vec!["seek".into(), "0".into(), "absolute".into()],
-                    })?,
-                    Command::Play
-                    | Command::Pause
-                    | Command::Seek { .. }
-                    | Command::SetRate { .. }
-                    | Command::SetMuted { .. }
-                    | Command::SetVolume { .. }
-                    | Command::SetLoopFile { .. } => {}
-                    _ => return Ok(()),
+                    })?;
                 }
                 for op in translate_transport_command(&cmd) {
                     player.op(op)?
@@ -344,17 +356,18 @@ impl Worker {
             player.set("start", &self.state["currentTimeSec"].to_string())?;
         }
         if let Some(headers) = input["headers"].as_object() {
-            let fields = headers
+            let map: std::collections::BTreeMap<String, String> = headers
                 .iter()
-                .filter_map(|(k, v)| {
-                    let value = v.as_str()?;
-                    (!k.is_empty()
-                        && k.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
-                        && !value.contains(['\r', '\n']))
-                    .then(|| format!("{k}: {}", value.replace(',', "\\,")))
-                })
-                .collect::<Vec<_>>();
-            player.set("http-header-fields", &fields.join(","))?;
+                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_owned())))
+                .collect();
+            if let Ok(entries) = venire_media_core::validate_and_format_http_headers(&map)
+                && !entries.is_empty()
+            {
+                player.op(MpvOp::SetPropertyStringList {
+                    name: "http-header-fields".into(),
+                    values: entries,
+                })?;
+            }
         }
         player.op(MpvOp::Command {
             args: vec![
