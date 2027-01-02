@@ -177,6 +177,7 @@ export interface VenireSidebarDestinationSpec {
   readonly label: string;
   readonly glyph: VenireGlyphName;
   readonly group: string;
+  readonly groupId?: string;
   readonly family: EnergyFamilyName;
   readonly layers?: VenireNavigationLayersSpec;
 }
@@ -320,11 +321,12 @@ export function VenireSidebar(props: {
 
   // The rail survives workspace changes. Track its destinations while mounted.
   const groups = computed(() => {
-    const result: { title: string; items: VenireSidebarDestinationSpec[] }[] = [];
+    const result: { id: string; title: string; items: VenireSidebarDestinationSpec[] }[] = [];
     for (const d of props.destinations) {
-      const existing = result.find((g) => g.title === d.group);
+      const id = d.groupId ?? d.group;
+      const existing = result.find((g) => g.id === id);
       if (existing) existing.items.push(d);
-      else result.push({ title: d.group, items: [d] });
+      else result.push({ id, title: d.group, items: [d] });
     }
     return result;
   });

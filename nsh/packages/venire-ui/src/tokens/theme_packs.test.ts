@@ -144,19 +144,19 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
     roomBg: "#000000",
     sidebarRoomBg: "#181021",
     roomTopTint: yoinDarkFbTop,
-    roomBackgroundImage: `linear-gradient(180deg, ${yoinDarkFbTop} 0%, #000000 48%, #000000 100%)`,
+    roomBackgroundImage: `linear-gradient(180deg, ${yoinDarkFbTop} 0%, #000000 100%)`,
   });
 
-  const yoinLightFbTop = lerpOklabHexColor("#FFF7FF", "#CAB6FF", 0.42);
+  const yoinLightFbTop = lerpOklabHexColor("#FFFFFF", "#CAB6FF", 0.42);
   assert.deepEqual(resolveShellRooms(YOIN_THEME_PACK_ID, null, false), {
     enabled: true,
     roomGap: 8,
     roomRadius: 28,
     windowBg: "#F7E9FF",
-    roomBg: "#FFF7FF",
+    roomBg: "#FFFFFF",
     sidebarRoomBg: "#FBF0FF",
     roomTopTint: yoinLightFbTop,
-    roomBackgroundImage: `linear-gradient(180deg, ${yoinLightFbTop} 0%, #FFF7FF 48%, #FFF7FF 100%)`,
+    roomBackgroundImage: `linear-gradient(180deg, ${yoinLightFbTop} 0%, #FFFFFF 100%)`,
   });
 
   const liveDarkTop = lerpOklabHexColor("#100E15", "#513B8E", 0.42);
@@ -180,11 +180,11 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
       roomBg: "#100E15",
       sidebarRoomBg: "#1B1722",
       roomTopTint: liveDarkTop,
-      roomBackgroundImage: `linear-gradient(180deg, ${liveDarkTop} 0%, #100E15 48%, #100E15 100%)`,
+      roomBackgroundImage: `linear-gradient(180deg, ${liveDarkTop} 0%, #100E15 100%)`,
     },
   );
 
-  const liveLightTop = lerpOklabHexColor("#FFF8FE", "#E4D7FF", 0.42);
+  const liveLightTop = lerpOklabHexColor("#FFFFFF", "#E4D7FF", 0.42);
   assert.deepEqual(
     resolveShellRooms(
       YOIN_THEME_PACK_ID,
@@ -202,10 +202,10 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
       roomGap: 8,
       roomRadius: 28,
       windowBg: "#EFE8F6",
-      roomBg: "#FFF8FE",
+      roomBg: "#FFFFFF",
       sidebarRoomBg: "#F6F0FA",
       roomTopTint: liveLightTop,
-      roomBackgroundImage: `linear-gradient(180deg, ${liveLightTop} 0%, #FFF8FE 48%, #FFF8FE 100%)`,
+      roomBackgroundImage: `linear-gradient(180deg, ${liveLightTop} 0%, #FFFFFF 100%)`,
     },
   );
 });

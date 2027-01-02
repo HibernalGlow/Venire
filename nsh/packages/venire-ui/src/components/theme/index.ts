@@ -100,6 +100,14 @@ export {
   toneBackdropColors,
 } from "../../tokens/theme_packs";
 export {
+  YOIN_DESKTOP_FEEL,
+  YOIN_DESKTOP_MOTION,
+  YOIN_SHELL_LAYOUT,
+  YOIN_TYPOGRAPHY,
+  clampYoinSidebarWidth,
+  withTabularFiguresStyle,
+} from "../../tokens/yoin_desktop_tokens";
+export {
   VenireThemeContext,
   VenireThemeProvider,
   resolveVenireM3ThemeSafe,
