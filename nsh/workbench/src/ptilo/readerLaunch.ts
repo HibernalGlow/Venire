@@ -256,9 +256,15 @@ export interface ReaderStorage {
   setItem(key: string, value: string): Promise<void>;
 }
 
+function isMatchedLocalLaunch(launch: ReaderLaunch): boolean {
+  return launch.source.kind === "local" && Boolean(launch.source.matchedPages?.length);
+}
+
 function progressKey(launch: ReaderLaunch): string {
   const source = launch.source;
-  if (source.kind === "local") return source.path;
+  if (source.kind === "local") {
+    return isMatchedLocalLaunch(launch) ? `matched:${source.path}` : source.path;
+  }
   if (source.kind === "breezeComic") {
     return `breeze:${source.pluginId}:${source.comicId}:${source.chapterId}`;
   }
@@ -269,6 +275,12 @@ export async function restoreReaderProgress(
   bridge: ProgressBridge, launch: ReaderLaunch, storage: ReaderStorage,
   active: () => boolean,
 ) {
+  // Never restore or overwrite a full archive's saved page progress with a
+  // tag-matched subset whose length and page mapping depend on the active query.
+  if (isMatchedLocalLaunch(launch)) {
+    if (!active()) return null;
+    return openReaderProgress(bridge, { ...launch, requested: launch.requested ?? 0 }, undefined, undefined, active);
+  }
   // Breeze progress belongs to UnifiedComicHistory. Only NSH page bookmarks
   // have no Rossi equivalent. A stale NSH page must never override the library.
   const breeze = launch.source.kind === "breezeComic";

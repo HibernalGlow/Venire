@@ -106,7 +106,9 @@ function readerLaunchIdentity(launch: ReaderLaunch): string {
   if (src.kind === "ptilo") {
     return `ptilo:${src.sourceId}:${src.artworkId}`;
   }
-  return `local:${src.path}`;
+  return src.matchedPages?.length
+    ? `local:${src.path}:matched:${src.matchedPages.join("\0")}`
+    : `local:${src.path}`;
 }
 
 /** Only the overlay is removed on exit. The launching scroll view and detail

@@ -63,6 +63,7 @@ export type SkwirNativeEvent =
       readonly penetrationEnabled?: boolean;
       readonly openFolderInNewTab?: boolean;
       readonly archiveAction?: string;
+      readonly matchedPagesOnly?: boolean;
     }
   | {
       readonly type: "close";
@@ -97,6 +98,7 @@ export interface SkwirEventHandlers {
     readonly penetrationEnabled?: boolean;
     readonly openFolderInNewTab?: boolean;
     readonly archiveAction?: string;
+    readonly matchedPagesOnly?: boolean;
   }) => void;
   readonly onClose?: () => void;
   readonly onFailed?: (reason: string) => void;
@@ -106,6 +108,7 @@ export interface SkwirOptionsPayload {
   readonly locale?: string;
   readonly penetrationEnabled?: boolean;
   readonly openFolderInNewTab?: boolean;
+  readonly matchedPagesOnly?: boolean;
   readonly theme?: Record<string, unknown> | string;
 }
 
@@ -230,6 +233,7 @@ export function normalizeSkwirEvent(raw: unknown): SkwirNativeEvent | null {
             (v): v is string => typeof v === "string" && v.length > 0 && !v.includes("\0"),
           )
         : undefined;
+      const matchedOnly = rec.matchedOnly === true || Boolean(matchedPages?.length);
       return {
         type: "open",
         source,
@@ -237,7 +241,7 @@ export function normalizeSkwirEvent(raw: unknown): SkwirNativeEvent | null {
         bookNavigationJson: asNonEmptyString(rec.bookNavigationJson),
         ...(Array.isArray(rec.mediaPaths) ? {mediaPaths:rec.mediaPaths.filter((v):v is string=>
           typeof v==="string" && v.startsWith("/") && !v.includes("\0"))} : {}),
-        ...(rec.matchedOnly === true ? { matchedOnly: true } : {}),
+        ...(matchedOnly ? { matchedOnly: true } : {}),
         ...(matchedPages?.length ? { matchedPages } : {}),
       };
     }
@@ -261,10 +265,15 @@ export function normalizeSkwirEvent(raw: unknown): SkwirNativeEvent | null {
           ? rec.openFolderInNewTab
           : undefined;
       const archiveAction = asNonEmptyString(rec.archiveAction);
+      const matchedPagesOnly =
+        typeof rec.matchedPagesOnly === "boolean"
+          ? rec.matchedPagesOnly
+          : undefined;
       if (
         penetrationEnabled === undefined &&
         openFolderInNewTab === undefined &&
-        archiveAction === undefined
+        archiveAction === undefined &&
+        matchedPagesOnly === undefined
       ) {
         return null;
       }
@@ -273,6 +282,7 @@ export function normalizeSkwirEvent(raw: unknown): SkwirNativeEvent | null {
         penetrationEnabled,
         openFolderInNewTab,
         archiveAction,
+        matchedPagesOnly,
       };
     }
     case "close":
@@ -333,6 +343,7 @@ export function dispatchSkwirEvent(
         penetrationEnabled: event.penetrationEnabled,
         openFolderInNewTab: event.openFolderInNewTab,
         archiveAction: event.archiveAction,
+        matchedPagesOnly: event.matchedPagesOnly,
       });
       break;
     case "close":
@@ -358,6 +369,9 @@ export function buildSkwirSetOptionsCommand(
   }
   if (typeof opts.openFolderInNewTab === "boolean") {
     payload.openFolderInNewTab = opts.openFolderInNewTab;
+  }
+  if (typeof opts.matchedPagesOnly === "boolean") {
+    payload.matchedPagesOnly = opts.matchedPagesOnly;
   }
   if (opts.theme !== undefined) {
     payload.theme = opts.theme;

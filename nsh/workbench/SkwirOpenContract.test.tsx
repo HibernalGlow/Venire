@@ -187,6 +187,40 @@ test("buildSkwirSetOptionsCommand omits unset fields and keeps theme palette", (
   });
 
   expect(buildSkwirSetOptionsCommand({})).toEqual({});
+  expect(
+    buildSkwirSetOptionsCommand({
+      matchedPagesOnly: true,
+    }),
+  ).toEqual({
+    matchedPagesOnly: true,
+  });
+
+  const matchedOpen = normalizeSkwirEvent({
+    type: "open",
+    source: "/Volumes/Books/vol1.cbz",
+    initialPageName: "03.png",
+    matchedPages: ["03.png", "07.png"],
+  });
+  expect(matchedOpen).toEqual({
+    type: "open",
+    source: "/Volumes/Books/vol1.cbz",
+    initialPageName: "03.png",
+    bookNavigationJson: undefined,
+    matchedOnly: true,
+    matchedPages: ["03.png", "07.png"],
+  });
+
+  const matchedToggle = normalizeSkwirEvent({
+    type: "optionChanged",
+    matchedPagesOnly: true,
+  });
+  expect(matchedToggle).toEqual({
+    type: "optionChanged",
+    penetrationEnabled: undefined,
+    openFolderInNewTab: undefined,
+    archiveAction: undefined,
+    matchedPagesOnly: true,
+  });
 });
 
 test("SkwirReaderSessionController wires click -> RossiReaderView pages -> return context", () => {

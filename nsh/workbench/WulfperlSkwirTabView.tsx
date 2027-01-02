@@ -126,12 +126,14 @@ export interface WulfperlSkwirTabViewProps {
   readonly isEnergy?: boolean;
   readonly penetrationEnabled?: boolean;
   readonly openFolderInNewTab?: boolean;
+  readonly matchedPagesOnly?: boolean;
   readonly onLocationChanged?: (location: string) => void;
   readonly onToggleFavorite?: (path: string, name: string, isDirectory: boolean) => void;
   readonly onOptionsChanged?: (opts: {
     readonly penetrationEnabled?: boolean;
     readonly openFolderInNewTab?: boolean;
     readonly archiveAction?: string;
+    readonly matchedPagesOnly?: boolean;
   }) => void;
   readonly onOpenReader?: (
     request: SkwirReaderLaunchRequest,
@@ -596,6 +598,7 @@ export function WulfperlSkwirTabView(props: WulfperlSkwirTabViewProps) {
                   locale: props.locale,
                   penetrationEnabled: props.penetrationEnabled,
                   openFolderInNewTab: props.openFolderInNewTab,
+                  matchedPagesOnly: props.matchedPagesOnly,
                   theme: skwirTheme(),
                 }),
               );

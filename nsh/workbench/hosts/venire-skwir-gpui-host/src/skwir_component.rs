@@ -249,8 +249,12 @@ fn dir_is_direct_image_set(dir: &Path) -> bool {
 fn option_changed_payload(
     penetration_enabled: Option<bool>,
     open_folder_in_new_tab: Option<bool>,
+    matched_pages_only: Option<bool>,
 ) -> Option<JsonValue> {
-    if penetration_enabled.is_none() && open_folder_in_new_tab.is_none() {
+    if penetration_enabled.is_none()
+        && open_folder_in_new_tab.is_none()
+        && matched_pages_only.is_none()
+    {
         return None;
     }
     let mut payload = json!({ "type": "optionChanged" });
@@ -260,7 +264,33 @@ fn option_changed_payload(
     if let Some(new_tab) = open_folder_in_new_tab {
         payload["openFolderInNewTab"] = JsonValue::Bool(new_tab);
     }
+    if let Some(matched_only) = matched_pages_only {
+        payload["matchedPagesOnly"] = JsonValue::Bool(matched_only);
+    }
     Some(payload)
+}
+
+fn query_matched_pages(app: &SkwirApp, path: &Path) -> Vec<String> {
+    let args = json!({ "path": path.to_string_lossy() });
+    for cmd in ["light_reader.matched_hits", "pool.matched_hits"] {
+        if let Ok(skwir_core::command::Outcome::Value(val)) =
+            app.dispatch(&skwir_core::command::Invocation::with_args(cmd, &args))
+            && let Some(pages) = val
+                .get("pages")
+                .and_then(JsonValue::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(JsonValue::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                        .collect::<Vec<String>>()
+                })
+                .filter(|p| !p.is_empty())
+        {
+            return pages;
+        }
+    }
+    Vec::new()
 }
 
 fn should_open_folder_in_new_tab(
@@ -290,6 +320,7 @@ struct EmbeddedSkwirComponent {
     last_location: String,
     penetration_enabled: Rc<Cell<bool>>,
     open_folder_in_new_tab: Rc<Cell<bool>>,
+    matched_pages_only: Rc<Cell<bool>>,
     scroll_offset_y: Rc<Cell<f64>>,
     scroll_last_sent_y: Rc<Cell<f64>>,
 }
@@ -308,6 +339,7 @@ impl EmbeddedSkwirComponent {
             last_location: String::new(),
             penetration_enabled: Rc::new(Cell::new(true)),
             open_folder_in_new_tab: Rc::new(Cell::new(false)),
+            matched_pages_only: Rc::new(Cell::new(false)),
             scroll_offset_y: Rc::new(Cell::new(0.0)),
             scroll_last_sent_y: Rc::new(Cell::new(0.0)),
         }
@@ -355,32 +387,19 @@ impl EmbeddedSkwirComponent {
         let open_ctx = self.ctx.clone();
         let pen_flag = Rc::clone(&self.penetration_enabled);
         let new_tab_flag = Rc::clone(&self.open_folder_in_new_tab);
+        let matched_only_flag = Rc::clone(&self.matched_pages_only);
         let app_for_open = std::sync::Arc::clone(&app);
         let on_open_entry: skwir_ui::embed::OpenEntryCallback =
             Rc::new(move |location, kind, listing, _window, _cx| {
                 let Some(path) = location.path() else {
                     return OpenEntryOutcome::PassThrough;
                 };
-                if matches!(kind, OpenEntryKind::Custom(cmd) if cmd == "pool.open_matched") {
-                    let matched_pages: Vec<String> = app_for_open
-                        .dispatch(&skwir_core::command::Invocation::with_args(
-                            "pool.matched_hits",
-                            &json!({ "path": path.to_string_lossy() }),
-                        ))
-                        .ok()
-                        .and_then(|outcome| match outcome {
-                            skwir_core::command::Outcome::Value(val) => val
-                                .get("pages")
-                                .and_then(JsonValue::as_array)
-                                .map(|arr| {
-                                    arr.iter()
-                                        .filter_map(JsonValue::as_str)
-                                        .map(str::to_owned)
-                                        .collect()
-                                }),
-                            _ => None,
-                        })
-                        .unwrap_or_default();
+                if matches!(
+                    kind,
+                    OpenEntryKind::Custom(cmd)
+                        if cmd == "pool.open_matched" || cmd == "rossi.open_matched_in_reader"
+                ) {
+                    let matched_pages = query_matched_pages(&app_for_open, &path);
                     if !matched_pages.is_empty() {
                         let _ = app_for_open.dispatch(&skwir_core::command::Invocation::with_args(
                             "pool.record_opened",
@@ -400,12 +419,26 @@ impl EmbeddedSkwirComponent {
                                 "matchedPages": matched_pages,
                             }),
                         );
-                        return OpenEntryOutcome::Consumed;
+                    } else {
+                        open_ctx.emit(
+                            "event",
+                            json!({
+                                "type": "status",
+                                "message": "当前搜索下没有匹配的压缩包内页",
+                            }),
+                        );
                     }
+                    return OpenEntryOutcome::Consumed;
                 }
                 if let Some((source, initial_page)) =
                     should_open_in_reader(&path, kind, pen_flag.get())
                 {
+                    let is_archive = has_ext(&source, ARCHIVE_EXTS);
+                    let matched_pages = if is_archive && matched_only_flag.get() {
+                        query_matched_pages(&app_for_open, &source)
+                    } else {
+                        Vec::new()
+                    };
                     // Record last opened file & current sort for active search preset (if any).
                     let _ = app_for_open.dispatch(&skwir_core::command::Invocation::with_args(
                         "pool.record_opened",
@@ -419,20 +452,26 @@ impl EmbeddedSkwirComponent {
                     let mut payload = json!({
                         "type": "open",
                         "source": source.to_string_lossy(),
-                        "isArchive": has_ext(&source, ARCHIVE_EXTS),
+                        "isArchive": is_archive,
                         "isVideo": has_ext(&source, VIDEO_EXTS),
                     });
-                    if has_ext(&source, VIDEO_EXTS) || initial_page.is_some() {
-                        let items: Vec<_> = listing.entries.iter().filter(|entry| {
-                            entry.parent()==path.parent() &&
-                                (has_ext(entry, IMAGE_EXTS) || has_ext(entry, VIDEO_EXTS))
-                        }).collect();
-                        if items.iter().any(|p| has_ext(p,VIDEO_EXTS)) {
-                            payload["mediaPaths"] = json!(items);
+                    if !matched_pages.is_empty() {
+                        payload["initialPageName"] = JsonValue::String(matched_pages[0].clone());
+                        payload["matchedOnly"] = JsonValue::Bool(true);
+                        payload["matchedPages"] = json!(matched_pages);
+                    } else {
+                        if has_ext(&source, VIDEO_EXTS) || initial_page.is_some() {
+                            let items: Vec<_> = listing.entries.iter().filter(|entry| {
+                                entry.parent()==path.parent() &&
+                                    (has_ext(entry, IMAGE_EXTS) || has_ext(entry, VIDEO_EXTS))
+                            }).collect();
+                            if items.iter().any(|p| has_ext(p,VIDEO_EXTS)) {
+                                payload["mediaPaths"] = json!(items);
+                            }
                         }
-                    }
-                    if let Some(name) = initial_page {
-                        payload["initialPageName"] = JsonValue::String(name);
+                        if let Some(name) = initial_page {
+                            payload["initialPageName"] = JsonValue::String(name);
+                        }
                     }
                     open_ctx.emit("event", payload);
                     OpenEntryOutcome::Consumed
@@ -715,7 +754,13 @@ impl NativeComponent for EmbeddedSkwirComponent {
                     .get("openFolderInNewTab")
                     .and_then(JsonValue::as_bool)
                     .filter(|&new_tab| self.open_folder_in_new_tab.replace(new_tab) != new_tab);
-                if let Some(payload) = option_changed_payload(changed_pen, changed_new_tab) {
+                let changed_matched_only = args
+                    .get("matchedPagesOnly")
+                    .and_then(JsonValue::as_bool)
+                    .filter(|&only| self.matched_pages_only.replace(only) != only);
+                if let Some(payload) =
+                    option_changed_payload(changed_pen, changed_new_tab, changed_matched_only)
+                {
                     self.ctx.emit("event", payload);
                 }
                 if let Some(compact) = args.get("compact").and_then(JsonValue::as_bool) {
@@ -854,27 +899,28 @@ mod tests {
 
     #[test]
     fn builds_option_changed_payload_for_flutter_contract() {
-        assert!(option_changed_payload(None, None).is_none());
+        assert!(option_changed_payload(None, None, None).is_none());
         assert_eq!(
-            option_changed_payload(Some(false), None),
+            option_changed_payload(Some(false), None, None),
             Some(json!({
                 "type": "optionChanged",
                 "penetrationEnabled": false,
             }))
         );
         assert_eq!(
-            option_changed_payload(None, Some(true)),
+            option_changed_payload(None, Some(true), None),
             Some(json!({
                 "type": "optionChanged",
                 "openFolderInNewTab": true,
             }))
         );
         assert_eq!(
-            option_changed_payload(Some(true), Some(false)),
+            option_changed_payload(Some(true), Some(false), Some(true)),
             Some(json!({
                 "type": "optionChanged",
                 "penetrationEnabled": true,
                 "openFolderInNewTab": false,
+                "matchedPagesOnly": true,
             }))
         );
     }

@@ -215,3 +215,47 @@ test("external Reader originals keep the provider key and per-file request conte
       src, headers, postId:"1"}]} as LivePtiloArtwork)?.source;
   expect(source).toMatchObject({kind:"ptilo", sourceId:"danbooru", pages:[{src, headers}]});
 });
+
+test("matched-only local archive opens do not read or overwrite full-archive progress", async () => {
+  const launch = {
+    title: "vol1.cbz",
+    source: {
+      kind: "local" as const,
+      path: "/books/vol1.cbz",
+      initialPageName: "03.png",
+      matchedPages: ["03.png", "07.png"],
+    },
+  };
+  let reads = 0;
+  let writes = 0;
+  const storage = {
+    async getItem() {
+      reads += 1;
+      return JSON.stringify({ key: "/books/vol1.cbz", page: 42, bookmarks: [1] });
+    },
+    async setItem() {
+      writes += 1;
+    },
+  };
+  const events: unknown[] = [];
+  const handle = (await restoreReaderProgress(
+    {
+      dispatch: (raw) => {
+        events.push(JSON.parse(raw).payload);
+        return '{"ok":true}';
+      },
+      getViewModel: () =>
+        JSON.stringify({ data: { reader_progress: { key: "matched:/books/vol1.cbz", page: 0, bookmarks: [] } } }),
+    },
+    launch,
+    storage,
+    () => true,
+  ))!;
+  expect(reads).toBe(0);
+  expect(handle.descriptor.page).toBe(0);
+  expect(events).toEqual([
+    { key: "matched:/books/vol1.cbz", action: "open", requested: 0 },
+  ]);
+  handle.setPage(1);
+  expect(writes).toBe(0);
+});
