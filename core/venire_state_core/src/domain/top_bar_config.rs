@@ -539,6 +539,28 @@ pub enum TopBarConfigEvent {
     UpdateDraftZone {
         zone: TopBarZoneConfig,
     },
+    ToggleShowSearchBox,
+    ToggleMergeHeaderRows,
+    SetTabDisplayMode {
+        mode: TopBarTabMode,
+    },
+    MoveTopBarAction {
+        from_index: usize,
+        to_index: usize,
+    },
+    SetTopBarActionPlacement {
+        id: String,
+        placement: HeaderItemPlacement,
+        available: Vec<AvailableActionDescriptor>,
+    },
+    SetTopBarActionShaped {
+        id: String,
+        shaped: bool,
+    },
+    SetAllTopBarActionsShaped {
+        shaped: bool,
+        available: Vec<AvailableActionDescriptor>,
+    },
     SetDraftBubblePlacement {
         placement: MobileBubblePlacement,
     },
@@ -613,6 +635,58 @@ impl TopBarConfigState {
                     None => self.draft.with_default(zone),
                 };
             }
+            TopBarConfigEvent::ToggleShowSearchBox => {
+                self.mutate_active_zone(|z| z.show_search_box = !z.show_search_box);
+            }
+            TopBarConfigEvent::ToggleMergeHeaderRows => {
+                self.mutate_active_zone(|z| z.merge_header_rows = !z.merge_header_rows);
+            }
+            TopBarConfigEvent::SetTabDisplayMode { mode } => {
+                self.mutate_active_zone(|z| z.tab_display_mode = mode);
+            }
+            TopBarConfigEvent::MoveTopBarAction {
+                from_index,
+                to_index,
+            } => {
+                self.mutate_active_zone(|z| {
+                    z.top_bar_actions = move_rule(&z.top_bar_actions, from_index, to_index);
+                });
+            }
+            TopBarConfigEvent::SetTopBarActionPlacement {
+                id,
+                placement,
+                available,
+            } => {
+                self.mutate_active_zone(|z| {
+                    z.top_bar_actions =
+                        set_rule_placement(&z.top_bar_actions, &id, placement, &available);
+                });
+            }
+            TopBarConfigEvent::SetTopBarActionShaped { id, shaped } => {
+                self.mutate_active_zone(|z| {
+                    z.top_bar_actions = set_rule_shaped(&z.top_bar_actions, &id, shaped);
+                });
+            }
+            TopBarConfigEvent::SetAllTopBarActionsShaped { shaped, available } => {
+                let slot_ids: HashSet<&str> = available
+                    .iter()
+                    .filter(|a| a.is_slot_placeholder)
+                    .map(|a| a.id.as_str())
+                    .collect();
+                self.mutate_active_zone(|z| {
+                    z.top_bar_actions = z
+                        .top_bar_actions
+                        .iter()
+                        .map(|r| {
+                            if slot_ids.contains(r.id.as_str()) {
+                                r.clone()
+                            } else {
+                                HeaderItemRule::new(r.id.clone(), r.placement, shaped)
+                            }
+                        })
+                        .collect();
+                });
+            }
             TopBarConfigEvent::SetDraftBubblePlacement { placement } => {
                 self.draft_bubble = placement;
             }
@@ -646,6 +720,18 @@ impl TopBarConfigState {
         }
         self.revision = self.revision.saturating_add(1);
         effects
+    }
+
+    fn mutate_active_zone<F: FnOnce(&mut TopBarZoneConfig)>(&mut self, f: F) {
+        let mut zone = match &self.active_scope_page_id {
+            Some(pid) => self.draft.resolve_zone_for_page(pid).clone(),
+            None => self.draft.default_config.clone(),
+        };
+        f(&mut zone);
+        self.draft = match &self.active_scope_page_id {
+            Some(pid) => self.draft.with_page_override(pid.clone(), zone),
+            None => self.draft.with_default(zone),
+        };
     }
 
     pub fn view(&self) -> TopBarConfigView {
@@ -791,5 +877,62 @@ mod tests {
         });
         assert_eq!(st2.persisted, st.persisted);
         assert_eq!(st2.persisted_bubble, MobileBubblePlacement::InTopBar);
+    }
+
+    #[test]
+    fn granular_events_mutate_active_scope_and_preserve_slot_invariants() {
+        let avail = sample_available();
+        let mut st = TopBarConfigState::default();
+        assert_eq!(st.revision, 0);
+
+        st.apply(TopBarConfigEvent::SetActiveScope {
+            page_id: Some("discover".into()),
+        });
+        st.apply(TopBarConfigEvent::ToggleShowSearchBox);
+        st.apply(TopBarConfigEvent::ToggleMergeHeaderRows);
+        st.apply(TopBarConfigEvent::SetTabDisplayMode {
+            mode: TopBarTabMode::Expanded,
+        });
+        // Bubble is a slot placeholder: Overflow must clamp to Visible.
+        st.apply(TopBarConfigEvent::SetTopBarActionPlacement {
+            id: action_ids::BUBBLE.into(),
+            placement: HeaderItemPlacement::Overflow,
+            available: avail.clone(),
+        });
+        st.apply(TopBarConfigEvent::SetTopBarActionShaped {
+            id: action_ids::SETTINGS.into(),
+            shaped: true,
+        });
+        st.apply(TopBarConfigEvent::MoveTopBarAction {
+            from_index: 3,
+            to_index: 1,
+        });
+        // Set all non-slot actions shaped -> bubble stays unshaped.
+        st.apply(TopBarConfigEvent::SetAllTopBarActionsShaped {
+            shaped: true,
+            available: avail,
+        });
+
+        let view = st.view();
+        assert_eq!(view.revision, 8);
+        assert!(view.has_unsaved_changes);
+        assert!(view.effective_zone.show_search_box);
+        assert!(!view.effective_zone.merge_header_rows);
+        assert_eq!(view.effective_zone.tab_display_mode, TopBarTabMode::Expanded);
+
+        let bubble = view
+            .effective_zone
+            .top_bar_actions
+            .iter()
+            .find(|r| r.id == action_ids::BUBBLE)
+            .unwrap();
+        assert_eq!(bubble.placement, HeaderItemPlacement::Visible);
+        assert!(!bubble.shaped);
+        assert_eq!(view.effective_zone.top_bar_actions[1].id, action_ids::SETTINGS);
+        assert!(view.effective_zone.top_bar_actions[1].shaped);
+        assert_eq!(view.override_page_ids, vec!["discover".to_string()]);
+        // Global default remains untouched.
+        assert!(!st.draft.default_config.show_search_box);
+        assert!(st.draft.default_config.merge_header_rows);
     }
 }
