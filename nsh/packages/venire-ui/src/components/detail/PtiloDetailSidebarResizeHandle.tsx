@@ -39,6 +39,7 @@ export interface PtiloSidebarResizeHandleProps {
   readonly onResizeDelta: (deltaWidth: number) => void;
   readonly onCollapse: () => void;
   readonly onResizeEnd?: () => void;
+  readonly controller?: SidebarResizeDragController;
   readonly motionTier?: VenireMotionTier;
   readonly reducedMotion?: boolean;
 }
@@ -164,12 +165,13 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
   const c = () => theme().colors;
   const isDark = () => theme().isDark;
   const dragging = signal(false);
-  const controller = createSidebarResizeDragController({
+  const localController = createSidebarResizeDragController({
     getMode: () => props.mode,
     onResizeDelta: (delta) => props.onResizeDelta(delta),
     onResizeEnd: () => props.onResizeEnd?.(),
     onDraggingChange: (next) => dragging.set(next),
   });
+  const controller = props.controller ?? localController;
 
   const handlePress = () => {
     if (!controller.consumePressShouldCollapse()) return;
@@ -229,9 +231,6 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
         if (!controller.isTracking()) return;
         controller.end();
       }}
-      onMouseLeave={() => {
-        if (controller.isDragging()) controller.end();
-      }}
       style={{
         width: 14,
         height: "100%",
@@ -255,7 +254,7 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
           borderRadius: 999,
           backgroundColor: dragging()
             ? c().primary
-            : detailHexAlpha(c().onSurfaceVariant, isDark() ? 0.66 : 0.74),
+            : detailHexAlpha(c().onSurfaceVariant, 0.35),
         }}
       />
     </View>

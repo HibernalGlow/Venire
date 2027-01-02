@@ -142,3 +142,56 @@ test("all contexts inherit the Flutter default until explicitly customized", () 
   expect(resolveAdaptiveDetailTabStyle("auto", 300)).toBe("coverOnly");
   expect(resolveAdaptiveDetailTabStyle("standard", 280)).toBe("standard");
 });
+
+import {
+  PtiloSidebarResizeHandle,
+  createSidebarResizeDragController,
+} from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarResizeHandle";
+
+test("createSidebarResizeDragController enforces threshold, signed deltas, end and cancel", () => {
+  const deltas: number[] = [];
+  let ends = 0;
+  const ctrl = createSidebarResizeDragController({
+    getMode: () => "dockedRight",
+    onResizeDelta: (d) => deltas.push(d),
+    onResizeEnd: () => {
+      ends += 1;
+    },
+  });
+
+  // Sub-threshold tap should collapse and not resize
+  ctrl.begin(500);
+  ctrl.move(496);
+  expect(ctrl.isDragging()).toBe(false);
+  expect(deltas).toEqual([]);
+  ctrl.end();
+  expect(ends).toBe(0);
+  expect(ctrl.consumePressShouldCollapse()).toBe(true);
+
+  // Drag >= 6px on dockedRight moves left -> positive delta, suppresses collapse
+  ctrl.begin(500);
+  ctrl.move(480);
+  expect(ctrl.isDragging()).toBe(true);
+  expect(deltas).toEqual([20]);
+  ctrl.end();
+  expect(ends).toBe(1);
+  expect(ctrl.consumePressShouldCollapse()).toBe(false);
+  // After consuming, next tap collapses cleanly
+  expect(ctrl.consumePressShouldCollapse()).toBe(true);
+
+  // Cancel resets state cleanly
+  ctrl.begin(500);
+  ctrl.move(470);
+  expect(ctrl.isDragging()).toBe(true);
+  ctrl.cancel();
+  expect(ctrl.isDragging()).toBe(false);
+  expect(ctrl.isTracking()).toBe(false);
+  expect(ctrl.consumePressShouldCollapse()).toBe(true);
+});
+
+test("PtiloSidebarResizeHandle preserves drag outside 14px strip and matches Flutter 0.35 alpha", () => {
+  const src = PtiloSidebarResizeHandle.toString();
+  expect(src).not.toContain("onMouseLeave");
+  expect(src).toContain("0.35");
+  expect(src).toContain("props.controller");
+});

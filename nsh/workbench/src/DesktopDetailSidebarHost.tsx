@@ -21,6 +21,7 @@ import {
   DETAIL_SIDEBAR_DEFAULT_WIDTH,
   PtiloFloatingDragHeader,
   PtiloSidebarResizeHandle,
+  createSidebarResizeDragController,
   clampFloatingPosition,
   clampSidebarWidth,
   computeSidebarLayoutMetrics,
@@ -73,6 +74,7 @@ export {
 };
 export type { PtiloDetailViewHostProps } from "./detailViewHostProps";
 export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
+  const theme = useVenireExpressiveTheme();
   const launch = signal<ReaderLaunch | null>(null);
   const series = signal<number | null>(null);
   const unavailable = signal<string | null>(null);
@@ -456,7 +458,12 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             right: 12,
             bottom: 12,
             borderRadius: 12,
-            backgroundColor: props.isDark() ? "rgba(32,33,36,0.94)" : "rgba(255,255,255,0.96)",
+            backgroundColor: detailHexAlpha(
+              theme().colors.surfaceContainerHigh,
+              props.isDark() ? 0.94 : 0.96,
+            ),
+            borderWidth: 1,
+            borderColor: detailHexAlpha(theme().colors.outlineVariant, 0.45),
             zIndex: 60,
           }}
         >
@@ -464,7 +471,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
             class="text-[12px] leading-[17px]"
             style={{
               flex: 1,
-              color: props.isDark() ? "#e8eaed" : "#1f1f1f",
+              color: theme().colors.onSurface,
             }}
           >
             {tagMeaningBanner()!}
@@ -472,7 +479,7 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
           <Text
             accessibilityLabel={tr("common.close")}
             class="text-[12px] font-semibold px-[6px] py-[2px]"
-            style={{ color: props.isDark() ? "#a8c7fa" : "#0b57d0" }}
+            style={{ color: theme().colors.primary }}
             onPress={() => tagMeaningBanner.set(null)}
           >
             {tr("common.close")}
@@ -625,6 +632,10 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
     localWidth.set(next);
     props.onChangeSidebarWidth?.(next);
   };
+  const resizeController = createSidebarResizeDragController({
+    getMode: () => (effectiveMode() === "dockedLeft" ? "dockedLeft" : "dockedRight"),
+    onResizeDelta: handleResizeDelta,
+  });
   const handleFloatingDragDelta = (dx: number, dy: number) => {
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const m = metrics();
@@ -654,6 +665,17 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
         testID={`desktop_detail_sidebar_${effectiveMode()}`}
         accessibilityLabel={resolveDesktopSidebarModeA11yLabel(effectiveMode())}
         accessibilityState={{ expanded: props.expanded() }}
+        onMouseMove={(e) => {
+          if (!resizeController.isTracking()) return;
+          if (e.pointerType === "mouse" && e.pressedButton === null) {
+            resizeController.end();
+            return;
+          }
+          resizeController.move(e.pagePosition.x);
+        }}
+        onMouseUp={() => {
+          if (resizeController.isTracking()) resizeController.end();
+        }}
         class="flex-row overflow-hidden"
         style={{
           ...(effectiveMode() === "fullFloating"
@@ -815,6 +837,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
         {docked() ? (
           <PtiloSidebarResizeHandle
             mode={effectiveMode() === "dockedLeft" ? "dockedLeft" : "dockedRight"}
+            controller={resizeController}
             onResizeDelta={handleResizeDelta}
             onCollapse={props.onToggleExpanded}
           />
