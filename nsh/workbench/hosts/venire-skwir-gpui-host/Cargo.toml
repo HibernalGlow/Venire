@@ -45,7 +45,7 @@ skwir-core = { path = "../../../../../Wulfperl/vendor/skwir/crates/core" }
 skwir-platform = { path = "../../../../../Wulfperl/vendor/skwir/crates/platform" }
 skwir-ui = { path = "../../../../../Wulfperl/vendor/skwir/crates/ui" }
 
-app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/github.com/H2Sxxa/nsh-m3/7ded0adfcd7a8b217a7361f7efeb0f70fe6996c1", optional = true }
+app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/nsh-m3/0.5.0", optional = true }
 app_venire_breeze_native = { package = "venire-breeze-native", path = "../../ext/venire-breeze-native" }
 app_venire_ptilo_native = { package = "venire-ptilo-native", path = "../../ext/venire-ptilo-native", optional = true }
 app_venire_wulfperl_native = { package = "venire-wulfperl-native", path = "../../ext/venire-wulfperl-native", optional = true }
@@ -74,3 +74,9 @@ oo7 = { git = "https://github.com/zed-industries/oo7", rev = "731c1215edb6905876
 skwir-core = { path = "../../../../../Wulfperl/vendor/skwir/crates/core" }
 skwir-plugin-tagspaces = { path = "../../../../../Wulfperl/vendor/skwir/crates/plugins/tagspaces" }
 skwir-plugin-name-tags = { path = "../../../../../Wulfperl/vendor/skwir/crates/plugins/name-tags" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

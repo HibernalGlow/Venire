@@ -45,7 +45,7 @@ nsh-engine = { version = "=0.12.0", default-features = false, features = ["js"] 
 # editor / math / plot / shader / term / highlight / rich-editor / emoji-picker / webview / updater / video / shot
 nsh-platform-gpui = { version = "=0.12.0", default-features = false, features = ["dev", "js", "net", "svg", "websocket"] }
 
-app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/github.com/H2Sxxa/nsh-m3/7ded0adfcd7a8b217a7361f7efeb0f70fe6996c1", optional = true }
+app_nsh_m3 = { package = "nsh-m3", path = "/Users/glow/.nsh/nshms/nsh-m3/0.5.0", optional = true }
 app_venire_breeze_native = { package = "venire-breeze-native", path = "../../ext/venire-breeze-native" }
 app_venire_ptilo_native = { package = "venire-ptilo-native", path = "../../ext/venire-ptilo-native", optional = true }
 app_venire_wulfperl_native = { package = "venire-wulfperl-native", path = "../../ext/venire-wulfperl-native", optional = true }
@@ -62,3 +62,9 @@ app_quill_embed = { package = "quill-embed", path = "../../../../../quill/crates
 gpui-fast = { path = "../../../../../quill/third_party/gpui-fast" }
 gpui-base = { path = "../../../../../quill/third_party/gpui-base" }
 gpui-component = { path = "../../../../../quill/third_party/gpui-component" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

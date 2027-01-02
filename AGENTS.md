@@ -10,14 +10,14 @@
 - **Skwir fork**：`vendor/skwir`（Wulfperl 子模块，`HibernalGlow/skwir:venire`）是自有 fork，插件、宿主适配与修复直接在 `venire` 分支开发，`upstream` 仅用于合并上游。仅在**发布**时推送 fork 并同步 Wulfperl gitlink、`tools/skwir/fork.lock` 及 `UPSTREAM_PROVENANCE.json`。
 - **其他上游（Rossi、Ptilo 等）**：优先用独立插件、扩展或适配层；无法触达时再改上游，并在 OpenSpec 与对应仓库记录文件、函数边界。
 - **Ptilo 与 UI 复用**：Ptilo 新增后端逻辑进入 Rust core 并通过生成绑定接入；UI 复用 `flutter/packages/` 公共包与已采用组件。
-- **NSH UI 设计系统基线**：NSH 通用 Material 3 / Material 3 Expressive 基础统一使用已锁定的 `nsh-m3 0.3.3`。禁止新增平行手搓通用 M3 组件；既有实现保留原有证据，后续按「库组件 → 薄适配 → Venire 领域行为」迁移。具体版本、边界、未验证差异与 AST 对照以 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](backlog/decisions/nsh-m3-vanilla-design-system.md) 和 [`nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md`](nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md) 为准。
+- **NSH UI 设计系统基线**：NSH 通用 Material 3 / Material 3 Expressive 基础统一使用已锁定的 `nsh-m3 0.5.0`。禁止新增平行手搓通用 M3 组件；既有实现保留原有证据，后续按「库组件 → 薄适配 → Venire 领域行为」迁移。具体版本、边界、未验证差异与 AST 对照以 [`backlog/decisions/nsh-m3-vanilla-design-system.md`](backlog/decisions/nsh-m3-vanilla-design-system.md) 和 [`nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md`](nsh/migration/handoffs/nsh-m3-flutter-design-system-ast-mapping.md) 为准。
 
 ## 实施与验证
 
 - **所有测试只能在后台运行**。用户当前桌面只允许纯无界面检查，禁止启动任何图形应用或 GUI 测试宿主，包括带 `--headless` 的 NSH / GPUI 宿主。禁止弹窗、激活或置顶应用、抢占焦点、移动系统鼠标、注入全局键鼠事件或操作用户窗口。需要图形界面的测试、截图和调试只能在与用户桌面及输入设备完全隔离的环境中进行。无法确认隔离时，跳过该项并报告未验证范围，继续其余无界面检查，严禁切到前台重试。
 
 - **文件大小**：除 `vendor/` 外，自有源码与配置文件不超过 1000 行。
-- **`nsh/workbench/App.tsx` 模块化与行数红线**：`App.tsx` 只负责顶层壳层装配、路由切换与主题 Provider 注入，**严禁把页面渲染细节、详情侧栏容器、业务状态机、示例数据或工具栏编辑器继续往 `App.tsx` 堆叠**。新增 UI/功能一律拆到 `nsh/packages/venire-ui/`（Venire 自有 TSX 组件库，复用 `nsh-m3 0.3.3` + `nsh-base` 模板，不手搓平行通用 M3 组件）或 `nsh/workbench/pages/`、`nsh/workbench/src/` 独立子模块；目标收敛至 `<= 600` 行，硬上限 `<= 1000` 行。
+- **`nsh/workbench/App.tsx` 模块化与行数红线**：`App.tsx` 只负责顶层壳层装配、路由切换与主题 Provider 注入，**严禁把页面渲染细节、详情侧栏容器、业务状态机、示例数据或工具栏编辑器继续往 `App.tsx` 堆叠**。新增 UI/功能一律拆到 `nsh/packages/venire-ui/`（Venire 自有 TSX 组件库，复用 `nsh-m3 0.5.0` + `nsh-base` 模板，不手搓平行通用 M3 组件）或 `nsh/workbench/pages/`、`nsh/workbench/src/` 独立子模块；目标收敛至 `<= 600` 行，硬上限 `<= 1000` 行。
 - **`.gen.tsx` 与 `.gen.ts` 规范**：`bulk_emit.py` 生成的 `*.gen.tsx` 占位壳必须重写为真实 NSH TSX 并重命名为不带 `.gen` 的 `*.tsx`（同步更新引用）；`rpc_catalog.py` / `rpc_codegen.dart` 生成的 `*.gen.ts`（Rust RPC 绑定）也须由智能体逐一复核类型、错误处理与契约——可通过刷新生成器或薄手写适配器完善为生产级实现，避免粗糙脚本产物长期留存。
 - **Crux 状态管理与 Rust 核心设计铁律（框架无关 · 模块化 · 便于迁移，防第三次重写）**：
   - **严格框架无关（零污染边界）**：统一复用 `core/venire_state_core`（Crux：`Event → Model → Effect → ViewModel`，[ADR-0028](docs/adr/0028-crux-framework-agnostic-rust-state-core.md)）及 `core/*` 纯 Rust 核心，**严禁依赖任何 UI 框架或桥接库**（零 Flutter/Dart、零 NSH/TS、零 FRB、零 UniFFI/JNI、零 GUI 运行时；可用 `cargo tree` 门禁校验）。纯状态机保持同步、无 I/O、确定性可测；副作用经 `EffectRouter` / `Routes` 三路由分流（`Buffer` 进程内消化、`Parked` 挂起不透明句柄、`Serialized` 预留跨 FFI 契约）。

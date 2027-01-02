@@ -10,9 +10,6 @@
     "venire-state-nshm": {
       "path": "../workbench/ext/venire-state-nshm"
     },
-    "nsh-m3": {
-      "github": "H2Sxxa/nsh-m3",
-      "rev": "main"
-    }
+    "nsh-m3": "0.5.0"
   }
 }
