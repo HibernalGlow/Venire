@@ -510,10 +510,56 @@ export function Dialog(props: { open?: boolean; title?: string; children?: JSX.E
     </View>
   );
 }
-export function TextField(props: { value?: string; placeholder?: string; accessibilityLabel?: string; onChange?: (e: { value: string }) => void; style?: any }) {
+export function TextField(props: {
+  label?: string;
+  value?: string;
+  placeholder?: string;
+  secureTextEntry?: boolean;
+  accessibilityLabel?: string;
+  onChange?: (e: { value: string }) => void;
+  style?: any;
+}) {
+  const displayValue = props.value
+    ? props.secureTextEntry
+      ? "•".repeat(props.value.length)
+      : props.value
+    : props.placeholder || "";
   return (
-    <View style={{ height: 38, paddingHorizontal: 12, borderRadius: 10, justifyContent: "center", backgroundColor: resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh), ...(props.style ?? {}) }}>
-      <Text style={{ fontSize: 12.5, color: props.value ? resolveRole("onSurface", DARK_COLORS.onSurface) : resolveRole("onSurfaceVariant", DARK_COLORS.onSurfaceVariant) }}>{props.value || props.placeholder || ""}</Text>
+    <View style={{ flexDirection: "column", gap: 4, ...(props.style ?? {}) }}>
+      {props.label ? (
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: "600",
+            color: resolveRole("onSurfaceVariant", DARK_COLORS.onSurfaceVariant),
+          }}
+        >
+          {props.label}
+        </Text>
+      ) : null}
+      <View
+        accessibilityLabel={props.accessibilityLabel ?? props.label}
+        style={{
+          height: 38,
+          paddingHorizontal: 12,
+          borderRadius: 10,
+          borderWidth: 1,
+          borderColor: resolveRole("outlineVariant", DARK_COLORS.outlineVariant),
+          justifyContent: "center",
+          backgroundColor: resolveRole("surfaceContainerLow", DARK_COLORS.surfaceContainerLow),
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 12.5,
+            color: props.value
+              ? resolveRole("onSurface", DARK_COLORS.onSurface)
+              : resolveRole("onSurfaceVariant", DARK_COLORS.onSurfaceVariant),
+          }}
+        >
+          {displayValue}
+        </Text>
+      </View>
     </View>
   );
 }

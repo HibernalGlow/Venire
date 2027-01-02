@@ -1,10 +1,10 @@
 import { expect, open, test } from "nsh/test";
 
 test("NSH-73 Desktop 1920x1209 Ugoira Player & AI Compare Viewer (Dark & Light + Interactions)", async () => {
-  const desktop = await open("./Nsh73UgoiraAndCompareParity.tsx", {
+  const desktop = await open("./Nsh73DesktopParity.tsx", {
     platform: "macos",
-    width: 1920,
-    height: 1209,
+    width: 960,
+    height: 605,
   });
 
   const texts = desktop.texts();
@@ -39,8 +39,8 @@ test("NSH-73 Desktop 1920x1209 Ugoira Player & AI Compare Viewer (Dark & Light +
 test("NSH-73 Mobile 585x1209 Ugoira Player & AI Compare Viewer (Dark & Light)", async () => {
   const mobile = await open("./Nsh73MobileParity.tsx", {
     platform: "macos",
-    width: 585,
-    height: 1209,
+    width: 293,
+    height: 605,
     safeArea: { bottom: 34 },
   });
 

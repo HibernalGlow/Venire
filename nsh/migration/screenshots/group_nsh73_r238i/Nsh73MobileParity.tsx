@@ -1,2 +1,3 @@
+import { mount } from "nsh";
 import { Nsh73MobileParityApp } from "./Nsh73UgoiraAndCompareParity";
-export default Nsh73MobileParityApp;
+mount(Nsh73MobileParityApp);
