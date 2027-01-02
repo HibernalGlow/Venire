@@ -1,0 +1,31 @@
+    Blocking waiting for file lock on build directory
+   Compiling venire_state_core v0.1.0 (/Users/glow/Base/Code/Freya/Venire/core/venire_state_core)
+warning: unused import: `super::*`
+ --> src/domain/rossi_video_page_tests.rs:3:9
+  |
+3 |     use super::*;
+  |         ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0515]: cannot return value referencing temporary value
+   --> src/domain/bubbles/tests.rs:436:9
+    |
+436 |           rt.view()
+    |           ^--------
+    |           |
+    |  _________temporary value created here
+    | |
+437 | |             .data
+438 | |             .bubbles
+439 | |             .workspaces
+440 | |             .iter()
+441 | |             .map(|w| w.workspace_id.as_str())
+442 | |             .collect::<Vec<_>>()
+    | |________________________________^ returns a value referencing data owned by the current function
+
+For more information about this error, try `rustc --explain E0515`.
+warning: `venire_state_core` (lib test) generated 1 warning
+error: could not compile `venire_state_core` (lib test) due to 1 previous error; 1 warning emitted
+warning: build failed, waiting for other jobs to finish...
+CARGO_DONE=101

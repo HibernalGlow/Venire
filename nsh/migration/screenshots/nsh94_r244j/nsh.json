@@ -1,0 +1,12 @@
+{
+  "name": "VenireNsh94OperationBindingParity",
+  "id": "io.github.hibernalglow.venire.nsh94parity",
+  "version": "1.0.0",
+  "build": 1,
+  "resolve": {
+    "alias": {
+      "nsh-m3": "./nsh-m3.shim.tsx",
+      "venire-reader": "./venire-reader.mock.ts"
+    }
+  }
+}

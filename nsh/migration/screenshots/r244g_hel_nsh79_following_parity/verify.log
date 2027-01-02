@@ -1,0 +1,22 @@
+=== [1] RUST CRUX UNIT TESTS: venire_state_core::domain::following_bar ===
+error: could not find `Cargo.toml` in `/Users/glow/Base/Code/Freya/Venire` or any parent directory
+CARGO_EXIT=101
+=== [2] ISOLATED SCREENSHOT HARNESS: ProbeAll.test.tsx (nsh 0.12.0) ===
+DD= ["关注动态","全部 60","全部","按画师分组","仅看未收藏","隐藏 AI","排序","信息流","全部 (4)","佐","佐藤空気 2","S","STOLOTA 1","A","ATypo 1","ア","アイズキラー 1"]
+✓ ProbeAll.test.tsx › NSH-79 topbar desktop dark (960x180 @2x = 1920x360) (4.8s)
+DL= ["关注动态","全部 60","全部","按画师分组","仅看未收藏","隐藏 AI","排序","信息流","全部 (4)","佐","佐藤空気 2","S","STOLOTA 1","A","ATypo 1","ア","アイズキラー 1"]
+✓ ProbeAll.test.tsx › NSH-79 topbar desktop light (960x180 @2x = 1920x360) (3.1s)
+MD= ["关注动态","全部 60","全部","按画师分组","全部","佐","佐藤空気 2","S","STOLOTA 1","A","ATypo 1","ア","アイズキラー 1"]
+✓ ProbeAll.test.tsx › NSH-79 topbar mobile dark (390x210 @2x = 780x420) (1.8s)
+✓ 3 tests: 3 passed, 0 failed (10.9s)
+PROBE_EXIT=0
+=== [3] COMPARE_PARITY.PY (4-panel composites) ===
+CROPS_SAVED
+[COMPARE] NSH-79 Desktop Dark Topbar+Toolbar (r244g): MAE=22.31, Match(<=12)=57.1% -> /Users/glow/Base/Code/Freya/Venire/nsh/migration/screenshots/r244g_hel_nsh79_following_parity/compare/topbar_desktop_dark_4panel.png
+CMP_DD_EXIT=0
+[COMPARE] NSH-79 Mobile Dark Topbar+Toolbar (r244g): MAE=26.54, Match(<=12)=55.1% -> /Users/glow/Base/Code/Freya/Venire/nsh/migration/screenshots/r244g_hel_nsh79_following_parity/compare/topbar_mobile_dark_4panel.png
+CMP_MD_EXIT=0
+=== [4] NSH-79 TARGETED TEST CHECK (workbench) ===
+error nsh-m3: Cargo.toml: nsh-core requires nsh 0.12.0; this is nsh 0.11.1: update nsh
+WB_011_EXIT=1
+=== DONE ===
