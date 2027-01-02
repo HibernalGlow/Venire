@@ -221,10 +221,10 @@ export function Tree_PresetTagField_build(
         >
           {tags().map((tag, idx) => (
               <View
-                testID={`preset_tag_${idx()}`}
+                testID={`preset_tag_${idx}`}
                 role="button"
                 onPress={() => {
-                  const next = tags().filter((_, i) => i !== idx());
+                  const next = tags().filter((_, i) => i !== idx);
                   props.onChange(next.join(" "));
                 }}
                 style={{
