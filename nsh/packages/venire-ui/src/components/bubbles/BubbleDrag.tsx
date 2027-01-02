@@ -127,8 +127,26 @@ export function BubbleDragOverlay(props: { isDark: () => boolean }) {
           {tr(p().hot ? "bubble.drop" : "bubble.drag")}
         </Text>
       </View>
-      <View class="absolute" style={{ left: p().x, top: p().y, opacity: p().dismissing ? 0 : p().hot ? 0.72 : 0.96,
-        transform: [{ scale: p().dismissing ? 0.6 : p().hot ? 0.9 : 1.08 }], ...buildVenireTransitionStyle(motion(), "transform, opacity") }}>
+      <View
+        class="absolute"
+        style={{
+          left: p().x,
+          top: p().y,
+          borderRadius: p().dismissing ? 16 : 999,
+          opacity: p().dismissing || p().hot ? 0.72 : 0.96,
+          transform: [{ scale: p().dismissing || p().hot ? 0.9 : 1.08 }],
+          ...(p().dismissing
+            ? {
+                elevation: 8,
+                shadowColor: theme().colors.shadow,
+                shadowOpacity: 0.24,
+                shadowRadius: 12,
+                shadowOffset: { width: 0, height: 4 },
+              }
+            : null),
+          ...buildVenireTransitionStyle(motion(), "transform, opacity, border-radius"),
+        }}
+      >
         <VenireWorkspaceBubbleAvatar item={p().item} selected={() => true} size={44} isDark={props.isDark} />
       </View>
     </View>

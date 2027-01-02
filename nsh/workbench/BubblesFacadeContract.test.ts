@@ -36,3 +36,38 @@ test("gesture classification is stateless, directional and reversible", () => {
   expect(sample("down", 54, 0)).toBe("previous");
   expect(sample("up", -54, 0)).toBe("next");
 });
+
+test("native facade supports batch dismiss and wakeup message consumption", () => {
+  const handle = BubblesFacade.engineCreate("{}");
+  const send = (event: object) => JSON.parse(BubblesFacade.engineDispatch(handle, JSON.stringify(event)));
+  try {
+    const a = send({ op: "openArtist", artistId: "101", artistName: "A" }).snapshot.selectedWorkspaceId;
+    const b = send({ op: "openArtist", artistId: "102", artistName: "B" }).snapshot.selectedWorkspaceId;
+    const c = send({ op: "openArtist", artistId: "103", artistName: "C" }).snapshot.selectedWorkspaceId;
+    expect(a && b && c).toBeTruthy();
+
+    const beforeRes = send({ op: "dismissWorkspacesBefore", workspaceId: b });
+    expect(beforeRes.ok).toBe(true);
+    expect(beforeRes.snapshot.workspaces.some((w: { workspaceId: string }) => w.workspaceId === a)).toBe(false);
+
+    const afterRes = send({ op: "dismissWorkspacesAfter", workspaceId: b });
+    expect(afterRes.ok).toBe(true);
+    expect(afterRes.snapshot.workspaces.map((w: { workspaceId: string }) => w.workspaceId)).toEqual([b]);
+
+    const d = send({ op: "openArtist", artistId: "104", artistName: "D" }).snapshot.selectedWorkspaceId;
+    const otherRes = send({ op: "dismissOtherWorkspaces", keepWorkspaceId: d });
+    expect(otherRes.ok).toBe(true);
+    expect(otherRes.snapshot.workspaces.map((w: { workspaceId: string }) => w.workspaceId)).toEqual([d]);
+
+    const consumeRes = send({ op: "consumeWakeupMessage" });
+    expect(consumeRes.ok).toBe(true);
+    expect(consumeRes.snapshot.lastWakeupMessage ?? null).toBeNull();
+
+    const multiRes = send({ op: "dismissWorkspaces", workspaceIds: [d] });
+    expect(multiRes.ok).toBe(true);
+    expect(multiRes.snapshot.workspaces).toEqual([]);
+    expect(multiRes.snapshot.barState).toBe("collapsed");
+  } finally {
+    BubblesFacade.engineDispose(handle);
+  }
+});

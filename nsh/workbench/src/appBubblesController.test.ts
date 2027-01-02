@@ -94,3 +94,34 @@ test("island gesture cannot close the next workspace after cycling", () => {
     expect(b.items().length).toBe(2);
   } finally { b.dispose(); }
 });
+
+test("controller exposes batch dismiss and wakeup message consumption", () => {
+  const b = createAppBubblesController({ accountId: () => 9, local: {} });
+  try {
+    b.openArtist(201, "A");
+    const a = b.activeBubbleId()!;
+    b.openArtist(202, "B");
+    const mid = b.activeBubbleId()!;
+    b.openArtist(203, "C");
+    const c = b.activeBubbleId()!;
+
+    expect(b.dismissBefore(mid)).toBe(true);
+    expect(b.items().map(i => i.workspaceId)).toEqual([mid, c]);
+    expect(b.dismissAfter(mid)).toBe(true);
+    expect(b.items().map(i => i.workspaceId)).toEqual([mid]);
+
+    b.openArtist(204, "D");
+    const d = b.activeBubbleId()!;
+    expect(b.dismissOther(d)).toBe(true);
+    expect(b.items().map(i => i.workspaceId)).toEqual([d]);
+
+    b.dismissDormant(d);
+    b.consumeWakeupMessage();
+    expect(b.lastWakeupMessage()).toBeNull();
+
+    expect(b.dismissWorkspaces([d])).toBe(true);
+    expect(b.items()).toEqual([]);
+    expect(b.barState()).toBe("collapsed");
+    expect(a).not.toBe(d);
+  } finally { b.dispose(); }
+});
