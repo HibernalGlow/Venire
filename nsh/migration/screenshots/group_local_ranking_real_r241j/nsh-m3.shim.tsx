@@ -189,3 +189,60 @@ export function Chip(props: {
     </View>
   );
 }
+
+export function Shape(props: { children?: JSX.Element; style?: any; shape?: any; cornerRadius?: number }) {
+  return <View style={props.style}>{props.children}</View>;
+}
+
+export function LinearProgressIndicator(props: { value?: number; style?: any; trackColor?: string; color?: string }) {
+  const pct = Math.max(0, Math.min(1, props.value ?? 0));
+  return (
+    <View
+      style={{
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: props.trackColor ?? role("surfaceContainerHighest", DARK.surfaceContainerHighest),
+        overflow: "hidden",
+        ...(props.style ?? {}),
+      }}
+    >
+      <View
+        style={{
+          height: "100%",
+          width: `${Math.round(pct * 100)}%`,
+          borderRadius: 2,
+          backgroundColor: props.color ?? role("primary", DARK.primary),
+        }}
+      />
+    </View>
+  );
+}
+
+export function Switch(props: { checked?: boolean; value?: boolean; onChange?: (v: boolean) => void; disabled?: boolean; style?: any }) {
+  const on = props.checked ?? props.value ?? false;
+  return (
+    <View
+      role="switch"
+      onPress={() => !props.disabled && props.onChange?.(!on)}
+      style={{
+        width: 44,
+        height: 26,
+        borderRadius: 13,
+        padding: 3,
+        justifyContent: "center",
+        alignItems: on ? "flex-end" : "flex-start",
+        backgroundColor: on ? role("primary", DARK.primary) : role("surfaceContainerHighest", DARK.surfaceContainerHighest),
+        ...(props.style ?? {}),
+      }}
+    >
+      <View
+        style={{
+          width: 20,
+          height: 20,
+          borderRadius: 10,
+          backgroundColor: on ? role("onPrimary", DARK.onPrimary) : role("onSurfaceVariant", DARK.onSurfaceVariant),
+        }}
+      />
+    </View>
+  );
+}
