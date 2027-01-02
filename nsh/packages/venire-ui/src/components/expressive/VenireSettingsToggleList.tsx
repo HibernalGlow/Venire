@@ -108,11 +108,16 @@ export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
     pressedIndex.set(idx);
   };
 
+  const outerRadius = () => props.outerRadius ?? theme().tokens.listGroupOuterRadius;
+  const innerRadius = () => props.innerRadius ?? theme().tokens.listGroupInnerRadius;
+  const neighborRadius = () => props.neighborRadius ?? 12;
+  const rowGap = () => props.gap ?? theme().tokens.listGroupGap;
+
   return (
     <View
       testID={props.testID ?? "venire-settings-toggle-list"}
       accessibilityLabel="设置开关列表"
-      style={{ flexDirection: "column", width: "100%", minWidth: 0, rowGap: props.gap ?? 2 }}
+      style={{ flexDirection: "column", width: "100%", minWidth: 0, rowGap: rowGap() }}
     >
       {props.items.map((item, index) => {
         const enabled = item.enabled !== false;
@@ -121,12 +126,17 @@ export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
             index,
             count: props.items.length,
             pressedIndex: pressedIndex(),
-            outerRadius: props.outerRadius ?? 16,
-            innerRadius: props.innerRadius ?? 4,
-            neighborRadius: props.neighborRadius ?? 12,
+            outerRadius: outerRadius(),
+            innerRadius: innerRadius(),
+            neighborRadius: neighborRadius(),
           });
         const bg = () => {
-          const c = theme().colors;
+          const t = theme();
+          const c = t.colors;
+          if (t.capabilities.usesTintedRooms) {
+            if (pressedIndex() === index && enabled) return c.surfaceContainerHighest;
+            return t.isDark ? c.surfaceContainerHigh : c.surface;
+          }
           if (pressedIndex() === index && enabled) return c.surfaceContainerHigh;
           return c.surfaceContainerLow;
         };

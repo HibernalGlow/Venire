@@ -77,8 +77,9 @@ export function VenireSidebarNavItem(props: {
   onPress: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
-  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
+  const isCalm = () => (props.themeMode ? props.themeMode() !== "energy" : false);
+  const navRadius = () => (isCalm() ? theme().tokens.navItemRadius : 14);
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme(), props.themeMode?.());
   const fam = ENERGY_FAMILIES[props.family];
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
@@ -126,20 +127,21 @@ export function VenireSidebarNavItem(props: {
             props.onPress();
           }
         }}
-        class={`relative h-[40px] flex-row items-center overflow-hidden min-w-0 ${isCalm() ? "rounded-[10px]" : "rounded-[14px]"}`}
+        class="relative h-[40px] flex-row items-center overflow-hidden min-w-0"
+        style={{ borderRadius: navRadius() }}
       >
         {props.selected() ? (
           <View
             class="absolute inset-0 overflow-hidden"
             style={{
               pointerEvents: "none",
-              borderRadius: isCalm() ? 10 : 14,
+              borderRadius: navRadius(),
               backgroundColor: isCalm() ? palette().secondaryContainer : undefined,
               backgroundImage: isCalm() ? undefined : selectionWash(),
             }}
           >
 
-            {props.hideLocalIndicator ? null : (
+            {props.hideLocalIndicator || (isCalm() && navRadius() >= 999) ? null : (
               <View
                 style={{
                   position: "absolute", left: 0, top: 12, height: 16,
@@ -172,7 +174,7 @@ export function VenireSidebarNavItem(props: {
           }
           height={40}
           maxWidth={84}
-          borderRadius={isCalm() ? 10 : 14}
+          borderRadius={navRadius()}
         />
 
         <View

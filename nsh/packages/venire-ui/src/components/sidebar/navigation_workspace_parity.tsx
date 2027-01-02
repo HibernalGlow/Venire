@@ -95,9 +95,8 @@ export function VenireSidebar(props: {
   if (props.visible === false) return null;
   const theme = useVenireExpressiveTheme();
   const isDark = props.isDark ?? theme().isDark;
-  const mode: VenireThemeMode =
-    props.themeMode ?? (theme().isEnergy ? "energy" : "calm_m3e");
-  const palette = resolveSidebarPalette(mode === "calm_m3e", isDark, theme());
+  const mode: VenireThemeMode = props.themeMode ?? theme().mode;
+  const palette = resolveSidebarPalette(mode !== "energy", isDark, theme(), mode);
   const mappedDest: VenireSidebarDestinationSpec[] = props.destinations.map((d) => ({
     id: d.id,
     label: d.label,
@@ -160,9 +159,10 @@ export function VenireWorkspaceSwitcherStage(props: {
   const theme = useVenireExpressiveTheme();
   const isDark = props.isDark ?? theme().isDark;
   const palette = resolveSidebarPalette(
-    (props.themeMode ?? "calm_m3e") === "calm_m3e",
+    (props.themeMode ?? theme().mode) !== "energy",
     isDark,
     theme(),
+    props.themeMode ?? theme().mode,
   );
   const mode = signal<VenireWorkspaceSwitcherMode>(
     props.initialMode ?? VenireWorkspaceSwitcherMode.fullscreen,

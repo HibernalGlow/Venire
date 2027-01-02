@@ -32,8 +32,8 @@ export function VenireSidebarFooterRow(props: {
   onPress: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
-  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
+  const isCalm = () => (props.themeMode ? props.themeMode() !== "energy" : false);
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme(), props.themeMode?.());
   const labelOpacity = () => Math.max(0, Math.min(1, (props.progress() - 0.4) / 0.6));
   const showLabel = () => labelOpacity() > 0.01;
   const sideInset = props.sideInset ?? 12;

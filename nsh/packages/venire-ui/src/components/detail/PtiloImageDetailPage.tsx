@@ -112,8 +112,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     ? () => chapterSelection.update(open => !open)
     : props.onDownload;
   const theme = useVenireExpressiveTheme();
-  const mode = () =>
-    props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e";
+  const mode = () => (props.themeMode ? props.themeMode() : theme().mode);
   const scheme = () =>
     detailSchemeFromExpressiveColors(theme().colors, props.isDark(), props.amoledBlack ?? theme().amoledBlack);
 

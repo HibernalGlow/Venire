@@ -10,6 +10,7 @@ import type { ThemeOptions } from "nsh-m3";
 import {
   ENERGY_THEME_PACK_ID,
   EXPRESSIVE_THEME_PACK_ID,
+  YOIN_THEME_PACK_ID,
   VENIRE_EXPRESSIVE_SHAPES_SCALE,
   VENIRE_PALETTE_PRESET_ORDER,
   VENIRE_PALETTE_PRESETS,
@@ -58,7 +59,9 @@ export function buildVenireM3ThemeOptions(input: BuildVenireM3ThemeInput = {}): 
     input.preset === "energy" ? "energy" : input.preset,
   );
   const resolvedId =
-    packId === ENERGY_THEME_PACK_ID || packId === EXPRESSIVE_THEME_PACK_ID
+    packId === ENERGY_THEME_PACK_ID ||
+    packId === EXPRESSIVE_THEME_PACK_ID ||
+    packId === YOIN_THEME_PACK_ID
       ? packId
       : EXPRESSIVE_THEME_PACK_ID;
   return VenireThemeRegistry.I.resolve(input.themePackId ?? resolvedId).buildThemeOptions(input);

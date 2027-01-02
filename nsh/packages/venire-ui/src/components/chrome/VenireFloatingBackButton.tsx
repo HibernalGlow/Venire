@@ -59,7 +59,7 @@ export interface VenireFloatingBackButtonProps {
   readonly accessibilityLabel?: string;
   /** Optional dark-mode override; falls back to `useVenireExpressiveTheme()`. */
   readonly isDark?: boolean | (() => boolean);
-  /** Optional theme mode override (`"energy"` | `"calm_m3e"`). */
+  /** Optional theme mode override (`"energy"` | `"calm_m3e"` | `"yoin"`). */
   readonly themeMode?: VenireThemeMode;
   /** Stacking layer. Defaults to `40`. */
   readonly zIndex?: number;
@@ -115,9 +115,8 @@ export function VenireFloatingBackButton(props: VenireFloatingBackButtonProps) {
 
   const resolvedIsDark = () =>
     props.isDark !== undefined ? readBool(props.isDark, theme().isDark) : theme().isDark;
-  const resolvedMode = (): VenireThemeMode =>
-    props.themeMode ?? (theme().isEnergy ? "energy" : "calm_m3e");
-  const palette = () => resolveChromePalette(resolvedIsDark(), resolvedMode());
+  const resolvedMode = (): VenireThemeMode => props.themeMode ?? theme().mode;
+  const palette = () => resolveChromePalette(resolvedIsDark(), resolvedMode(), theme().colors);
 
   const corner = () => props.corner ?? "top-left";
   const labelText = () => props.label?.trim() || "返回";

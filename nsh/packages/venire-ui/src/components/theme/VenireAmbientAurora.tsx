@@ -1,0 +1,202 @@
+/**
+ * Shared GPU ambient aurora backdrop ported 1:1 from Yoin's `MemoriesAurora`
+ * (`ref/Yoin/harmony/lib/memories/memories_aurora.dart` + `MemoriesAuroraTokens`).
+ *
+ * Designed as a reusable primitive for any theme pack with `supportsAmbientAurora`:
+ * - Strictly **still at rest** (`paused={true}` by default): zero idle wobble or
+ *   per-frame GPU churn. Redraws only when `phase`, seed colors, or brightness change.
+ * - Dark mode uses soft screen-style additive blend (`alphaDark = 0.26`).
+ * - Light mode uses gentle source-over tint (`alphaLight = 0.20`).
+ * - Gracefully degrades to a multi-stop CSS radial gradient when WGSL shaders are
+ *   unavailable or `reduceMotion()` is active.
+ */
+
+import { View, type JSX, type StyleProp, type ViewStyle } from "nsh";
+import { hexToRgbaVec4 } from "../energy/shaders/energy_wgsl_common";
+import { VenireShaderSurface } from "./VenireShaderSurface";
+import { useVenireTheme } from "./venire_theme_provider";
+
+export const YOIN_AURORA_TOKENS = {
+  alphaDark: 0.26,
+  alphaLight: 0.2,
+  driftPerPage: 0.18,
+  breathPerPage: 1.9,
+  orbitX: 0.2,
+  orbitY: 0.16,
+  orbitYRate: 1.3,
+  radius: 0.5,
+  radiusWobble: 0.12,
+  depthStep: 0.18,
+  minPresence: 0.01,
+} as const;
+
+export const YOIN_AURORA_WGSL = /* wgsl */ `
+struct Uniforms {
+  uBaseColor: vec4f,
+  uAccentColor: vec4f,
+  uGroundColor: vec4f,
+  uParams: vec4f, // x=phase, y=presence, z=alphaCap, w=isDark (1.0 dark / 0.0 light)
+};
+
+@group(0) @binding(0) var<uniform> u: Uniforms;
+
+fn auroraBloom(uv: vec2f, center: vec2f, radius: f32, col: vec3f, alpha: f32) -> vec4f {
+  let d = length(uv - center);
+  let t = clamp(d / max(radius, 0.001), 0.0, 1.0);
+  // Smooth Gaussian-like radial falloff matching Yoin's soft deck aurora.
+  let falloff = pow(1.0 - t, 2.15);
+  return vec4f(col, falloff * alpha);
+}
+
+fn shade(uv: vec2f) -> vec4f {
+  let phase = u.uParams.x;
+  let presence = u.uParams.y;
+  let alphaCap = u.uParams.z;
+  let isDark = u.uParams.w;
+
+  if (presence <= 0.01) {
+    return vec4f(0.0, 0.0, 0.0, 0.0);
+  }
+
+  let tau = 6.2831853;
+  let flow = phase * 0.18;
+  let breath = 0.5 + 0.5 * sin(phase * 1.9);
+
+  let c0 = u.uBaseColor.rgb;
+  let c1 = u.uAccentColor.rgb;
+  let c2 = mix(c0, c1, 0.5);
+
+  // Anchors: (0.24, 0.22), (0.78, 0.44), (0.34, 0.80)
+  let a0 = vec2f(0.24, 0.22);
+  let a1 = vec2f(0.78, 0.44);
+  let a2 = vec2f(0.34, 0.80);
+
+  let ang0 = tau * flow * 0.6;
+  let ang1 = tau * flow * 1.0 + tau / 3.0;
+  let ang2 = tau * flow * 1.4 + 2.0 * tau / 3.0;
+
+  let p0 = a0 + vec2f(cos(ang0) * 0.20, sin(ang0 * 1.3) * 0.16);
+  let p1 = a1 + vec2f(cos(ang1) * 0.20, sin(ang1 * 1.3) * 0.16);
+  let p2 = a2 + vec2f(cos(ang2) * 0.20, sin(ang2 * 1.3) * 0.16);
+
+  let w0 = sin(tau * breath);
+  let w1 = sin(tau * breath + 1.0);
+  let w2 = sin(tau * breath + 2.0);
+
+  let r0 = (0.50 + 0.12 * w0) * 1.00;
+  let r1 = (0.50 + 0.12 * w1) * 0.82;
+  let r2 = (0.50 + 0.12 * w2) * 0.64;
+
+  let k0 = 0.5 + 0.5 * sin(tau * flow);
+  let k1 = 0.5 + 0.5 * sin(tau * flow + 1.0);
+  let k2 = 0.5 + 0.5 * sin(tau * flow + 2.0);
+
+  let b0 = auroraBloom(uv, p0, r0, mix(c0, c1, k0), alphaCap * presence * (0.8 + 0.2 * w0));
+  let b1 = auroraBloom(uv, p1, r1, mix(c1, c2, k1), alphaCap * presence * (0.8 + 0.2 * w1) * 0.94);
+  let b2 = auroraBloom(uv, p2, r2, mix(c2, c0, k2), alphaCap * presence * (0.8 + 0.2 * w2) * 0.89);
+
+  if (isDark > 0.5) {
+    // Screen-like additive lift over dark room surface.
+    let rgb = clamp(b0.rgb * b0.a + b1.rgb * b1.a + b2.rgb * b2.a, vec3f(0.0), vec3f(1.0));
+    let alpha = clamp(max(b0.a, max(b1.a, b2.a)) * 1.25, 0.0, 0.45);
+    return vec4f(rgb, alpha);
+  }
+
+  // Gentle translucent tint wash in light mode.
+  var accRgb = vec3f(0.0);
+  var accA = 0.0;
+  accRgb = mix(accRgb, b0.rgb, b0.a);
+  accA = accA + b0.a * (1.0 - accA);
+  accRgb = mix(accRgb, b1.rgb, b1.a);
+  accA = accA + b1.a * (1.0 - accA);
+  accRgb = mix(accRgb, b2.rgb, b2.a);
+  accA = accA + b2.a * (1.0 - accA);
+  return vec4f(accRgb, clamp(accA, 0.0, 0.34));
+}
+`;
+
+export interface VenireAmbientAuroraProps {
+  readonly baseColor?: string;
+  readonly accentColor?: string;
+  readonly groundColor?: string;
+  /** Orbit/hue phase driven externally by scroll or page index (default `0`). */
+  readonly phase?: number;
+  /** Overall bloom opacity multiplier `[0, 1]` (default `0.78`). */
+  readonly presence?: number;
+  readonly enabled?: boolean;
+  readonly class?: string;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+}
+
+function hexToRgbaCss(hex: string, alpha: number): string {
+  const [r, g, b] = hexToRgbaVec4(hex, alpha);
+  const a = Math.max(0, Math.min(1, alpha)).toFixed(3);
+  return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${a})`;
+}
+
+export function VenireAmbientAurora(props: VenireAmbientAuroraProps): JSX.Element | null {
+  const theme = useVenireTheme();
+
+  const isEnabled = () =>
+    props.enabled !== undefined
+      ? props.enabled
+      : theme().capabilities.supportsAmbientAurora;
+  const presence = () => Math.max(0, Math.min(1, props.presence ?? 0.78));
+  const active = () => isEnabled() && presence() > YOIN_AURORA_TOKENS.minPresence;
+
+  const baseColor = () => props.baseColor ?? theme().colors.primaryContainer;
+  const accentColor = () => props.accentColor ?? theme().colors.tertiaryContainer;
+  const groundColor = () =>
+    props.groundColor ??
+    (theme().isDark ? theme().colors.surfaceContainerLowest : theme().colors.surface);
+  const alphaCap = () =>
+    theme().isDark ? YOIN_AURORA_TOKENS.alphaDark : YOIN_AURORA_TOKENS.alphaLight;
+
+  const uniforms = () => ({
+    uBaseColor: hexToRgbaVec4(baseColor(), 1),
+    uAccentColor: hexToRgbaVec4(accentColor(), 1),
+    uGroundColor: hexToRgbaVec4(groundColor(), 1),
+    uParams: [
+      props.phase ?? 0,
+      presence(),
+      alphaCap(),
+      theme().isDark ? 1 : 0,
+    ] as const,
+  });
+
+  const cssFallback = () => {
+    const a = alphaCap() * presence();
+    return [
+      `radial-gradient(circle at 24% 22%, ${hexToRgbaCss(baseColor(), a)} 0%, transparent 56%)`,
+      `radial-gradient(circle at 78% 44%, ${hexToRgbaCss(accentColor(), a * 0.9)} 0%, transparent 52%)`,
+      `radial-gradient(circle at 34% 80%, ${hexToRgbaCss(theme().colors.primary, a * 0.55)} 0%, transparent 48%)`,
+    ].join(", ");
+  };
+
+  return (
+    <VenireShaderSurface
+      testID={props.testID ?? "venire-ambient-aurora"}
+      source={YOIN_AURORA_WGSL}
+      uniforms={uniforms()}
+      paused={true}
+      enabled={active()}
+      renderScale={0.5}
+      class={props.class}
+      style={props.style}
+      fallback={() =>
+        active() ? (
+          <View
+            testID={`${props.testID ?? "venire-ambient-aurora"}-fallback`}
+            class={props.class}
+            style={{
+              pointerEvents: "none",
+              ...(props.style && typeof props.style === "object" ? props.style : {}),
+              backgroundImage: cssFallback(),
+            }}
+          />
+        ) : null
+      }
+    />
+  );
+}

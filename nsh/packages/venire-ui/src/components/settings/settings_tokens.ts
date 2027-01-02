@@ -1,6 +1,7 @@
 import {
   VENIRE_ENERGY_SURFACES,
   VENIRE_EXPRESSIVE_SURFACES,
+  VENIRE_YOIN_SURFACES,
   type VenireThemeMode,
 } from "../../tokens/venire_theme";
 
@@ -170,12 +171,77 @@ const ENERGY_LIGHT: SettingsScheme = {
   outlineVariant: VENIRE_ENERGY_SURFACES.light.outlineHairline,
 };
 
+const YOIN_DARK: SettingsScheme = {
+  isDark: true,
+  isEnergy: false,
+  themeMode: "yoin",
+  surface: VENIRE_YOIN_SURFACES.dark.canvas,
+  surfaceContainerLow: VENIRE_YOIN_SURFACES.dark.surfaceLow,
+  surfaceBright: "#3B383E",
+  surfaceContainer: VENIRE_YOIN_SURFACES.dark.surfaceContainer,
+  surfaceContainerHigh: VENIRE_YOIN_SURFACES.dark.surfaceHigh,
+  surfaceContainerHighest: VENIRE_YOIN_SURFACES.dark.surfaceHighest,
+  onSurface: VENIRE_YOIN_SURFACES.dark.onSurface,
+  onSurfaceVariant: VENIRE_YOIN_SURFACES.dark.onSurfaceVariant,
+  primary: VENIRE_YOIN_SURFACES.dark.primary,
+  onPrimary: VENIRE_YOIN_SURFACES.dark.onPrimary,
+  primaryContainer: VENIRE_YOIN_SURFACES.dark.primaryContainer,
+  onPrimaryContainer: VENIRE_YOIN_SURFACES.dark.onPrimaryContainer,
+  secondary: "#CCC2DC",
+  secondaryContainer: VENIRE_YOIN_SURFACES.dark.secondaryContainer,
+  onSecondaryContainer: VENIRE_YOIN_SURFACES.dark.onSecondaryContainer,
+  tertiary: VENIRE_YOIN_SURFACES.dark.tertiary,
+  tertiaryContainer: VENIRE_YOIN_SURFACES.dark.tertiaryContainer,
+  onTertiaryContainer: "#FFD8E4",
+  error: VENIRE_YOIN_SURFACES.dark.error,
+  errorContainer: "#8C1D18",
+  onErrorContainer: "#F9DEDC",
+  inverseSurface: "#E6E1E5",
+  onInverseSurface: "#313033",
+  outline: "#938F99",
+  outlineVariant: VENIRE_YOIN_SURFACES.dark.borderHex,
+};
+
+const YOIN_LIGHT: SettingsScheme = {
+  isDark: false,
+  isEnergy: false,
+  themeMode: "yoin",
+  surface: VENIRE_YOIN_SURFACES.light.canvas,
+  surfaceContainerLow: VENIRE_YOIN_SURFACES.light.surfaceLow,
+  surfaceBright: VENIRE_YOIN_SURFACES.light.canvas,
+  surfaceContainer: VENIRE_YOIN_SURFACES.light.surfaceContainer,
+  surfaceContainerHigh: VENIRE_YOIN_SURFACES.light.surfaceHigh,
+  surfaceContainerHighest: VENIRE_YOIN_SURFACES.light.surfaceHighest,
+  onSurface: VENIRE_YOIN_SURFACES.light.onSurface,
+  onSurfaceVariant: VENIRE_YOIN_SURFACES.light.onSurfaceVariant,
+  primary: VENIRE_YOIN_SURFACES.light.primary,
+  onPrimary: VENIRE_YOIN_SURFACES.light.onPrimary,
+  primaryContainer: VENIRE_YOIN_SURFACES.light.primaryContainer,
+  onPrimaryContainer: VENIRE_YOIN_SURFACES.light.onPrimaryContainer,
+  secondary: "#625B71",
+  secondaryContainer: VENIRE_YOIN_SURFACES.light.secondaryContainer,
+  onSecondaryContainer: VENIRE_YOIN_SURFACES.light.onSecondaryContainer,
+  tertiary: VENIRE_YOIN_SURFACES.light.tertiary,
+  tertiaryContainer: VENIRE_YOIN_SURFACES.light.tertiaryContainer,
+  onTertiaryContainer: "#31111D",
+  error: VENIRE_YOIN_SURFACES.light.error,
+  errorContainer: "#F9DEDC",
+  onErrorContainer: "#410E0B",
+  inverseSurface: "#313033",
+  onInverseSurface: "#F4EFF4",
+  outline: "#79747E",
+  outlineVariant: VENIRE_YOIN_SURFACES.light.borderHex,
+};
+
 export function getSettingsScheme(
   isDark: boolean,
   themeMode: VenireThemeMode = "calm_m3e",
 ): SettingsScheme {
   if (themeMode === "energy") {
     return isDark ? ENERGY_DARK : ENERGY_LIGHT;
+  }
+  if (themeMode === "yoin") {
+    return isDark ? YOIN_DARK : YOIN_LIGHT;
   }
   return isDark ? CALM_DARK : CALM_LIGHT;
 }

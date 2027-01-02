@@ -9,9 +9,12 @@
  * - `energy` (`EnergyThemePack` canonical grayscale + neutral ink)
  */
 
-import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+import {
+  VENIRE_EXPRESSIVE_SURFACES,
+  VENIRE_YOIN_SURFACES,
+} from "../../tokens/venire_theme";
 
-export type MeThemePalette = "ptilo_sage" | "energy";
+export type MeThemePalette = "ptilo_sage" | "energy" | "yoin";
 
 export interface MeColorScheme {
   readonly surface: string;
@@ -147,12 +150,67 @@ export const ME_SCHEME_LIGHT: MeColorScheme = {
   onErrorContainer: "#410002",
 };
 
+export const ME_SCHEME_YOIN_DARK: MeColorScheme = {
+  surface: VENIRE_YOIN_SURFACES.dark.canvas,
+  surfaceContainerLow: VENIRE_YOIN_SURFACES.dark.surfaceLow,
+  surfaceContainer: VENIRE_YOIN_SURFACES.dark.surfaceContainer,
+  surfaceContainerHigh: VENIRE_YOIN_SURFACES.dark.surfaceHigh,
+  surfaceContainerHighest: VENIRE_YOIN_SURFACES.dark.surfaceHighest,
+  outlineVariant: VENIRE_YOIN_SURFACES.dark.borderHex,
+  primary: VENIRE_YOIN_SURFACES.dark.primary,
+  onPrimary: VENIRE_YOIN_SURFACES.dark.onPrimary,
+  primaryContainer: VENIRE_YOIN_SURFACES.dark.primaryContainer,
+  onPrimaryContainer: VENIRE_YOIN_SURFACES.dark.onPrimaryContainer,
+  secondary: "#CCC2DC",
+  onSecondary: "#332D41",
+  secondaryContainer: VENIRE_YOIN_SURFACES.dark.secondaryContainer,
+  onSecondaryContainer: VENIRE_YOIN_SURFACES.dark.onSecondaryContainer,
+  tertiary: VENIRE_YOIN_SURFACES.dark.tertiary,
+  onTertiary: "#492532",
+  tertiaryContainer: VENIRE_YOIN_SURFACES.dark.tertiaryContainer,
+  onTertiaryContainer: "#FFD8E4",
+  onSurface: VENIRE_YOIN_SURFACES.dark.onSurface,
+  onSurfaceVariant: VENIRE_YOIN_SURFACES.dark.onSurfaceVariant,
+  error: VENIRE_YOIN_SURFACES.dark.error,
+  errorContainer: "#8C1D18",
+  onErrorContainer: "#F9DEDC",
+};
+
+export const ME_SCHEME_YOIN_LIGHT: MeColorScheme = {
+  surface: VENIRE_YOIN_SURFACES.light.canvas,
+  surfaceContainerLow: VENIRE_YOIN_SURFACES.light.surfaceLow,
+  surfaceContainer: VENIRE_YOIN_SURFACES.light.surfaceContainer,
+  surfaceContainerHigh: VENIRE_YOIN_SURFACES.light.surfaceHigh,
+  surfaceContainerHighest: VENIRE_YOIN_SURFACES.light.surfaceHighest,
+  outlineVariant: VENIRE_YOIN_SURFACES.light.borderHex,
+  primary: VENIRE_YOIN_SURFACES.light.primary,
+  onPrimary: VENIRE_YOIN_SURFACES.light.onPrimary,
+  primaryContainer: VENIRE_YOIN_SURFACES.light.primaryContainer,
+  onPrimaryContainer: VENIRE_YOIN_SURFACES.light.onPrimaryContainer,
+  secondary: "#625B71",
+  onSecondary: "#FFFFFF",
+  secondaryContainer: VENIRE_YOIN_SURFACES.light.secondaryContainer,
+  onSecondaryContainer: VENIRE_YOIN_SURFACES.light.onSecondaryContainer,
+  tertiary: VENIRE_YOIN_SURFACES.light.tertiary,
+  onTertiary: "#FFFFFF",
+  tertiaryContainer: VENIRE_YOIN_SURFACES.light.tertiaryContainer,
+  onTertiaryContainer: "#31111D",
+  onSurface: VENIRE_YOIN_SURFACES.light.onSurface,
+  onSurfaceVariant: VENIRE_YOIN_SURFACES.light.onSurfaceVariant,
+  error: VENIRE_YOIN_SURFACES.light.error,
+  errorContainer: "#F9DEDC",
+  onErrorContainer: "#410E0B",
+};
+
 export function getMeScheme(
   isDark: boolean,
   palette: MeThemePalette = "ptilo_sage",
 ): MeColorScheme {
   if (palette === "energy") {
     return isDark ? ME_SCHEME_DARK : ME_SCHEME_LIGHT;
+  }
+  if (palette === "yoin") {
+    return isDark ? ME_SCHEME_YOIN_DARK : ME_SCHEME_YOIN_LIGHT;
   }
   return isDark ? ME_SCHEME_SAGE_DARK : ME_SCHEME_SAGE_LIGHT;
 }

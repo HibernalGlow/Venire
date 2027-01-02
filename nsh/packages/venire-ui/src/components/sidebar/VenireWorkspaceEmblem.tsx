@@ -43,7 +43,7 @@ export function VenireWorkspaceEmblem(props: {
 }) {
   const theme = useVenireExpressiveTheme();
   const size = props.size ?? 32;
-  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
+  const isCalm = () => (props.themeMode ? props.themeMode() !== "energy" : false);
   const label = () => props.iconText.slice(0, 2).toUpperCase();
   const fontSize = Math.max(11, Math.min(22, Math.round(size * 0.36)));
   const shape = () => props.shapeKind ?? resolveWorkspaceShapeKind(props.id, props.index ?? 0);

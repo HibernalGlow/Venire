@@ -24,8 +24,8 @@ export function VenireSidebarWorkspaceQuickStrip(props: {
   onManage?: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
-  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
+  const isCalm = () => (props.themeMode ? props.themeMode() !== "energy" : false);
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme(), props.themeMode?.());
   const opacity = () => Math.max(0, Math.min(1, (props.progress() - 0.55) / 0.45));
   const visible = () => opacity() > 0.01 && props.workspaces.length >= 2;
 

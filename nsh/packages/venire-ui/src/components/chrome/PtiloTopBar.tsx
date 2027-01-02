@@ -27,6 +27,7 @@ import {
   useVenireMotion,
   type VenireMotionTier,
 } from "../expressive/expressive_motion";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import {
   resolveChromePalette,
@@ -134,9 +135,10 @@ export function PtiloTopBar<T extends string = string>(
     props.onToggleOverflow?.();
   };
 
+  const theme = useVenireExpressiveTheme();
   const mode = () =>
     props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-  const palette = () => resolveChromePalette(props.isDark(), mode());
+  const palette = () => resolveChromePalette(props.isDark(), mode(), theme().colors);
   const isEnergy = () => mode() === "energy";
   const showHorizon = () =>
     isEnergy() && (props.horizonActive ? props.horizonActive() : true);

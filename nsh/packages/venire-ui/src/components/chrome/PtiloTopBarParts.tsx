@@ -29,6 +29,7 @@ import {
   SEARCH,
   SETTINGS,
 } from "nsh-m3/icons/rounded";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   resolveChromePalette,
   type ChromeGlyphName,
@@ -214,7 +215,8 @@ export function PtiloConnectedActionGroup(props: {
 }) {
   const height = props.height ?? 36;
   const showLabels = props.showLabels ?? true;
-  const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
+  const theme = useVenireExpressiveTheme();
+  const palette = () => resolveChromePalette(props.isDark(), props.themeMode(), theme().colors);
 
   const renderActionControl = (entry: ResolvedActionEntry) => {
     const act = entry.item;
@@ -390,7 +392,8 @@ export function PtiloInlineSearchPillView(props: {
   readonly themeMode: () => VenireThemeMode;
   readonly onPress?: () => void;
 }) {
-  const palette = () => resolveChromePalette(props.isDark(), props.themeMode());
+  const theme = useVenireExpressiveTheme();
+  const palette = () => resolveChromePalette(props.isDark(), props.themeMode(), theme().colors);
   const searchA11yLabel = () =>
     props.hint.includes("搜索") ? props.hint : `搜索：${props.hint}`;
   return (

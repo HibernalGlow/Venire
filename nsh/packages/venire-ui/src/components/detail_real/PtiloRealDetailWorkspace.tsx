@@ -104,12 +104,7 @@ export interface PtiloRealDetailWorkspaceProps {
 
 export function PtiloRealDetailWorkspace(props: PtiloRealDetailWorkspaceProps) {
   const expressiveTheme = useVenireExpressiveTheme();
-  const mode = () =>
-    props.themeMode
-      ? props.themeMode()
-      : expressiveTheme().isEnergy
-        ? "energy"
-        : "calm_m3e";
+  const mode = () => (props.themeMode ? props.themeMode() : expressiveTheme().mode);
   const palette = props.palette;
   const scheme = () =>
     detailSchemeFromExpressiveColors(

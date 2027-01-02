@@ -163,6 +163,11 @@ export class EnergyThemePack implements VenireThemePack {
     usesOpticalShaders: true,
     supportsMultiHueNav: true,
     neutralRestingChrome: true,
+    usesTintedRooms: false,
+    supportsEntityBackdrops: false,
+    supportsAmbientAurora: false,
+    supportsActionGlow: false,
+    usesExpressiveScheme: false,
     supportsAmoledBlack: true,
   };
   readonly tokens: VenireDesignTokens = VENIRE_DESIGN_TOKENS.energy;

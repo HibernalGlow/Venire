@@ -184,7 +184,7 @@ export const SETTINGS_DYNAMIC_STAGE_REGISTRY: Readonly<
     referenceStageFile: "ptilo_settings_theme_live_stage.tsx",
     storeBindings: [
       { key: "appearance.themeMode", kind: "string", defaultValue: "dark", description: "明暗模式：dark / light / system。" },
-      { key: "appearance.themePackId", kind: "string", defaultValue: "material_3_expressive", description: "主题包：material_3_expressive / venire_energy。" },
+      { key: "appearance.themePackId", kind: "string", defaultValue: "material_3_expressive", description: "主题包：material_3_expressive / venire_energy / yoin_expressive。" },
       { key: "appearance.activeThemePresetId", kind: "string", defaultValue: "system", description: "动态色板预设 ID。" },
       { key: "appearance.customSeedColor", kind: "string", defaultValue: "", description: "手动覆盖种子色（#RRGGBB）。" },
       { key: "appearance.useDynamicColor", kind: "boolean", defaultValue: false, description: "是否启用系统动态强调色。" },

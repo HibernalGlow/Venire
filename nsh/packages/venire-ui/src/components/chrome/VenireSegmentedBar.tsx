@@ -21,6 +21,7 @@ import {
   type VenireMotionSpec,
   type VenireMotionTier,
 } from "../expressive/expressive_motion";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 import {
@@ -143,6 +144,7 @@ function resolveSegmentRadii(
 export function VenireSegmentedBar<T extends string = string>(
   props: VenireSegmentedBarProps<T>,
 ) {
+  const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const effectiveTier = (): VenireMotionTier =>
     props.motionTier ? props.motionTier() : motion().tier;
@@ -209,7 +211,7 @@ export function VenireSegmentedBar<T extends string = string>(
 
           const dark = props.isDark();
           const mode = props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-          const palette = resolveChromePalette(dark, mode);
+          const palette = resolveChromePalette(dark, mode, theme().colors);
           const count = props.options.length;
           const segW = itemWidth();
           const curIdx = selectedIdx();
@@ -294,7 +296,7 @@ export function VenireSegmentedBar<T extends string = string>(
           };
           const fgColor = () => {
             const mode = props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-            const p = resolveChromePalette(props.isDark(), mode);
+            const p = resolveChromePalette(props.isDark(), mode, theme().colors);
             return isSelected() ? p.onSecondaryContainer : p.onSurfaceVariant;
           };
 

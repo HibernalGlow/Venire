@@ -1,4 +1,5 @@
 export * from "./tokens/venire_theme";
+export * from "./tokens/theme_packs";
 export * from "./tokens/freya_defaults";
 export {
   VenireEnergyBadge,
@@ -132,14 +133,20 @@ export {
   ENERGY_THEME_PACK_ID,
   EXPRESSIVE_THEME_PACK,
   EXPRESSIVE_THEME_PACK_ID,
+  YOIN_THEME_PACK,
+  YOIN_THEME_PACK_ID,
   EnergyThemePack,
   ExpressiveThemePack,
+  YoinThemePack,
   VENIRE_DESIGN_TOKENS,
   VENIRE_ENERGY_THEME,
+  VenireAmbientAurora,
   VenireShaderSurface,
   VenireThemeContext,
   VenireThemeProvider,
   VenireThemeRegistry,
+  YOIN_AURORA_TOKENS,
+  YOIN_AURORA_WGSL,
   applyAmoledOverrides,
   buildDesktopFeelComponents,
   buildEnergyColorOverrides,
@@ -152,6 +159,7 @@ export {
   pickOverrideHex,
   resolveVenirePackId,
   useVenireTheme,
+  type VenireAmbientAuroraProps,
   type VenireDesignTokens,
   type VenireEnergyThemeData,
   type VenireShaderSurfaceProps,

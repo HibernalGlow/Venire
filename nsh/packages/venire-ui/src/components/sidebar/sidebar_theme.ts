@@ -9,7 +9,10 @@ import {
   VENIRE_ENERGY_HUE_PAIRS,
   VENIRE_ENERGY_SURFACES,
   VENIRE_EXPRESSIVE_SURFACES,
+  VENIRE_YOIN_SURFACES,
+  type VenireThemeMode,
 } from "../../tokens/venire_theme";
+import { YOIN_THEME_PACK_ID } from "../../tokens/theme_packs";
 import type { VenireExpressiveThemeState } from "../expressive/expressive_theme";
 
 export interface SidebarResolvedPalette {
@@ -114,21 +117,29 @@ export function resolveSidebarPalette(
   isCalm: boolean,
   isDark: boolean,
   expressive: VenireExpressiveThemeState,
+  themeMode?: VenireThemeMode,
 ): SidebarResolvedPalette {
   const mode = isDark ? "dark" : "light";
 
   if (isCalm) {
-    const fb = VENIRE_EXPRESSIVE_SURFACES[mode];
-    const match = expressive.isDark === isDark && !expressive.isEnergy;
+    const isYoin = themeMode === "yoin" || expressive.packId === YOIN_THEME_PACK_ID;
+    const fb = isYoin ? VENIRE_YOIN_SURFACES[mode] : VENIRE_EXPRESSIVE_SURFACES[mode];
+    const match =
+      expressive.isDark === isDark &&
+      !expressive.isEnergy &&
+      (isYoin ? expressive.packId === YOIN_THEME_PACK_ID : expressive.packId !== YOIN_THEME_PACK_ID);
     const c = match ? expressive.colors : null;
     const border = c ? c.outlineVariant : fb.borderHex;
     const surfaceContainer = c ? c.surfaceContainer : fb.surfaceContainer;
     const surfaceHigh = c ? c.surfaceContainerHigh : fb.surfaceHigh;
+    const paneBg = isYoin
+      ? (c ? c.surfaceContainerLow : fb.surfaceLow)
+      : surfaceContainer;
     return {
-      paneBg: surfaceContainer,
+      paneBg,
       paneBorder: border,
-      headerFillExpanded: isDark ? surfaceContainer : fb.canvas,
-      surfaceContainer: isDark ? surfaceContainer : fb.canvas,
+      headerFillExpanded: isYoin ? paneBg : (isDark ? surfaceContainer : fb.canvas),
+      surfaceContainer: isYoin ? paneBg : (isDark ? surfaceContainer : fb.canvas),
       surfaceHigh,
       surfaceHighest: c ? c.surfaceContainerHighest : fb.surfaceHighest,
       border,

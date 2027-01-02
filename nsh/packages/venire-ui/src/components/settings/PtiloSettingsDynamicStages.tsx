@@ -24,8 +24,11 @@ import {
 import {
   ENERGY_THEME_PACK_ID,
   EXPRESSIVE_THEME_PACK_ID,
+  YOIN_THEME_PACK_ID,
+  VenireAmbientAurora,
   VenireThemeRegistry,
 } from "../theme";
+import { parseVenireThemePackId } from "../../tokens/theme_packs";
 import {
   VenireSettingsToggleList,
   type VenireSettingToggleItem,
@@ -64,8 +67,11 @@ export function PtiloSettingsThemeLiveStage(props: {
   const seedError = signal("");
 
   const themePackId = () =>
-    props.bridge.stringValue("appearance.themePackId", "material_3_expressive");
-  const isEnergyPack = () => themePackId() === "venire_energy";
+    parseVenireThemePackId(
+      props.bridge.stringValue("appearance.themePackId", EXPRESSIVE_THEME_PACK_ID),
+    );
+  const isEnergyPack = () => themePackId() === ENERGY_THEME_PACK_ID;
+  const isYoinPack = () => themePackId() === YOIN_THEME_PACK_ID;
   const activePresetId = () =>
     isEnergyPack()
       ? "energy"
@@ -74,12 +80,13 @@ export function PtiloSettingsThemeLiveStage(props: {
   const applyPreset = (presetId: VenirePalettePreset) => {
     seedError.set("");
     if (presetId === "energy") {
-      props.bridge.writeSetting("appearance.themePackId", "venire_energy");
+      props.bridge.writeSetting("appearance.themePackId", ENERGY_THEME_PACK_ID);
       props.bridge.writeSetting("appearance.activeThemePresetId", "energy");
       props.bridge.writeSetting("appearance.useDynamicColor", false);
       return;
     }
-    props.bridge.writeSetting("appearance.themePackId", "material_3_expressive");
+    const nextPack = isYoinPack() ? YOIN_THEME_PACK_ID : EXPRESSIVE_THEME_PACK_ID;
+    props.bridge.writeSetting("appearance.themePackId", nextPack);
     props.bridge.writeSetting("appearance.activeThemePresetId", presetId);
     props.bridge.writeSetting("appearance.useDynamicColor", presetId === "system");
     props.bridge.writeSetting("appearance.customSeedColor", "");
@@ -90,7 +97,8 @@ export function PtiloSettingsThemeLiveStage(props: {
     const clean = seedDraft().trim().toUpperCase();
     if (/^#[0-9A-F]{6}$/.test(clean)) {
       seedError.set("");
-      props.bridge.writeSetting("appearance.themePackId", "material_3_expressive");
+      const nextPack = isYoinPack() ? YOIN_THEME_PACK_ID : EXPRESSIVE_THEME_PACK_ID;
+      props.bridge.writeSetting("appearance.themePackId", nextPack);
       props.bridge.writeSetting("appearance.customSeedColor", clean);
       return;
     }
@@ -134,6 +142,7 @@ export function PtiloSettingsThemeLiveStage(props: {
       style={{
         height: 132,
         borderRadius: 16,
+        overflow: "hidden",
         backgroundColor: c().surfaceContainerHigh,
         borderWidth: 1,
         borderColor: withAlpha(c().primary, themeState().isDark ? 0.36 : 0.24),
@@ -141,10 +150,18 @@ export function PtiloSettingsThemeLiveStage(props: {
         justifyContent: "space-between",
       }}
     >
+      {themeState().capabilities.supportsAmbientAurora ? (
+        <VenireAmbientAurora
+          testID="theme-stage-yoin-aurora"
+          class="absolute inset-0"
+          style={{ pointerEvents: "none" }}
+          presence={0.85}
+        />
+      ) : null}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
         <Badge
           inline
-          label={`${isEnergyPack() ? "EnergyUI" : "M3E"} · ${themeState().seed}`}
+          label={`${isEnergyPack() ? "EnergyUI" : isYoinPack() ? "Yoin" : "M3E"} · ${themeState().seed}`}
           containerColor="secondaryContainer"
           contentColor="onSecondaryContainer"
         />
@@ -246,19 +263,24 @@ export function PtiloSettingsThemeLiveStage(props: {
             {VenireThemeRegistry.I.packs.map((pack) => {
               const isEnergy = pack.id === ENERGY_THEME_PACK_ID;
               const isM3e = pack.id === EXPRESSIVE_THEME_PACK_ID;
-              const selected = themePackId() === pack.id || (isM3e && !isEnergyPack());
-              const label = isM3e ? "M3E" : isEnergy ? "EnergyUI" : pack.displayName;
+              const isYoin = pack.id === YOIN_THEME_PACK_ID;
+              const selected = themePackId() === pack.id;
+              const label = isM3e ? "M3E" : isEnergy ? "EnergyUI" : isYoin ? "Yoin" : pack.displayName;
               const testID = isM3e
                 ? "theme-pack-m3e"
                 : isEnergy
                   ? "theme-pack-energy"
-                  : `theme-pack-${pack.id}`;
+                  : isYoin
+                    ? "theme-pack-yoin"
+                    : `theme-pack-${pack.id}`;
               return (
                 <ButtonGroupItem
                   testID={testID}
                   label={label}
                   selected={selected}
-                  accessibilityLabel={`切换为 ${label} 设计语言`}
+                  accessibilityLabel={
+                    isYoin ? "切换为 Yoin 余韵设计语言" : `切换为 ${label} 设计语言`
+                  }
                   accessibilityState={{ selected }}
                   onPress={() => {
                     if (isEnergy) {

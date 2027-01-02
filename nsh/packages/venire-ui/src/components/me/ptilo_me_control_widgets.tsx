@@ -2,6 +2,7 @@
 import { signal, Text, View } from "nsh";
 import { Button, ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { Tree_PtiloMeWidgetCardShell_build } from "./ptilo_me_widgets";
 
 const MOTION_CATEGORIES = [
@@ -37,13 +38,13 @@ export function Tree_MeCardStyleWidget_build(props: {
 }
 
 export function Tree_MeAppearanceWidget_build(props: {
-  readonly themeMode?: () => "energy" | "calm_m3e";
+  readonly themeMode?: () => VenireThemeMode;
   readonly isDark?: () => boolean;
-  readonly onThemeModeChange?: (mode: "energy" | "calm_m3e") => void;
+  readonly onThemeModeChange?: (mode: VenireThemeMode) => void;
   readonly onToggleDark?: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
-  const mode = () => (props.themeMode ? props.themeMode() : theme().isEnergy ? "energy" : "calm_m3e");
+  const mode = () => (props.themeMode ? props.themeMode() : theme().mode);
   const dark = () => (props.isDark ? props.isDark() : theme().isDark);
 
   return (
@@ -59,6 +60,11 @@ export function Tree_MeAppearanceWidget_build(props: {
             label="柔和主题"
             selected={mode() === "calm_m3e"}
             onPress={() => props.onThemeModeChange?.("calm_m3e")}
+          />
+          <ButtonGroupItem
+            label="余韵"
+            selected={mode() === "yoin"}
+            onPress={() => props.onThemeModeChange?.("yoin")}
           />
         </ButtonGroup>
         <Button

@@ -234,8 +234,8 @@ export function VenireSidebar(props: {
 
   const mode = () =>
     props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-  const isCalm = () => mode() === "calm_m3e";
-  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
+  const isCalm = () => mode() !== "energy";
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme(), mode());
   const materialActive = () => Boolean(props.materialTranslucent?.());
   const materialAlpha = () => {
     const raw = props.materialOpacity

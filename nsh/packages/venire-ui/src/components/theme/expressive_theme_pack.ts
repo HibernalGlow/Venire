@@ -29,6 +29,11 @@ export class ExpressiveThemePack implements VenireThemePack {
     usesOpticalShaders: false,
     supportsMultiHueNav: false,
     neutralRestingChrome: false,
+    usesTintedRooms: false,
+    supportsEntityBackdrops: true,
+    supportsAmbientAurora: false,
+    supportsActionGlow: true,
+    usesExpressiveScheme: false,
     supportsAmoledBlack: true,
   };
   readonly tokens: VenireDesignTokens = VENIRE_DESIGN_TOKENS.expressive;

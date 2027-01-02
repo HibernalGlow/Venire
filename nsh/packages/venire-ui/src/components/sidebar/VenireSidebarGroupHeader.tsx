@@ -17,8 +17,8 @@ export function VenireSidebarGroupHeader(props: {
   sideInset?: number;
 }) {
   const theme = useVenireExpressiveTheme();
-  const isCalm = () => (props.themeMode ? props.themeMode() === "calm_m3e" : false);
-  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme());
+  const isCalm = () => (props.themeMode ? props.themeMode() !== "energy" : false);
+  const palette = () => resolveSidebarPalette(isCalm(), props.isDark(), theme(), props.themeMode?.());
   const showText = () => props.progress() >= 0.35;
   const textOpacity = () =>
     Math.max(0, Math.min(1, (props.progress() - 0.35) / 0.65));

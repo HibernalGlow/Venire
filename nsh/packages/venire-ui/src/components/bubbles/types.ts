@@ -27,7 +27,7 @@ export type SpecialPanelKind =
 
 export type BubbleBarVisualState = "stashed" | "collapsed" | "expanded";
 
-export type BubbleThemeMode = "energy" | "calm_m3e";
+export type BubbleThemeMode = "energy" | "calm_m3e" | "yoin";
 
 export type BubbleCornerBadgeTone = "primary" | "secondary" | "tertiary";
 
@@ -236,8 +236,8 @@ export function createBubbleSchemeFromExpressiveColors(
 
 /**
  * Resolves the active bubble color scheme:
- * - When `expressiveColors` is supplied and `themeMode === "calm_m3e"`, derives
- *   100% from `VenireExpressiveThemeProvider` semantic roles.
+ * - When `expressiveColors` is supplied and `themeMode` is in the expressive family
+ *   (`"calm_m3e"` or `"yoin"`), derives 100% from `VenireExpressiveThemeProvider` semantic roles.
  * - Otherwise falls back to the neutral EnergyUI palette.
  */
 export function getBubbleScheme(
@@ -245,7 +245,7 @@ export function getBubbleScheme(
   themeMode: BubbleThemeMode = "calm_m3e",
   expressiveColors?: BubbleExpressiveColorRoles,
 ): VenireEnergyBubbleScheme {
-  if (expressiveColors) {
+  if (expressiveColors && themeMode !== "energy") {
     return createBubbleSchemeFromExpressiveColors(expressiveColors, isDark);
   }
   return getEnergyBubbleScheme(isDark);

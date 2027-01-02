@@ -1,6 +1,7 @@
 export {
   ENERGY_THEME_PACK_ID,
   EXPRESSIVE_THEME_PACK_ID,
+  YOIN_THEME_PACK_ID,
   VENIRE_DESIGN_TOKENS,
   VENIRE_EXPRESSIVE_SHAPES_SCALE,
   VENIRE_PALETTE_PRESET_ORDER,
@@ -36,10 +37,20 @@ export {
   type VenireEnergyThemeData,
 } from "./energy_theme_pack";
 export {
+  YOIN_THEME_PACK,
+  YoinThemePack,
+} from "./yoin_theme_pack";
+export {
   VenireShaderSurface,
   canRenderVenireShader,
   type VenireShaderSurfaceProps,
 } from "./VenireShaderSurface";
+export {
+  VenireAmbientAurora,
+  YOIN_AURORA_TOKENS,
+  YOIN_AURORA_WGSL,
+  type VenireAmbientAuroraProps,
+} from "./VenireAmbientAurora";
 export {
   VenireThemeContext,
   VenireThemeProvider,

@@ -14,14 +14,23 @@ import type {
   ThemeOptions,
   Typography,
 } from "nsh-m3";
-import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+import {
+  VENIRE_EXPRESSIVE_SURFACES,
+  VENIRE_YOIN_SURFACES,
+} from "../../tokens/venire_theme";
+import {
+  ENERGY_THEME_PACK_ID,
+  EXPRESSIVE_THEME_PACK_ID,
+  VENIRE_THEME_PACK_SPECS,
+  YOIN_THEME_PACK_ID,
+} from "../../tokens/theme_packs";
 
-export const EXPRESSIVE_THEME_PACK_ID = "material_3_expressive";
-export const ENERGY_THEME_PACK_ID = "venire_energy";
+export { EXPRESSIVE_THEME_PACK_ID, ENERGY_THEME_PACK_ID, YOIN_THEME_PACK_ID };
 
 export type VenireThemePackId =
   | typeof EXPRESSIVE_THEME_PACK_ID
   | typeof ENERGY_THEME_PACK_ID
+  | typeof YOIN_THEME_PACK_ID
   | (string & {});
 
 export type VenirePalettePreset =
@@ -128,11 +137,17 @@ export interface VenireThemeCapabilities {
   readonly usesOpticalShaders: boolean;
   readonly supportsMultiHueNav: boolean;
   readonly neutralRestingChrome: boolean;
+  readonly usesTintedRooms: boolean;
+  readonly supportsEntityBackdrops: boolean;
+  readonly supportsAmbientAurora: boolean;
+  readonly supportsActionGlow: boolean;
+  readonly usesExpressiveScheme: boolean;
   readonly supportsAmoledBlack: boolean;
 }
 
 /**
- * Design tokens matching Flutter `VenireDesignTokens` (`theme_pack.dart`).
+ * Design tokens matching Flutter `VenireDesignTokens` (`theme_pack.dart`),
+ * extended with shared room & list-group geometry from `VENIRE_THEME_PACK_SPECS`.
  */
 export interface VenireDesignTokens {
   readonly styleId: string;
@@ -141,11 +156,24 @@ export interface VenireDesignTokens {
   readonly stackCardRadius: number;
   readonly islandSurfaceAlpha: number;
   readonly enableHoverBounce: boolean;
+  readonly roomGap: number;
+  readonly roomRadius: number;
+  readonly roomTopTintAlpha: number;
+  readonly listGroupOuterRadius: number;
+  readonly listGroupInnerRadius: number;
+  readonly listGroupGap: number;
+  readonly navItemRadius: number;
+  readonly chipRadius: number;
 }
+
+const EXP_SPEC = VENIRE_THEME_PACK_SPECS[EXPRESSIVE_THEME_PACK_ID].tokens;
+const ENG_SPEC = VENIRE_THEME_PACK_SPECS[ENERGY_THEME_PACK_ID].tokens;
+const YOIN_SPEC = VENIRE_THEME_PACK_SPECS[YOIN_THEME_PACK_ID].tokens;
 
 export const VENIRE_DESIGN_TOKENS: Readonly<{
   expressive: VenireDesignTokens;
   energy: VenireDesignTokens;
+  yoin: VenireDesignTokens;
 }> = {
   expressive: {
     styleId: EXPRESSIVE_THEME_PACK_ID,
@@ -154,6 +182,14 @@ export const VENIRE_DESIGN_TOKENS: Readonly<{
     stackCardRadius: 24,
     islandSurfaceAlpha: 0.92,
     enableHoverBounce: false,
+    roomGap: EXP_SPEC.roomGap,
+    roomRadius: EXP_SPEC.roomRadius,
+    roomTopTintAlpha: EXP_SPEC.roomTopTintAlpha,
+    listGroupOuterRadius: EXP_SPEC.listGroupOuter,
+    listGroupInnerRadius: EXP_SPEC.listGroupInner,
+    listGroupGap: EXP_SPEC.listGroupGap,
+    navItemRadius: EXP_SPEC.navItemRadius,
+    chipRadius: EXP_SPEC.chipRadius,
   },
   energy: {
     styleId: ENERGY_THEME_PACK_ID,
@@ -162,6 +198,30 @@ export const VENIRE_DESIGN_TOKENS: Readonly<{
     stackCardRadius: 24,
     islandSurfaceAlpha: 0.96,
     enableHoverBounce: false,
+    roomGap: ENG_SPEC.roomGap,
+    roomRadius: ENG_SPEC.roomRadius,
+    roomTopTintAlpha: ENG_SPEC.roomTopTintAlpha,
+    listGroupOuterRadius: ENG_SPEC.listGroupOuter,
+    listGroupInnerRadius: ENG_SPEC.listGroupInner,
+    listGroupGap: ENG_SPEC.listGroupGap,
+    navItemRadius: ENG_SPEC.navItemRadius,
+    chipRadius: ENG_SPEC.chipRadius,
+  },
+  yoin: {
+    styleId: YOIN_THEME_PACK_ID,
+    islandRadius: 28,
+    cardRadius: 20,
+    stackCardRadius: 24,
+    islandSurfaceAlpha: 0.94,
+    enableHoverBounce: false,
+    roomGap: YOIN_SPEC.roomGap,
+    roomRadius: YOIN_SPEC.roomRadius,
+    roomTopTintAlpha: YOIN_SPEC.roomTopTintAlpha,
+    listGroupOuterRadius: YOIN_SPEC.listGroupOuter,
+    listGroupInnerRadius: YOIN_SPEC.listGroupInner,
+    listGroupGap: YOIN_SPEC.listGroupGap,
+    navItemRadius: YOIN_SPEC.navItemRadius,
+    chipRadius: YOIN_SPEC.chipRadius,
   },
 } as const;
 
@@ -182,6 +242,7 @@ export interface ResolveVenireSeedInput {
   readonly preset?: VenirePalettePreset;
   readonly customSeedColor?: string | null;
   readonly systemAccent?: string | null;
+  readonly fallbackSeed?: string | null;
 }
 
 /**
@@ -280,7 +341,7 @@ export function resolveVenireThemeSeed(input: ResolveVenireSeedInput = {}): stri
   }
   const sys = normalizeHex(input.systemAccent);
   if (sys) return sys;
-  return VENIRE_PALETTE_PRESETS.ptiloSage.seed.toUpperCase();
+  return normalizeHex(input.fallbackSeed) ?? VENIRE_PALETTE_PRESETS.ptiloSage.seed.toUpperCase();
 }
 
 export function pickOverrideHex(
@@ -348,8 +409,12 @@ export function buildDesktopFeelComponents(
 export function buildStaticFallbackCssVars(
   options: ThemeOptions,
   appearance: "light" | "dark",
+  packId?: VenireThemePackId,
 ): Record<string, string> {
-  const fb = VENIRE_EXPRESSIVE_SURFACES[appearance];
+  const isYoin = packId === YOIN_THEME_PACK_ID;
+  const fb = isYoin
+    ? VENIRE_YOIN_SURFACES[appearance]
+    : VENIRE_EXPRESSIVE_SURFACES[appearance];
   const ov = options.colors ?? null;
   const seed = normalizeHex(options.seed ?? null);
   const pick = (role: keyof ColorOverrides, fallback: string) =>

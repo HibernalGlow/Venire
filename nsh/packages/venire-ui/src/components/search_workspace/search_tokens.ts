@@ -14,8 +14,10 @@ import {
   VENIRE_ENERGY_HUE_PAIRS,
   VENIRE_ENERGY_SURFACES,
   VENIRE_EXPRESSIVE_SURFACES,
+  VENIRE_YOIN_SURFACES,
   type VenireThemeMode,
 } from "../../tokens/venire_theme";
+import { isExpressiveThemeMode } from "../../tokens/theme_packs";
 
 export type { VenireThemeMode };
 
@@ -186,7 +188,7 @@ export function resolveSearchPalette(
   themeMode: VenireThemeMode = "energy",
   expressiveColors?: VenireExpressiveColors,
 ): VenireSearchPalette {
-  if (themeMode === "calm_m3e") {
+  if (isExpressiveThemeMode(themeMode)) {
     if (expressiveColors) {
       return {
         surface: expressiveColors.surface,
@@ -205,9 +207,14 @@ export function resolveSearchPalette(
         onSurfaceVariant: expressiveColors.onSurfaceVariant,
       };
     }
-    const t = isDark
-      ? VENIRE_EXPRESSIVE_SURFACES.dark
-      : VENIRE_EXPRESSIVE_SURFACES.light;
+    const t =
+      themeMode === "yoin"
+        ? isDark
+          ? VENIRE_YOIN_SURFACES.dark
+          : VENIRE_YOIN_SURFACES.light
+        : isDark
+          ? VENIRE_EXPRESSIVE_SURFACES.dark
+          : VENIRE_EXPRESSIVE_SURFACES.light;
     return {
       surface: t.canvas,
       barBg: t.surfaceContainer,

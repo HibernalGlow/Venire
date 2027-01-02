@@ -13,8 +13,10 @@
 import {
   VENIRE_ENERGY_SURFACES,
   VENIRE_EXPRESSIVE_SURFACES,
+  VENIRE_YOIN_SURFACES,
   type VenireThemeMode,
 } from "../../tokens/venire_theme";
+import { isExpressiveThemeMode } from "../../tokens/theme_packs";
 
 export type { VenireThemeMode };
 
@@ -164,11 +166,66 @@ export interface VenireChromePalette {
   readonly error: string;
 }
 
+export interface ChromeExpressiveColorSource {
+  readonly surface: string;
+  readonly surfaceContainerLow: string;
+  readonly surfaceContainer: string;
+  readonly surfaceContainerHigh: string;
+  readonly surfaceContainerHighest: string;
+  readonly secondaryContainer: string;
+  readonly onSecondaryContainer: string;
+  readonly primary: string;
+  readonly onPrimary: string;
+  readonly onSurface: string;
+  readonly onSurfaceVariant: string;
+  readonly outline: string;
+  readonly outlineVariant: string;
+  readonly error: string;
+}
+
 export function resolveChromePalette(
   isDark: boolean,
   themeMode: VenireThemeMode = "energy",
+  expressiveColors?: ChromeExpressiveColorSource,
 ): VenireChromePalette {
-  if (themeMode === "calm_m3e") {
+  if (isExpressiveThemeMode(themeMode)) {
+    if (expressiveColors) {
+      return {
+        surface: expressiveColors.surface,
+        surfaceLow: expressiveColors.surfaceContainerLow,
+        surfaceContainer: expressiveColors.surfaceContainer,
+        surfaceContainerHigh: expressiveColors.surfaceContainerHigh,
+        surfaceContainerHighest: expressiveColors.surfaceContainerHighest,
+        secondaryContainer: expressiveColors.secondaryContainer,
+        onSecondaryContainer: expressiveColors.onSecondaryContainer,
+        primary: expressiveColors.primary,
+        onPrimary: expressiveColors.onPrimary,
+        onSurface: expressiveColors.onSurface,
+        onSurfaceVariant: expressiveColors.onSurfaceVariant,
+        outline: expressiveColors.outline,
+        outlineVariant: expressiveColors.outlineVariant,
+        error: expressiveColors.error,
+      };
+    }
+    if (themeMode === "yoin") {
+      const t = isDark ? VENIRE_YOIN_SURFACES.dark : VENIRE_YOIN_SURFACES.light;
+      return {
+        surface: t.canvas,
+        surfaceLow: t.surfaceLow,
+        surfaceContainer: t.surfaceContainer,
+        surfaceContainerHigh: t.surfaceHigh,
+        surfaceContainerHighest: t.surfaceHighest,
+        secondaryContainer: t.secondaryContainer,
+        onSecondaryContainer: t.onSecondaryContainer,
+        primary: t.primary,
+        onPrimary: t.onPrimary,
+        onSurface: t.onSurface,
+        onSurfaceVariant: t.onSurfaceVariant,
+        outline: isDark ? "#938F99" : "#79747E",
+        outlineVariant: t.borderHex,
+        error: t.error,
+      };
+    }
     return isDark
       ? {
           surface: "#11140E",

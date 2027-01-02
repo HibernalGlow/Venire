@@ -18,13 +18,22 @@ import {
   type ThemeOptions,
   type Typography,
 } from "nsh-m3";
-import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
+import {
+  VENIRE_EXPRESSIVE_SURFACES,
+  VENIRE_YOIN_SURFACES,
+  type VenireThemeMode,
+} from "../../tokens/venire_theme";
+import {
+  parseVenireThemePackId,
+  themePackToUiMode,
+} from "../../tokens/theme_packs";
 import {
   ENERGY_THEME_PACK,
   VENIRE_ENERGY_THEME,
   type VenireEnergyThemeData,
 } from "./energy_theme_pack";
 import { EXPRESSIVE_THEME_PACK } from "./expressive_theme_pack";
+import { YOIN_THEME_PACK } from "./yoin_theme_pack";
 import {
   buildStaticFallbackCssVars,
   ENERGY_THEME_PACK_ID,
@@ -32,6 +41,7 @@ import {
   VENIRE_DESIGN_TOKENS,
   VENIRE_PALETTE_PRESETS,
   VenireThemeRegistry,
+  YOIN_THEME_PACK_ID,
   type VenireDesignTokens,
   type VenirePalettePreset,
   type VenireThemeCapabilities,
@@ -45,6 +55,9 @@ if (!VenireThemeRegistry.I.has(EXPRESSIVE_THEME_PACK_ID)) {
 }
 if (!VenireThemeRegistry.I.has(ENERGY_THEME_PACK_ID)) {
   VenireThemeRegistry.I.register(ENERGY_THEME_PACK);
+}
+if (!VenireThemeRegistry.I.has(YOIN_THEME_PACK_ID)) {
+  VenireThemeRegistry.I.register(YOIN_THEME_PACK);
 }
 
 export interface VenireResolvedColors {
@@ -81,7 +94,10 @@ interface ResolvedM3ThemeResult {
   readonly available: boolean;
 }
 
-function tryResolveM3Theme(options: ThemeOptions): ResolvedM3ThemeResult {
+function tryResolveM3Theme(
+  options: ThemeOptions,
+  packId?: VenireThemePackId,
+): ResolvedM3ThemeResult {
   try {
     return { theme: M3.theme(options), available: true };
   } catch {
@@ -89,25 +105,32 @@ function tryResolveM3Theme(options: ThemeOptions): ResolvedM3ThemeResult {
       available: false,
       theme: {
         cssVars: {
-          light: buildStaticFallbackCssVars(options, "light"),
-          dark: buildStaticFallbackCssVars(options, "dark"),
+          light: buildStaticFallbackCssVars(options, "light", packId),
+          dark: buildStaticFallbackCssVars(options, "dark", packId),
         },
       } as unknown as M3Theme,
     };
   }
 }
 
-export function resolveVenireM3ThemeSafe(options: ThemeOptions): M3Theme {
-  return tryResolveM3Theme(options).theme;
+export function resolveVenireM3ThemeSafe(
+  options: ThemeOptions,
+  packId?: VenireThemePackId,
+): M3Theme {
+  return tryResolveM3Theme(options, packId).theme;
 }
 
 /** Extracts strongly-typed semantic color roles from `M3.theme()` CSS vars with safe fallbacks. */
 export function resolveVenireThemeColors(
   theme: M3Theme,
   appearance: "light" | "dark",
+  packId?: VenireThemePackId,
 ): VenireResolvedColors {
   const vars = theme.cssVars[appearance] ?? {};
-  const fb = VENIRE_EXPRESSIVE_SURFACES[appearance];
+  const fb =
+    packId === YOIN_THEME_PACK_ID
+      ? VENIRE_YOIN_SURFACES[appearance]
+      : VENIRE_EXPRESSIVE_SURFACES[appearance];
   const pick = (key: string, fallback: string) => vars[key] ?? fallback;
   return {
     primary: pick("m3-primary", fb.primary),
@@ -144,12 +167,14 @@ export function resolveVenireThemeColors(
 
 export interface VenireThemeState {
   readonly packId: VenireThemePackId;
+  readonly mode: VenireThemeMode;
   readonly pack: VenireThemePack;
   readonly capabilities: VenireThemeCapabilities;
   readonly tokens: VenireDesignTokens;
   readonly energyTheme: VenireEnergyThemeData | null;
   readonly preset: VenirePalettePreset;
   readonly isEnergy: boolean;
+  readonly isYoin: boolean;
   readonly appearance: "light" | "dark";
   readonly isDark: boolean;
   readonly amoledBlack: boolean;
@@ -160,12 +185,14 @@ export interface VenireThemeState {
 
 const DEFAULT_FALLBACK_STATE: VenireThemeState = {
   packId: EXPRESSIVE_THEME_PACK_ID,
+  mode: "calm_m3e",
   pack: EXPRESSIVE_THEME_PACK,
   capabilities: EXPRESSIVE_THEME_PACK.capabilities,
   tokens: VENIRE_DESIGN_TOKENS.expressive,
   energyTheme: null,
   preset: "ptiloSage",
   isEnergy: false,
+  isYoin: false,
   appearance: "dark",
   isDark: true,
   amoledBlack: false,
@@ -233,7 +260,10 @@ export function resolveVenirePackId(
   themePackId?: VenireThemePackId | null,
   preset?: VenirePalettePreset,
 ): VenireThemePackId {
-  if (themePackId) return themePackId;
+  if (themePackId) {
+    if (VenireThemeRegistry.I.has(themePackId)) return themePackId;
+    return parseVenireThemePackId(themePackId);
+  }
   return preset === "energy" ? ENERGY_THEME_PACK_ID : EXPRESSIVE_THEME_PACK_ID;
 }
 
@@ -252,7 +282,7 @@ export function VenireThemeProvider(props: VenireThemeProviderProps) {
   const amoledBlack = computed<boolean>(() => props.amoledBlack ?? false);
   const desktopFeel = computed<boolean>(() => props.desktopFeel !== false);
   const contrast = computed<number>(() => props.contrast ?? 0);
-  const scheme = computed<SchemeVariant>(() => props.scheme ?? "tonalSpot");
+  const scheme = computed<SchemeVariant | undefined>(() => props.scheme);
   const typography = computed(() => props.typography ?? null);
   const extraColors = computed(() => props.extraColors ?? null);
   const components = computed(() => props.components ?? null);
@@ -272,7 +302,7 @@ export function VenireThemeProvider(props: VenireThemeProviderProps) {
     }),
   );
 
-  const resolved = computed(() => tryResolveM3Theme(options()));
+  const resolved = computed(() => tryResolveM3Theme(options(), packId()));
   const m3Available = computed(() => resolved().available);
   const appearance = computed<"light" | "dark">(
     () => props.appearanceOverride ?? colorScheme(),
@@ -281,22 +311,26 @@ export function VenireThemeProvider(props: VenireThemeProviderProps) {
   const state = computed<VenireThemeState>(() => {
     const activePack = pack();
     const isEnergy = activePack.id === ENERGY_THEME_PACK_ID;
+    const isYoin = activePack.id === YOIN_THEME_PACK_ID;
+    const uiMode: VenireThemeMode = themePackToUiMode(activePack.id);
     const mode = appearance();
     const opts = options();
     return {
       packId: activePack.id,
+      mode: uiMode,
       pack: activePack,
       capabilities: activePack.capabilities,
       tokens: activePack.tokens,
       energyTheme: isEnergy ? VENIRE_ENERGY_THEME[mode] : null,
       preset: isEnergy ? "energy" : preset(),
       isEnergy,
+      isYoin,
       appearance: mode,
       isDark: mode === "dark",
       amoledBlack: amoledBlack(),
       desktopFeel: desktopFeel(),
       seed: opts.seed ?? VENIRE_PALETTE_PRESETS.ptiloSage.seed,
-      colors: resolveVenireThemeColors(resolved().theme, mode),
+      colors: resolveVenireThemeColors(resolved().theme, mode, activePack.id),
     };
   });
 
