@@ -337,3 +337,111 @@ test("the strip hides a singleton and only exposes operations owned by the curre
   zone.set({...zone(),tabsMode:"belowImage"});
   assert.equal(main.tabsCount(),2);
 });
+
+test("adaptive inspector uses the Flutter window breakpoint and a single M3 scroll owner", () => {
+  const {PtiloDetailInspectorSheet} = load("./PtiloDetailInspectorSheet.tsx");
+  const calls = [];
+  const props = {open:false, title:"settings", width:380, onDismiss:()=>calls.push("dismiss"),
+    renderContent:wide=>{calls.push(wide); return jsx("Editor",{});}};
+  for (const width of [390, 639, 640, 1280]) {
+    modules.nsh.windowSize=()=>({width,height:800});
+    calls.length=0;
+    const render=()=>PtiloDetailInspectorSheet(props);
+    assert.equal([...nodes(render())].some(n=>n.type==="Editor"), false);
+    assert.deepEqual(calls,[]);
+    props.open=true;
+    const tree=render();
+    const wide=width>=640;
+    const sheet=find(tree,wide?"detail-desktop-inspector-drawer":"detail-mobile-inspector-sheet");
+    assert.equal(sheet.type,wide?"SideSheet":"BottomSheet");
+    assert.ok(sheet.modal && sheet.open);
+    assert.equal(sheet.accessibilityLabel,props.title);
+    assert.equal([...nodes(tree)].filter(n=>n.type==="Scroll").length,0);
+    assert.deepEqual(calls,[wide]);
+    if (wide) {
+      assert.equal(sheet.width,380);
+      assert.equal(sheet.title,props.title);
+    } else {
+      assert.deepEqual(sheet.detents,[{fraction:0.68},{fraction:0.94}]);
+      assert.ok(sheet.showHandle);
+      assert.equal(sheet.initialDetent,0);
+      find(tree,"detail-customizer-close-btn").onPress();
+      assert.equal(calls.pop(),"dismiss");
+    }
+    sheet.onDismiss();
+    assert.deepEqual(calls,[wide,"dismiss"]);
+    props.open=false;
+  }
+});
+
+test("a narrow desktop detail opens settings outside the stage and dismisses before closing the work", () => {
+  // Replay the page projection with its original signals. The mock JSX factory
+  // does not schedule reactive updates or invoke child components automatically.
+  const saved={...modules};
+  const hooks=[];
+  let cursor=0, closed=0, width=1280;
+  const edits=[];
+  try {
+    modules.nsh={...modules.nsh,cleanup:()=>{},windowSize:()=>({width,height:800}),
+      signal:initial=>hooks[cursor++] ??= signal(initial)};
+    modules["../chrome/system_material"]={SystemMaterial:()=>({detail:c=>c})};
+    modules["./detail_tokens"]={...modules["./detail_tokens"],detailSchemeFromExpressiveColors:()=>symbols};
+    modules["./detail_gestures"]={createDetailGestures:()=>({bindings:()=>({})}),restingAxes:{x:0,y:0,flip:0}};
+    modules["./VenireHoverChrome"]={createVenireHoverRevealState:()=>({})};
+    const {PtiloDetailInspectorSheet}=load("./PtiloDetailInspectorSheet.tsx");
+    const {PtiloDetailInspectorContent}=load("./PtiloImageDetailPageParts.tsx");
+    const {PtiloImageDetailPage}=load("./PtiloImageDetailPage.tsx");
+    const shell=PtiloImageDetailPage({wideLayout:false,viewportWidth:420,useQuickStripToolbar:true,
+      artwork:{pageCount:1,tags:[],comments:[]},isDark:()=>false,activePage:()=>0,
+      onClose:()=>closed++,contextId:"following",editZone:(...args)=>edits.push(args)});
+    const project=()=>{
+      cursor=0;
+      const page=shell.type(shell);
+      const root=find(page,"detail-page-root");
+      const stage=[...nodes(root)].find(n=>n.type==="PtiloDetailSpatialLayout");
+      assert.equal([...nodes(stage.header())].filter(n=>n.type!=="Fragment").length,0);
+      assert.equal([...nodes(root)].some(n=>n.type===PtiloDetailInspectorSheet),false);
+      const sheet=[...nodes(page)].find(n=>n.type===PtiloDetailInspectorSheet);
+      const modal=PtiloDetailInspectorSheet(sheet);
+      const editor=[...nodes(modal)].find(n=>n.type===PtiloDetailInspectorContent);
+      return {root,toolbar:stage.toolbar,sheet,modal,editor};
+    };
+    const initial=project();
+    assert.equal(initial.editor,undefined);
+    initial.toolbar.onOpenInspector("customize");
+    const desktop=project();
+    assert.ok(desktop.toolbar.customizeActive);
+    assert.ok(find(desktop.modal,"detail-desktop-inspector-drawer").open);
+    assert.equal(desktop.editor.content.type,PtiloDetailInspectorPanel);
+    assert.equal(desktop.editor.content.wideLayout,true);
+    assert.equal(desktop.editor.content.activeContextId,"following");
+    const panel=PtiloDetailInspectorPanel(desktop.editor.content);
+    find(panel,"detail-zone-pin").onChange({checked:false});
+    assert.deepEqual(edits,[["following",{kind:"pin"}]]);
+    find(panel,"detail-scope-pill-search").onPress();
+    desktop.editor.onSelectPanel("comments");
+    const comments=project();
+    assert.ok(comments.toolbar.commentsActive);
+    assert.equal(comments.editor.content.type,"PtiloDetailCommentsList");
+    comments.editor.onSelectPanel("customize");
+    width=390;
+    const phone=project();
+    assert.equal(phone.editor.content.wideLayout,false);
+    assert.equal(phone.editor.showTabs,false);
+    assert.equal(phone.editor.content.editorScope(),"search");
+    find(phone.modal,"detail-customizer-close-btn").onPress();
+    assert.equal(project().toolbar.customizeActive,false);
+    project().toolbar.onOpenInspector("customize");
+    assert.equal(project().editor.content.editorScope(),"following");
+    project().sheet.onDismiss();
+    assert.equal(project().editor,undefined);
+    project().toolbar.onOpenInspector("customize");
+    project().root.onKeyDown({key:"Escape",modifiers:{}});
+    assert.equal(project().editor,undefined);
+    assert.equal(closed,0);
+    project().root.onKeyDown({key:"Escape",modifiers:{}});
+    assert.equal(closed,1);
+  } finally {
+    Object.assign(modules,saved);
+  }
+});

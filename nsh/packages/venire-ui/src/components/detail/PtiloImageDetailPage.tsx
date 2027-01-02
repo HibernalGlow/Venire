@@ -5,10 +5,7 @@ import { SystemMaterial } from "../chrome/system_material";
  * - Extracts interactive customization panel into `PtiloDetailInspectorPanel.tsx`.
  * - Extracts Bento module cards (`identity`/`tags`/`comments`/`stats`) & comments list
  *   into `PtiloDetailMediaModules.tsx` (R43 split).
- * - Extracts toolbar, error banner, mobile inspector card, sidebar drawer content,
- *   action specs & props contract into `PtiloImageDetailPageParts.tsx` (V29-R176 split).
- * - Desktop (`wideLayout === true`): mounts `VenireNonModalSideDrawer` Inspector.
- * - Mobile (`wideLayout !== true`): mounts `VenireControlDial` + inline expandable card.
+ * - Settings use the window-level adaptive sheet independently of the media layout.
  */
 
 import { cleanup, computed, Image, signal, Text, View } from "nsh";
@@ -26,10 +23,8 @@ import {
   type VenirePalettePreset,
 } from "../expressive/expressive_theme";
 import { VenireControlDial } from "../expressive/VenireControlDial";
-import {
-  computeVenireSideDrawerWidth,
-  VenireNonModalSideDrawer,
-} from "../expressive/VenireNonModalSideDrawer";
+import { VenireNonModalSideDrawer } from "../expressive/VenireNonModalSideDrawer";
+import { PtiloDetailInspectorSheet } from "./PtiloDetailInspectorSheet";
 import {
   clampPtiloDetailPageIndex,
   clampPtiloDetailSideDrawerWidth,
@@ -45,6 +40,7 @@ import {
   resolvePtiloDetailToolbarOverflow,
   resolvePtiloDetailZone,
   shouldAutoCollapsePtiloDetailDrawer,
+  type PtiloDetailContextId,
   type PtiloDetailCustomizerConfig,
   type PtiloDetailDesktopLayoutMode,
   type PtiloDetailDialActionId,
@@ -73,24 +69,21 @@ import {
 } from "./PtiloDetailSidebarModes";
 import {
   PTILO_DETAIL_DIAL_ACTION_SPECS,
-  PtiloDetailMobileInspectorCard,
   PtiloDetailQuickStripToolbar,
   PtiloDetailSessionErrorBanner,
+  PtiloDetailInspectorContent,
   PtiloDetailSidebarDrawerContent,
   PtiloDetailToolbar,
-  sideDrawerVariantLabel,
   type PtiloImageDetailPageProps,
 } from "./PtiloImageDetailPageParts";
 
 export {
   PTILO_DETAIL_DIAL_ACTION_SPECS,
-  PtiloDetailMobileInspectorCard,
   PtiloDetailQuickStripToolbar,
   PtiloDetailSessionErrorBanner,
   PtiloDetailSidebarDrawerContent,
   PtiloDetailToolbar,
   sideDrawerVariantLabel,
-  type PtiloDetailMobileInspectorCardProps,
   type PtiloDetailQuickStripToolbarProps,
   type PtiloDetailSessionErrorBannerProps,
   type PtiloDetailSidebarDrawerContentProps,
@@ -130,9 +123,16 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     ),
   );
 
-  const drawerOpen = signal(false);
-  const drawerPanel = signal<"customize" | "comments">("customize");
-  const mobilePanel = signal<"none" | "customize" | "comments">("none");
+  const inspector = signal<"none" | "customize" | "comments">("none");
+  // Replacing the modal at the window breakpoint must not change the editing scope.
+  const editorScope = signal<"global" | PtiloDetailContextId>(props.contextId ?? "global");
+  const dismissInspector = () => inspector.set("none");
+  const isCustomizeActive = () => inspector() === "customize";
+  const isCommentsActive = () => inspector() === "comments";
+  // Preserve the optional non-modal comments workspace. It never hosts the editor.
+  const dockComments = () => Boolean(props.wideLayout && props.enableSidebarModes);
+  const splitComments = () => !dockComments() &&
+    !shouldAutoCollapsePtiloDetailDrawer(props.viewportWidth ?? 1280, Boolean(props.wideLayout));
   const dialExpanded = signal(false);
   const localZoom = signal<number>(PTILO_DETAIL_ZOOM_BOUNDS.default);
   const localRotation = signal<number>(0);
@@ -211,8 +211,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
 
   const drawerWidth = () => {
     const sd = currentConfig().sideDrawer;
-    const clamped = clampPtiloDetailSideDrawerWidth(sd.width, sd.maxContainerWidth);
-    return computeVenireSideDrawerWidth(sd.variant, clamped, sd.maxContainerWidth);
+    return clampPtiloDetailSideDrawerWidth(sd.width, sd.maxContainerWidth);
   };
 
   const toolbarReflow = () =>
@@ -273,8 +272,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   };
 
   const handleBackClose = () => {
-    if (props.wideLayout && drawerOpen()) return drawerOpen.set(false);
-    if (!props.wideLayout && mobilePanel() !== "none") return mobilePanel.set("none");
+    if (inspector() !== "none") return dismissInspector();
     if (!props.wideLayout && dialExpanded()) return dialExpanded.set(false);
     if (expanded()) return gestures.collapse();
     if (props.onBackPress?.()) return;
@@ -284,15 +282,10 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   };
 
   const openInspector = (panel: "customize" | "comments") => {
-    if (props.wideLayout) {
-      if (drawerOpen() && drawerPanel() === panel) drawerOpen.set(false);
-      else {
-        drawerPanel.set(panel);
-        drawerOpen.set(true);
-      }
-    } else {
-      mobilePanel.set(mobilePanel() === panel ? "none" : panel);
-    }
+    dialExpanded.set(false);
+    if (inspector() === panel) return dismissInspector();
+    if (inspector() === "none") editorScope.set(props.contextId ?? "global");
+    inspector.set(panel);
   };
 
   const dialActions = () => PTILO_DETAIL_DIAL_ACTION_SPECS.filter(({ id }) => {
@@ -382,21 +375,21 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       onLoadCommentReplies={props.onLoadCommentReplies}
       onLoadMoreComments={props.onLoadMoreComments}
       onOpenCommentUser={props.onOpenCommentUser}
-      onBackFromComments={() => {
-        if (props.wideLayout) drawerOpen.set(false);
-        else mobilePanel.set("none");
-      }}
+      onBackFromComments={dismissInspector}
     />
   );
 
-  const renderGeneralPanel = () => (
+  // M3 SideSheet reserves at least 256dp. Match the editor's 10dp increments.
+  const sheetWidth = () => Math.max(260, drawerWidth());
+  const renderGeneralPanel = (wide: boolean) => (
     <PtiloDetailInspectorPanel
       editZone={props.editZone}
       config={currentConfig}
       scheme={scheme}
-      wideLayout={props.wideLayout === true}
-      drawerWidth={drawerWidth}
+      wideLayout={wide}
+      drawerWidth={sheetWidth}
       activeContextId={props.contextId}
+      editorScope={editorScope}
       sidebarMode={effectiveSidebarMode}
       onSidebarModeChange={props.onSidebarModeChange}
       swipeSwitchArtwork={props.swipeSwitchArtwork}
@@ -411,19 +404,19 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       onMoveModule={moveModule}
       onToggleModuleHidden={toggleModuleHidden}
       onPersistModuleOrder={props.onPersistModuleOrder}
-      onClose={() => (props.wideLayout ? drawerOpen.set(false) : mobilePanel.set("none"))}
+      sheetHeader={true}
     />
   );
 
-  const renderInspectorPanel = () => source && props.rossiLayouts ? (
+  const renderInspectorPanel = (wide: boolean) => source && props.rossiLayouts ? (
     <View class="gap-3">
       <RossiDetailSettings layouts={props.rossiLayouts} pluginId={source} source={artwork.sourceLabel || source}
         scheme={scheme} detached={!!props.detached} preview={draftPercent.set} percent={percent} />
       <Button testID="rossi-general-settings" variant="tonal" size="small" label={tr("rossi.layout_general")}
         accessibilityState={{expanded: generalSettings()}} onPress={() => generalSettings.update(v => !v)} />
-      {generalSettings() ? renderGeneralPanel() : null}
+      {generalSettings() ? renderGeneralPanel(wide) : null}
     </View>
-  ) : renderGeneralPanel();
+  ) : renderGeneralPanel(wide);
 
   const renderCard = (moduleId: PtiloDetailModuleId, showHeader?: () => boolean) => (
         <PtiloDetailModuleCard
@@ -498,11 +491,6 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       {props.sessionError?.() ? (
         <PtiloDetailSessionErrorBanner error={props.sessionError()!} scheme={scheme} onRetry={props.onRetrySession} />
       ) : null}
-      {!props.wideLayout && mobilePanel() !== "none" ? (
-        <PtiloDetailMobileInspectorCard panel={mobilePanel() === "comments" ? "comments" : "customize"} scheme={scheme}
-          onClose={() => mobilePanel.set("none")}
-          content={mobilePanel() === "customize" ? renderInspectorPanel() : renderCommentsList()} />
-      ) : null}
       {source && artwork.tags.length && tagsFirst() ? renderCard("tags") : null}
       {artwork.chapters && artwork.chapters.length > 0 ? (
         <PtiloComicChaptersModule
@@ -527,11 +515,6 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
   const commentsCount = props.commentsFloors
     ? props.commentsFloors().length
     : (artwork.comments?.length ?? 0);
-
-  const isCustomizeActive = () =>
-    props.wideLayout ? drawerOpen() && drawerPanel() === "customize" : mobilePanel() === "customize";
-  const isCommentsActive = () =>
-    props.wideLayout ? drawerOpen() && drawerPanel() === "comments" : mobilePanel() === "comments";
 
   const hoverBackReveal = createVenireHoverRevealState();
   const stripWheelForward = gestures.bindings("strip").onWheel;
@@ -625,7 +608,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
       focusable onKeyDown={e => {
         if (e.isComposing || e.repeat || e.modifiers.control || e.modifiers.platform) return;
         if (e.key === "Escape") handleBackClose();
-        else if (source && isCustomizeActive()) return;
+        else if (inspector() !== "none") return;
         else if (e.key === "ArrowDown" || e.key === "ArrowUp") gestures.fold(e.key === "ArrowDown");
         else if (artwork.pageCount <= 1 && e.key === "ArrowLeft") changeWork(-1);
         else if (artwork.pageCount <= 1 && e.key === "ArrowRight") changeWork(1);
@@ -738,33 +721,28 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     </View>
   );
 
-  const sidebarDrawerContent = (
-    <PtiloDetailSidebarDrawerContent
-      activePanel={drawerPanel()}
-      commentsCount={commentsCount}
-      onSelectPanel={(panel) => drawerPanel.set(panel)}
-      content={drawerPanel() === "customize" ? renderInspectorPanel() : renderCommentsList()}
-    />
+  const commentsSidebar = () => (
+    <PtiloDetailSidebarDrawerContent activePanel="comments" commentsCount={commentsCount}
+      onSelectPanel={panel => inspector.set(panel)} content={renderCommentsList()} />
   );
-
   return (<>
-    {props.wideLayout && props.enableSidebarModes ? (
+    {dockComments() ? (
       <PtiloDetailSidebarModes
         mode={effectiveSidebarMode()}
-        expanded={effectiveSidebarExpanded() || drawerOpen()}
+        expanded={effectiveSidebarExpanded() || isCommentsActive()}
         availableWidth={props.viewportWidth ?? 1280}
         availableHeight={760}
         sidebarWidth={drawerWidth()}
         keepPlaceholderWhenCollapsed={props.keepPlaceholderWhenCollapsed?.() ?? true}
         background={mainStage}
-        sidebar={sidebarDrawerContent}
+        sidebar={commentsSidebar()}
         onChangeMode={(nextMode) => {
           localSidebarMode.set(nextMode);
           props.onSidebarModeChange?.(nextMode);
         }}
         onChangeExpanded={(nextExp) => {
           localSidebarExpanded.set(nextExp);
-          drawerOpen.set(nextExp);
+          if (!nextExp && isCommentsActive()) dismissInspector();
           props.onSidebarExpandedChange?.(nextExp);
         }}
         onChangeSidebarWidth={(w) => {
@@ -772,22 +750,31 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
           updateConfig({ ...cur, sideDrawer: { ...cur.sideDrawer, width: w } });
         }}
       />
-    ) : props.wideLayout ? (
+    ) : splitComments() ? (
       <VenireNonModalSideDrawer
-        testID="detail-desktop-inspector-drawer"
-        open={drawerOpen() && !shouldAutoCollapsePtiloDetailDrawer(props.viewportWidth ?? 1280, Boolean(props.wideLayout))}
-        variant={currentConfig().sideDrawer.variant}
-        width={drawerWidth()}
-        maxContainerWidth={currentConfig().sideDrawer.maxContainerWidth}
+        open={isCommentsActive()} variant={currentConfig().sideDrawer.variant}
+        width={drawerWidth()} maxContainerWidth={currentConfig().sideDrawer.maxContainerWidth}
         dismissOnContentTap={currentConfig().sideDrawer.dismissOnContentTap}
-        title={drawerPanel() === "customize" ? tr("detail.customize_detail") : tr("detail.full_comments")}
-        subtitle={`${sideDrawerVariantLabel(currentConfig().sideDrawer.variant)} · ${drawerWidth()}px`}
-        onDismiss={() => drawerOpen.set(false)}
-        drawerContent={sidebarDrawerContent}
+        title={tr("detail.full_comments")} onDismiss={dismissInspector}
+        drawerContent={isCommentsActive() ? commentsSidebar() : null}
       >
         {mainStage}
       </VenireNonModalSideDrawer>
     ) : mainStage}
+    <PtiloDetailInspectorSheet
+      open={isCustomizeActive() || (isCommentsActive() && !dockComments() && !splitComments())}
+      width={sheetWidth()}
+      title={tr(isCommentsActive() ? "detail.full_comments" : "detail.live_settings_title")}
+      onDismiss={dismissInspector}
+      renderContent={wide => (
+        <PtiloDetailInspectorContent
+          activePanel={isCommentsActive() ? "comments" : "customize"}
+          commentsCount={commentsCount} showTabs={wide}
+          onSelectPanel={panel => inspector.set(panel)}
+          content={isCommentsActive() ? renderCommentsList() : renderInspectorPanel(wide)}
+        />
+      )}
+    />
   </>);
 }
 

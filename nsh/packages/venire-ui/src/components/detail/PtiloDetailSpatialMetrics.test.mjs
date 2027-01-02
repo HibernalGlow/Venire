@@ -15,13 +15,13 @@ const signal = value => {
   return read;
 };
 const symbols = new Proxy({}, {get: (_, key) => key});
-const stage = {compactComments:()=>false,side: () => false, expanded: () => true, artistOpen: () => false, mediaVisible: () => true};
+const stage = {commentLimit:()=>200,compactComments:()=>false,side: () => false, expanded: () => true, artistOpen: () => false, mediaVisible: () => true};
 const scheme = () => symbols;
 const modules = {
   nsh: {...Object.fromEntries(["View","Text","Image","Scroll","List","Canvas"].map(k => [k,k])),
-    signal, computed: read => read, linkedSignal: read => signal(read())},
+    signal, context: initial => () => initial, computed: read => read, linkedSignal: read => signal(read())},
   "../../i18n/nsh_i18n": {tr: key => key},
-  "../chrome/system_material": {SystemMaterial: () => ({active: () => false, splitDetail: () => false})},
+  "../sidebar/sidebar_theme": {rgbaColor: (color, alpha) => [color, alpha]},
   "../expressive/expressive_motion": {useVenireMotionRole: () => () => ({}), buildVenireTransitionStyle: () => ({})},
   "../expressive/expressive_theme": {useVenireExpressiveTheme: () => () => ({colors: symbols})},
   "./detail_tokens": {detailHexAlpha: color => color, detailAlphaBlend: color => color},
@@ -51,6 +51,7 @@ function* nodes(node) {
   }
 }
 const find = (tree, id) => [...nodes(tree)].find(node => node.testID === id);
+const {materialSurfaces} = load("../chrome/system_material.ts");
 const metrics = load("./PtiloDetailSpatialMetrics.ts");
 load("./bento_spatial_parity.ts");
 const {inspectorGeometry, PtiloDetailSpatialLayout} = load("./PtiloDetailSpatialLayout.tsx");
@@ -60,6 +61,46 @@ const {PtiloDetailMediaStage, PtiloDetailModuleCard} = load("./PtiloDetailMediaM
 const progress = load("./PtiloDetailImageLoadProgressCard.tsx");
 const {PtiloDetailLivePreviewStage} = load("./PtiloDetailLivePreviewStage.tsx");
 const rest = {x:0, y:0, flip:0, cue:0, shift:0, dock_alpha:0, media_alpha:1, show_restore:false, fold_comments:false};
+
+test("sidebar and window tints cannot clear opaque panel seams", () => {
+  const zones = {sidebar:15};
+  const surface = materialSurfaces(zone => zones[zone] ?? null, () => true);
+  for (const opacity of [null, 100]) {
+    Object.assign(zones, {content:opacity, canvas:opacity, inspector:opacity});
+    assert.equal(surface.content("body"), "body");
+    assert.equal(surface.detail("detail"), "detail");
+    assert.equal(surface.divider("edge"), "edge");
+    assert.equal(surface.splitHeader(), false);
+  }
+  Object.assign(zones, {window:20, canvas:30});
+  assert.equal(surface.paint("content", "body"), "body");
+  assert.equal(surface.paint("inspector", "info"), "info");
+  assert.equal(surface.divider("edge"), "edge");
+  Object.assign(zones, {content:40, inspector:60});
+  assert.deepEqual(surface.divider("edge"), ["edge", 0.6]);
+});
+
+test("folded transparent media leaves a solid ground only for an opaque inspector", () => {
+  const api = modules["../chrome/system_material"];
+  const original = api.SystemMaterial;
+  try {
+    for (const opacity of [null, 100, 35]) {
+      api.SystemMaterial = () => materialSurfaces(zone =>
+        zone === "canvas" ? 20 : zone === "inspector" ? opacity : null);
+      const tree = PtiloDetailSpatialLayout({
+        scheme, count:1, resolution:"360×530", gestures:{bindings: () => ({})},
+        compactSheet: () => false, immersive: () => false, swap: () => false,
+        projection: () => ({axes:{...rest,y:1,media_alpha:0,dock_alpha:1},settle:true}),
+        order: () => [], header: () => null, renderMedia: () => jsx("Pager"),
+        collapsedDock: () => jsx("Cover"), restore: () => null,
+      });
+      assert.equal(find(tree, "detail-spatial-layout").style.backgroundColor,
+        opacity === 35 ? undefined : "surface");
+    }
+  } finally {
+    api.SystemMaterial = original;
+  }
+});
 
 test("transparent canvas never leaves an empty image or thumb-strip slot", () => {
   for (const count of [1, 12]) {
@@ -214,6 +255,30 @@ test("preview reuses the live zone, toolbar and danmaku and respects the center 
   assert.ok(tree.find(n => n.testID === "detail-customizer-reset-scope").disabled);
   assert.equal(tree.some(n => n.type === progress.PtiloImageLoadProgressBadge), false);
   assert.equal(render(false).find(n => n.type === progress.PtiloImageLoadProgressBadge).progress, 0.68);
+});
+
+test("short comment previews shrink to their rows with no reserved space before artist works",()=>{
+  const calls=[];
+  const render=n=>PtiloDetailModuleCard({moduleId:"comments",scheme,
+    artwork:{comments:Array.from({length:n},(_,i)=>({author:"A",authorId:i+1,text:i?"":"🐸"}))},
+    onOpenCommentUser:id=>calls.push(id),onOpenCommentsInspector:()=>calls.push("all")});
+  for(const count of [1,2,3,6]){
+    const tree=render(count);
+    const preview=find(tree,"detail-comment-preview");
+    assert.equal(preview.type,"Scroll");
+    assert.equal(preview.style.height,undefined);
+    assert.equal(preview.style.flexGrow,0);
+    assert.equal(preview.style.maxHeight,200);
+    assert.equal(preview.contentStyle.gap,6);
+    assert.equal([...nodes(preview)].filter(n=>n.role==="button").length,count*2);
+    assert.ok(![...nodes(tree)].some(n=>n.type==="List"));
+  }
+  const two=render(2);
+  for(const node of nodes(find(two,"detail-comment-preview"))) if(node.onPress) node.onPress();
+  const header=[...nodes(two)].find(n=>n.type==="VenireDetailBentoSectionHeader");
+  find(header.trailing,"detail-comments-open-all").onPress();
+  assert.deepEqual(calls,[1,"all",2,"all","all"]);
+  assert.ok([...nodes(render(7))].some(n=>n.type==="List"));
 });
 
 test("comment rows defer rendering, reuse the current row and dispatch separate profile and thread actions", () => {

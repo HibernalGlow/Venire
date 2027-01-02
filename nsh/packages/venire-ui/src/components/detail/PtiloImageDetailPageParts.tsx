@@ -633,32 +633,6 @@ export function PtiloDetailSessionErrorBanner(props: PtiloDetailSessionErrorBann
   );
 }
 
-export interface PtiloDetailMobileInspectorCardProps {
-  readonly panel: "customize" | "comments";
-  readonly scheme: () => DetailColorScheme;
-  readonly onClose: () => void;
-  readonly content: JSX.Element;
-}
-
-export function PtiloDetailMobileInspectorCard(props: PtiloDetailMobileInspectorCardProps) {
-  return (
-    <Card variant="outlined" style={{ padding: 12, gap: 10 }}>
-      <View class="flex-row items-center justify-between gap-[8px]">
-        <Text
-          class="text-[14px] font-bold"
-          style={{ color: props.scheme().onSurface, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}
-        >
-          {props.panel === "customize" ? tr("detail.customize_detail") : tr("detail.full_comments")}
-        </Text>
-        <IconButton accessibilityLabel={tr("detail.close_panel")} variant="text" size="small" onPress={props.onClose}>
-          <Icon source={CLOSE} size={16} color={props.scheme().onSurfaceVariant} />
-        </IconButton>
-      </View>
-      {props.content}
-    </Card>
-  );
-}
-
 export interface PtiloDetailSidebarDrawerContentProps {
   readonly activePanel: "customize" | "comments";
   readonly commentsCount: number;
@@ -667,10 +641,14 @@ export interface PtiloDetailSidebarDrawerContentProps {
 }
 
 export function PtiloDetailSidebarDrawerContent(props: PtiloDetailSidebarDrawerContentProps) {
-  const commentsLabel = tr("detail.comments_count", { count: props.commentsCount });
+  return <Scroll class="flex-1"><PtiloDetailInspectorContent {...props} showTabs={true} /></Scroll>;
+}
+
+export function PtiloDetailInspectorContent(props: PtiloDetailSidebarDrawerContentProps & {showTabs: boolean}) {
+  const commentsLabel = () => tr("detail.comments_count", {count: props.commentsCount});
   return (
-    <Scroll testID="detail-inspector-content" class="flex-1">
-      <View class="flex-col gap-[10px] pb-[16px]">
+    <View testID="detail-inspector-content" class="flex-col gap-[10px]">
+      {props.showTabs ? (
         <ButtonGroup variant="connected" size="small">
           <ButtonGroupItem
             label={tr("detail.customize")}
@@ -680,15 +658,15 @@ export function PtiloDetailSidebarDrawerContent(props: PtiloDetailSidebarDrawerC
             onPress={() => props.onSelectPanel("customize")}
           />
           <ButtonGroupItem
-            label={commentsLabel}
+            label={commentsLabel()}
             selected={props.activePanel === "comments"}
-            accessibilityLabel={commentsLabel}
+            accessibilityLabel={commentsLabel()}
             accessibilityState={{ selected: props.activePanel === "comments" }}
             onPress={() => props.onSelectPanel("comments")}
           />
         </ButtonGroup>
-        {props.content}
-      </View>
-    </Scroll>
+      ) : null}
+      {props.content}
+    </View>
   );
 }

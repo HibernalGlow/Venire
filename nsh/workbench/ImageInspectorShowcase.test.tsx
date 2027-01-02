@@ -60,24 +60,52 @@ test("wide inspector uses overlay tabs and independent module columns", async ()
   expect(app.count("detail-inspector-content")).toBe(1);
 });
 
-test("the workbench dock honors the preferred width and switches to centered detail", async () => {
+test("phone customization opens over the current page and closes independently", async () => {
+  const app = await open("./ImageInspectorShowcase.tsx", {platform:"ios", width:390, height:806});
+  await app.press("id:venire_side_detail_thumb_1");
+  await app.waitFor("id:ptilo_detail_image_1");
+  const before = app.layout("id:detail-spatial-media");
+  expect(app.count("id:detail-customizer-panel")).toBe(0);
+  await app.press("id:detail-customize-toggle");
+  await app.waitFor("id:detail-customizer-close-btn");
+  await app.screenshot("/tmp/venire-inspector-phone-settings.png");
+  expect(app.count("id:detail-customizer-panel")).toBe(1);
+  await app.press("id:detail-customizer-close-btn");
+  await app.waitUntil(() => app.count("id:detail-customizer-panel") === 0);
+  expect(app.layout("id:detail-spatial-media")).toEqual(before);
+  expect(app.texts()).toContain("2/3");
+});
+
+test("desktop customization overlays a narrow dock and module order uses its own sheet", async () => {
   const app = await open("./ImageInspectorShowcase.tsx", {platform:"macos", width:1280, height:800});
   await app.screenshot("/tmp/venire-inspector-dock.png");
   expect(app.layout("desktop_detail_sidebar_dockedRight")?.width).toBe(470);
-  await app.press("venire_side_detail_thumb_1");
+  await app.press("id:venire_side_detail_thumb_1");
+  await app.waitFor("id:ptilo_detail_image_1");
+  const before = app.layout("id:detail-spatial-media");
+  await app.press("id:detail-quick-strip-overflow");
+  await app.press("id:detail-more-customize-btn");
+  await app.waitFor("id:detail-customizer-panel");
+  expect(app.count("id:detail-customizer-close-btn")).toBe(0);
+  await app.screenshot("/tmp/venire-inspector-dock-settings.png");
+  await app.back();
+  await app.waitUntil(() => app.count("id:detail-customizer-panel") === 0);
+  expect(app.layout("id:detail-spatial-media")).toEqual(before);
   expect(app.texts()).toContain("2/3");
-  await app.press("desktop_detail_module_order_toggle");
-  await app.press("detail-module-label-identity");
-  await app.press("desktop_detail_module_order_toggle");
-  expect(app.count("detail-action-keep-btn")).toBe(0);
-  await app.press("desktop_detail_module_order_toggle");
-  await app.press("detail-module-order-reset");
-  await app.press("desktop_detail_module_order_toggle");
-  expect(app.count("detail-action-keep-btn")).toBe(1);
-  await app.press("ptilo_sidebar_mode_floatingCenter");
-  await app.waitFor("desktop_detail_sidebar_floatingCenter");
-  expect(app.count("desktop_detail_sidebar_floatingCenter")).toBe(1);
-  await app.press("desktop_detail_sidebar_close");
+  for (const action of ["detail-module-label-identity", "detail-module-order-reset"]) {
+    await app.press("id:detail-quick-strip-overflow");
+    await app.press("id:detail-more-module-order-btn");
+    await app.waitFor("id:ptilo-detail-module-order-list");
+    await app.press("id:" + action);
+    await app.back();
+    await app.waitUntil(() => app.count("id:ptilo-detail-module-order-list") === 0);
+    expect(app.count("id:detail-action-keep-btn")).toBe(action.endsWith("reset") ? 1 : 0);
+  }
+  await app.press("id:detail-quick-strip-layout-btn");
+  await app.press("id:detail-position-floatingCenter");
+  await app.waitFor("id:desktop_detail_sidebar_floatingCenter");
+  await app.press("id:detail-quick-strip-overflow");
+  await app.press("id:detail-more-close-btn");
   expect(app.texts()).toContain("closed");
 });
 

@@ -9,6 +9,7 @@ import type { PtiloDetailViewHostProps } from "./detailViewHostProps";
 import type { DetailModuleId } from "../../packages/venire-ui/src/tokens/freya_defaults";
 import { cleanup, computed, effect, linkedSignal, openUrl, signal, Text, View } from "nsh";
 import { PtiloImageDetailPage, type PtiloArtworkDetailData } from "../../packages/venire-ui/src/components/detail";
+import { PtiloDetailInspectorSheet } from "../../packages/venire-ui/src/components/detail/PtiloDetailInspectorSheet";
 import { PtiloNovelInspectorPane } from "../../packages/venire-ui/src/components/detail/ptilo_detail_novel_inspector";
 import {
   normalizePtiloDetailCustomizerConfig,
@@ -31,6 +32,7 @@ import {
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import {
   DEFAULT_DETAIL_SIDEBAR_MODULES,
+  PtiloDetailModuleOrderCustomizer,
   deserializeDetailSidebarOrderConfig,
   type PtiloDetailModuleEntry,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarTabsAndOrder";
@@ -56,7 +58,6 @@ import type { ComicChapterItem } from "../../packages/venire-ui/src/components/d
 import {
   DESKTOP_SIDEBAR_COMPACT_HEADER_WIDTH,
   DesktopDetailDockedHeader,
-  DesktopDetailModuleOrderSection,
   resolveDesktopSidebarActiveWidth,
   resolveDesktopSidebarHeaderDensity,
   resolveDesktopSidebarModeA11yLabel,
@@ -543,7 +544,12 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const material = SystemMaterial();
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
-  const orderEditorOpen = signal(false);
+  const orderWorkId = computed(() => props.artwork()?.id);
+  const orderEditorOpen = linkedSignal<boolean>(() => {
+    // A newly selected work must never inherit another work's open dialog.
+    orderWorkId();
+    return false;
+  });
   // Both customization entry points edit the same per-context presentation preferences.
   const config = linkedSignal(() => {
     const saved = props.moduleOrderJson?.();
@@ -758,17 +764,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
               onClose={handleCloseActive}
             />
           ) : null}
-          {orderEditorOpen() ? (
-            <DesktopDetailModuleOrderSection
-              modules={moduleEntries()}
-              dark={dark()}
-              onChange={(next, json) => {
-                setModules(next);
-                props.onSaveModuleOrderJson?.(json, next);
-              }}
-              onReset={setModules}
-            />
-          ) : null}
           <PtiloDetailViewHost
             backendReady={props.backendReady} inspector={props.inspector} editZone={props.editZone} detailStore={props.detailStore}
             onOpenLinkedArtwork={handleOpenLinked}
@@ -883,6 +878,21 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           <PanelContent />
         </View>
       ) : <PanelContent />}
+      <PtiloDetailInspectorSheet
+        open={orderEditorOpen() && presentationState() !== "hidden"}
+        title={tr("detail.sidebar_module_order")}
+        width={420}
+        onDismiss={() => orderEditorOpen.set(false)}
+        renderContent={() => (
+          <PtiloDetailModuleOrderCustomizer
+            modules={moduleEntries()}
+            onChange={(next, json) => {
+              setModules(next);
+              props.onSaveModuleOrderJson?.(json, next);
+            }}
+          />
+        )}
+      />
     </>
   );
 }

@@ -8,7 +8,7 @@
  * - `PtiloDetailCommentsPane` (load/reply/like/send/load-more/empty/error)
  */
 
-import { computed, Image, linkedSignal, List, type ListRef, signal, Text, View } from "nsh";
+import { computed, Image, linkedSignal, List, type ListRef, Scroll, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Icon, IconButton } from "nsh-m3";
 import {
@@ -269,6 +269,65 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
         if (id && id > 0 && props.onOpenCommentUser) props.onOpenCommentUser(id,author);
         else props.onOpenCommentsInspector();
       };
+      const renderComment = (item: () => PtiloCommentFloorItem | DetailCommentItem) => {
+        const author = () => {
+          const cm = item();
+          return "userId" in cm ? cm.userName.trim() || tr("detail.comment_user_fallback", {id: cm.userId}) : cm.author;
+        };
+        const timestamp = () => {
+          const cm = item();
+          return "userId" in cm ? cm.createdAtLabel : cm.timestamp;
+        };
+        const body = () => {
+          const cm = item();
+          return ("userId" in cm ? cm.content : cm.text) || tr("detail.comment_no_text");
+        };
+        return (
+          <View
+            class="flex-row items-start gap-[8px] py-[4px]"
+            style={{cursor: "pointer"}}
+          >
+            <View
+              role="button" focusable accessibilityLabel={author()}
+              onPress={() => {
+                const cm = item();
+                openAuthor(cm,author());
+              }}
+              class="w-[26px] h-[26px] rounded-full items-center justify-center"
+              style={{ flexShrink: 0, backgroundColor: props.scheme().primaryContainer }}
+            >
+              <Text class="text-[11px] font-bold" style={{ color: props.scheme().onPrimaryContainer }}>
+                {(author().trim()[0] ?? "?").toUpperCase()}
+              </Text>
+            </View>
+            <View role="button" focusable onPress={props.onOpenCommentsInspector}
+              class="flex-1 flex-col gap-[2px]" style={{ minWidth: 0 }}>
+              <View class="flex-row items-center justify-between gap-[6px]">
+                <Text
+                  class="text-[11px] leading-[15px] font-bold truncate"
+                  style={{ color: props.scheme().primary, flexShrink: 1, minWidth: 0 }}
+                >
+                  {author()}
+                </Text>
+                {timestamp() ? (
+                  <Text
+                    class="text-[10px] leading-[14px]"
+                    style={{ color: detailHexAlpha(props.scheme().onSurfaceVariant, 0.72), flexShrink: 0 }}
+                  >
+                    {timestamp()}
+                  </Text>
+                ) : null}
+              </View>
+              <Text
+                class="text-[12px] leading-[17px]"
+                style={{ color: props.scheme().onSurface }}
+              >
+                {body()}
+              </Text>
+            </View>
+          </View>
+        );
+      };
       return <>{stage.compactComments() && !errText() && (count() || !props.isCommentsLoading?.()) ? (
         <VenireDetailBentoSurface variant="comments" padding={6} isDark={props.isDark}>
         <View testID="ptilo_detail_comment_teaser" class="flex-row items-center gap-[8px]" style={{height:48}}>
@@ -360,68 +419,20 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
               </Text>
             </View>
           ) : (
-            <List<PtiloCommentFloorItem | DetailCommentItem> class="mt-[8px]" each={previewItems()} estimatedItemSize={62}
-              style={{ height: Math.min(stage.side() ? 220 : 200, count() * 68) }} contentStyle={{gap: 6}}>
-              {item => {
-                const author = () => {
-                  const cm = item();
-                  return "userId" in cm ? cm.userName.trim() || tr("detail.comment_user_fallback", {id: cm.userId}) : cm.author;
-                };
-                const timestamp = () => {
-                  const cm = item();
-                  return "userId" in cm ? cm.createdAtLabel : cm.timestamp;
-                };
-                const body = () => {
-                  const cm = item();
-                  return ("userId" in cm ? cm.content : cm.text) || tr("detail.comment_no_text");
-                };
-                return (
-                  <View
-                    class="flex-row items-start gap-[8px] py-[4px]"
-                    style={{cursor: "pointer"}}
-                  >
-                    <View
-                      role="button" focusable accessibilityLabel={author()}
-                      onPress={() => {
-                        const cm = item();
-                        openAuthor(cm,author());
-                      }}
-                      class="w-[26px] h-[26px] rounded-full items-center justify-center"
-                      style={{ flexShrink: 0, backgroundColor: props.scheme().primaryContainer }}
-                    >
-                      <Text class="text-[11px] font-bold" style={{ color: props.scheme().onPrimaryContainer }}>
-                        {(author().trim()[0] ?? "?").toUpperCase()}
-                      </Text>
-                    </View>
-                    <View role="button" focusable onPress={props.onOpenCommentsInspector}
-                      class="flex-1 flex-col gap-[2px]" style={{ minWidth: 0 }}>
-                      <View class="flex-row items-center justify-between gap-[6px]">
-                        <Text
-                          class="text-[11px] leading-[15px] font-bold truncate"
-                          style={{ color: props.scheme().primary, flexShrink: 1, minWidth: 0 }}
-                        >
-                          {author()}
-                        </Text>
-                        {timestamp() ? (
-                          <Text
-                            class="text-[10px] leading-[14px]"
-                            style={{ color: detailHexAlpha(props.scheme().onSurfaceVariant, 0.72), flexShrink: 0 }}
-                          >
-                            {timestamp()}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <Text
-                        class="text-[12px] leading-[17px]"
-                        style={{ color: props.scheme().onSurface }}
-                      >
-                        {body()}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              }}
-            </List>
+            // Flutter ListView.separated(shrinkWrap: true). Seven rows already
+            // exceed the tallest viewport even at the avatar's minimum height.
+            count() <= 6 ? (
+              <Scroll testID="detail-comment-preview" class="mt-[8px]"
+                style={{maxHeight:stage.commentLimit(),flexGrow:0,flexShrink:0}}
+                contentStyle={{gap:6}}>
+                {previewItems().map(comment => renderComment(() => comment))}
+              </Scroll>
+            ) : (
+              <List<PtiloCommentFloorItem | DetailCommentItem> class="mt-[8px]" each={previewItems()}
+                estimatedItemSize={62} style={{height:stage.commentLimit()}} contentStyle={{gap:6}}>
+                {item => renderComment(item)}
+              </List>
+            )
           )}
         </VenireDetailBentoSurface>
       )}</>;

@@ -18,7 +18,7 @@
 
 import { DetailModuleFrameEditor } from "./DetailModuleFrameEditor";
 import { DetailPositionMenu } from "./DetailPositionMenu";
-import { Canvas, type CanvasRenderingContext2D, Scroll, signal, Text, View } from "nsh";
+import { Canvas, type CanvasRenderingContext2D, Scroll, signal, type Signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
 import {
   Button,
@@ -216,6 +216,7 @@ export interface PtiloDetailInspectorPanelProps {
   readonly wideLayout: boolean;
   readonly drawerWidth: () => number;
   readonly activeContextId?: PtiloDetailContextId;
+  readonly editorScope?: Signal<"global" | PtiloDetailContextId>;
   readonly sidebarMode?: () => PtiloDetailSidebarMode;
   readonly onSidebarModeChange?: (mode: PtiloDetailSidebarMode) => void;
   readonly swipeSwitchArtwork?: () => boolean;
@@ -230,13 +231,14 @@ export interface PtiloDetailInspectorPanelProps {
   readonly onMoveModule: (id: PtiloDetailModuleId, delta: -1 | 1) => void;
   readonly onToggleModuleHidden: (id: PtiloDetailModuleId) => void;
   readonly onPersistModuleOrder?: (next: PtiloDetailModuleEntry[], serializedJson: string) => void;
+  readonly sheetHeader?: boolean;
   readonly onClose?: () => void;
 }
 
 export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps) {
   const cfg = () => props.config();
   const s = () => props.scheme();
-  const selectedScope = signal<"global" | PtiloDetailContextId>(
+  const selectedScope = props.editorScope ?? signal<"global" | PtiloDetailContextId>(
     props.activeContextId ?? "global",
   );
   const activeZone = (): PtiloDetailZoneConfig => {
@@ -356,28 +358,19 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
             draw={(ctx) => drawCookieHeaderBadge(ctx, s().primaryContainer, s().onPrimaryContainer)}
           />
           <View class="flex-col" style={{ flex: 1, minWidth: 0 }}>
-            <Text class="text-[14.5px] leading-[19px] font-bold" style={{ color: s().onSurface }}>
+            {!props.sheetHeader ? <Text class="text-[14.5px] leading-[19px] font-bold" style={{ color: s().onSurface }}>
               {tr("detail.live_settings_title")}
-            </Text>
+            </Text> : null}
             <Text class="text-[11px] leading-[15px]" style={{ color: s().onSurfaceVariant }}>
               {tr("detail.live_settings_subtitle")}
             </Text>
           </View>
         </View>
         {props.onClose ? (
-          <View
-            testID="detail-customizer-close-btn"
-            accessibilityLabel="关闭自定义面板"
-            class="w-[34px] h-[34px] items-center justify-center"
-            style={{
-              cursor: "pointer",
-              borderRadius: 17,
-              backgroundColor: s().surfaceContainerHigh,
-            }}
-            onPress={props.onClose}
-          >
-            <Icon source={CLOSE} size={16} color={s().onSurfaceVariant} />
-          </View>
+          <IconButton testID="detail-customizer-close-btn" variant="tonal" size="small"
+            accessibilityLabel={tr("detail.close_panel")} onPress={props.onClose}>
+            <Icon source={CLOSE} size={16} color="onSurfaceVariant" />
+          </IconButton>
         ) : null}
       </View>
 
@@ -609,10 +602,12 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         </> : null}
         {props.wideLayout ? (
           <View class="flex-col gap-[8px]">
-            {!props.editZone ? <ButtonGroup variant="connected" size="small">
-              {PTILO_DETAIL_DESKTOP_LAYOUT_MODES.map(m => <ButtonGroupItem label={detailDesktopModeLabel(m)}
-                selected={cfg().layout.desktopMode === m} onPress={() => props.onSetDesktopMode(m)} />)}
-            </ButtonGroup> : null}
+            {!props.editZone ? <Scroll horizontal scrollbar={false}>
+              <ButtonGroup variant="connected" size="small">
+                {PTILO_DETAIL_DESKTOP_LAYOUT_MODES.map(m => <ButtonGroupItem label={detailDesktopModeLabel(m)}
+                  selected={cfg().layout.desktopMode === m} onPress={() => props.onSetDesktopMode(m)} />)}
+              </ButtonGroup>
+            </Scroll> : null}
 
             {/* Interactive Side Drawer Width Slider */}
             <View class="flex-col gap-[4px]">
@@ -635,7 +630,7 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
               </View>
               <Slider
                 value={props.drawerWidth()}
-                min={PTILO_DETAIL_SIDE_DRAWER_BOUNDS.minWidth}
+                min={props.sheetHeader ? 260 : PTILO_DETAIL_SIDE_DRAWER_BOUNDS.minWidth}
                 max={PTILO_DETAIL_SIDE_DRAWER_BOUNDS.maxWidth}
                 step={10}
                 ticks={true}

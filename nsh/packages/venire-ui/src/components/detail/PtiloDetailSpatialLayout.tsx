@@ -106,6 +106,7 @@ export function PtiloDetailSpatialLayout(props: {
     ? frameHeight() : Math.max(60, viewport() - stripHeight()));
   const ample = computed(() => geometry().bottomPanelRect.height >= 340 || geometry().stage === "thumbnail");
   const stage = {
+    commentLimit: () => wings() ? 260 : side() ? 220 : 200,
     moduleFrame: () => props.moduleFrame?.() ?? 100,
     side,
     expanded: computed(() => !side() && axes().show_restore),
@@ -165,7 +166,13 @@ export function PtiloDetailSpatialLayout(props: {
           props.gestures.layout(width, height, side());
         }
       }}
-      style={{flexDirection: side() ? props.swap() ? "row-reverse" : "row" : "column"}}>
+      style={{
+        flexDirection: side() ? props.swap() ? "row-reverse" : "row" : "column",
+        // Once the canvas folds away, its transparency must not show through
+        // the rounded corners of an opaque inspector.
+        backgroundColor: !stage.mediaVisible() && material.splitDetail() && material.opacity("inspector") >= 100
+          ? props.scheme().surface : undefined,
+      }}>
       {wings() ? <View style={{width: geometry().leftWingPanelRect.width, backgroundColor: inspector()}}>{column("first")}</View> : null}
       {useDock() && !geometry().thumbnailMergedIntoSidePanel ? (
         <View

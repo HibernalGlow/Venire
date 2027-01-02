@@ -1,7 +1,6 @@
 import { Text, View } from "nsh";
 import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import {
-  DetailBentoSectionHeader,
   DetailMiniPill,
 } from "../../packages/venire-ui/src/components/detail/bento_detail_surfaces_parity";
 import {
@@ -18,10 +17,7 @@ import {
   type PtiloDetailSidebarMode,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import {
-  DEFAULT_DETAIL_SIDEBAR_MODULES,
-  PtiloDetailModuleOrderCustomizer,
   PtiloDetailSidebarTabStrip,
-  type PtiloDetailModuleEntry,
   type PtiloDetailSidebarTab,
   type PtiloDetailTabStyle,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarTabsAndOrder";
@@ -253,46 +249,6 @@ export function DesktopDetailResponsiveBadgeRow(props: DesktopDetailResponsiveBa
           scheme={scheme()}
         />
       </View>
-    </View>
-  );
-}
-
-export interface DesktopDetailModuleOrderSectionProps {
-  readonly modules: readonly PtiloDetailModuleEntry[];
-  readonly dark: boolean;
-  readonly onChange: (next: readonly PtiloDetailModuleEntry[], json: string) => void;
-  readonly onReset: (defaults: readonly PtiloDetailModuleEntry[]) => void;
-}
-
-export function DesktopDetailModuleOrderSection(props: DesktopDetailModuleOrderSectionProps) {
-  const theme = useVenireExpressiveTheme();
-  const c = () => theme().colors;
-  const scheme = () => detailSchemeFromExpressiveColors(c(), props.dark, theme().amoledBlack);
-
-  return (
-    <View
-      class="p-[10px] shrink-0"
-      style={{
-        backgroundColor: c().surface,
-        borderBottomWidth: 1,
-        borderBottomColor: detailHexAlpha(c().outlineVariant, props.dark ? 0.34 : 0.24),
-      }}
-    >
-      <View style={{ marginBottom: 8 }}>
-        <DetailBentoSectionHeader
-          testID="desktop_detail_module_order_header"
-          title="模块排序"
-          countText={`${props.modules.length}`}
-          leadingShape="rounded"
-          leadingIconGlyph="↕"
-          scheme={scheme()}
-        />
-      </View>
-      <PtiloDetailModuleOrderCustomizer
-        modules={props.modules}
-        onChange={props.onChange}
-        onReset={() => props.onReset([...DEFAULT_DETAIL_SIDEBAR_MODULES])}
-      />
     </View>
   );
 }
