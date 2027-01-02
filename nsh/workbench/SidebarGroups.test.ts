@@ -20,11 +20,12 @@ test("desktop groups survive settings export, hiding, adding pages and reorderin
     ...DEFAULT_ADAPTER,
     async saveSetting(k, value) { writes.push(k); saved = String(value); },
   });
-  store.applySnapshot({ navigation: { dockTabOrder: order } });
+  store.applySnapshot({ navigation: { dockTabOrder: order, dockHiddenTabs: [] } });
   const mobile = store.resolveMobileDockTabs(pixiv, false);
   const editor = createSidebarGroupEditor(store.sidebarCatalog(pixiv), "");
   editor.toggle();
   expect(editor.open()).toBe(true);
+  expect(editor.value()).toBe("");
   editor.begin("create");
   editor.name.set("  常用  ");
   expect(editor.confirm()).toBe(true);

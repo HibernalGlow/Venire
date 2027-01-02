@@ -45,6 +45,9 @@ export function NavCustomizationShowcase() {
         <Text testID="nav-showcase-status">
           {`open=${open()} closed=${closedCount()} layered=${store.boolValue("navigation.layeredIcons", false)} material=${store.boolValue("appearance.sidebarMaterial", false)} order=${store.resolveDesktopDestinations(undefined, false).map((d) => d.id).join(",")}`}
         </Text>
+        <Text testID="nav-showcase-groups">
+          {store.resolveDesktopDestinations(undefined, false).map(row => row.id + "=" + row.group).join(",")}
+        </Text>
         <AppNavCustomizationHost
           open={open}
           onClose={() => {

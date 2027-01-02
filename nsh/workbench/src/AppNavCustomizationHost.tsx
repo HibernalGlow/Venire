@@ -257,7 +257,9 @@ function AppNavCustomizationModalContent(props: {
 
   const availableEntries: VenireNavigationEntrySpec[] = [...pageEntries, ...actionEntries];
   const allowedPageIds = pageEntries.map((e) => e.id);
-  const defaultDesktopMain = specialPages ? allowedPageIds : allowedPageIds.filter((id) => !DEFAULT_HIDDEN_TAB_IDS.has(id));
+  const defaultDesktopMain = specialPages ? allowedPageIds
+    : usesSiteScoped ? allowedPageIds.filter(id => !DEFAULT_HIDDEN_TAB_IDS.has(id))
+    : FREYA_PTILO_DEFAULTS.navigation.dockTabOrder.filter(id => allowedPageIds.includes(id));
   const defaultMobileMain = FREYA_PTILO_DEFAULTS.navigation.mobileDockTabOrder.filter((id) =>
     allowedPageIds.includes(id),
   );
@@ -316,7 +318,7 @@ function AppNavCustomizationModalContent(props: {
     main: resolveVenireMainEntryIds({
       stored: specialPages ? allowedPageIds : storedDesktopOrder.filter((id) => !storedDesktopHidden.has(id)),
       allowed: availableEntries,
-      fallback: defaultDesktopMain,
+      fallback: specialPages ? allowedPageIds : props.store.resolveDesktopDestinations(ws, false).map(row => row.id),
     }),
     actions: resolveVenireActionEntryIds({
       stored: storedDesktopActions,

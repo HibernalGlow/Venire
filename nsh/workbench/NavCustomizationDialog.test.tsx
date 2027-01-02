@@ -74,3 +74,34 @@ test("AppNavCustomizationHost replicates Flutter navigation customization dialog
   expect(statusText).toContain("order=discover,recommend");
   expect(statusText).toContain("browser");
 });
+
+test("desktop group editor moves a newly added page and survives switching dock tabs", async () => {
+  const app = await open("./NavCustomizationShowcase.tsx", { platform: "macos", width: 640, height: 820 });
+  await app.press("id:nav-available-downloads");
+  await app.press("id:nav-groups-toggle");
+  await app.press("id:nav-group-new");
+  await app.type("id:nav-group-name", "日常");
+  await app.press("id:nav-group-apply");
+  await app.press("id:nav-member-downloads");
+  await app.press("id:nav-member-search");
+  await app.press("id:nav-tab-mobile");
+  expect(app.texts()).not.toContain("侧栏分组");
+  await app.press("id:nav-tab-desktop");
+  await app.press("id:nav-order-save");
+  const groups = app.texts().find(text => text.includes("downloads=")) ?? "";
+  expect(groups).toContain("downloads=日常");
+  expect(groups).toContain("search=日常");
+  expect(groups).toContain("settings=工具");
+});
+
+test("cancel discards a new desktop group and its membership", async () => {
+  const app = await open("./NavCustomizationShowcase.tsx", { platform: "macos", width: 640, height: 820 });
+  await app.press("id:nav-groups-toggle");
+  await app.press("id:nav-group-new");
+  await app.type("id:nav-group-name", "草稿");
+  await app.press("id:nav-group-apply");
+  await app.press("id:nav-member-search");
+  await app.press("id:nav-order-cancel");
+  expect(app.texts().some(text => text.includes("search=探索"))).toBe(true);
+  expect(app.texts().some(text => text.includes("草稿"))).toBe(false);
+});

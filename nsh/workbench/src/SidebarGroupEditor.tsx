@@ -17,6 +17,7 @@ export function createSidebarGroupEditor(pages: readonly Page[], saved: string) 
   const error = signal("");
   const selected = signal("");
   const draft = signal<SidebarGroupsView | null>(null);
+  let edited = false;
   const active = () => draft()?.groups.find(group => group.id === selected());
   const cancelName = () => {
     editing.set(null);
@@ -25,6 +26,7 @@ export function createSidebarGroupEditor(pages: readonly Page[], saved: string) 
   const apply = (edit?: SidebarGroupEdit) => {
     try {
       const view = resolveSidebarGroups({ defaults, saved: draft()?.saved ?? saved, edit });
+      if (edit) edited = true;
       draft.set(view);
       if (view.created) selected.set(view.created);
       else if (!active() || edit?.op === "reset") selected.set(view.groups[0]?.id ?? "");
@@ -54,10 +56,14 @@ export function createSidebarGroupEditor(pages: readonly Page[], saved: string) 
   });
   const toggle = () => {
     if (!confirm()) return;
-    if (!open() && !draft() && !apply()) return;
+    if (!open() && !draft()) {
+      if (!apply()) return;
+      const first = pages.find(page => draft()?.members[page.id]);
+      if (first) selected.set(draft()!.members[first.id]);
+    }
     open.set(!open());
   };
-  const value = () => draft()?.saved ?? saved;
+  const value = () => edited ? draft()?.saved ?? saved : saved;
   return {
     value, confirm, reset, toggle, open, begin, name, cancelName, editing, error, draft,
     active, selected, toggleMember, labels,
