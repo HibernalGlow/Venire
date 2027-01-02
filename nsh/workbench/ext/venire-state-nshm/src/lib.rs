@@ -19,6 +19,7 @@ mod reactions;
 mod rossi;
 pub use rossi::{RossiQuery, RossiResponse, RossiResult};
 mod rossi_pages;
+mod local_ranking;
 mod mobile_adapt;
 mod scroll_chrome;
 mod search_workspace;

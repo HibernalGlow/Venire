@@ -140,6 +140,12 @@ impl StateFacade {
         wire::response(search_workspace::request(&request_json))
     }
 
+    /// Execute pure Rust Local Ranking / Local Capture config normalization,
+    /// backoff, primary CTA resolution, and formula ranking/filtering queries (`NSH-55`).
+    pub fn local_ranking(request_json: String) -> String {
+        wire::response(local_ranking::request(&request_json))
+    }
+
     /// Query or mutate NSH-51 settings schema, search index, activity stats,
     /// and workspace-isolated undo/redo history backed by `venire_state_core`.
     pub fn settings_core(request_json: String) -> String {
