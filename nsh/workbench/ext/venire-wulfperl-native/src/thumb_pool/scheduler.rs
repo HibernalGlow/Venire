@@ -387,6 +387,21 @@ impl ReadBudgetGate {
         *self.held.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    pub fn budget_bytes(&self) -> u64 {
+        self.budget
+    }
+
+    /// Non-blocking budget check matching `enter()`'s starvation-free rule:
+    /// allows `bytes` when `held == 0` or `held + bytes <= budget`.
+    pub fn try_enter(&self, bytes: u64) -> Option<ReadPermit<'_>> {
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        if *held > 0 && held.saturating_add(bytes) > self.budget {
+            return None;
+        }
+        *held = held.saturating_add(bytes);
+        Some(ReadPermit { gate: self, bytes })
+    }
+
     /// Blocks until `bytes` fits within the remaining budget (or `held == 0`).
     pub fn enter(&self, bytes: u64) -> ReadPermit<'_> {
         let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
@@ -585,5 +600,20 @@ mod tests {
         assert_eq!(classify_job_class("scan.tiff", 1024), JobClass::Heavy);
         assert_eq!(classify_job_class("book.pdf", 1024), JobClass::Heavy);
         assert_eq!(classify_job_class("volume.cbz", 1024), JobClass::Heavy);
+    }
+
+    #[test]
+    fn read_budget_gate_try_enter_enforces_non_blocking_limit() {
+        let gate = ReadBudgetGate::new(200 << 20);
+        assert_eq!(gate.budget_bytes(), 200 << 20);
+        let p1 = gate.try_enter(150 << 20).expect("first permit should fit");
+        assert!(gate.try_enter(60 << 20).is_none(), "second permit exceeds 200 MiB");
+        let p2 = gate.try_enter(50 << 20).expect("exact fit should succeed");
+        assert_eq!(gate.held_bytes(), 200 << 20);
+        drop(p1);
+        drop(p2);
+        assert_eq!(gate.held_bytes(), 0);
+        // Oversized single file allowed when held == 0 (starvation-free).
+        let _big = gate.try_enter(300 << 20).expect("oversized single file allowed");
     }
 }

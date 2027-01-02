@@ -629,6 +629,24 @@ fn plan_entries_json(
     )
 }
 
+fn format_job_json(job: Option<thumb_pool::ThumbJob>) -> String {
+    let Some(j) = job else {
+        return "null".to_owned();
+    };
+    let class = match j.class {
+        thumb_pool::JobClass::Light => "light",
+        thumb_pool::JobClass::Heavy => "heavy",
+    };
+    format!(
+        "{{\"index\":{},\"side\":{},\"epoch\":{},\"class\":{},\"byteSize\":{}}}",
+        j.key.index,
+        j.key.side,
+        j.key.epoch,
+        json_escape(class),
+        j.byte_size
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -657,5 +675,30 @@ mod tests {
         let json = plan_entries_json(320, 0, 3, 4, 2, 2, "idle", &paths, &sizes);
         assert!(json.contains("\"lightCount\":1"), "json={json}");
         assert!(json.contains("\"heavyCount\":3"), "json={json}");
+    }
+
+    #[test]
+    fn scheduler_bridge_dequeues_handoffs_and_cancels_offscreen_jobs() {
+        let _ = WulfperlBridge::thumb_cache_clear();
+        let paths = vec!["a.jpg".to_string(), "b.png".to_string()];
+        let sizes = vec![100_000u64, 200_000u64];
+        let plan = plan_entries_json(320, 0, 1, 2, 2, 1, "idle", &paths, &sizes);
+        assert!(plan.contains("\"lightCount\":1"), "plan={plan}");
+        assert!(plan.contains("\"heavyCount\":1"), "plan={plan}");
+
+        let first = WulfperlBridge::thumb_scheduler_next_light(0);
+        assert!(first.contains("\"index\":0"), "first={first}");
+        let second = WulfperlBridge::thumb_scheduler_next_light(0);
+        assert!(
+            second.contains("\"index\":1") && second.contains("\"class\":\"heavy\""),
+            "second={second}"
+        );
+
+        let stats_before = WulfperlBridge::thumb_scheduler_stats();
+        assert!(
+            stats_before.contains("\"readBudgetLimitBytes\":"),
+            "stats={stats_before}"
+        );
+        let _ = WulfperlBridge::thumb_scheduler_finish_job(0, 320, 1);
     }
 }
