@@ -100,3 +100,11 @@ references:
 - [x] 输出全部自定义系统（含控制转盘、看板、形状/密度）已验收状态矩阵与唯一 `App.tsx` 集成清单。
 - [ ] 单一集成 owner 完成 `App.tsx` 串行合入与真机 headless 截图终验。
 - [x] 新增只追加 handoff md，禁止 `git commit`。
+
+## V29-R244BF-HEL-IMP-NSH39 顶栏 Crux 细粒度事件契约与纯 TS 适配器（2027-01-02）
+
+- **新增 `nsh/packages/site-shell/src/shell/ptilo_top_bar_crux.ts`（`474` 行）**：1:1 对齐 `core/venire_state_core/src/domain/top_bar_config.rs` 的 serde 事件协议，补齐 7 个细粒度事件（`toggleShowSearchBox`、`toggleMergeHeaderRows`、`setTabDisplayMode`、`moveTopBarAction`、`setTopBarActionPlacement`、`setTopBarActionShaped`、`setAllTopBarActionsShaped`）与纯 TS fallback reducer（单调递增 `revision`、`isSlotPlaceholder` 保护、`commitDraft` 持久化副作用），并暴露 `dispatchTopBarConfigEvent` 薄桥接分发器。
+- **新增 `nsh/packages/site-shell/src/shell/ptilo_top_bar_crux.test.ts`（`164` 行）**：`/opt/homebrew/bin/bun test` **`5 pass / 0 fail`**（37 expect()，exit `0`）。
+- **代码核实**：`ptilo_top_bar_editor.tsx`（`954` 行）已渲染完整 21 项 `PTILO_TOP_BAR_PAGE_IDS`（19 Ptilo + 2 Rossi），不再存在 `.slice(0, 8)` 截断。
+- **环境与复用对账**：`/System/Volumes/Data` 可用 `4.8Gi`（`99%`），未运行重型 Cargo/NSH 构建；`core/venire_state_core` 仍受 `src/domain/bubbles/tests.rs:436` 的 `E0515` 阻塞；本轮无 UI 像素改动，复用 `r244u` 四联图（Desktop `MAE=6.98` / `Match=89.3%`，Mobile `MAE=14.35` / `Match=82.4%`）。
+- **详单**：`nsh/migration/handoffs/20270102-r244bf_hel-to-coordinator_nsh39-topbar-granular-events.md`。
