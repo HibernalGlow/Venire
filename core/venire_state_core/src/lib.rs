@@ -61,6 +61,10 @@ pub use domain::{
         RpcCacheEvent, RpcCacheMutationEffect, RpcCacheState, RpcCacheStatsPayload,
         RpcCacheStatus, RpcCacheView, compute_hit_rate_bps,
     },
+    x_workspace::{
+        XLayoutMode, XNavEntry, XNotifTab, XPostReactionKind, XReplySort, XSearchMode,
+        XSearchProduct, XUserRelationKind, XWorkspaceEvent, XWorkspaceState, XWorkspaceView,
+    },
 };
 pub use effect::{
     HostAck, HostOperation, OpaqueHandleRef, OpaqueShellOperation, SerializedVenireEffect,

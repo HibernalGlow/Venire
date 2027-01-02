@@ -28,6 +28,7 @@ use crate::{
         rossi_shelf::{RossiShelfEvent, RossiShelfState, RossiShelfView},
         rossi_sync_config::{RossiSyncConfigEvent, RossiSyncConfigState, RossiSyncConfigView},
         rpc_cache::{RpcCacheEvent, RpcCacheMutationEffect, RpcCacheState, RpcCacheView},
+        x_workspace::{XWorkspaceEvent, XWorkspaceState, XWorkspaceView},
     },
     effect::{
         HostAck, HostOperation, OpaqueHandleRef, OpaqueShellOperation, ShellBridgeAck,
@@ -61,6 +62,7 @@ compose! {
     RossiReaderSession(RossiReaderSessionEvent) => rossi_reader_session: RossiReaderSessionState => RossiReaderSessionView,
     RossiReaderEngine(RossiReaderEngineEvent) => rossi_reader_engine: RossiReaderEngineState => RossiReaderEngineView,
     RossiSyncConfig(RossiSyncConfigEvent) => rossi_sync_config: RossiSyncConfigState => RossiSyncConfigView,
+    XWorkspace(XWorkspaceEvent) => x_workspace: XWorkspaceState => XWorkspaceView,
 }
 
 impl VenireEvent {
