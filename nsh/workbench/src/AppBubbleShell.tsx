@@ -79,18 +79,19 @@ export function createBubbleShell(options: ShellOptions) {
       <Action label={listLabel()} icon={b.barState() === "stashed" ? APPS : MORE_HORIZ} onPress={b.toggleBarExpanded} />
     </View>;
   };
-  const inlineTop = () => b.inline() && b.placement() === "inTopBar";
+  // Only the compact shell has mobile slots. A collapsed rail still owns its bubbles.
+  const inlineTop = () => compact() && b.inline() && b.placement() === "inTopBar";
   const inlineSlot = () => visible() && !focused() && inlineTop() ? <Slot edge="down" /> : null;
-  const desktopFloat = () => b.rossi() && !compact() && b.placement() === "floatingAboveDock";
+  const mobileVisible = () => compact() && visible();
   const chrome = {
-    bubbleTop: (hidden: boolean) => visible() && !focused() && !b.inline() && b.resolvePlacement(hidden).showInTopBar ?
+    bubbleTop: (hidden: boolean) => mobileVisible() && !focused() && !b.inline() && b.resolvePlacement(hidden).showInTopBar ?
       <View class="flex-row justify-end px-[12px]"><Slot edge="down" /></View> : null,
-    bubbleFloating: (hidden: boolean) => visible() && !focused() && b.resolvePlacement(hidden).showFloatingCapsule ?
+    bubbleFloating: (hidden: boolean) => mobileVisible() && !focused() && b.resolvePlacement(hidden).showFloatingCapsule ?
       <View class="absolute right-[14px]" style={{bottom: shell.dockBottomOffset() + 72}}><Slot edge="up" /></View> : null,
-    bubbleHidesDock: (hidden: boolean) => visible() && b.resolvePlacement(hidden).hideBottomDock,
+    bubbleHidesDock: (hidden: boolean) => mobileVisible() && b.resolvePlacement(hidden).hideBottomDock,
   };
-  const dockSlot = () => visible() && !focused() && b.resolvePlacement().showInBottomDock ? <Slot edge="up" dock /> : null;
-  const Rail = () => <If when={visible() && !inlineTop() && !desktopFloat()}>
+  const dockSlot = () => mobileVisible() && !focused() && b.resolvePlacement().showInBottomDock ? <Slot edge="up" dock /> : null;
+  const Rail = () => <If when={!compact() && visible()}>
     {b.barState() === "stashed" ? <Action label={listLabel()} icon={APPS} onPress={b.toggleBarExpanded} /> :
       <VenireSidebarWorkspaceBubbles items={b.items()} activeWorkspaceId={b.activeBubbleId}
           barState={b.barState} sidebarExpanded={sidebarExpanded} isDark={isDark}
@@ -133,7 +134,7 @@ export function createBubbleShell(options: ShellOptions) {
     // Mirror Flutter workspace_floating_stage.dart: fullscreen desktop renders zero outer title bar
     // for self-headed workspaces so each page's own UI blends seamlessly without double headers.
     const hideHeader = computed(() => !floating() && !compact() && hasOwnHeader());
-    const openTop = () => inlineTop() || compact() && (focused() || b.resolvePlacement().showInTopBar);
+    const openTop = () => compact() && (focused() || b.resolvePlacement().showInTopBar);
     const windowActions = () => {
       const list: { testID?: string; label: string; icon: string; onPress: () => void }[] = [];
       if (!compact()) {
@@ -168,8 +169,6 @@ export function createBubbleShell(options: ShellOptions) {
       return list;
     };
     return <>
-      {desktopFloat() && visible() && !focused() ?
-        <View class="absolute right-[14px] bottom-[14px]"><Slot edge="up" /></View> : null}
       {focused() && floating() ? <View class="absolute inset-0" style={{left:anchor(),backgroundColor:"rgba(0,0,0,0.36)"}}
         onPress={b.navigateBackInWorkspace} /> : null}
       <If when={canShow()}>

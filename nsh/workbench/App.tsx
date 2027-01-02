@@ -52,7 +52,7 @@ import {
 } from "./src/appNavHelpers";
 import { createAppBackendController } from "./src/appBackendController";
 import {
-  DesktopDetailSidebarHost, type PtiloDetailViewHostProps,
+  DesktopDetailSidebarHost, FullPageDetailHost, type PtiloDetailViewHostProps,
   PtiloDetailViewHost,
 } from "./src/DesktopDetailSidebarHost";
 import { AppWorkspacePages } from "./src/AppWorkspacePages";
@@ -276,7 +276,7 @@ export function App() {
     bubbleShell.collapse();
     const normalizedId = normalizeNavId(id, false);
     const isChanging = selectedNav() !== normalizedId;
-    if (isChanging && !isCompact()) {
+    if (isChanging) {
       activateDetailRoute(activeWorkspaceId() + "/" + normalizedId, () => selectedNav.set(normalizedId), backend);
     } else selectedNav.set(normalizedId);
     if (topTabs().some((t) => t.value === normalizedId)) {
@@ -331,8 +331,7 @@ export function App() {
           { allowDiscoverForLegacy: true },
         );
         const normalizedTab = normalizeNavId(transition.activeRoute, false);
-        if (isCompact()) selectedNav.set(normalizedTab);
-        else activateDetailRoute(activeWorkspaceId() + "/" + normalizedTab, () => selectedNav.set(normalizedTab), backend);
+        activateDetailRoute(activeWorkspaceId() + "/" + normalizedTab, () => selectedNav.set(normalizedTab), backend);
         if (topTabs().some((t) => t.value === normalizedTab)) {
           selectedTab.set(normalizedTab);
         }
@@ -443,7 +442,7 @@ export function App() {
   const fullDetail = computed(() => comicSource() ? !isCompact() && rossiFull()
     : isCompact() && !!backend.currentDetailData() && !!backend.activeDetailArtwork());
   const workspacePagesCommonProps = {
-    rossiDiscover, rossiDetailHost: detailHostProps, rossiBubbleSlot: bubbleShell.inlineSlot,
+    rossiDiscover, rossiDetailHost: detailHostProps,
     selectedNav,
     switcherOpen,
     skwirEnabled,
@@ -531,7 +530,8 @@ export function App() {
               paddingRight: mobileShell.safeRight(),
             }}
           >
-            <PtiloDetailViewHost {...detailHostProps} wideLayout={() => !isCompact()} />
+            {comicSource() ? <PtiloDetailViewHost {...detailHostProps} wideLayout={() => !isCompact()} />
+              : <FullPageDetailHost {...detailHostProps} viewportWidth={viewportWidth} wideLayout={() => !isCompact()} />}
           </View>
         ) : isCompact() ? (
           <MobileSiteChrome
@@ -561,7 +561,7 @@ export function App() {
             }}>
             {comicSource()
               ? <PtiloDetailViewHost {...detailHostProps} wideLayout={() => false} />
-              : <AppWorkspacePages {...workspacePagesCommonProps} compact={true} />}
+              : <AppWorkspacePages {...workspacePagesCommonProps} compact={true} rossiBubbleSlot={bubbleShell.inlineSlot} />}
           </MobileSiteChrome>
         ) : (
           <View class="flex-1 flex-col">
@@ -732,8 +732,8 @@ export function App() {
                 isDark={isDark}
                 previewLayout={() => (isCompact() ? "mobile" : "desktop")}
                 onCancel={closeTopBarEditor}
-                onSave={async (next, bubble) => {
-                  await saveTopBarCustomizationToStore(sharedStore, next, bubble);
+                onSave={async (next, bubble, placementChanged) => {
+                  await saveTopBarCustomizationToStore(sharedStore, next, placementChanged ? bubble : undefined);
                   closeTopBarEditor();
                 }}
               />

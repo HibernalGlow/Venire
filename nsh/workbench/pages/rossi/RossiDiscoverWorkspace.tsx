@@ -144,11 +144,10 @@ export function RossiDiscoverWorkspace(props: Props) {
   const bubbleSlot = () => <TopBarConfiguredActions zoneConfig={config} ruleSource="topBarActions"
     size={()=>props.compact?34:36} testID="rossi-top-tools"
     showCustomizeInOverflow={Boolean(props.onOpenTopBarCustomizer)}
-    onCustomize={props.onOpenTopBarCustomizer}
+    onOpenCustomize={props.onOpenTopBarCustomizer}
     actions={[
-      {id:"bubble",label:tr("bubble.list",{count:pages.view().bubbles.length}),
-        renderIcon:()=>null,renderSlot:props.bubbleSlot ?? (()=>null),
-        onPress:props.onBubbleList},
+      ...(props.bubbleSlot ? [{id:"bubble",label:tr("bubble.list",{count:pages.view().bubbles.length}),
+        renderIcon:()=>null,renderSlot:props.bubbleSlot, onPress:props.onBubbleList}] : []),
       {id:"uiMode",label:tr("rossi.toggle_theme"),defaultPlacement:"hidden",onPress:props.onToggleDarkMode,
         renderIcon:()=> <Icon source={DARK_MODE} size={18} color="onSurface" />},
       {id:"settings",label:tr("rossi.settings"),defaultPlacement:"hidden",onPress:props.onOpenSettings,

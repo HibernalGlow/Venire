@@ -134,7 +134,7 @@ test("comment response distinguishes empty, failure and paged replies", async ()
   const first=await fetchBreezeComments("p","id",1);
   expect(first.more).toBe(true);
   expect(first.comments[0].replies?.[0].text).toBe("reply");
-  expect(await fetchBreezeComments("p","id",2)).toEqual({comments:[],more:false});
+  expect(await fetchBreezeComments("p","id",2)).toMatchObject({comments:[],more:false});
   await expect(fetchBreezeComments("p","id",3)).rejects.toThrow();
 });
 

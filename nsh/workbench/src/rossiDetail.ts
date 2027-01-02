@@ -81,15 +81,60 @@ export function rossiTagSearch(detail: PtiloArtworkDetailData | null, label: str
   return {pluginId: detail.breezePluginId, keyword: action?.keyword || label, extern: action?.extern};
 }
 
-export function commentFeed(data: Row) {
+export interface BreezeCommentMeta {
+  readonly isPinned: boolean;
+  readonly replyCount: number;
+  readonly extern: Row;
+}
+
+export interface BreezeCommentFeedResult {
+  readonly comments: readonly DetailCommentItem[];
+  readonly more: boolean;
+  readonly replyMode: "embedded" | "lazy";
+  readonly canCommentComic: boolean;
+  readonly canCommentReply: boolean;
+  readonly meta: Readonly<Record<string, BreezeCommentMeta>>;
+}
+
+export function commentFeed(data: Row): BreezeCommentFeedResult {
   if (!Array.isArray(data.items)) throw Error("Invalid Breeze comment feed");
+  const meta: Record<string, BreezeCommentMeta> = {};
   function item(value: unknown, nested = false): DetailCommentItem {
     const row = record(value);
-    return {id: String(row.id ?? ""), author: name(row.author), timestamp: String(row.createdAt ?? ""),
-      text: String(row.content ?? ""), replies: nested ? [] : entries(row.replies).map(r => item(r, true))};
+    const id = String(row.id ?? "");
+    const replies = nested ? [] : entries(row.replies).map(r => item(r, true));
+    return {id, author: name(row.author), timestamp: String(row.createdAt ?? ""),
+      text: String(row.content ?? ""), replies};
   }
-  const comments = [...entries(data.topItems), ...data.items].map(row => item(row));
-  return {comments, more: data.items.length > 0 && record(data.paging).hasReachedMax === false};
+  const seen = new Set<string>();
+  const comments: DetailCommentItem[] = [];
+  const pushUnique = (value: unknown, isPinned: boolean) => {
+    const row = record(value);
+    const parsed = item(value, false);
+    if (parsed.id && seen.has(parsed.id)) return;
+    if (parsed.id) {
+      seen.add(parsed.id);
+      const countRaw = Number(row.replyCount ?? row.repliesCount ?? parsed.replies?.length ?? 0);
+      meta[parsed.id] = {
+        isPinned,
+        replyCount: Number.isFinite(countRaw) && countRaw >= 0 ? Math.floor(countRaw) : (parsed.replies?.length ?? 0),
+        extern: record(row.extern),
+      };
+    }
+    comments.push(parsed);
+  };
+  entries(data.topItems).forEach(row => pushUnique(row, true));
+  data.items.forEach(row => pushUnique(row, false));
+  const replyMode = data.replyMode === "embedded" ? "embedded" : "lazy";
+  const canComment = record(data.canComment);
+  return {
+    comments,
+    more: data.items.length > 0 && record(data.paging).hasReachedMax === false,
+    replyMode,
+    canCommentComic: canComment.comic === true,
+    canCommentReply: canComment.reply === true,
+    meta,
+  };
 }
 
 // Match ComicPreviewCapability.fromInfo: an explicit disabled capability wins

@@ -23,7 +23,7 @@ interface WorkspaceRetentionConfig {
 
 export type PersistedWindowMode = "collapsed" | "floating" | "fullscreen";
 
-interface Projection {
+interface Projection extends Pick<import("./stateContracts/outputs").BubbleView, "detailTabIds"> {
   readonly workspaces: readonly WorkspaceBubbleItem[];
   readonly mountedIds: readonly string[];
   readonly selectedWorkspaceId: string | null;
@@ -134,10 +134,10 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
       return true;
     } catch (err) { fail(err); return false; }
   }
-  function resolvePlacement(topBarCollapsed = false): MobileBubblePlacementDecision {
+  function resolvePlacement(topBarCollapsed = false, placement = deps.mobilePlacementSetting?.()): MobileBubblePlacementDecision {
     return JSON.parse(BubblesFacade.resolvePlacement(JSON.stringify({
       isPhone: deps.isPhone?.() ?? false, hasWorkspaces: items().length > 0,
-      placement: deps.mobilePlacementSetting?.(), barState: barState(), topBarCollapsed,
+      placement, barState: barState(), topBarCollapsed,
       workspaceBubblesInBottomDock: deps.workspaceBubblesInBottomDock?.() ?? false,
       isWorkspaceFocused: activeBubbleId() !== null,
     })));
@@ -204,6 +204,7 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     openNovelSeries: (seriesId: string, seriesTitle: string, coverUrl = "", chapterCount = 0) =>
       dispatch({ op: "openNovelSeries", seriesId, seriesTitle, coverUrl, chapterCount }),
     openLocalDetail: (workspaceId: string, workId: string) => dispatch({ op: "openLocalDetail", workspaceId, workId }),
+    closeAllLocalDetails: (workspaceId: string) => dispatch({ op: "closeAllLocalDetails", workspaceId }),
     navigateBackInWorkspace: () => dispatch({ op: "navigateBackInWorkspace" }),
     cycle: (step: number) => dispatch({ op: "swipeCycleWorkspace", step }),
     pin: (workspaceId: string) => dispatch({ op: "pinWorkspaceAsBubble", workspaceId }),

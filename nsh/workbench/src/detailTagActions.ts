@@ -6,6 +6,11 @@ import type {DetailTagProjection} from "../../packages/venire-ui/src/components/
 import {dispatchRpc} from "./ptiloBackend";
 import type {PtiloDetailViewHostProps} from "./detailViewHostProps";
 
+export const planTagLayout: import("../../packages/venire-ui/src/components/detail/ptilo_detail_tag_auto_pack").PlanTagLayout =
+  (width,selectable,items) => JSON.parse(StateFacade.detailPanel(JSON.stringify({
+    op:"tag_layout",input:{width,selectable,items},
+  }))).output?.bands;
+
 type Card = {categories?:string[]; description?:string; preferredDisplay?:{displayName?:string}; canonicalTag?:string};
 type Lookup = {tag:string;card?:Card};
 export function detailTagActions(props:PtiloDetailViewHostProps) {

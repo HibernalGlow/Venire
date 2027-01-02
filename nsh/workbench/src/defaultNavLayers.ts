@@ -34,6 +34,6 @@ export function defaultNavLayersForId(id: string, seed = 0): VenireNavigationLay
     back: DEFAULT_LAYER_SHAPES[backIdx],
     front: DEFAULT_LAYER_SHAPES[frontIdx],
     overlap: false,
-    randomOnSelect: false,
+    randomOnSelect: true,
   };
 }

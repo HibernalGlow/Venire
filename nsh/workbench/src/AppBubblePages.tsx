@@ -11,6 +11,7 @@ import { DownloadNovelExport, NovelDownloadButton } from "./DownloadNovelExport"
 import { PtiloArtistBubbleHost } from "./PtiloArtistBubbleHost";
 import type { AppBubblesController } from "./appBubblesController";
 import { PtiloDetailViewHost, type PtiloDetailViewHostProps } from "./DesktopDetailSidebarHost";
+import { detailTabStrip, detailTabZone } from "./detailTabStrip";
 import { detailContext } from "./detailPanel";
 import { createImageDetail } from "./ptilo/imageDetail";
 import { resolveCachedImageUrl, type ArtworkDetailReply, type LivePtiloArtwork } from "./ptiloBackend";
@@ -171,8 +172,15 @@ export function AppBubblePages(props: PageProps) {
   const failed = signal(false);
   // Only keep the two latest local viewport payloads. Rust owns the actual back stack.
   const previews = new Map<string, { art: LivePtiloArtwork; page: number }>();
+  const titles = new Map<string, {title:string; subtitle:string}>();
+  const rememberTitle = (id:string, art:LivePtiloArtwork) => {
+    titles.delete(id);
+    titles.set(id, {title:art.title || id,subtitle:art.artistName});
+    if (titles.size > 12) titles.delete(titles.keys().next().value!);
+  };
   const open = (owner: string, id: string, art?: LivePtiloArtwork, page = 0) => {
     if (art) {
+      rememberTitle(id, art);
       previews.delete(id);
       previews.set(id, { art, page });
       if (previews.size > 2) previews.delete(previews.keys().next().value!);
@@ -194,7 +202,11 @@ export function AppBubblePages(props: PageProps) {
       const cached = root ? undefined : previews.get(id);
       if (cached) return inspector.open(cached.art, pages.backendReady(), undefined, cached.page);
       const full = await b.content<ArtworkDetailReply>(b.activeBubbleId()!, true);
-      if (generation === seq) inspector.open(mapIllustSummary(full.summary, ""), pages.backendReady(),undefined,initialPage);
+      if (generation === seq) {
+        const art = mapIllustSummary(full.summary, "");
+        rememberTitle(id,art);
+        inspector.open(art,pages.backendReady(),undefined,initialPage);
+      }
     } catch { if (generation === seq) failed.set(true); }
   }
   effect(() => {
@@ -202,6 +214,28 @@ export function AppBubblePages(props: PageProps) {
     b.activeBubbleId();
     untracked(() => void present(id));
   });
+  const contextId = () => {
+    const owner = b.activeItem();
+    return detailContext(owner?.kind === "artist" ? "artist" : owner?.route ?? owner?.customKind ?? "other");
+  };
+  const width = signal(420);
+  const strip = detailTabStrip({
+    tabs: computed(() => (b.view().detailTabIds ?? []).map(id => {
+      const active = inspector.art();
+      const art = active?.id === id ? active : previews.get(id)?.art;
+      const label = titles.get(id);
+      return {id, title:art?.title || label?.title || id, subtitle:art?.artistName ?? label?.subtitle, thumbnail:art?.cover};
+    })),
+    activeTabId: detailId,
+    handleSelectTab: id => {
+      const owner = b.activeBubbleId();
+      if (owner && id !== detailId()) b.openLocalDetail(owner,id);
+    },
+    handleCloseAll: () => {
+      const owner = b.activeBubbleId();
+      if (owner) b.closeAllLocalDetails(owner);
+    },
+  }, width, detailTabZone({contextId,customizerConfig:props.detail.customizerConfig}));
   return <View class="flex-1 relative">
     <Each of={b.view().mountedIds}>{id => {
       const item = b.items().find(w => w.workspaceId === id())!;
@@ -211,12 +245,10 @@ export function AppBubblePages(props: PageProps) {
         <BubbleContent {...props} item={item} open={(key, art, page) => open(id(), key, art, page)} />
       </View>;
     }}</Each>
-    {detailId() ? <View class="absolute inset-0" style={{backgroundColor: material.detail(theme().colors.surface)}}>
+    {detailId() ? <View class="absolute inset-0" onLayout={e => width.set(e.bounds.size.width)} style={{backgroundColor: material.detail(theme().colors.surface)}}>
       {failed() ? <Retry retry={() => void present(detailId())} /> : inspector.art() ?
-        <PtiloDetailViewHost {...props.detail} contextId={() => {
-            const owner = b.activeItem();
-            return detailContext(owner?.kind === "artist" ? "artist" : owner?.route ?? owner?.customKind ?? "other");
-          }} onPopDetail={undefined} inspector={inspector} artwork={inspector.art} detailData={inspector.data}
+        <PtiloDetailViewHost {...props.detail} contextId={contextId}
+          tabsCount={strip.tabsCount} tabsSlot={strip.tabsSlot} onPopDetail={undefined} inspector={inspector} artwork={inspector.art} detailData={inspector.data}
           activePage={inspector.page} selectedTags={inspector.tags} onSelectPage={inspector.select}
           onSearchTagFromMenu={tag => {
             if (props.detail.onSearchTagFromMenu) props.detail.onSearchTagFromMenu(tag);

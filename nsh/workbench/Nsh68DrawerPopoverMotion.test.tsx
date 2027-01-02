@@ -134,17 +134,19 @@ test("NSH-68 R61: VenireWorkspaceSwitcherPopover maps to overlayPopover / fastSp
   expect(rich.layoutSpring).not.toBeNull();
 
   const richClasses = resolveWorkspaceSwitcherPopoverClasses(rich);
-  expect(richClasses.popupClass).toBe(`transition-all duration-[${rich.durationMs}ms]`);
+  expect(richClasses.popupClass).toBe("transition-all duration-150");
+  expect(richClasses.popupClass).not.toContain("duration-[");
   expect(richClasses.popupStartingClass).toBe("opacity-0 scale-95");
   expect(richClasses.popupClass).not.toContain("duration-300");
 
-  // Reduced tier: opacity-only fade with neutral scale
+  // Reduced tier: opacity-only fade with neutral scale & static duration class
   const reducedTier = resolveWorkspaceSwitcherMotionSpec("reduced", false, false);
   expect(reducedTier.isInstant).toBe(false);
   expect(reducedTier.enableSpatialTransform).toBe(false);
   expect(reducedTier.durationMs).toBeLessThanOrEqual(150);
   const reducedClasses = resolveWorkspaceSwitcherPopoverClasses(reducedTier);
-  expect(reducedClasses.popupClass).toBe(`transition-opacity duration-[${reducedTier.durationMs}ms]`);
+  expect(reducedClasses.popupClass).toBe("transition-opacity duration-75");
+  expect(reducedClasses.popupClass).not.toContain("duration-[");
   expect(reducedClasses.popupStartingClass).toBe("opacity-0");
   const reducedTransform = resolveWorkspaceSwitcherTransform(0.5, 336, 286, reducedTier);
   expect(reducedTransform.scale).toBe(1);

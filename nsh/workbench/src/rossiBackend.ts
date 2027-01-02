@@ -2,6 +2,8 @@ import type { ReaderPreferencePatch } from "../../packages/reader-kit/src/rossi/
 import { invalidatePersistentCache, removePersistentCacheKey, withPersistentCache } from "./rpcCache";
 import type { RossiReaderPreferences } from "../../packages/reader-kit/src/rossi/rossi_native_session";
 import { comicMetadata, commentFeed, previewExtern, previewFeed } from "./rossiDetail";
+import { runRossiQuery } from "./rossiCruxBridge";
+import type { DetailCommentItem } from "../../packages/venire-ui/src/components/detail/detail_tokens";
 import { coverSize } from "./rossiArtwork";
 /**
  * Typed adapter over `venire-breeze-nshm` (`BreezeFacade`).
@@ -877,13 +879,64 @@ export async function fetchBreezePreview(pluginId: string, comicId: string, page
   return previewFeed(pluginId, comicId, response.data);
 }
 
-export async function fetchBreezeComments(pluginId: string, comicId: string, page: number) {
+function applyRustCommentMask(
+  comments: readonly DetailCommentItem[],
+  maskedKeywords?: readonly string[],
+): readonly DetailCommentItem[] {
+  const kws = maskedKeywords ?? loadRossiPreferences().maskedKeywords ?? [];
+  if (!comments.length || !kws.length) return comments;
+  const filtered = runRossiQuery({
+    op: "filter_comments",
+    comments: comments.map(c => ({
+      id: c.id,
+      content: c.text,
+      replies: (c.replies ?? []).map(r => ({id: r.id, content: r.text, replies: []})),
+    })),
+    masked_keywords: [...kws],
+  });
+  if (!Array.isArray(filtered)) return comments;
+  const byId = new Map(comments.map(c => [c.id, c]));
+  return filtered.map(node => {
+    const orig = byId.get(node.id);
+    if (!orig) return null;
+    const replyIds = new Set(node.replies.map(r => r.id));
+    return {
+      ...orig,
+      replies: (orig.replies ?? []).filter(r => replyIds.has(r.id)),
+    };
+  }).filter((item): item is DetailCommentItem => item !== null);
+}
+
+export async function fetchBreezeComments(
+  pluginId: string,
+  comicId: string,
+  page: number,
+  maskedKeywords?: readonly string[],
+) {
   const facade = getFacade();
   if (!facade || !ensureRossiStorageInitialized()) throw Error("Breeze unavailable");
   const response = unwrap<Row>(await facade.callPlugin(pluginId, "getCommentFeed",
     JSON.stringify({comicId, page, extern:{}}), `comments:${pluginId}:${comicId}:${page}`));
   if (!response.ok) throw Error(response.error);
-  return commentFeed(object(response.data.data ?? response.data));
+  const feed = commentFeed(object(response.data.data ?? response.data));
+  return {...feed, comments: applyRustCommentMask(feed.comments, maskedKeywords)};
+}
+
+export async function fetchBreezeCommentReplies(
+  pluginId: string,
+  comicId: string,
+  commentId: string,
+  page: number,
+  extern: Row = {},
+  maskedKeywords?: readonly string[],
+) {
+  const facade = getFacade();
+  if (!facade || !ensureRossiStorageInitialized()) throw Error("Breeze unavailable");
+  const response = unwrap<Row>(await facade.callPlugin(pluginId, "loadCommentReplies",
+    JSON.stringify({comicId, commentId, page, extern}), `replies:${pluginId}:${comicId}:${commentId}:${page}`));
+  if (!response.ok) throw Error(response.error);
+  const feed = commentFeed(object(response.data.data ?? response.data));
+  return {...feed, comments: applyRustCommentMask(feed.comments, maskedKeywords)};
 }
 
 // The original Rossi discovery router has separate contracts for function

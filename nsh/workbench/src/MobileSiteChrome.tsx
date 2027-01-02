@@ -248,6 +248,7 @@ function MobileThemedFloatingDock(props: VenireEnergyFloatingDockProps) {
         backgroundShapes={props.backgroundShapes}
         overlapShapes={props.overlapShapes}
         randomShapes={props.randomShapes}
+        activeWorkspaceId={props.activeWorkspaceId}
         safeAreaBottom={0}
       />
       {props.bubbleSlot?.()}
@@ -353,6 +354,7 @@ function MobileSiteFrame(props: MobileSiteProps) {
         {keyboardClosed() ? (
           <MobileThemedFloatingDock
             {...props.dock}
+            activeWorkspaceId={props.store.activeWorkspaceId}
             onPressWorkspace={showsDockWorkspaceEntry(placement()) ? props.dock.onPressWorkspace : undefined}
             hidden={dockHidden}
           />

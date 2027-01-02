@@ -65,14 +65,10 @@ import {
   type TimelineQueryItem,
 } from "./src/ptiloTimelineClient";
 import { LocalRankingBoardPane } from "./search/LocalRankingBoardPane";
-import { SearchFilterDialog } from "./search/SearchFilterDialog";
+import { SearchBoardOverlays } from "./search/SearchBoardOverlays";
+import type { SourceVisibilityMap } from "./search/SearchSourceVisibilityDialog";
 import { SearchResultsPane } from "./search/SearchResultsPane";
-import {
-  INPUT_MODES,
-  SearchBoardHeader,
-  SearchBoardMainContent,
-  type PtiloSearchBoardViewProps,
-} from "./src/PtiloSearchBoardSections";
+import { INPUT_MODES, SearchBoardHeader, SearchBoardMainContent, type PtiloSearchBoardViewProps } from "./src/PtiloSearchBoardSections";
 
 export type { PtiloSearchBoardViewProps } from "./src/PtiloSearchBoardSections";
 
@@ -87,6 +83,8 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const historyGroupMode = signal<GroupMode>("grouped");
   const historyHidden = signal(false);
   const filterOpen = signal(false);
+  const visibilityOpen = signal(false);
+  const sourceVisibility = signal<SourceVisibilityMap>({});
   const customizing = signal(false);
   const showResults = signal(props.initialHeaderMode === "local");
   const localSortKey = signal<LocalRankingSortKey>("bookmarks");
@@ -620,7 +618,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
             onRefreshBoard={recheckBackendAndRefresh}
             onSwitchHeaderMode={switchHeaderMode}
             onToggleFilter={() => filterOpen.update((v) => !v)}
-            onOpenFilter={() => filterOpen.set(true)}
+            onOpenFilter={() => visibilityOpen.set(true)}
             onCycleSource={() => selectSource((sourceIdx() + 1) % SOURCE_OPTIONS.length)}
             onSelectMediaPill={selectMediaPill}
           />
@@ -992,9 +990,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           </View>
         </SiteScroll>
       </View>
-      {filterOpen() ? (
-        <SearchFilterDialog open={filterOpen()} filters={filters()} onChange={(next) => filters.set(next)} onClose={() => filterOpen.set(false)} onApply={() => { filterOpen.set(false); runSearch(queryDraft(), false); }} textPrimary={textPrimary()} textSecondary={textSecondary()} />
-      ) : null}
+      <SearchBoardOverlays compact={props.compact} filterOpen={filterOpen()} visibilityOpen={visibilityOpen()} filters={filters()} sourceVisibility={sourceVisibility()} textPrimary={textPrimary()} textSecondary={textSecondary()} onFiltersChange={(next) => filters.set(next)} onCloseFilter={() => filterOpen.set(false)} onApplyFilter={() => { filterOpen.set(false); runSearch(queryDraft(), false); }} onChangeVisibility={(id, mode) => sourceVisibility.update((p) => ({ ...p, [id]: mode }))} onCloseVisibility={() => visibilityOpen.set(false)} />
     </View>
   );
 }

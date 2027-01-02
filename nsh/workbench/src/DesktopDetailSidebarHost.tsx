@@ -1,4 +1,6 @@
-import { createDetailTabs } from "./detailTabs";
+import { detailSidebarResize } from "./detailSidebarResize";
+import { detailTabStrip, detailTabZone } from "./detailTabStrip";
+import { createDetailTabs, type DetailNavigationProps } from "./detailTabs";
 import { SystemMaterial } from "../../packages/venire-ui/src/components/chrome/system_material";
 import { createDetailTranslation } from "./detailTranslation";
 import { detailTagActions, planTagLayout } from "./detailTagActions";
@@ -21,9 +23,7 @@ import {
   DETAIL_SIDEBAR_DEFAULT_WIDTH,
   PtiloFloatingDragHeader,
   PtiloSidebarResizeHandle,
-  createSidebarResizeDragController,
   clampFloatingPosition,
-  clampSidebarWidth,
   computeSidebarLayoutMetrics,
   resolveSidebarModePolicy,
   type FloatingPoint,
@@ -32,9 +32,7 @@ import {
 import {
   DEFAULT_DETAIL_SIDEBAR_MODULES,
   deserializeDetailSidebarOrderConfig,
-  PtiloDetailSidebarTabStrip,
   type PtiloDetailModuleEntry,
-  type PtiloDetailTabStyle,
 } from "../../packages/venire-ui/src/components/detail/PtiloDetailSidebarTabsAndOrder";
 import { computeResponsiveMediaLayout } from "../../packages/venire-ui/src/components/detail/PtiloResponsiveMediaLayout";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
@@ -512,6 +510,13 @@ export function PtiloDetailViewHost(props: PtiloDetailViewHostProps) {
     </View>
   );
 }
+export function FullPageDetailHost(props: PtiloDetailViewHostProps & DetailNavigationProps & { viewportWidth: () => number }) {
+  const navigation = createDetailTabs(props);
+  const strip = detailTabStrip(navigation, props.viewportWidth, detailTabZone(props));
+  return <PtiloDetailViewHost {...props} tabsCount={strip.tabsCount} tabsSlot={strip.tabsSlot}
+    onOpenLinkedArtwork={navigation.handleOpenLinked} onClose={navigation.handleCloseActive}/>;
+}
+
 export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostProps, "wideLayout"> {
   viewportWidth: () => number;
   viewportHeight?: () => number;
@@ -553,9 +558,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const effectiveConfig = () => (props.customizerConfig ? props.customizerConfig() : config());
   const activeContextId = (): PtiloDetailContextId => props.contextId?.() ?? "other";
   const activeZone = computed(() => resolvePtiloDetailZone(effectiveConfig(), activeContextId()));
-  const activeTabsStyle = (): PtiloDetailTabStyle => activeZone().tabsStyle ?? "auto";
-  const activeTabsShowClose = () => activeZone().tabsShowCloseButton === true;
-  const activeTabsEnabled = () => activeZone().tabsMode !== "module" || !activeZone().hiddenModules.includes("tabs");
   const moduleEntries = () => {
     const {moduleOrder, hiddenModules, tabsMode} = activeZone();
     return moduleOrder.filter(id => id !== "tabs" || tabsMode === "module").map(id => ({
@@ -579,11 +581,13 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const userResized = signal<boolean>(false);
   const localFloatingPos = signal<FloatingPoint | undefined>(undefined);
   const currentFloatingPos = () => props.floatingPosition?.() ?? localFloatingPos();
-  const {tabs, activeTabId, handleOpenLinked, handleSelectTab, handleCloseTab, handleCloseOtherTabs, handleMoveTab,
-    handleCloseRight, handleCloseAll, handleCloseActive} = createDetailTabs(props);
+  const navigation = createDetailTabs(props);
+  const {handleOpenLinked, handleCloseActive} = navigation;
+  const strip = detailTabStrip(navigation, () => metrics().width, activeZone);
   const vpWidth = () => Math.max(360, props.viewportWidth());
   const vpHeight = () => Math.max(540, props.viewportHeight?.() ?? Math.round(vpWidth() * 0.64));
-  const requestedWidth = computed(() => props.sidebarWidth?.() ?? localWidth());
+  const dragWidth = signal<number | undefined>(undefined);
+  const requestedWidth = computed(() => dragWidth() ?? props.sidebarWidth?.() ?? localWidth());
   const mediaLayout = () => {
     const art = props.artwork();
     return computeResponsiveMediaLayout({
@@ -599,7 +603,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   };
   const activeSidebarWidth = () =>
     resolveDesktopSidebarActiveWidth({
-      userResized: userResized() || props.sidebarWidth !== undefined,
+      userResized: dragWidth() !== undefined || userResized() || props.sidebarWidth !== undefined,
       requestedWidth: requestedWidth(),
       recommendedWidth: mediaLayout().recommendedSidebarWidth,
       viewportWidth: vpWidth(),
@@ -626,16 +630,15 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
       viewportHeight:vpHeight(),sidebarWidth:activeSidebarWidth(),floatingPosition:anchor});
     return dome() ? {...box,width:vpWidth(),height:Math.round(vpHeight()*0.9)} : box;
   });
-  const handleResizeDelta = (deltaWidth: number) => {
-    const next = clampSidebarWidth(activeSidebarWidth() + deltaWidth, vpWidth());
-    userResized.set(true);
-    localWidth.set(next);
-    props.onChangeSidebarWidth?.(next);
-  };
-  const resizeController = createSidebarResizeDragController({
-    getMode: () => (effectiveMode() === "dockedLeft" ? "dockedLeft" : "dockedRight"),
-    onResizeDelta: handleResizeDelta,
-  });
+  const resizeController = detailSidebarResize(
+    () => effectiveMode() === "dockedLeft" ? "left" : "right",
+    activeSidebarWidth, vpWidth, w => dragWidth.set(w),
+    next => {
+      userResized.set(true);
+      localWidth.set(next);
+      props.onChangeSidebarWidth?.(next);
+    },
+  );
   const handleFloatingDragDelta = (dx: number, dy: number) => {
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const m = metrics();
@@ -757,28 +760,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             onOpenBubbleNovel={props.onOpenBubbleNovel}
             contextId={props.contextId}
             customizerConfig={effectiveConfig}
-            tabsCount={() => (activeTabsEnabled() ? tabs().length : 0)}
-            tabsSlot={(onVerticalWheel) =>
-              activeTabsEnabled() && tabs().length > 1 ? (
-                <PtiloDetailSidebarTabStrip
-                  tabs={tabs()}
-                  activeTabId={activeTabId()}
-                  tabStyle={activeTabsStyle()} maxTabWidth={activeZone().tabsMaxWidth}
-                  containerWidth={metrics().width}
-                  showNewButton={false}
-                  showCloseAll={tabs().length > 1}
-                  showCloseButton={activeTabsShowClose()}
-                  bare={true}
-                  onVerticalWheel={onVerticalWheel}
-                  onSelectTab={handleSelectTab}
-                  onCloseTab={handleCloseTab}
-                  onCloseAllTabs={handleCloseAll}
-                  onCloseToRight={handleCloseRight}
-                  onMoveTab={handleMoveTab}
-                  onCloseOtherTabs={handleCloseOtherTabs}
-                />
-              ) : null
-            }
+            tabsCount={strip.tabsCount} tabsSlot={strip.tabsSlot}
             onCustomizerChange={next => {
               config.set(next);
               props.onCustomizerChange?.(next);
@@ -838,7 +820,6 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           <PtiloSidebarResizeHandle
             mode={effectiveMode() === "dockedLeft" ? "dockedLeft" : "dockedRight"}
             controller={resizeController}
-            onResizeDelta={handleResizeDelta}
             onCollapse={props.onToggleExpanded}
           />
         ) : null}

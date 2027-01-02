@@ -306,49 +306,106 @@ export function SearchBoardHeader(props: SearchBoardHeaderProps) {
         </View>
       );
     }
+    const btnSz = props.compact ? 26 : 32;
+    const outerR = props.compact ? 13 : 16;
+    const iconSz = props.compact ? 12 : 14;
     return (
-      <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
-        <VenireSuperellipseConnectedItem
-          testID="search-header-filter"
-          index={0}
-          count={2}
-          size={32}
-          outerRadius={16}
-          selected={filterActive}
-          label={
-            props.activeFilterCount && props.activeFilterCount > 0
-              ? String(props.activeFilterCount)
-              : ""
-          }
-          accessibilityLabel={`筛选 · ${props.sortLabel}`}
-          leadingIcon={
-            <SearchIcon
-              kind="sliders"
-              size={14}
-              color={filterActive ? c().onPrimary : c().onSurfaceVariant}
-            />
-          }
-          onPress={props.onToggleFilter}
-        />
-        <VenireSuperellipseConnectedItem
-          testID="search-header-more"
-          index={1}
-          count={2}
-          size={32}
-          outerRadius={16}
-          selected={moreActive}
-          label=""
-          accessibilityLabel="更多搜索选项"
-          leadingIcon={
-            <SearchIcon
-              kind="moreH"
-              size={15}
-              color={moreActive ? c().onPrimary : c().onSurfaceVariant}
-            />
-          }
-          onPress={() => moreMenuOpen.update((v) => !v)}
-        />
-      </VenireSuperellipseConnectedGroup>
+      <View class={props.compact ? "flex-row items-center gap-[4px]" : "flex-row items-center gap-[8px]"}>
+        <VenireSuperellipseConnectedGroup perItemContours spacing={props.compact ? 1 : 2}>
+          <VenireSuperellipseConnectedItem
+            testID="search-header-translate"
+            index={0}
+            count={2}
+            size={btnSz}
+            outerRadius={outerR}
+            label="文A"
+            accessibilityLabel="标签翻译"
+            onPress={props.onToggleFilter}
+          />
+          <VenireSuperellipseConnectedItem
+            testID="search-header-translate-menu"
+            index={1}
+            count={2}
+            size={btnSz}
+            outerRadius={outerR}
+            label=""
+            accessibilityLabel="翻译设置"
+            leadingIcon={<SearchIcon kind="chevron" size={props.compact ? 10 : 12} color={c().onSurfaceVariant} />}
+            onPress={props.onToggleFilter}
+          />
+        </VenireSuperellipseConnectedGroup>
+        <VenireSuperellipseConnectedGroup perItemContours spacing={props.compact ? 1 : 2}>
+          <VenireSuperellipseConnectedItem
+            testID="search-header-artist"
+            index={0}
+            count={4}
+            size={btnSz}
+            outerRadius={outerR}
+            label=""
+            accessibilityLabel="画师与图源"
+            leadingIcon={<SearchIcon kind="user" size={iconSz} color={c().onSurfaceVariant} />}
+            onPress={props.onOpenFilter}
+          />
+          <VenireSuperellipseConnectedItem
+            testID="search-header-filter"
+            index={1}
+            count={4}
+            size={btnSz}
+            outerRadius={outerR}
+            selected={filterActive}
+            label={
+              props.activeFilterCount && props.activeFilterCount > 0
+                ? String(props.activeFilterCount)
+                : ""
+            }
+            accessibilityLabel={`筛选 · ${props.sortLabel}`}
+            leadingIcon={
+              <SearchIcon
+                kind="sliders"
+                size={iconSz}
+                color={filterActive ? c().onPrimary : c().onSurfaceVariant}
+              />
+            }
+            onPress={props.onToggleFilter}
+          />
+          <VenireSuperellipseConnectedItem
+            testID="search-header-grid"
+            index={2}
+            count={4}
+            size={btnSz}
+            outerRadius={outerR}
+            selected={Boolean(props.customizing)}
+            label=""
+            accessibilityLabel="定制看板布局"
+            leadingIcon={
+              <SearchIcon
+                kind="grid"
+                size={iconSz}
+                color={props.customizing ? c().onPrimary : c().onSurfaceVariant}
+              />
+            }
+            onPress={() => props.onToggleCustomizing?.()}
+          />
+          <VenireSuperellipseConnectedItem
+            testID="search-header-more"
+            index={3}
+            count={4}
+            size={btnSz}
+            outerRadius={outerR}
+            selected={moreActive}
+            label=""
+            accessibilityLabel="更多搜索选项"
+            leadingIcon={
+              <SearchIcon
+                kind="moreH"
+                size={props.compact ? 12 : 15}
+                color={moreActive ? c().onPrimary : c().onSurfaceVariant}
+              />
+            }
+            onPress={() => moreMenuOpen.update((v) => !v)}
+          />
+        </VenireSuperellipseConnectedGroup>
+      </View>
     );
   };
 

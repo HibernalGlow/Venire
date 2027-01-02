@@ -1,5 +1,19 @@
 import { expect, open, test } from "nsh/test";
 
+import {
+  ENERGY_THEME_PACK, EXPRESSIVE_THEME_PACK, VENIRE_ENERGY_THEME,
+} from "../packages/venire-ui/src/components/theme";
+
+function sidebarThemeFields(energy: boolean, mode: "dark" | "light") {
+  const pack = energy ? ENERGY_THEME_PACK : EXPRESSIVE_THEME_PACK;
+  return {
+    pack, packId: pack.id, capabilities: pack.capabilities, tokens: pack.tokens,
+    mode: energy ? "energy" as const : "calm_m3e" as const,
+    energyTheme: energy ? VENIRE_ENERGY_THEME[mode] : null,
+    isYoin: false,
+  };
+}
+
 async function shot(
   app: { screenshot(path?: string | null): Promise<Uint8Array> },
   path: string,
@@ -172,6 +186,7 @@ test("VenireSidebar R32: Dark/Light/Energy, narrow/wide, empty list, long title 
     const opts = buildVenireM3ThemeOptions({ preset, scheme: "tonalSpot" });
     const mode = isDark ? "dark" : "light";
     return {
+      ...sidebarThemeFields(preset === "energy", mode),
       preset,
       isEnergy: preset === "energy",
       appearance: mode as "dark" | "light",
@@ -339,6 +354,7 @@ test("V28-R61: SidebarShowcase dark/light/AMOLED/Energy palette contrast & no pu
     const mode = entry.isDark ? "dark" : "light";
     const colors = resolveVenireThemeColors(resolveVenireM3ThemeSafe(opts), mode);
     const palette = resolveSidebarPalette(entry.isCalm, entry.isDark, {
+      ...sidebarThemeFields(!entry.isCalm, mode),
       preset: entry.preset,
       isEnergy: !entry.isCalm,
       appearance: mode,
@@ -379,4 +395,20 @@ test("Sidebar selection keeps the active row clickable without a full-width Canv
   checkSelection("推荐");
   await app.press("role:button[发现]");
   checkSelection("发现");
+});
+
+test("a sidebar mounted without shapes can highlight every destination on selection", async () => {
+  const app = await open("./SidebarShowcase.tsx", { platform: "macos", width: 220, height: 800 });
+  expect(app.count("id:navigation-highlight")).toBe(0);
+  await app.press("id:sidebar-workspace-switcher");
+  await app.press("id:sidebar-workspace-switcher");
+  for (const id of ["discover", "following", "search", "recommend", "settings", "me", "discover"]) {
+    const row = "id:sidebar-nav-" + id;
+    await app.press(row);
+    await app.waitFor(row + " >> id:navigation-highlight");
+    await app.waitUntil(() => app.count("id:navigation-highlight") === 1);
+  }
+  await app.press("id:sidebar-workspace-switcher");
+  await app.press("id:sidebar-workspace-switcher");
+  await app.waitUntil(() => app.count("id:navigation-highlight") === 0);
 });

@@ -44,7 +44,11 @@ function local(src?: string | ImageAsset | null) {
   return src ?? undefined;
 }
 
-export function createDetailTabs(props: DesktopDetailSidebarHostProps) {
+export type DetailNavigationProps = Pick<DesktopDetailSidebarHostProps,
+  "tabScope" | "contextId" | "artwork" | "detailData" | "activePage" | "onSelectPage" |
+  "onOpenLinkedArtwork" | "inspector" | "onClose" | "onSelectArtworkId">;
+
+export function createDetailTabs(props: DetailNavigationProps) {
   const scope = computed(() => scopeKey(props.tabScope?.() ?? props.contextId?.() ?? "other"));
   const projection = signal<Projection>({ids:[],active:null,page:0});
   const paint = signal(0);

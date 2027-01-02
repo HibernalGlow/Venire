@@ -38,7 +38,7 @@ export function workspaceBubbleControls(app:AppBubblesController, source:RossiBu
     return rossi() ? nav===ROSSI_DEFAULT_TAB : PTILO_INLINE_BUBBLE_NAVS.has(nav);
   };
   const placement=computed(()=>{
-    const value=parseMobileBubblePlacement(store.bubblePlacement("inTopBar"));
+    const value=parseMobileBubblePlacement(store.bubblePlacement(rossi() ? "inTopBar" : "floatingAboveDock"));
     const pageKey=rossi() ? ROSSI_DEFAULT_TAB : source.selectedNav();
     const config=store.resolveTopBarConfigForPage(pageKey);
     return value==="inTopBar" && inline() && config?.topBarActions.some(r=>r.id==="bubble" && r.placement==="hidden")
@@ -84,7 +84,7 @@ export function workspaceBubbleControls(app:AppBubblesController, source:RossiBu
     resolvePlacement:(topBarCollapsed=false)=>rossi()?JSON.parse(BubblesFacade.resolvePlacement(JSON.stringify({
       isPhone:true,hasWorkspaces:items().length>0,placement:placement(),barState:barState(),topBarCollapsed,
       workspaceBubblesInBottomDock:false,isWorkspaceFocused:!!activeBubbleId(),
-    }))):app.resolvePlacement(topBarCollapsed),
+    }))):app.resolvePlacement(topBarCollapsed, placement()),
     island:(owner,sample)=>{
       if(!rossi())return app.island(owner,sample);
       if (!sample) pages.flushScroll(owner);

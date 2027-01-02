@@ -163,3 +163,45 @@ export function activeFilterCountCore(filters: SearchFilterState): number | null
   });
   return typeof res?.count === "number" ? res.count : null;
 }
+
+export function listVisibilitySourcesCore(): readonly string[] {
+  const res = callCore<{ sources?: string[] }>({ op: "visibility_sources" });
+  if (Array.isArray(res?.sources) && res.sources.length === 8) {
+    return res.sources;
+  }
+  return [
+    "pixiv",
+    "all_prisma",
+    "pawchive",
+    "kemono",
+    "coomer",
+    "danbooru",
+    "gelbooru",
+    "e621",
+  ];
+}
+
+export function effectiveQueryPreviewCore(opts: {
+  query: string;
+  source: SearchSource;
+  filters: Record<string, unknown>;
+}): { query: string; activeCount: number; dateDisablesPopular: boolean } | null {
+  const res = callCore<{
+    query?: string;
+    activeCount?: number;
+    dateDisablesPopular?: boolean;
+  }>({
+    op: "effective_query_preview",
+    query: opts.query,
+    source: opts.source,
+    filters: opts.filters,
+  });
+  if (typeof res?.query === "string") {
+    return {
+      query: res.query,
+      activeCount: typeof res.activeCount === "number" ? res.activeCount : 0,
+      dateDisablesPopular: Boolean(res.dateDisablesPopular),
+    };
+  }
+  return null;
+}
