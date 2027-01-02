@@ -32,6 +32,7 @@ interface ShellOptions {
   height: () => number;
   isDark: () => boolean;
   sidebarExpanded: () => boolean;
+  sidebarWidth?: () => number;
   translucent?: () => boolean;
 }
 
@@ -111,7 +112,8 @@ export function createBubbleShell(options: ShellOptions) {
     const motion = useVenireMotionRole("navWorkspace");
     const top = () => compact() ? shell.safeTop() : 0;
     const bottom = () => compact() ? shell.safeBottom() : 0;
-    const anchor = () => compact() ? 0 : sidebarExpanded() ? 220 : 64;
+    const anchor = () =>
+      compact() ? 0 : options.sidebarWidth ? options.sidebarWidth() : sidebarExpanded() ? 220 : 64;
     const inset = () => floating() ? (compact() ? 8 : 16) : 0;
     const vertical = () => floating() ? (compact() ? 8 : 12) : 0;
     const headerHeight = 44;

@@ -527,6 +527,10 @@ export interface DesktopDetailSidebarHostProps extends Omit<PtiloDetailViewHostP
   moduleOrderJson?: () => string | null | undefined;
   /** Optional legacy docked top bar above image; defaults to false (Flutter Quick-Strip below image). */
   showLegacyDockedHeader?: boolean;
+  /** Fill parent docked `ResizablePanel` width instead of setting a fixed width on `PanelContent`. */
+  fillDockedPanel?: boolean;
+  /** Omit the internal `PtiloSidebarResizeHandle` when an outer `ResizablePanelGroup` owns the handle. */
+  hideDockedResizeHandle?: boolean;
   onChangeMode: (mode: PtiloDetailSidebarMode) => void;
   onToggleExpanded: () => void;
   onChangeSidebarWidth?: (width: number) => void;
@@ -583,7 +587,12 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   const currentFloatingPos = () => props.floatingPosition?.() ?? localFloatingPos();
   const navigation = createDetailTabs(props);
   const {handleOpenLinked, handleCloseActive} = navigation;
-  const strip = detailTabStrip(navigation, () => metrics().width, activeZone);
+  const dockedPanelWidth = signal<number | undefined>(undefined);
+  const effectiveDockedWidth = () =>
+    props.fillDockedPanel && dockedPanelWidth() !== undefined
+      ? dockedPanelWidth()!
+      : metrics().width;
+  const strip = detailTabStrip(navigation, effectiveDockedWidth, activeZone);
   const vpWidth = () => Math.max(360, props.viewportWidth());
   const vpHeight = () => Math.max(540, props.viewportHeight?.() ?? Math.round(vpWidth() * 0.64));
   const dragWidth = signal<number | undefined>(undefined);
@@ -662,12 +671,22 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
   // property bindings so resizing never replaces the owner of an open Reader.
   const PanelContent = () => {
     const docked = () => effectiveMode() === "dockedLeft" || effectiveMode() === "dockedRight";
+    const fillDocked = () => Boolean(props.fillDockedPanel) && docked();
     const dark = props.isDark;
     return (
       <View
         testID={`desktop_detail_sidebar_${effectiveMode()}`}
         accessibilityLabel={resolveDesktopSidebarModeA11yLabel(effectiveMode())}
         accessibilityState={{ expanded: props.expanded() }}
+        onLayout={
+          fillDocked()
+            ? ({ bounds }) => {
+                if (bounds.size.width > 0 && bounds.size.width !== dockedPanelWidth()) {
+                  dockedPanelWidth.set(bounds.size.width);
+                }
+              }
+            : undefined
+        }
         onMouseMove={(e) => {
           if (!resizeController.isTracking()) return;
           if (e.pointerType === "mouse" && e.pressedButton === null) {
@@ -684,7 +703,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
           ...(effectiveMode() === "fullFloating"
             ? { position: "absolute" as const, left: metrics().left, top: metrics().top }
             : {}),
-          width: metrics().width,
+          width: fillDocked() ? "100%" : metrics().width,
           height: isFloating() ? metrics().height : "100%",
           maxHeight: isFloating() ? "92%" : "100%",
           flexDirection: effectiveMode() === "dockedLeft" ? "row" : "row-reverse",
@@ -776,7 +795,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             translatedIds={props.translatedIds}
             selectedTags={props.selectedTags}
             isDark={props.isDark}
-            wideLayout={() => metrics().width >= 640}
+            wideLayout={() => effectiveDockedWidth() >= 640}
             showMobileControlDial={false}
             useQuickStripToolbar={true}
             artworkIndex={props.artworkIndex}
@@ -816,7 +835,7 @@ export function DesktopDetailSidebarHost(props: DesktopDetailSidebarHostProps) {
             onClose={handleCloseActive}
           />
         </View>
-        {docked() ? (
+        {docked() && !props.hideDockedResizeHandle ? (
           <PtiloSidebarResizeHandle
             mode={effectiveMode() === "dockedLeft" ? "dockedLeft" : "dockedRight"}
             controller={resizeController}

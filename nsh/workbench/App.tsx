@@ -2,6 +2,7 @@ import { DesktopMaterialGround } from "./src/DesktopMaterialGround";
 /** Responsive Venire shell. Detail windows and attached Rossi tabs share Freya layout preferences. */
 import { readerLayerVisible } from "./src/readerLayer";
 import { accentColor, computed, mount, Scroll, signal, View } from "nsh";
+import { ResizablePanel, ResizablePanelGroup } from "nsh/base";
 import { RossiReaderPage } from "./pages/rossi/RossiReaderPage";
 import { createRossiDetailLayouts } from "./src/rossiDetailLayouts";
 import { createRossiPages } from "./pages/rossi/rossiPages";
@@ -13,8 +14,6 @@ import { setBreezeFacadeForRuntime } from "./src/rossiBackend";
 import {
   VenireAmbientAurora,
   VenireThemeProvider,
-  YOIN_SHELL_LAYOUT,
-  clampYoinSidebarWidth,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/theme";
 import { createShellRooms } from "./src/appShellRooms";
@@ -25,12 +24,16 @@ import {
   type VenireWorkspaceSwitcherMode,
 } from "../packages/venire-ui/src/components/bubbles";
 import {
+  resolveSidebarModePolicy,
   type PtiloDetailSidebarMode,
 } from "../packages/venire-ui/src/components/detail/PtiloDetailSidebarModes";
 import { activateDetailRoute } from "./src/detailTabs";
 import { createDetailPresentation } from "./src/detailPanel";
 import { MobileSiteChrome } from "./src/MobileSiteChrome";
-import { VenireSidebar } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
+import {
+  VenireNavigationRail,
+  resolveVenireNavRailWidth,
+} from "../packages/venire-ui/src/components/sidebar/VenireNavigationRail";
 import { createSystemMaterial, MaterialPreferences } from "./src/systemMaterial";
 import { SystemMaterial } from "../packages/venire-ui/src/components/chrome/system_material";
 import { AppNavCustomizationHost } from "./src/AppNavCustomizationHost";
@@ -99,13 +102,6 @@ export function App() {
   const sharedStore = createFreyaSharedStore();
   const isDark = computed(() => sharedStore.isDark());
   const sidebarExpanded = () => sharedStore.sidebarExpanded();
-  const sidebarCustomWidth = signal<number | null>(null);
-  const sidebarDragWidth = signal<number | null>(null);
-  const gutterHovered = signal(false);
-  const gutterDragging = signal(false);
-  let gutterDragStartX = 0;
-  let gutterDragStartWidth: number = YOIN_SHELL_LAYOUT.libraryDefault;
-  let gutterLastTapMs = 0;
   const activeWorkspaceId = () => sharedStore.activeWorkspaceId();
   const activeWorkspace = () => sharedStore.activeWorkspace();
   const skwirEnabled = computed(() =>
@@ -200,6 +196,8 @@ export function App() {
   const bubbleShell = createBubbleShell({
     rossi: {pages:rossiDiscover, active:isRossiWorkspace, selectedNav},
     bubbles, store: sharedStore, shell: mobileShell, compact: isCompact, isDark, sidebarExpanded,
+    sidebarWidth: () =>
+      (rooms().enabled ? rooms().roomGap * 2 : 0) + resolveVenireNavRailWidth(sidebarExpanded()),
     width: viewportWidth, height: viewportHeight, enabled: () => !isTelegramWorkspace(),
     translucent: sidebarMaterialEnabled,
   });
@@ -208,6 +206,47 @@ export function App() {
 
   const bg = () => rooms().windowBg;
   const panelBg = () => rooms().roomBg;
+  const windowGapBg = () => surfaces.paint("window", bg());
+  const contentTranslucent = () =>
+    surfaces.active("content") && surfaces.opacity("content") < 100;
+  const detailEffectiveMode = computed(() =>
+    resolveSidebarModePolicy({
+      mode: detailSidebarMode(),
+      expanded: effectiveDetailSidebarExpanded(),
+      availableWidth: Math.max(360, viewportWidth()),
+      sidebarWidth: presentation.width(),
+      autoAdaptForNarrowWidth: true,
+    }).effectiveMode,
+  );
+  const detailHostAllowed = () =>
+    !isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram";
+  const detailHasContent = () =>
+    effectiveDetailSidebarExpanded() &&
+    Boolean(backend.currentDetailData() && backend.activeDetailArtwork());
+  const detailIsFloating = () =>
+    detailEffectiveMode() === "floatingCenter" || detailEffectiveMode() === "fullFloating";
+  const detailDockedLeftVisible = () =>
+    detailHostAllowed() && detailHasContent() && detailEffectiveMode() === "dockedLeft";
+  const detailDockedRightVisible = () =>
+    detailHostAllowed() && detailHasContent() && detailEffectiveMode() === "dockedRight";
+  const detailFloatingVisible = () =>
+    detailHostAllowed() && detailHasContent() && detailIsFloating();
+  const detailMaxWidth = () => Math.max(420, Math.round(viewportWidth() * 0.65));
+  const renderDesktopDetailHost = (docked: boolean) => (
+    <DesktopDetailSidebarHost
+      {...detailHostProps}
+      viewportWidth={viewportWidth}
+      viewportHeight={viewportHeight}
+      mode={detailSidebarMode}
+      expanded={effectiveDetailSidebarExpanded}
+      sidebarWidth={presentation.width}
+      fillDockedPanel={docked}
+      hideDockedResizeHandle={docked}
+      onChangeMode={presentation.changeMode}
+      onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
+      onChangeSidebarWidth={presentation.resize}
+    />
+  );
   const desktopDestinations = () =>
     isTelegramWorkspace()
       ? sharedStore.groupDesktopDestinations(buildQuillSidebarDestinations())
@@ -586,195 +625,148 @@ export function App() {
                 }}
               />
             ) : null}
+            <View class="flex-1 flex-row">
+            {/* Paint outer Yoin room gaps with the `window` zone tint without placing an opaque plate behind the translucent rail. */}
             <View
-              class="flex-1 flex-row"
-              onMouseMove={(e) => {
-                if (!gutterDragging()) return;
-                if (e.pointerType === "mouse" && e.pressedButton === null) {
-                  gutterDragging.set(false);
-                  const w = sidebarDragWidth();
-                  sidebarDragWidth.set(null);
-                  if (w !== null) {
-                    const next = clampYoinSidebarWidth(w, viewportWidth());
-                    if (next.collapsed) {
-                      if (sidebarExpanded()) handleToggleSidebarExpanded();
-                    } else {
-                      sidebarCustomWidth.set(next.width);
-                      if (!sidebarExpanded()) handleToggleSidebarExpanded();
-                    }
-                  }
-                  return;
-                }
-                const nextW = clampYoinSidebarWidth(
-                  gutterDragStartWidth + (e.pagePosition.x - gutterDragStartX),
-                  viewportWidth(),
-                );
-                sidebarDragWidth.set(nextW.width);
-              }}
-              onMouseUp={() => {
-                if (!gutterDragging()) return;
-                gutterDragging.set(false);
-                const w = sidebarDragWidth();
-                sidebarDragWidth.set(null);
-                if (w !== null) {
-                  const next = clampYoinSidebarWidth(w, viewportWidth());
-                  if (next.collapsed) {
-                    if (sidebarExpanded()) handleToggleSidebarExpanded();
-                  } else {
-                    sidebarCustomWidth.set(next.width);
-                    if (!sidebarExpanded()) handleToggleSidebarExpanded();
-                  }
-                }
-              }}
-            >
-            <View
-              class="flex-col h-full"
-              style={{
-                display: rossiFull() ? "none" : undefined,
-                paddingTop: rooms().enabled ? rooms().roomGap : 0,
-                paddingLeft: rooms().enabled ? rooms().roomGap : 0,
-                paddingBottom: rooms().enabled ? rooms().roomGap : 0,
-                paddingRight: 0,
-              }}
+              class="flex-row h-full shrink-0"
+              style={{ display: rossiFull() ? "none" : undefined }}
               accessibilityElementsHidden={rossiFull()}
             >
-              <View
-                class="flex-1"
-                style={
-                  rooms().enabled
-                    ? { borderRadius: rooms().roomRadius, overflow: "hidden" }
-                    : undefined
-                }
-              >
-                <VenireSidebar
-                  compactWidth={rooms().enabled ? YOIN_SHELL_LAYOUT.railCollapsed : undefined}
-                  expandedWidth={rooms().enabled ? (sidebarDragWidth() ?? sidebarCustomWidth() ?? YOIN_SHELL_LAYOUT.libraryDefault) : undefined}
-                  destinations={desktopDestinations()} selectedId={selectedNav} onSelect={handleSelectNav}
-                  workspaces={sidebarWorkspaces()} activeWorkspaceId={activeWorkspaceId}
-                  onSelectWorkspace={handleSwitchWorkspace} onManageWorkspaces={openWorkspaceSwitcher}
-                  expanded={sidebarExpanded} onToggleExpand={handleToggleSidebarExpanded}
-                  onCustomize={() => navCustomizerOpen.set(true)}
-                  canRestoreDetail={() => !isSettingsRoute() && !readerLayerVisible() && !detailSidebarExpanded() &&
-                    !!backend.currentDetailData() && !!backend.activeDetailArtwork() &&
-                    (!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram")}
-                  onRestoreDetail={() => detailSidebarExpanded.set(true)}
-                  isDark={isDark} themeMode={() => sharedStore.uiThemeStyle()} backgroundShapes={() => true} layeredIcon={() => sharedStore.boolValue("navigation.layeredIcons", false)}
-                  materialTranslucent={sidebarMaterialEnabled}
-                  materialOpacity={() => surfaces.opacity("sidebar")}
-                  footer={<BubbleRail />}
-                />
+              {rooms().enabled ? (
+                <View style={{ width: rooms().roomGap, height: "100%", flexShrink: 0, backgroundColor: windowGapBg() }} />
+              ) : null}
+              <View class="flex-col h-full">
+                {rooms().enabled ? (
+                  <View style={{ height: rooms().roomGap, width: "100%", flexShrink: 0, backgroundColor: windowGapBg() }} />
+                ) : null}
+                <View
+                  class="flex-1 min-h-0"
+                  style={
+                    rooms().enabled
+                      ? { borderRadius: rooms().roomRadius, overflow: "hidden" }
+                      : undefined
+                  }
+                >
+                  <VenireNavigationRail
+                    showBorder={!rooms().enabled}
+                    destinations={desktopDestinations()}
+                    selectedId={selectedNav}
+                    onSelect={handleSelectNav}
+                    workspaces={sidebarWorkspaces()}
+                    activeWorkspaceId={activeWorkspaceId}
+                    onSelectWorkspace={handleSwitchWorkspace}
+                    onManageWorkspaces={openWorkspaceSwitcher}
+                    expanded={sidebarExpanded}
+                    onToggleExpand={handleToggleSidebarExpanded}
+                    onCustomize={() => navCustomizerOpen.set(true)}
+                    canRestoreDetail={() =>
+                      !isSettingsRoute() &&
+                      !readerLayerVisible() &&
+                      !detailSidebarExpanded() &&
+                      !!backend.currentDetailData() &&
+                      !!backend.activeDetailArtwork() &&
+                      (!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram")
+                    }
+                    onRestoreDetail={() => detailSidebarExpanded.set(true)}
+                    isDark={isDark}
+                    themeMode={() => sharedStore.uiThemeStyle()}
+                    materialTranslucent={sidebarMaterialEnabled}
+                    materialOpacity={() => surfaces.opacity("sidebar")}
+                    footer={<BubbleRail />}
+                  />
+                </View>
+                {rooms().enabled ? (
+                  <View style={{ height: rooms().roomGap, width: "100%", flexShrink: 0, backgroundColor: windowGapBg() }} />
+                ) : null}
               </View>
+              {rooms().enabled ? (
+                <View style={{ width: rooms().roomGap, height: "100%", flexShrink: 0, backgroundColor: windowGapBg() }} />
+              ) : null}
             </View>
 
-            {rooms().enabled && !rossiFull() ? (
-              <View
-                testID="desktop-sidebar-gutter"
-                accessibilityLabel="拖拽调整侧边栏宽度，双击折叠或展开"
-                onMouseEnter={() => gutterHovered.set(true)}
-                onMouseLeave={() => gutterHovered.set(false)}
-                onMouseDown={(e) => {
-                  const now = Date.now();
-                  if (now - gutterLastTapMs < 320) {
-                    gutterLastTapMs = 0;
-                    handleToggleSidebarExpanded();
-                    return;
-                  }
-                  gutterLastTapMs = now;
-                  gutterDragStartX = e.pagePosition.x;
-                  gutterDragStartWidth = sidebarExpanded()
-                    ? (sidebarCustomWidth() ?? YOIN_SHELL_LAYOUT.libraryDefault)
-                    : YOIN_SHELL_LAYOUT.railCollapsed;
-                  gutterDragging.set(true);
-                }}
-                style={{
-                  width: YOIN_SHELL_LAYOUT.gap,
-                  height: "100%",
-                  flexShrink: 0,
-                  cursor: "col-resize",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingVertical: YOIN_SHELL_LAYOUT.gutterPillVerticalPadding,
-                }}
-              >
-                <View
-                  style={{
-                    width: YOIN_SHELL_LAYOUT.gutterPillWidth,
-                    flex: 1,
-                    borderRadius: 999,
-                    backgroundColor: gutterDragging()
-                      ? "#6750A4"
-                      : gutterHovered()
-                        ? (isDark() ? "rgba(255,255,255,0.32)" : "rgba(0,0,0,0.28)")
-                        : "transparent",
-                  }}
-                />
-              </View>
-            ) : null}
-
-            {(!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram") && detailSidebarMode() === "dockedLeft" ? (
-              <DesktopDetailSidebarHost
-                {...detailHostProps}
-                viewportWidth={viewportWidth}
-                viewportHeight={viewportHeight}
-                mode={detailSidebarMode}
-                expanded={effectiveDetailSidebarExpanded}
-                sidebarWidth={presentation.width}
-                onChangeMode={presentation.changeMode}
-                onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
-                onChangeSidebarWidth={presentation.resize}
-              />
-            ) : null}
-
-            <View
-              class="flex-1 flex-col overflow-hidden"
-              style={{
-                backgroundColor: surfaces.splitHeader() ? "transparent" : surfaces.paint("content", panelBg()),
-                backgroundImage:
-                  rooms().enabled && !surfaces.splitHeader()
-                    ? rooms().roomBackgroundImage
-                    : undefined,
-                borderTopWidth: sidebarMaterialEnabled() ? 0.5 : 0,
-                borderTopColor: isDark() ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
-                ...(rooms().enabled
-                  ? {
-                      marginTop: desktopTitleBarStyle() === "transparent" ? 0 : rooms().roomGap,
-                      marginRight: rooms().roomGap,
-                      marginBottom: rooms().roomGap,
-                      borderRadius: rooms().roomRadius,
-                    }
-                  : {}),
+            <ResizablePanelGroup
+              class="flex-1 min-w-0"
+              axis="horizontal"
+              handleAccessibilityLabel="拖拽调整内容与详情栏宽度"
+              handleStyle={{
+                width: rooms().enabled ? rooms().roomGap : 1,
+                backgroundColor: windowGapBg(),
+              }}
+              handleThumbClass="h-12 w-[3px] rounded-full opacity-0 group-hover:opacity-60 group-active:opacity-100"
+              handleThumbStyle={{
+                backgroundColor: isDark() ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.35)",
               }}
             >
-              {surfaces.splitHeader() ? <DesktopMaterialGround color={panelBg} windowColor={bg} /> : null}
-              {rooms().enabled && !surfaces.splitHeader() ? (
-                <VenireAmbientAurora
-                  testID="desktop-yoin-ambient-aurora"
-                  class="absolute inset-0"
-                  style={{ pointerEvents: "none" }}
-                  presence={0.72}
-                />
-              ) : null}
-              {/* Keep a grip in flow when a scrolling title leaves the viewport. */}
-              {desktopTitleBarStyle() === "fused" ? (
-                <View testID="desktop-fused-window-drag" desktop={{ windowDrag: true }}
-                  style={{ width: "100%", height: 8, flexShrink: 0 }} />
-              ) : null}
-              <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
-            </View>
+              <ResizablePanel
+                fixed
+                visible={detailDockedLeftVisible()}
+                size={presentation.width()}
+                minSize={300}
+                maxSize={detailMaxWidth()}
+                onResize={(e) => presentation.resize(e.size)}
+              >
+                {detailDockedLeftVisible() ? renderDesktopDetailHost(true) : null}
+              </ResizablePanel>
 
-            {(!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram") && detailSidebarMode() !== "dockedLeft" ? (
-              <DesktopDetailSidebarHost
-                {...detailHostProps}
-                viewportWidth={viewportWidth}
-                viewportHeight={viewportHeight}
-                mode={detailSidebarMode}
-                expanded={effectiveDetailSidebarExpanded}
-                sidebarWidth={presentation.width}
-                onChangeMode={presentation.changeMode}
-                onToggleExpanded={() => detailSidebarExpanded.update((v) => !v)}
-                onChangeSidebarWidth={presentation.resize}
-              />
-            ) : null}
+              <ResizablePanel minSize={320}>
+                <View
+                  class="flex-1 flex-col"
+                  style={{
+                    backgroundColor: contentTranslucent() ? "transparent" : windowGapBg(),
+                    ...(rooms().enabled
+                      ? {
+                          paddingTop: desktopTitleBarStyle() === "transparent" ? 0 : rooms().roomGap,
+                          paddingRight: detailDockedRightVisible() ? 0 : rooms().roomGap,
+                          paddingBottom: rooms().roomGap,
+                        }
+                      : {}),
+                  }}
+                >
+                  <View
+                    class="flex-1 flex-col overflow-hidden"
+                    style={{
+                      backgroundColor: surfaces.splitHeader() ? "transparent" : surfaces.paint("content", panelBg()),
+                      backgroundImage:
+                        rooms().enabled && !surfaces.splitHeader()
+                          ? rooms().roomBackgroundImage
+                          : undefined,
+                      borderTopWidth: sidebarMaterialEnabled() ? 0.5 : 0,
+                      borderTopColor: isDark() ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                      ...(rooms().enabled ? { borderRadius: rooms().roomRadius } : {}),
+                    }}
+                  >
+                    {surfaces.splitHeader() ? <DesktopMaterialGround color={panelBg} windowColor={bg} /> : null}
+                    {rooms().enabled && !surfaces.splitHeader() ? (
+                      <VenireAmbientAurora
+                        testID="desktop-yoin-ambient-aurora"
+                        class="absolute inset-0"
+                        style={{ pointerEvents: "none" }}
+                        presence={0.72}
+                      />
+                    ) : null}
+                    {/* Keep a grip in flow when a scrolling title leaves the viewport. */}
+                    {desktopTitleBarStyle() === "fused" ? (
+                      <View testID="desktop-fused-window-drag" desktop={{ windowDrag: true }}
+                        style={{ width: "100%", height: 8, flexShrink: 0 }} />
+                    ) : null}
+                    <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
+                  </View>
+                </View>
+              </ResizablePanel>
+
+              <ResizablePanel
+                fixed
+                visible={detailDockedRightVisible()}
+                size={presentation.width()}
+                minSize={300}
+                maxSize={detailMaxWidth()}
+                onResize={(e) => presentation.resize(e.size)}
+              >
+                {detailDockedRightVisible() ? renderDesktopDetailHost(true) : null}
+              </ResizablePanel>
+            </ResizablePanelGroup>
+
+            {detailFloatingVisible() ? renderDesktopDetailHost(false) : null}
             </View>
           </View>
         )}
