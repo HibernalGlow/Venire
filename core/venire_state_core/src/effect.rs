@@ -185,6 +185,8 @@ pub enum HostOperation {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum HostAck {
+    /// Forwarded to a shell-owned adapter. No result was reported by its executor.
+    Delegated,
     Ok,
     Failed { message: String },
 }

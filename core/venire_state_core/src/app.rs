@@ -100,6 +100,7 @@ impl VenireApp {
     ) -> Command<VenireEffect, VenireEvent> {
         match event {
             VenireEvent::HostAck { operation, ack } => match ack {
+                HostAck::Delegated => Command::done(),
                 HostAck::Ok => {
                     if model.last_host_error.is_some() {
                         model.last_host_error = None;
