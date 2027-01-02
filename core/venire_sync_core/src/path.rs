@@ -96,6 +96,24 @@ pub fn strip_xml_ns(xml: &str) -> String {
     out
 }
 
+pub fn is_valid_freya_data_root(resolved_path: &str) -> bool {
+    let normalized = resolved_path
+        .trim()
+        .replace('\\', "/")
+        .trim_end_matches('/')
+        .to_string();
+    if normalized.is_empty() {
+        return false;
+    }
+    if normalized.split('/').any(|seg| seg == "..") {
+        return false;
+    }
+    normalized == "~/.freya"
+        || normalized.ends_with("/.freya")
+        || normalized.contains("/.freya/")
+        || normalized.starts_with("~/.freya/")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -136,5 +154,21 @@ mod tests {
             strip_xml_ns(x),
             r#"<?xml version="1.0"?><multistatus xmlns:D="DAV:"><href>/a</href></multistatus>"#
         );
+    }
+
+    #[test]
+    fn validates_single_freya_data_root() {
+        assert!(is_valid_freya_data_root("~/.freya"));
+        assert!(is_valid_freya_data_root("~/.freya/"));
+        assert!(is_valid_freya_data_root(
+            "/Users/glow/.freya/projects/ptilo/database/ptilo_rust.db"
+        ));
+        assert!(is_valid_freya_data_root(
+            "C:\\Users\\glow\\.freya\\projects\\ptilo"
+        ));
+        assert!(!is_valid_freya_data_root("   "));
+        assert!(!is_valid_freya_data_root("/Users/glow/.venire-nsh"));
+        assert!(!is_valid_freya_data_root("/Users/glow/.freya2"));
+        assert!(!is_valid_freya_data_root("/Users/glow/.freya/../.other"));
     }
 }

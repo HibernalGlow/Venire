@@ -4,11 +4,14 @@
 //! FRB、JVM 或 i18n；错误以结构化枚举返回，翻译留在适配层。
 
 mod path;
+mod privacy;
 mod webdav;
 
 pub use path::{
-    directory_request_path, normalize_remote_path, path_depth, strip_to_managed_root, strip_xml_ns,
+    directory_request_path, is_valid_freya_data_root, normalize_remote_path, path_depth,
+    strip_to_managed_root, strip_xml_ns,
 };
+pub use privacy::{is_private_sync_key, strip_cloud_credentials};
 pub use webdav::{ManagedRoots, WebDavClient};
 
 #[derive(Debug, thiserror::Error)]

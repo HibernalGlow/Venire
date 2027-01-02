@@ -1681,6 +1681,7 @@ dependencies = [
  "reqwest-middleware",
  "reqwest_dav",
  "serde-xml-rs 0.8.2",
+ "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "url",
