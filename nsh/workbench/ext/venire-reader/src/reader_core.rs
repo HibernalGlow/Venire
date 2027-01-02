@@ -102,6 +102,42 @@ impl ReaderSort {
     }
 }
 
+/// Mutually exclusive reader gesture lock owned by Rust Core (`NSH-72`).
+///
+/// Prevents pan/pinch/loupe/radial gestures from stealing focus from one another.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReaderGestureMode {
+    #[default]
+    Idle,
+    Pan,
+    Pinch,
+    Loupe,
+    Radial,
+}
+
+impl ReaderGestureMode {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "idle" => Some(Self::Idle),
+            "pan" => Some(Self::Pan),
+            "pinch" => Some(Self::Pinch),
+            "loupe" => Some(Self::Loupe),
+            "radial" => Some(Self::Radial),
+            _ => None,
+        }
+    }
+
+    pub fn can_transition_to(self, next: Self) -> bool {
+        if self == next || next == Self::Idle || self == Self::Idle {
+            return true;
+        }
+        // Exclusive overlays (Loupe, Radial) block Pan/Pinch until released.
+        // Pan and Pinch cannot steal directly without returning to Idle.
+        false
+    }
+}
+
 /// Lightweight UI-facing reader projection (never contains pixel or archive bytes).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -122,6 +158,8 @@ pub struct ReaderViewModel {
     pub rotation: u16,
     pub slideshow_interval_ms: u32,
     pub slideshow_paused: bool,
+    #[serde(default)]
+    pub gesture_mode: ReaderGestureMode,
     pub memory_pressure_count: u64,
     #[serde(default)]
     pub upscale: UpscaleState,
@@ -149,6 +187,7 @@ impl Default for ReaderViewModel {
             rotation: 0,
             slideshow_interval_ms: 0,
             slideshow_paused: false,
+            gesture_mode: ReaderGestureMode::Idle,
             memory_pressure_count: 0,
             upscale: crate::enhance::initial_state(),
             translate: TranslateState::default(),
@@ -226,6 +265,7 @@ pub enum ReaderEvent {
     StartChapterPreTranslate,
     PauseChapterPreTranslate,
     StopChapterPreTranslate,
+    SetGestureMode { mode: String },
     MemoryPressure,
     Close,
 }
@@ -236,6 +276,15 @@ pub enum ReaderFacadeCommand {
     Ping,
     Open { source: Value },
     MemoryPressure,
+    CacheStats,
+    TrimMemory,
+    Prefetch {
+        around_page: u32,
+        #[serde(default)]
+        ahead: u32,
+        #[serde(default)]
+        behind: u32,
+    },
     Close,
     ResetForTest,
 }
