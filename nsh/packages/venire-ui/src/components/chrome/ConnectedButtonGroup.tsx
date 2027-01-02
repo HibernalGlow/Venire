@@ -1,14 +1,15 @@
 /**
- * Thin Venire adapter over `nsh-m3` (`0.3.3`) `ButtonGroup`, `ButtonGroupItem`,
+ * Thin Venire adapter over `nsh-m3` (`0.5.0`) `ButtonGroup`, `ButtonGroupItem`,
  * `Button`, and `Icon`.
  *
- * Replaces hand-rolled M3E four-corner topology and spring shape morphing for
- * horizontal connected groups with native `nsh-m3` `<ButtonGroup variant="connected">`.
- * Retains only Venire/Ptilo domain-specific thin adapter features not yet exposed
- * by `nsh-m3@0.3.3`:
+ * Horizontal standard connected groups render directly via official `nsh-m3`
+ * `<ButtonGroup variant="connected">` + `<ButtonGroupItem>` (inheriting theme
+ * `Shapes.curve = "continuous"` and `MotionConfig`).
+ * Retains only Venire/Ptilo domain-specific thin adapter features:
  * - `maxVisibleItems` slicing + `⋯` overflow menu popover
  * - `direction="vertical"` fallback (wrapping `nsh-m3` `Button`; `ButtonGroup` has no `axis` prop)
  * - `equalWidth` flex distribution & `collapseLabelsOnOverflow` + `availableWidth`
+ * - `outlined` / custom corner overrides / icon-only items (avoiding `ButtonGroupItem` empty-label gap)
  * - `PtiloConnectedPillGroup` preset wrapper
  */
 
@@ -38,7 +39,6 @@ import {
   VenireSuperellipseSurface,
 } from "../expressive/VenireSuperellipse";
 import {
-  VenireSuperellipseConnectedGroup,
   VenireSuperellipseConnectedItem,
 } from "../expressive/VenireSuperellipseButtons";
 
@@ -71,8 +71,8 @@ const M3_SIZE_MAP: Readonly<Record<ConnectedButtonSizeName, ButtonSize>> = {
   xs: "extraSmall",
   s: 36,
   m: "small",
-  l: "medium",
-  xl: "large",
+  l: 48,
+  xl: "medium",
 };
 
 /** `nsh-m3/icons/rounded` URI constants for legacy shorthand glyph strings. */
@@ -414,20 +414,28 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
     );
   }
 
-  // Horizontal connected group rendered per-item with explicit `index / count`
-  // superellipse corners (eliminates `nsh-m3` ButtonGroupItem empty-label gap & index drift).
+  // Horizontal connected group using official `nsh-m3 0.5.0` `<ButtonGroup variant="connected">`.
+  // Standard labeled items delegate directly to `<ButtonGroupItem>`; icon-only, outlined, or
+  // explicit corner-override items fall back cleanly to `VenireSuperellipseConnectedItem`.
   const totalCount = () => visibleItems().length + (hasOverflow() ? 1 : 0);
   const itemHeight = () => props.height ?? spec().height;
   const resolvedOuter = () =>
     outerCorner() >= 999 ? itemHeight() * 0.5 : outerCorner();
   const resolvedSelected = () =>
     selectedCorner() >= 999 ? itemHeight() * 0.5 : selectedCorner();
+  const hasCustomCorners = () =>
+    props.outerCorner !== undefined ||
+    props.innerCorner !== undefined ||
+    props.selectedCorner !== undefined ||
+    props.pressedInnerCorner !== undefined ||
+    props.pressedOuterCorner !== undefined;
 
   return (
     <View style={{ rowGap: 6, minWidth: 0 }}>
-      <VenireSuperellipseConnectedGroup
+      <ButtonGroup
         testID={props.testID ?? "connected-button-group"}
-        perItemContours
+        variant="connected"
+        size={props.height ?? M3_SIZE_MAP[sizeKey()]}
         spacing={spacing()}
         style={{ minWidth: 0 }}
       >
@@ -444,6 +452,31 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
             const effectiveLabel = showLabel && item.label ? item.label : "";
             const a11yBase = item.tooltip ?? item.label ?? item.id;
             const a11yLabel = `${a11yBase}${item.selected ? "，已选中" : ""}${!enabled ? "，已禁用" : ""}`;
+            const handleItemPress = () => {
+              if (enabled) {
+                item.onPress?.();
+                props.onSelect?.(item.id);
+              }
+            };
+            const useOfficialItem =
+              !hasCustomCorners() &&
+              style() !== "outlined" &&
+              !item.cornersOverride &&
+              effectiveLabel.length > 0;
+            if (useOfficialItem) {
+              return (
+                <ButtonGroupItem
+                  testID={`connected-segment-${item.id}`}
+                  label={effectiveLabel}
+                  accessibilityLabel={a11yLabel}
+                  leadingIcon={renderIconNode(leadingGlyph, spec().iconSize)}
+                  selected={!!item.selected}
+                  disabled={!enabled}
+                  style={props.equalWidth ? { flex: 1, minWidth: 0 } : undefined}
+                  onPress={handleItemPress}
+                />
+              );
+            }
             return (
               <VenireSuperellipseConnectedItem
                 index={idx}
@@ -459,12 +492,7 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
                 selected={!!item.selected}
                 disabled={!enabled}
                 style={props.equalWidth ? { flex: 1, minWidth: 0 } : undefined}
-                onPress={() => {
-                  if (enabled) {
-                    item.onPress?.();
-                    props.onSelect?.(item.id);
-                  }
-                }}
+                onPress={handleItemPress}
               />
             );
           })}
@@ -485,7 +513,7 @@ export function ConnectedButtonGroup(props: ConnectedButtonGroupProps) {
             />
           ) : null}
         </>
-      </VenireSuperellipseConnectedGroup>
+      </ButtonGroup>
       {renderOverflowMenu()}
     </View>
   );
