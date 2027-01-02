@@ -273,6 +273,42 @@ export function resolveVenirePackId(
   return preset === "energy" ? ENERGY_THEME_PACK_ID : EXPRESSIVE_THEME_PACK_ID;
 }
 
+function pinAppearanceOverrides(
+  colors: VenireResolvedColors,
+  extra?: ColorOverrides | null,
+): ColorOverrides {
+  return {
+    ...(extra ?? {}),
+    primary: colors.primary,
+    onPrimary: colors.onPrimary,
+    primaryContainer: colors.primaryContainer,
+    onPrimaryContainer: colors.onPrimaryContainer,
+    secondary: colors.secondary,
+    onSecondary: colors.onSecondary,
+    secondaryContainer: colors.secondaryContainer,
+    onSecondaryContainer: colors.onSecondaryContainer,
+    tertiary: colors.tertiary,
+    onTertiary: colors.onTertiary,
+    tertiaryContainer: colors.tertiaryContainer,
+    onTertiaryContainer: colors.onTertiaryContainer,
+    surface: colors.surface,
+    surfaceBright: colors.surfaceBright,
+    surfaceContainerLowest: colors.surfaceContainerLowest,
+    surfaceContainerLow: colors.surfaceContainerLow,
+    surfaceContainer: colors.surfaceContainer,
+    surfaceContainerHigh: colors.surfaceContainerHigh,
+    surfaceContainerHighest: colors.surfaceContainerHighest,
+    onSurface: colors.onSurface,
+    onSurfaceVariant: colors.onSurfaceVariant,
+    outline: colors.outline,
+    outlineVariant: colors.outlineVariant,
+    error: colors.error,
+    onError: colors.onError,
+    inverseOnSurface: colors.inverseOnSurface,
+    scrim: colors.scrim,
+  };
+}
+
 /**
  * Wraps `nsh-m3` `<ThemeProvider>` and publishes a reactive `VenireThemeState`
  * resolved through `VenireThemeRegistry.I`.
@@ -347,7 +383,11 @@ export function VenireThemeProvider(props: VenireThemeProviderProps) {
           seed={options().seed ?? null}
           scheme={options().scheme ?? "tonalSpot"}
           contrast={options().contrast ?? 0}
-          colors={options().colors ?? null}
+          colors={
+            props.appearanceOverride
+              ? pinAppearanceOverrides(state().colors, options().colors)
+              : (options().colors ?? null)
+          }
           shapes={options().shapes ?? null}
           typography={options().typography ?? null}
           components={options().components ?? null}

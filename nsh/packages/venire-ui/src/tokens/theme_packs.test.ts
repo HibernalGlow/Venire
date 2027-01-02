@@ -9,11 +9,13 @@ import {
   YOIN_THEME_PACK_ID,
   exportThemePackSnapshot,
   isExpressiveThemeMode,
+  lerpOklabHexColor,
   lerpPackHexColor,
   parseVenireThemePackId,
   resolveShellRooms,
   resolveThemePackSeed,
   themePackToUiMode,
+  toneBackdropColors,
   uiModeToThemePack,
 } from "./theme_packs.ts";
 
@@ -133,31 +135,31 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
     roomBackgroundImage: undefined,
   });
 
-  const yoinDarkFbTop = lerpPackHexColor("#141218", "#4F378B", 0.42);
+  const yoinDarkFbTop = lerpOklabHexColor("#000000", "#C7B4F5", 0.42);
   assert.deepEqual(resolveShellRooms(YOIN_THEME_PACK_ID, null, true), {
     enabled: true,
     roomGap: 8,
     roomRadius: 28,
-    windowBg: "#211F26",
-    roomBg: "#141218",
-    sidebarRoomBg: "#1D1B20",
+    windowBg: "#1F152A",
+    roomBg: "#000000",
+    sidebarRoomBg: "#181021",
     roomTopTint: yoinDarkFbTop,
-    roomBackgroundImage: `linear-gradient(180deg, ${yoinDarkFbTop} 0%, #141218 48%, #141218 100%)`,
+    roomBackgroundImage: `linear-gradient(180deg, ${yoinDarkFbTop} 0%, #000000 48%, #000000 100%)`,
   });
 
-  const yoinLightFbTop = lerpPackHexColor("#FEF7FF", "#EADDFF", 0.42);
+  const yoinLightFbTop = lerpOklabHexColor("#FFF7FF", "#CAB6FF", 0.42);
   assert.deepEqual(resolveShellRooms(YOIN_THEME_PACK_ID, null, false), {
     enabled: true,
     roomGap: 8,
     roomRadius: 28,
-    windowBg: "#F3EDF7",
-    roomBg: "#FEF7FF",
-    sidebarRoomBg: "#F7F2FA",
+    windowBg: "#F7E9FF",
+    roomBg: "#FFF7FF",
+    sidebarRoomBg: "#FBF0FF",
     roomTopTint: yoinLightFbTop,
-    roomBackgroundImage: `linear-gradient(180deg, ${yoinLightFbTop} 0%, #FEF7FF 48%, #FEF7FF 100%)`,
+    roomBackgroundImage: `linear-gradient(180deg, ${yoinLightFbTop} 0%, #FFF7FF 48%, #FFF7FF 100%)`,
   });
 
-  const liveDarkTop = lerpPackHexColor("#100E15", "#513B8E", 0.42);
+  const liveDarkTop = lerpOklabHexColor("#100E15", "#513B8E", 0.42);
   assert.deepEqual(
     resolveShellRooms(
       YOIN_THEME_PACK_ID,
@@ -182,7 +184,7 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
     },
   );
 
-  const liveLightTop = lerpPackHexColor("#FFF8FE", "#E4D7FF", 0.42);
+  const liveLightTop = lerpOklabHexColor("#FFF8FE", "#E4D7FF", 0.42);
   assert.deepEqual(
     resolveShellRooms(
       YOIN_THEME_PACK_ID,
@@ -206,6 +208,23 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
       roomBackgroundImage: `linear-gradient(180deg, ${liveLightTop} 0%, #FFF8FE 48%, #FFF8FE 100%)`,
     },
   );
+});
+
+test("lerpOklabHexColor matches Compose Oklab tint and toneBackdropColors lightens accent", () => {
+  assert.equal(lerpOklabHexColor("#000000", "#C7B4F5", 0), "#000000");
+  assert.equal(lerpOklabHexColor("#000000", "#C7B4F5", 1), "#C7B4F5");
+  const darkTint = lerpOklabHexColor("#000000", "#C7B4F5", 0.42);
+  const chan = (hex: string, idx: number) => Number.parseInt(hex.slice(idx, idx + 2), 16);
+  // Compose androidx.compose.ui.graphics.lerp(#000000, #C7B4F5, 0.42f) -> #3A344A
+  assert.ok(Math.abs(chan(darkTint, 1) - 0x3a) <= 1, `R=${darkTint}`);
+  assert.ok(Math.abs(chan(darkTint, 3) - 0x34) <= 1, `G=${darkTint}`);
+  assert.ok(Math.abs(chan(darkTint, 5) - 0x4a) <= 1, `B=${darkTint}`);
+
+  const toned = toneBackdropColors("#6750A4");
+  assert.match(toned.base, /^#[0-9A-F]{6}$/);
+  assert.match(toned.accent, /^#[0-9A-F]{6}$/);
+  const lum = (hex: string) => chan(hex, 1) + chan(hex, 3) + chan(hex, 5);
+  assert.ok(lum(toned.accent) > lum(toned.base), `expected accent ${toned.accent} brighter than base ${toned.base}`);
 });
 
 test("yoin shape scale and snapshot parity", () => {

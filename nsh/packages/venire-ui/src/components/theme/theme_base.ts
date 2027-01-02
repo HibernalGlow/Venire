@@ -440,8 +440,22 @@ export function buildStaticFallbackCssVars(
     ),
     "m3-surface": pick("surface", fb.canvas),
     "m3-surface-dim": pick("surfaceDim", fb.canvas),
-    "m3-surface-bright": pick("surfaceBright", fb.surfaceHighest),
-    "m3-surface-container-lowest": pick("surfaceContainerLowest", fb.canvas),
+    "m3-surface-bright": pick(
+      "surfaceBright",
+      isYoin
+        ? appearance === "dark"
+          ? "#342545"
+          : "#FFF7FF"
+        : fb.surfaceHighest,
+    ),
+    "m3-surface-container-lowest": pick(
+      "surfaceContainerLowest",
+      isYoin
+        ? appearance === "dark"
+          ? "#000000"
+          : "#FFFFFF"
+        : fb.canvas,
+    ),
     "m3-surface-container-low": pick("surfaceContainerLow", fb.surfaceLow),
     "m3-surface-container": pick("surfaceContainer", fb.surfaceContainer),
     "m3-surface-container-high": pick("surfaceContainerHigh", fb.surfaceHigh),
