@@ -1,7 +1,10 @@
 //! Data-only Rossi v2 backups. Archive I/O stays outside the trimmed Breeze dylib.
 use crate::{storage, sync_ops};
 use anyhow::{Context, Result, ensure};
-use breeze_core::{db::repos::sync_backup, sync::settings};
+use breeze_core::{
+    db::repos::{download_tasks, sync_backup},
+    sync::settings,
+};
 use serde_json::{Value, json};
 
 fn portable_settings(data: &mut Value, current: Option<Value>) -> Result<()> {
@@ -22,6 +25,16 @@ fn portable_settings(data: &mut Value, current: Option<Value>) -> Result<()> {
         let portable = settings::extract_syncable_settings_data(&source);
         let mut merged = current.unwrap_or_else(|| json!({}));
         for (path, value) in settings::flatten_setting_json(&portable) {
+            // Flattening can introduce dotted aliases. Reject empty segments
+            // and never replace a parent containing a device-local field.
+            if path.split('.').any(str::is_empty)
+                || settings::is_local_only_setting_path(&path)
+                || settings::LOCAL_ONLY_SETTING_PATHS
+                    .iter()
+                    .any(|key| key.starts_with(&format!("{path}.")))
+            {
+                continue;
+            }
             settings::set_setting_json_value(&mut merged, &path, value);
         }
         // Never transfer local account/session fields or the sync endpoint.
@@ -34,6 +47,15 @@ pub fn export() -> Result<Value> {
     let raw = sync_backup::collect_all_data_json(storage::handle()?, true, false, None)?;
     let mut data = serde_json::from_str(&raw)?;
     portable_settings(&mut data, None)?;
+    // Upstream still collects these tables when download folders are disabled.
+    for key in [
+        "bikaComicDownload",
+        "jmDownload",
+        "unifiedComicDownload",
+        "downloadTask",
+    ] {
+        data[key] = json!([]);
+    }
     Ok(data)
 }
 
@@ -73,7 +95,36 @@ pub fn restore(mut data: Value) -> Result<Value> {
         .join("config");
     let _lease = crate::freya_sync::SyncState::try_acquire(&config)?.context("Rossi busy")?;
     let device = sync_ops::device_id(&config)?;
-    portable_settings(&mut data, Some(sync_ops::global_settings(state.db_handle)?))?;
-    sync_backup::restore_backup_data(state.db_handle, Some(&data.to_string()), false, &device)?;
-    Ok(json!({"restored":true}))
+    crate::bookshelf::transaction(state.db_handle, |tx| {
+        portable_settings(&mut data, Some(sync_ops::global_settings(tx)?))?;
+        // Upstream always clears the queue, even for data-only imports.
+        // Preserve the local rows in the same SQLite transaction.
+        let queue = download_tasks::get_all(tx)?;
+        sync_backup::restore_backup_data(tx, Some(&data.to_string()), false, &device)?;
+        download_tasks::put_many(tx, &queue)?;
+        Ok(json!({"restored":true}))
+    })
+}
+
+#[test]
+fn portable_settings_preserve_device_fields_and_filter_aliases() {
+    let mut data = json!({"userSetting":[{"jmJwt":"local", "globalSetting":{
+        "syncSetting":{"password":"source"},
+        "syncSetting.password":"alias",".syncSetting.password":"alias",
+        "eInkSetting":{},"bookshelfSetting":{"homePageIndex":8,"rows":6},
+        "theme":"dark"
+    }}]});
+    let current = json!({"syncSetting":{"password":"destination"},"eInkSetting":{"enabled":true},
+        "bookshelfSetting":{"homePageIndex":1}});
+    portable_settings(&mut data, Some(current)).unwrap();
+    let row = &data["userSetting"][0];
+    assert!(row.get("jmJwt").is_none());
+    let merged: Value = serde_json::from_str(row["globalSettingData"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        merged,
+        json!({"syncSetting":{"password":"destination"},"eInkSetting":{"enabled":true},
+        "bookshelfSetting":{"homePageIndex":1,"rows":6},"theme":"dark"})
+    );
+    portable_settings(&mut data, None).unwrap();
+    assert!(!data.to_string().contains("password"));
 }

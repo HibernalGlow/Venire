@@ -65,6 +65,33 @@ fn real_worker_round_trip_in_isolated_storage() {
     );
     assert_eq!(failed["last_host_error"], "rossi_sync_failed");
     save("1");
+    let queue = || {
+        breeze(
+            "bookshelf_query",
+            json!({"op":"download_tasks.list","params":{}}),
+        )
+    };
+    breeze(
+        "bookshelf_mutate",
+        json!({"op":"download_tasks.put","payload":{
+            "isDownloading":false,"comicId":"local","comicName":"Test","isCompleted":false,
+            "status":"paused","dbTaskInfoStr":"{}"
+        }}),
+    );
+    let local = queue();
+    assert_eq!(local.as_array().unwrap().len(), 1);
+    let mut partial = breeze("rossi_backup_export", json!({}));
+    assert_eq!(partial["downloadTask"], json!([]));
+    partial
+        .as_object_mut()
+        .unwrap()
+        .remove("unifiedComicFavorite");
+    let rejected = parse(venire_breeze_native::dispatch_json_sync(
+        "rossi_backup_restore",
+        &partial.to_string(),
+    ));
+    assert_eq!(rejected["ok"], false);
+    assert_eq!(list().as_array().unwrap().len(), 1);
     let export = json!({"op":"request_backup_export","destination_path":path});
     let saved = run(export.clone(), "backup_phase", "succeeded");
     assert_eq!(saved["last_host_error"], Value::Null);
@@ -77,6 +104,7 @@ fn real_worker_round_trip_in_isolated_storage() {
     run(restore.clone(), "backup_phase", "succeeded");
     assert_eq!(list().as_array().unwrap().len(), 1);
     assert_eq!(list()[0]["uniqueKey"], "demo:1");
+    assert_eq!(queue(), local);
     std::fs::write(&path, b"invalid").unwrap();
     run(restore, "backup_phase", "failed");
     assert_eq!(list().as_array().unwrap().len(), 1);
