@@ -19,6 +19,9 @@ use crate::{
         rossi_pages::{Pages, PagesEvent, PagesView},
         rossi_plugins::{RossiPluginsEvent, RossiPluginsState, RossiPluginsView},
         rossi_policy::{RossiPolicyEvent, RossiPolicyState, RossiPolicyView},
+        rossi_reader_engine::{
+            RossiReaderEngineEvent, RossiReaderEngineState, RossiReaderEngineView,
+        },
         rossi_reader_session::{
             RossiReaderSessionEvent, RossiReaderSessionState, RossiReaderSessionView,
         },
@@ -56,6 +59,7 @@ compose! {
     RossiPlugins(RossiPluginsEvent) => rossi_plugins: RossiPluginsState => RossiPluginsView,
     RossiDownload(RossiDownloadEvent) => rossi_download: RossiDownloadState => RossiDownloadView,
     RossiReaderSession(RossiReaderSessionEvent) => rossi_reader_session: RossiReaderSessionState => RossiReaderSessionView,
+    RossiReaderEngine(RossiReaderEngineEvent) => rossi_reader_engine: RossiReaderEngineState => RossiReaderEngineView,
     RossiSyncConfig(RossiSyncConfigEvent) => rossi_sync_config: RossiSyncConfigState => RossiSyncConfigView,
 }
 

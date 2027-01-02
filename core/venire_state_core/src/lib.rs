@@ -48,6 +48,12 @@ pub use domain::{
     },
     rossi_plugins::{RossiPluginsEvent, RossiPluginsView},
     rossi_policy::{RossiPolicyEvent, RossiPolicyView},
+    rossi_reader_engine::{
+        JumpHistoryMark, JumpHistoryState, LocalCopyPhase, LocalReadCopyState,
+        NeighborPrefetchSlot, PrefetchDirection, PrefetchTask, PrefetchWindowOptions,
+        ProgressContinuityState, RossiReaderEngineEffect, RossiReaderEngineEvent,
+        RossiReaderEngineState, RossiReaderEngineView, SpreadDecision,
+    },
     rossi_reader_session::{RossiReaderSessionEvent, RossiReaderSessionView},
     rossi_shelf::{RossiShelfEvent, RossiShelfView},
     rossi_sync_config::{RossiSyncConfigEvent, RossiSyncConfigView},

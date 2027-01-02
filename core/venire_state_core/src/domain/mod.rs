@@ -36,6 +36,7 @@ pub mod rossi_ocr;
 pub mod rossi_pages;
 pub mod rossi_plugins;
 pub mod rossi_policy;
+pub mod rossi_reader_engine;
 pub mod rossi_reader_session;
 pub mod rossi_shelf;
 pub mod rossi_sync_config;
