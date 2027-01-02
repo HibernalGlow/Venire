@@ -511,6 +511,7 @@ fn crux_event_model_effect_viewmodel_covers_all_five_domains_and_stays_lightweig
             "rossi_plugins",
             "rossi_download",
             "rossi_reader_session",
+            "rossi_reader_engine",
             "rossi_sync_config",
             "rpc_cache",
             "artist_workspace",
