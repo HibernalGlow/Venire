@@ -46,13 +46,20 @@ workflow_history:
 | 下载 | `ptilo_detail_download_feedback.dart:9-239` | `detail_panel/download.rs` 优先精确 taskId，再匹配站点及数值 ID，两个入口共享状态，12% 以上显示确定进度，失败重试，完成定位文件 |
 | 轮盘 | `ptilo_reaction_inline_row.dart:47`、`venire_reaction_wheel.dart:240-268,420-530,743-809` | 根 Overlay，单击按钮中心，长按指针位置，松手未命中保持打开，拖拽命中后收起，Keep 长按，边缘扇形、双环、快捷项、更多、自定义图片、撤销。原始按下位置 18dp 内的长按不提交，Twemoji、触感和标签设置接入 |
 | 评分 | `ptilo_reaction_rating_widgets.dart:100-183` | 对照 `venire_rating_bar.dart` 的 32dp 十二瓣徽章，满分显示 10，独立弹层 72dp，柱宽高 46×162。轮盘和独立评分共用柱内读数、清除及 Rust 命中，拖动 0.1，辅助操作 0.5，保留长按预设 |
-| 场景和位置 | `ptilo_live_detail_tabs.dart`、`ptilo_workspace_tab_details.dart:21-139`、`venire_bento_detail` | 位置菜单与窄屏回退，继承场景首次修改独立保存，模块顺序、工具显隐、溢出、标签位置和宽度，账号和工作区隔离页码，保留 12 页签 × 16 个上下文缓存上限 |
+| 场景和位置 | `ptilo_live_detail_tabs.dart`、`ptilo_workspace_tab_details.dart:21-139`、`venire_bento_detail` | 位置菜单与窄屏回退，继承场景首次修改独立保存，模块顺序、工具显隐、溢出、标签位置和宽度，账号和工作区隔离页码，普通列表单作品替换，详情内跳转或已有多作品才保留栈，多作品栈最多 12 项，最多缓存 16 个作用域 |
 | 翻译和标签 | `features/detail/translation/`、`ptilo_detail_bento_sections.dart` | 标题、作者、描述、标签、评论及回复，自动和手动、原文、部分失败重试，标签选择仍使用原始键，字典分类、收藏、屏蔽、搜索 |
 | 媒体与恢复 | `ptilo_detail_and_workspace_views.dart`、`venire_bento_detail` | 收起时实际高度归零，保留页码与恢复入口，工具条、弹幕、Reader、气泡、视频和 Rossi 回归 |
 | 拖出 | `ptilo_detail_bento_cards.dart:815-868`、`core/ptilo_native_drag.dart` | macOS Pixiv 插画按场景开关显示，文件承诺按需读取原图，无可用原图时提供作品链接。缓存可用时显示 132 点、圆角 16 的裁切拖影，否则使用系统图标 |
 | 画师评价与关注 | `ptilo_artist_workspace.dart:636-650`、`ptilo_reaction_store.dart:87-103` | Pixiv 画师气泡复用原地轮盘，Rust 引擎解析关联身份。同号不同主体分别排队，画师评价不触发作品收藏及 Keep。关注按 ID 隔离，不使用显示名称匹配 |
 | 评论与回复 | `ptilo_detail_bento_sections.dart`、Ptilo 引擎评论回执 | 原顺序、文字优先预览、作者 ID、窄栏下一条、虚拟化。Rust 处理页偏移与去重。回执必须匹配作品，失败保留草稿。现有接口为平铺列表，保留父评论 ID，未提供独立回复翻页 |
 | 词典与翻译来源 | `features/detail/translation/`、`venire_translation_core` | 自动、手动、六种引擎、Index 三档、系统翻译与前后回退，未完成字段再调度。词典导入、同步、别名、观测和站点选择，编辑后列表与气泡拒绝旧查询。翻译偏好、轮盘和布局写入失败恢复 Freya 镜像 |
+
+## 01-02 动态详情回归
+
+- [ ] 按 `ptilo_interactive_workspace.dart:776-809`、`ptilo_workspace_surfaces.dart:347-352` 和 `ptilo_live_detail_tabs.dart:19-26` 区分列表、详情内跳转和恢复。单作品在四种位置均不占标签空间。
+- [ ] 按 `ptilo_detail_illust_layout.dart:88-90,379-432,568-586,703-778` 和 `ptilo_detail_bento_cards.dart:342-516` 复核实际栏宽、折叠态标题、作者与关注联排和模块分列。
+- [ ] 按 `ptilo_tag_category_badges.dart:28-71`、`ptilo_detail_bento_sections.dart:230-253,374-412,907-938` 和 `ptilo_detail_tag_auto_pack.dart` 恢复原始分类、同行合并、同列堆叠与双向虚线。
+- [ ] 按用户新截图反馈，Ptilo 详情各模块共用底色并取消独立框线和重复内边距。Flutter 共享 Bento 默认仍带底色和边框，此处以用户明确的无缝要求为准。保留其他使用者的外观。
 
 ## 验证记录
 
