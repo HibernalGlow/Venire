@@ -129,16 +129,44 @@ export function Tree__PtiloAiTranslateLiveStageState__openDictionaryWorkbench(pr
   );
 }
 
+export type StageModelMirror = "DIRECT" | "GH_PROXY" | "GHFAST";
+export type StageDisplayMode = "translatedOnly" | "originalOnly" | "translatedAbove" | "translatedBelow";
+
 export function Tree__PtiloAiTranslateLiveStageState_build(props: {
   readonly scope?: Scope;
   readonly onOpenWorkbench?: () => void;
+  readonly onOpenRouteEditor?: () => void;
+  readonly displayMode?: StageDisplayMode;
+  readonly onDisplayModeChange?: (mode: StageDisplayMode) => void;
+  readonly excludeAi?: boolean;
+  readonly onExcludeAiChange?: (exclude: boolean) => void;
+  readonly modelMirror?: StageModelMirror;
+  readonly onModelMirrorChange?: (mirror: StageModelMirror) => void;
+  readonly dictChipLabel?: string;
+  readonly totalPresets?: number;
   readonly testID?: string;
 } = {}): JSX.Element {
   const theme = useVenireExpressiveTheme();
-  const mirror = signal<"DIRECT" | "GH_PROXY" | "GHFAST">("DIRECT");
-  const hideAi = signal(false);
-  const displayMode = signal<"translatedOnly" | "originalOnly" | "translatedAbove" | "translatedBelow">("translatedBelow");
+  const localMirror = signal<StageModelMirror>("DIRECT");
+  const localHideAi = signal(false);
+  const localDisplayMode = signal<StageDisplayMode>("translatedBelow");
   const showWorkbench = signal(false);
+
+  const mirror = () => props.modelMirror ?? localMirror();
+  const hideAi = () => props.excludeAi ?? localHideAi();
+  const displayMode = () => props.displayMode ?? localDisplayMode();
+  const setMirror = (value: StageModelMirror) => {
+    if (props.onModelMirrorChange) props.onModelMirrorChange(value);
+    else localMirror.set(value);
+  };
+  const setHideAi = (value: boolean) => {
+    if (props.onExcludeAiChange) props.onExcludeAiChange(value);
+    else localHideAi.set(value);
+  };
+  const setDisplayMode = (value: StageDisplayMode) => {
+    if (props.onDisplayModeChange) props.onDisplayModeChange(value);
+    else localDisplayMode.set(value);
+  };
 
   return (
     <View
@@ -169,8 +197,8 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
         excludeAi={hideAi()}
         transEnabled={displayMode() !== "originalOnly"}
         bilingualMode={displayMode()}
-        dictChipLabel="词典 2/4"
-        totalPresets={4}
+        dictChipLabel={props.dictChipLabel ?? "词典 2/4"}
+        totalPresets={props.totalPresets ?? 4}
       />
 
       <View style={{ rowGap: 6 }}>
@@ -190,7 +218,7 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
               shape="round"
               accessibilityLabel={`双语显示方式：${label}`}
               accessibilityState={{ selected: displayMode() === value }}
-              onPress={() => displayMode.set(value)}
+              onPress={() => setDisplayMode(value)}
             >
               {label}
             </Button>
@@ -222,7 +250,7 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
           checked={hideAi()}
           accessibilityLabel="原地过滤 AI 生成作品"
           accessibilityState={{ checked: hideAi() }}
-          onChange={(v: boolean) => hideAi.set(v)}
+          onChange={(v: boolean) => setHideAi(v)}
         />
       </View>
 
@@ -242,7 +270,7 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
               shape="round"
               accessibilityLabel={`模型下载加速线路：${label}`}
               accessibilityState={{ selected: mirror() === value }}
-              onPress={() => mirror.set(value)}
+              onPress={() => setMirror(value)}
             >
               {label}
             </Button>
@@ -274,6 +302,18 @@ export function Tree__PtiloAiTranslateLiveStageState_build(props: {
           >
             词典工作台
           </Button>
+          {props.onOpenRouteEditor ? (
+            <Button
+              variant="tonal"
+              size="extraSmall"
+              shape="round"
+              testID="ptilo_settings_ai_translate_open_route_editor"
+              accessibilityLabel="配置翻译路由"
+              onPress={props.onOpenRouteEditor}
+            >
+              配置翻译路由
+            </Button>
+          ) : null}
         </View>
       </View>
 
