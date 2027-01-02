@@ -91,15 +91,12 @@ pub fn dispatch(id: u64, request_json: &str) -> String {
                 Some(serde_json::to_string(&env).unwrap_or_default())
             }
         })
-        .unwrap_or_default()
 }
 
 pub fn view(id: u64) -> String {
-    SESSIONS
-        .dispatch(id, |state| {
-            Some(serde_json::to_string(&state.view()).unwrap_or_default())
-        })
-        .unwrap_or_default()
+    SESSIONS.dispatch(id, |state| {
+        Some(serde_json::to_string(&state.view()).unwrap_or_default())
+    })
 }
 
 pub fn filter_tabs(request_json: &str) -> String {
