@@ -3,7 +3,7 @@ use rossi_reader_engine::{
     FrameSet, PagePixels,
     layout::{Rect, anti_bleed_pad},
 };
-use std::sync::Arc;
+use std::{cell::RefCell, sync::Arc};
 
 const BYTES: u32 = 8 * 1024 * 1024;
 const RING: usize = 3;
@@ -14,6 +14,8 @@ pub struct Gpu {
     sampler: Sampler,
     ring: [Buffer; RING],
     cursor: usize,
+    vertex_buf: RefCell<Option<(Buffer, u64)>>,
+    vertices: RefCell<Vec<[f32; 5]>>,
 }
 
 impl Gpu {
@@ -83,6 +85,8 @@ impl Gpu {
             format,
             ring,
             cursor: 0,
+            vertex_buf: RefCell::new(None),
+            vertices: RefCell::new(Vec::new()),
         }
     }
 
@@ -203,17 +207,13 @@ impl Gpu {
 
     pub fn draw(&self, f: &mut GpuFrame, draws: &[Draw]) {
         let (w, h) = (f.width(), f.height());
-        let mut vertices = Vec::<[f32; 5]>::new();
-        let mut groups = vec![];
+        let mut vertices = self.vertices.borrow_mut();
+        vertices.clear();
+        let mut groups = Vec::with_capacity(draws.iter().map(|d| d.image.tiles.len()).sum());
         for draw in draws {
-            let clip = draw.clip;
-            let x = clip.x.max(0.) as u32;
-            let y = clip.y.max(0.) as u32;
-            let r = ((clip.x + clip.width) as u32).min(w);
-            let b = ((clip.y + clip.height) as u32).min(h);
-            if r <= x || b <= y {
+            let Some(scissor) = scissor_rect(draw.clip, w, h) else {
                 continue;
-            }
+            };
             for (tile, group) in &draw.image.tiles {
                 let [x0, y0, x1, y1] = tile.rect;
                 let [u, v, s, t] = tile.uv;
@@ -236,17 +236,33 @@ impl Gpu {
                         draw.alpha,
                     ]);
                 }
-                groups.push((group, (x, y, r - x, b - y)));
+                groups.push((group, scissor));
             }
         }
-        use util::DeviceExt;
-        let buffer = (!vertices.is_empty()).then(|| {
-            f.device().create_buffer_init(&util::BufferInitDescriptor {
-                label: Some("Reader quads"),
-                contents: bytemuck::cast_slice(&vertices),
-                usage: BufferUsages::VERTEX,
-            })
-        });
+        let mut vbuf_slot = self.vertex_buf.borrow_mut();
+        let upload_bytes = if vertices.is_empty() {
+            0
+        } else {
+            let raw: &[u8] = bytemuck::cast_slice(&vertices);
+            let needed = raw.len() as u64;
+            let needs_realloc = vbuf_slot
+                .as_ref()
+                .is_none_or(|(_, cap)| *cap < needed);
+            if needs_realloc {
+                let cap = needed.max(4096).next_power_of_two();
+                let buf = f.device().create_buffer(&BufferDescriptor {
+                    label: Some("Reader quads"),
+                    size: cap,
+                    usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                *vbuf_slot = Some((buf, cap));
+            }
+            if let Some((buf, _)) = vbuf_slot.as_ref() {
+                f.queue().write_buffer(buf, 0, raw);
+            }
+            needed
+        };
         let target = f.target().clone();
         let mut pass = f.encoder().begin_render_pass(&RenderPassDescriptor {
             label: Some("Reader composition"),
@@ -261,11 +277,13 @@ impl Gpu {
             })],
             ..Default::default()
         });
-        if let Some(buffer) = buffer {
+        if upload_bytes > 0
+            && let Some((buffer, _)) = vbuf_slot.as_ref()
+        {
             pass.set_pipeline(&self.pipeline);
-            pass.set_vertex_buffer(0, buffer.slice(..));
-            for (i, (group, (x, y, w, h))) in groups.into_iter().enumerate() {
-                pass.set_scissor_rect(x, y, w, h);
+            pass.set_vertex_buffer(0, buffer.slice(0..upload_bytes));
+            for (i, (group, (x, y, sw, sh))) in groups.into_iter().enumerate() {
+                pass.set_scissor_rect(x, y, sw, sh);
                 pass.set_bind_group(0, group, &[]);
                 pass.draw((i as u32 * 6)..(i as u32 * 6 + 6), 0..1);
             }
@@ -333,8 +351,9 @@ impl Layer {
         let (w, h) = (pixels.width, pixels.height);
         // Convert Rosier screen padding back to source texels for a bilinear gutter.
         // Each quad covers only its interior. Its texture overlaps its neighbours.
-        let pad = anti_bleed_pad(w as f32, w).max(anti_bleed_pad(h as f32, h)) as u32;
-        let stride = limit - 2 * pad;
+        let max_pad = limit.saturating_sub(1) / 2;
+        let pad = (anti_bleed_pad(w as f32, w).max(anti_bleed_pad(h as f32, h)) as u32).min(max_pad);
+        let stride = limit.saturating_sub(2 * pad).max(1);
         let mut tiles = vec![];
         let fx = |x: u32| l + (r - l) * x as f32 / w as f32;
         let fy = |y: u32| t + (b - t) * y as f32 / h as f32;
@@ -353,5 +372,101 @@ impl Layer {
             }
         }
         Self { pixels, tiles }
+    }
+}
+
+pub(crate) fn scissor_rect(clip: Rect, w: u32, h: u32) -> Option<(u32, u32, u32, u32)> {
+    let x = clip.x.max(0.) as u32;
+    let y = clip.y.max(0.) as u32;
+    let r = ((clip.x + clip.width).max(0.) as u32).min(w);
+    let b = ((clip.y + clip.height).max(0.) as u32).min(h);
+    (r > x && b > y).then_some((x, y, r - x, b - y))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn blank_pixels(w: u32, h: u32) -> Arc<PagePixels> {
+        Arc::new(PagePixels {
+            width: w,
+            height: h,
+            rgba: vec![255; (w * h * 4) as usize],
+        })
+    }
+
+    #[test]
+    fn layer_tiles_guard_small_limit_and_no_bleed() {
+        let px = blank_pixels(10, 7);
+        for limit in [1, 2, 3, 4, 8, 64] {
+            let layer = Layer::new(Arc::clone(&px), [0., 0., 1., 1.], limit);
+            assert!(!layer.tiles.is_empty(), "limit={limit} produced no tiles");
+            for tile in &layer.tiles {
+                let [sx, sy, tw, th] = tile.pixels;
+                assert!(tw >= 1 && th >= 1);
+                assert!(sx + tw <= px.width && sy + th <= px.height);
+                assert!(tw <= limit.max(1) && th <= limit.max(1));
+                let [u0, v0, u1, v1] = tile.uv;
+                assert!(u0 >= 0. && u0 < u1 && u1 <= 1.);
+                assert!(v0 >= 0. && v0 < v1 && v1 <= 1.);
+            }
+        }
+    }
+
+    #[test]
+    fn layer_tiles_partition_with_gutter_overlap() {
+        let px = blank_pixels(20, 10);
+        let layer = Layer::new(px, [0., 0., 1., 1.], 12);
+        assert!(layer.tiles.len() >= 2);
+        let first = layer.tiles[0];
+        let second = layer.tiles[1];
+        // Adjacent tiles share gutter pixels while interior rects meet seamlessly.
+        assert!((first.rect[2] - second.rect[0]).abs() < 1e-5);
+        assert!(first.pixels[0] + first.pixels[2] > second.pixels[0]);
+    }
+
+    #[test]
+    fn rotate_covers_all_quarter_turns() {
+        assert_eq!(rotate(0., 0., 0), (0., 0.));
+        assert_eq!(rotate(0., 0., 1), (1., 0.));
+        assert_eq!(rotate(0., 0., 2), (1., 1.));
+        assert_eq!(rotate(0., 0., 3), (0., 1.));
+        assert_eq!(rotate(0.25, 0.75, 4), (0.25, 0.75));
+    }
+
+    #[test]
+    fn scissor_rect_clamps_negative_and_oversized_clips() {
+        assert_eq!(
+            scissor_rect(
+                Rect { x: -10., y: -5., width: 40., height: 30. },
+                100,
+                80,
+            ),
+            Some((0, 0, 30, 25))
+        );
+        assert_eq!(
+            scissor_rect(
+                Rect { x: 80., y: 60., width: 50., height: 50. },
+                100,
+                80,
+            ),
+            Some((80, 60, 20, 20))
+        );
+        assert_eq!(
+            scissor_rect(
+                Rect { x: -40., y: -40., width: 10., height: 10. },
+                100,
+                80,
+            ),
+            None
+        );
+        assert_eq!(
+            scissor_rect(
+                Rect { x: 120., y: 10., width: 20., height: 20. },
+                100,
+                80,
+            ),
+            None
+        );
     }
 }
