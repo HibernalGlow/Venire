@@ -4,9 +4,19 @@
  * Flutter source of truth:
  * - `vendor/rossi/lib/page/comic_read/widgets/settings/parts/reader_settings_extent_part.dart`
  * - `vendor/rossi/lib/page/comic_read/widgets/settings/reader_settings_sheet.dart`
+ *
+ * Note: keep runtime imports strictly empty (`import type` only) so `bun test` can load this module directly.
  */
 
+import type { SheetDetent } from "nsh-m3";
+
 export const VENIRE_SHEET_DETENTS: readonly number[] = [0.5, 0.72, 0.9, 1.0];
+export const VENIRE_M3_SHEET_DETENTS: readonly SheetDetent[] = [
+  { fraction: 0.5 },
+  { fraction: 0.72 },
+  { fraction: 0.9 },
+  "fullscreen",
+];
 export const VENIRE_SHEET_INITIAL_FRACTION = 0.72;
 export const VENIRE_SHEET_EXTENDED_FRACTION = 0.9;
 export const VENIRE_SHEET_FULLSCREEN_FRACTION = 1.0;
@@ -143,4 +153,33 @@ export function toggleSheetFullscreenFraction(
   initialFraction = VENIRE_SHEET_INITIAL_FRACTION,
 ): number {
   return current > 0.97 ? initialFraction : VENIRE_SHEET_FULLSCREEN_FRACTION;
+}
+
+/** Resolves the nearest `VENIRE_M3_SHEET_DETENTS` index for a height fraction (`>= 0.97` maps to last stop). */
+export function resolveVenireSheetDetentIndex(
+  fraction: number,
+  detents: readonly number[] = VENIRE_SHEET_DETENTS,
+): number {
+  if (detents.length === 0) return 0;
+  if (fraction >= 0.97) return detents.length - 1;
+  let bestIndex = 0;
+  let bestDist = Math.abs(fraction - detents[0]);
+  for (let i = 1; i < detents.length; i++) {
+    const dist = Math.abs(fraction - detents[i]);
+    if (dist < bestDist) {
+      bestIndex = i;
+      bestDist = dist;
+    }
+  }
+  return bestIndex;
+}
+
+/** Clamps a detent index into `[0, detents.length - 1]` and returns its height fraction. */
+export function resolveVenireSheetFractionForIndex(
+  index: number,
+  detents: readonly number[] = VENIRE_SHEET_DETENTS,
+): number {
+  if (detents.length === 0) return VENIRE_SHEET_INITIAL_FRACTION;
+  const clamped = Math.max(0, Math.min(detents.length - 1, Math.trunc(index)));
+  return detents[clamped];
 }

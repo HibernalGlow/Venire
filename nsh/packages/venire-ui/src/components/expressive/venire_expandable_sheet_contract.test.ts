@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
   computeVenireSheetGeometry,
+  resolveVenireSheetDetentIndex,
+  resolveVenireSheetFractionForIndex,
   settleSheetFraction,
   stepSheetFractionDown,
   stepSheetFractionUp,
   toggleSheetFullscreenFraction,
+  VENIRE_M3_SHEET_DETENTS,
   VENIRE_SHEET_DETENTS,
   VENIRE_SHEET_INITIAL_FRACTION,
   VENIRE_SHEET_SIDEBAR_BREAKPOINT,
@@ -86,5 +89,25 @@ describe("VenireExpandableSheet 3-tier detent & responsive geometry contract", (
     expect(wideFull.isFullscreen).toBe(true);
     expect(wideFull.cardWidth).toBe(1280);
     expect(wideFull.topRadius).toBe(0);
+  });
+
+  test("VENIRE_M3_SHEET_DETENTS and index/fraction mapping stay aligned with nsh-m3 0.5.0", () => {
+    expect(VENIRE_M3_SHEET_DETENTS).toEqual([
+      { fraction: 0.5 },
+      { fraction: 0.72 },
+      { fraction: 0.9 },
+      "fullscreen",
+    ]);
+    expect(resolveVenireSheetDetentIndex(0.5)).toBe(0);
+    expect(resolveVenireSheetDetentIndex(0.72)).toBe(1);
+    expect(resolveVenireSheetDetentIndex(0.86)).toBe(2);
+    expect(resolveVenireSheetDetentIndex(0.98)).toBe(3);
+    expect(resolveVenireSheetDetentIndex(1.0)).toBe(3);
+    expect(resolveVenireSheetFractionForIndex(-1)).toBe(0.5);
+    expect(resolveVenireSheetFractionForIndex(0)).toBe(0.5);
+    expect(resolveVenireSheetFractionForIndex(1)).toBe(0.72);
+    expect(resolveVenireSheetFractionForIndex(2)).toBe(0.9);
+    expect(resolveVenireSheetFractionForIndex(3)).toBe(1.0);
+    expect(resolveVenireSheetFractionForIndex(9)).toBe(1.0);
   });
 });

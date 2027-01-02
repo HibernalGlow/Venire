@@ -1,6 +1,6 @@
 /**
  * Standalone showcase harness for Venire Material 3 Expressive (M3E) foundations
- * and thin adapters layered over `nsh-m3@0.3.3`.
+ * and thin adapters layered over `nsh-m3@0.5.0`.
  *
  * Does NOT touch `nsh/workbench/App.tsx`, `nsh/theme.json`, or `venire-ui/src/index.ts`.
  */
@@ -158,7 +158,7 @@ function ShowcaseContent(props: {
                   Venire M3 Expressive
                 </Text>
                 <Text style={{ fontSize: 11, color: theme().colors.onSurfaceVariant }}>
-                  {`nsh-m3 0.3.3 复用 + 缺失表现力薄适配 · ζ=${ratio}`}
+                  {`nsh-m3 0.5.0 复用 + 缺失表现力薄适配 · ζ=${ratio}`}
                 </Text>
               </View>
             </View>
@@ -421,6 +421,7 @@ export function ExpressiveShowcase() {
     <VenireExpressiveThemeProvider
       preset={preset()}
       amoledBlack={amoled()}
+      motionTier={tier()}
       appearanceOverride={appearance()}
       desktopFeel
     >

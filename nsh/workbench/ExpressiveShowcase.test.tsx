@@ -19,7 +19,6 @@ import {
   resolveVenireMotionTierFromSettings,
   resolveVenireThemeSeed,
   shouldShowDockLabel,
-  buildSuperellipseSvgPath,
   clampSuperellipseCorners,
   contrastRatio,
   deriveCoverTintedSurface,
@@ -81,6 +80,12 @@ test("Theme bridge covers 8 presets, seed priority, AMOLED, Energy, and desktop 
   expect((energyOpts.colors?.surface as { dark?: string; light?: string })?.dark).toBe("#000000");
   expect((energyOpts.colors?.surface as { dark?: string; light?: string })?.light).toBe("#FFFFFF");
   expect(energyOpts.components).toBeNull();
+
+  // nsh-m3 0.5.0 native continuous corners & critically-damped MotionConfig
+  expect(amoledOpts.shapes?.curve).toBe("continuous");
+  expect(amoledOpts.motion?.springs?.defaultSpatial?.dampingRatio).toBeGreaterThanOrEqual(0.999);
+  expect(buildVenireM3ThemeOptions({ motionTier: "off" }).motion?.reduceMotion).toBe(true);
+  expect(buildVenireM3ThemeOptions({ motionTier: "standard" }).motion?.scheme).toBe("standard");
 });
 
 test("Motion system enforces critical damping, zero overshoot, 4 tiers, and 12 roles", () => {
@@ -284,7 +289,7 @@ test("ExpressiveShowcase mobile honors reducedMotion=true in dark & light (390x8
   await shot(app, "../migration/screenshots/group_m3e_expressive/expressive_mobile_light.png");
 });
 
-test("Batch 2 superellipse tokens, corner clamping, and SVG path generation", () => {
+test("Batch 2 superellipse tokens and corner clamping", () => {
   expect(VENIRE_SHAPE_TOKENS.extraSmall).toBe(4);
   expect(VENIRE_SHAPE_TOKENS.large).toBe(16);
   expect(VENIRE_SHAPE_TOKENS.extraLarge).toBe(24);
@@ -294,15 +299,6 @@ test("Batch 2 superellipse tokens, corner clamping, and SVG path generation", ()
   const clamped = clampSuperellipseCorners(40, 20, superellipseAll(30));
   expect(clamped.topLeft + clamped.bottomLeft).toBeLessThanOrEqual(20.001);
   expect(clamped.topLeft).toBeCloseTo(10, 2);
-
-  // Path starts with M, uses cubic Bezier curves (C), and closes with Z
-  const path = buildSuperellipseSvgPath(160, 80, VENIRE_SHAPE_TOKENS.large);
-  expect(path.startsWith("M ")).toBe(true);
-  expect(path.includes(" C ")).toBe(true);
-  expect(path.endsWith(" Z")).toBe(true);
-
-  // Degenerate dimensions yield empty path safely
-  expect(buildSuperellipseSvgPath(0, 80, 16)).toBe("");
 });
 
 test("Batch 2 surface tint guardrails enforce calm dark container & WCAG contrast", () => {

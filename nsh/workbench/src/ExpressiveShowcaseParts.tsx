@@ -146,7 +146,7 @@ export function ExpressiveReuseStripSection() {
   return (
     <View style={buildSectionCardStyle(c)}>
       <Text style={{ fontSize: 13, fontWeight: "700", color: c.onSurface }}>
-        6. 直接复用 nsh-m3 0.3.3 原生 M3E 组件（未重复造轮子）
+        6. 直接复用 nsh-m3 0.5.0 原生 M3E 组件（未重复造轮子）
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 10 }}>
         <ButtonGroup variant="connected" size="small">

@@ -113,9 +113,12 @@ describe("Zero hardcoded color literals & NSH 0.11 reactivity audit across extra
     }
   });
 
-  test("VenireExpandableSheet uses JSX conditional rendering instead of top-level early return null", () => {
+  test("VenireExpandableSheet delegates open/detents/dismiss to nsh-m3 BottomSheet", () => {
     const src = readFileSync(join(VENIRE_UI_DIR, "expressive/VenireExpandableSheet.tsx"), "utf8");
     expect(src).not.toContain("if (!props.open) return null;");
-    expect(src).toContain("{props.open ? (");
+    expect(src).toContain("<BottomSheet");
+    expect(src).toContain("open={props.open}");
+    expect(src).toContain("detents=");
+    expect(src).toContain("onDetentChange=");
   });
 });

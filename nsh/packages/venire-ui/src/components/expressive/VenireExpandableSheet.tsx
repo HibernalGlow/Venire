@@ -1,21 +1,19 @@
 /**
  * Reusable 3-tier / multi-detent expandable floating sheet (`VenireExpandableSheet`).
  *
- * Extracted from Flutter Rossi's `ReaderSettingsSheet` into `@venire/ui` so any
- * Venire reader, workbench, or inspector sheet can share the same:
- * - Multi-detent height progression (`0.50 -> 0.72 -> 0.90 -> 1.00`)
- * - Drag-handle / header vertical drag + top-of-scroll wheel handoff
- * - Smooth floating rounded card (`28px`) -> edge-to-edge fullscreen (`0px`) morph
- * - Connected `info` (global descriptions toggle) + `fullscreen` header buttons
- * - Scalloped `VenireShapedButton` close button
- * - Responsive navigation: floating pill dock (`< 720px`) vs collapsible sidebar (`>= 720px`)
+ * Built directly atop `nsh-m3 0.5.0` `<BottomSheet detents={...}>` so spring snapping,
+ * 28dp -> 0dp fullscreen corner morphing, width expansion, top safe area, drag handle,
+ * scrim dismissal, and continuous scroll/drag/wheel handoff come from upstream.
+ *
+ * Venire owns only the header controls (info + fullscreen + scalloped close button)
+ * and responsive navigation (floating pill dock vs collapsible sidebar).
  *
  * Zero hardcoded color literals: 100% reactive `useVenireExpressiveTheme()` + `nsh-m3`.
  */
 
-import { Scroll, signal, Text, View, type JSX } from "nsh";
+import { effect, signal, Text, View, type JSX } from "nsh";
 import { Button } from "nsh/base";
-import { Icon, IconButton } from "nsh-m3";
+import { BottomSheet, Icon, IconButton, type SheetDetent } from "nsh-m3";
 import {
   VenireSuperellipseConnectedGroup,
   VenireSuperellipseConnectedItem,
@@ -34,12 +32,14 @@ import { VenireShapedButton } from "./VenireShapedWidgets";
 import { useVenireExpressiveTheme } from "./expressive_theme";
 import {
   computeVenireSheetGeometry,
-  settleSheetFraction,
+  resolveVenireSheetDetentIndex,
+  resolveVenireSheetFractionForIndex,
   stepSheetFractionDown,
   stepSheetFractionUp,
-  toggleSheetFullscreenFraction,
+  VENIRE_M3_SHEET_DETENTS,
   VENIRE_SHEET_DETENTS,
   VENIRE_SHEET_INITIAL_FRACTION,
+  VENIRE_SHEET_SIDEBAR_BREAKPOINT,
 } from "./venire_expandable_sheet_contract";
 
 export interface VenireExpandableSheetTab {
@@ -72,21 +72,41 @@ export interface VenireExpandableSheetProps {
   readonly children: JSX.Element;
 }
 
+function fractionToDetent(fraction: number): SheetDetent {
+  return fraction >= 0.97 ? "fullscreen" : { fraction };
+}
+
 export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
 
   const internalFraction = signal(props.initialFraction ?? VENIRE_SHEET_INITIAL_FRACTION);
+  const pinnedDetent = signal<SheetDetent | null>(null);
   const sidebarExpanded = signal(true);
-  const dragStartY = signal<number | null>(null);
-  const dragStartFraction = signal(props.initialFraction ?? VENIRE_SHEET_INITIAL_FRACTION);
-  const scrollAtTop = signal(true);
+
+  effect(() => {
+    if (!props.open) {
+      pinnedDetent.set(null);
+      internalFraction.set(props.initialFraction ?? VENIRE_SHEET_INITIAL_FRACTION);
+    }
+  });
 
   const currentFraction = () => props.fraction ?? internalFraction();
   const setFraction = (next: number) => {
     internalFraction.set(next);
     props.onFractionChange?.(next);
   };
+
+  const activeDetents = (): SheetDetent[] => {
+    if (props.fraction !== undefined) {
+      return [fractionToDetent(props.fraction)];
+    }
+    const pinned = pinnedDetent();
+    return pinned ? [pinned] : [...VENIRE_M3_SHEET_DETENTS];
+  };
+
+  const initialDetentIndex = () =>
+    resolveVenireSheetDetentIndex(props.initialFraction ?? VENIRE_SHEET_INITIAL_FRACTION);
 
   const geom = () =>
     computeVenireSheetGeometry(
@@ -95,6 +115,10 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
       props.viewportHeight,
       VENIRE_SHEET_DETENTS,
     );
+
+  // `nsh-m3` BottomSheet caps floating width at 640dp and expands edge-to-edge at fullscreen.
+  const useSidebar = () =>
+    geom().isFullscreen && props.viewportWidth >= VENIRE_SHEET_SIDEBAR_BREAKPOINT;
 
   const activeTab = () =>
     props.tabs.find((t) => t.id === props.activeTabId) ?? props.tabs[0];
@@ -110,134 +134,64 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
     }));
 
   const handleToggleFullscreen = () => {
-    const next = toggleSheetFullscreenFraction(
-      currentFraction(),
-      props.initialFraction ?? VENIRE_SHEET_INITIAL_FRACTION,
-    );
-    setFraction(next);
+    const initialFrac = props.initialFraction ?? VENIRE_SHEET_INITIAL_FRACTION;
+    if (geom().isFullscreen) {
+      if (props.fraction === undefined) {
+        if (pinnedDetent() === "fullscreen") pinnedDetent.set(null);
+        else pinnedDetent.set({ fraction: initialFrac });
+      }
+      setFraction(initialFrac);
+    } else {
+      if (props.fraction === undefined) pinnedDetent.set("fullscreen");
+      setFraction(1.0);
+    }
   };
 
   const handleStepUp = () => {
-    setFraction(stepSheetFractionUp(currentFraction(), VENIRE_SHEET_DETENTS));
+    const next = stepSheetFractionUp(currentFraction(), VENIRE_SHEET_DETENTS);
+    if (props.fraction === undefined) pinnedDetent.set(fractionToDetent(next));
+    setFraction(next);
   };
 
   const handleStepDown = () => {
     const next = stepSheetFractionDown(currentFraction(), VENIRE_SHEET_DETENTS);
-    if (next === null) props.onClose();
-    else setFraction(next);
-  };
-
-  const handleWheelOnSheet = (e: { deltaY?: number }) => {
-    const dy = e.deltaY ?? 0;
-    if (Math.abs(dy) < 4) return;
-    // When scrolled to top, scrolling down/up expands or collapses sheet tiers first.
-    if (dy > 0 && currentFraction() < 0.98) {
-      const next = Math.min(1.0, currentFraction() + Math.min(0.18, Math.abs(dy) / 420));
-      setFraction(settleSheetFraction(next, 0, VENIRE_SHEET_DETENTS) ?? 1.0);
-    } else if (dy < 0 && scrollAtTop() && currentFraction() > 0.52) {
-      const next = Math.max(0.5, currentFraction() - Math.min(0.18, Math.abs(dy) / 420));
-      const settled = settleSheetFraction(next, 0, VENIRE_SHEET_DETENTS);
-      if (settled !== null) setFraction(settled);
+    if (next === null) {
+      pinnedDetent.set(null);
+      props.onClose();
+      return;
     }
+    if (props.fraction === undefined) pinnedDetent.set(fractionToDetent(next));
+    setFraction(next);
   };
 
-  const topSafePadding = () => (geom().applyTopSafeArea ? (props.safeAreaTop ?? 0) : 0);
   const bottomSafePadding = () => Math.max(16, props.safeAreaBottom ?? 0);
 
   return (
-    <>
-      {props.open ? (
-    <View
+    <BottomSheet
       testID={props.testID ?? "venire-expandable-sheet"}
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 60,
-        justifyContent: "flex-end",
-        alignItems: "center",
+      open={props.open}
+      modal={true}
+      showHandle={true}
+      detents={activeDetents()}
+      initialDetent={initialDetentIndex()}
+      accessibilityLabel={headerTitle()}
+      onDetentChange={({ index }) => {
+        if (pinnedDetent() !== null || props.fraction !== undefined) return;
+        setFraction(resolveVenireSheetFractionForIndex(index));
+      }}
+      onDismiss={() => {
+        pinnedDetent.set(null);
+        props.onClose();
       }}
     >
-      {/* Dimmed backdrop scrim (clicking dismisses sheet) */}
-      <View
-        testID="venire-expandable-sheet-scrim"
-        role="button"
-        accessibilityLabel="关闭设置面板"
-        onPress={props.onClose}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: c().surfaceContainerLowest,
-          opacity: geom().isFullscreen ? 0.95 : 0.45,
-        }}
-      />
-
-      {/* Main Sheet Surface */}
       <View
         testID="venire-expandable-sheet-surface"
-        accessibilityLabel={headerTitle()}
-        onWheel={handleWheelOnSheet}
         style={{
-          width: geom().cardWidth,
-          height: geom().cardHeight,
-          backgroundColor: c().surfaceContainerLow,
-          borderTopLeftRadius: geom().topRadius,
-          borderTopRightRadius: geom().topRadius,
-          borderWidth: geom().isFullscreen ? 0 : 1,
-          borderBottomWidth: 0,
-          borderColor: c().outlineVariant,
-          overflow: "hidden",
           flexDirection: "column",
-          paddingTop: topSafePadding(),
+          width: "100%",
+          minWidth: 0,
         }}
       >
-        {/* Drag handle pill (tap steps up tier; supports vertical drag) */}
-        {!geom().isFullscreen ? (
-          <View
-            testID="venire-expandable-sheet-drag-handle"
-            role="button"
-            accessibilityLabel="拖动或点击展开更多高度"
-            onPress={handleStepUp}
-            onPressDown={(e: { position?: { y?: number } }) => {
-              dragStartY.set(e?.position?.y ?? 0);
-              dragStartFraction.set(currentFraction());
-            }}
-            onPressUp={(e: { position?: { y?: number } }) => {
-              const startY = dragStartY();
-              if (startY === null) return;
-              dragStartY.set(null);
-              const endY = e?.position?.y ?? startY;
-              const delta = endY - startY;
-              if (Math.abs(delta) < 12) return;
-              const raw = dragStartFraction() - delta / Math.max(320, props.viewportHeight);
-              const settled = settleSheetFraction(raw, delta * 3, VENIRE_SHEET_DETENTS);
-              if (settled === null) props.onClose();
-              else setFraction(settled);
-            }}
-            style={{
-              alignItems: "center",
-              justifyContent: "center",
-              paddingTop: 8,
-              paddingBottom: 2,
-            }}
-          >
-            <View
-              style={{
-                width: 36,
-                height: 4,
-                borderRadius: 999,
-                backgroundColor: c().outlineVariant,
-                opacity: 0.72,
-              }}
-            />
-          </View>
-        ) : null}
-
         {/* Header Row: Title + Connected Info/Fullscreen Group + Scalloped Close Button */}
         <View
           testID="venire-expandable-sheet-header"
@@ -245,9 +199,7 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-            paddingLeft: 16,
-            paddingRight: 12,
-            paddingTop: geom().isFullscreen ? 12 : 6,
+            paddingTop: geom().isFullscreen ? 12 : 2,
             paddingBottom: 10,
             columnGap: 8,
           }}
@@ -319,22 +271,27 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
               size={42}
               containerColor="primaryContainer"
               contentColor="onPrimaryContainer"
-              onPress={props.onClose}
+              onPress={() => {
+                pinnedDetent.set(null);
+                props.onClose();
+              }}
             />
           </View>
         </View>
 
-        {/* Responsive Body: Narrow floating dock on top vs Wide collapsible sidebar on left */}
-        {geom().useSidebar ? (
-          <View class="flex-1 flex-row" style={{ minHeight: 0 }}>
+        {/* Responsive Body: Floating dock (compact/floating) vs Collapsible sidebar (wide fullscreen) */}
+        {/* Note: BottomSheet with `detents` owns vertical scrolling; do NOT nest a vertical <Scroll> here. */}
+        {useSidebar() ? (
+          <View class="flex-row" style={{ width: "100%", minWidth: 0, columnGap: 16 }}>
             {/* Left Collapsible Navigation Sidebar */}
             <View
               testID="venire-expandable-sheet-sidebar"
               style={{
                 width: sidebarExpanded() ? 188 : 68,
+                flexShrink: 0,
                 borderRightWidth: 1,
                 borderColor: c().outlineVariant,
-                paddingHorizontal: 10,
+                paddingRight: 10,
                 paddingTop: 4,
                 paddingBottom: bottomSafePadding(),
                 flexDirection: "column",
@@ -429,36 +386,26 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
               </View>
             </View>
 
-            {/* Right Scrollable Content */}
-            <Scroll
+            {/* Right Content (scrolled by BottomSheet) */}
+            <View
               testID="venire-expandable-sheet-scroll"
-              class="flex-1"
-              onScroll={(e: { offset?: { y?: number } }) => {
-                scrollAtTop.set((e?.offset?.y ?? 0) <= 2);
+              style={{
+                flex: 1,
+                minWidth: 0,
+                maxWidth: 880,
+                paddingTop: 6,
+                paddingBottom: bottomSafePadding() + 12,
               }}
             >
-              <View
-                style={{
-                  width: "100%",
-                  maxWidth: 880,
-                  alignSelf: "center",
-                  paddingLeft: 16,
-                  paddingRight: 16,
-                  paddingTop: 6,
-                  paddingBottom: bottomSafePadding() + 12,
-                }}
-              >
-                {props.children}
-              </View>
-            </Scroll>
+              {props.children}
+            </View>
           </View>
         ) : (
-          <View class="flex-1 flex-col" style={{ minHeight: 0 }}>
+          <View class="flex-col" style={{ width: "100%", minWidth: 0 }}>
             {/* Narrow Floating Pill Dock (primaryContainer capsule matching Flutter Rossi) */}
             <View
               testID="venire-expandable-sheet-dock-row"
               style={{
-                paddingHorizontal: 14,
                 paddingBottom: 12,
                 alignItems: "center",
               }}
@@ -484,33 +431,22 @@ export function VenireExpandableSheet(props: VenireExpandableSheetProps) {
               </View>
             </View>
 
-            {/* Narrow Scrollable Content */}
-            <Scroll
+            {/* Narrow Content (scrolled by BottomSheet) */}
+            <View
               testID="venire-expandable-sheet-scroll"
-              class="flex-1"
-              onScroll={(e: { offset?: { y?: number } }) => {
-                scrollAtTop.set((e?.offset?.y ?? 0) <= 2);
+              style={{
+                width: "100%",
+                maxWidth: 880,
+                alignSelf: "center",
+                paddingTop: 2,
+                paddingBottom: bottomSafePadding() + 12,
               }}
             >
-              <View
-                style={{
-                  width: "100%",
-                  maxWidth: 880,
-                  alignSelf: "center",
-                  paddingLeft: 14,
-                  paddingRight: 14,
-                  paddingTop: 2,
-                  paddingBottom: bottomSafePadding() + 12,
-                }}
-              >
-                {props.children}
-              </View>
-            </Scroll>
+              {props.children}
+            </View>
           </View>
         )}
       </View>
-    </View>
-      ) : null}
-    </>
+    </BottomSheet>
   );
 }

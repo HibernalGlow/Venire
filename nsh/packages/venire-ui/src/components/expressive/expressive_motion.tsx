@@ -8,10 +8,12 @@
  * - `flutter/packages/venire_design_system/lib/src/motion/venire_motion_role.dart`
  * - `flutter/packages/venire_design_system/lib/src/motion/venire_motion_theme.dart`
  *
- * Verified physics gap vs `nsh-m3@0.3.3` `MotionToken` (`src/theme/motion.rs`):
- * - `nsh-m3` `FastSpatial`: stiffness=800, dampingRatio=0.6 (underdamped, overshoots)
- * - `nsh-m3` `DefaultSpatial`: stiffness=380, dampingRatio=0.8 (underdamped, overshoots)
- * - `nsh-m3` `SlowSpatial`: stiffness=200, dampingRatio=0.8 (underdamped, overshoots)
+ * Verified physics integration with `nsh-m3 0.5.0` (`src/theme/motion.rs`):
+ * - Default `nsh-m3` Expressive spatial springs overshoot (`FastSpatial`: 800/0.6,
+ *   `DefaultSpatial`: 380/0.8, `SlowSpatial`: 200/0.8).
+ * - `nsh-m3 0.5.0` `ThemeProvider` `motion` (`MotionConfig`) now lets Venire inject
+ *   critically-damped spatial spring overrides (`VENIRE_M3_MOTION_SPRINGS`) and scoped
+ *   `reduceMotion` natively into every `nsh-m3` component via `buildVenireM3MotionConfig`.
  * - Venire contract (`venire.DESIGN`): ALL spatial springs are critically damped
  *   (`damping >= 2 * sqrt(stiffness * mass)`, zero overshoot) to prevent negative corner radii.
  */
@@ -26,6 +28,10 @@ import {
   type LayoutAnimationConfig,
 } from "nsh";
 import { M3, type LayoutSpringConfig, type MotionToken } from "nsh-m3";
+export {
+  VENIRE_M3_MOTION_SPRINGS,
+  buildVenireM3MotionConfig,
+} from "../theme/theme_base";
 
 export type VenireMotionTier = "off" | "reduced" | "standard" | "rich";
 
@@ -374,12 +380,13 @@ export function resolveM3MotionToken(role: VenireMotionRole): MotionToken {
 }
 
 /**
- * Resolves a `LayoutAnimationConfig` bridged with `nsh-m3@0.3.3`.
+ * Resolves a `LayoutAnimationConfig` bridged with `nsh-m3 0.5.0`.
  * - Returns `null` when motion is `off` or system `reduceMotion` is active.
  * - For non-overshooting effects roles (`fastEffects`/`defaultEffects`/`slowEffects`)
  *   reuses `M3.layoutSpring(token)` directly.
  * - For spatial roles, preserves Venire's critically-damped zero-overshoot contract
- *   via `buildVenireLayoutSpring` (since `nsh-m3` spatial springs have dampingRatio 0.6/0.8).
+ *   via `buildVenireLayoutSpring` (since `M3.layoutSpring` returns static Expressive
+ *   presets without reading the scoped `ThemeProvider` `motion` override).
  */
 export function resolveBridgedM3LayoutSpring(
   role: VenireMotionRole,

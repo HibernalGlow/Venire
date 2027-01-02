@@ -1,22 +1,21 @@
 /**
- * Press-coordinated M3E Segmented Settings Toggle List.
+ * M3E Segmented Settings Toggle List built on `nsh-m3 0.5.0`.
  *
  * Flutter source of truth:
  * - `flutter/packages/venire_design_system/lib/src/expressive_settings_list.dart` (`VenireSettingsToggleList`)
  * - `flutter/packages/venire_design_system/lib/src/ui/venire_segmented_list.dart`
  *
- * Why this adapter exists beyond `nsh-m3@0.3.3` `<List variant="segmented">`:
- * - `nsh-m3` `ListItem` supports resting outer=16 / inner=4 and selected=16 morphing,
- *   but does NOT coordinate pressed-row + immediate-neighbor (`pressed-1` / `pressed+1`)
- *   corner radii (`12dp`) when pressing a toggle row.
- * - Reuses `nsh-m3` `<Switch>` for the trailing toggle and `nsh/base` `Button` for row semantics.
+ * Composes `nsh-m3 0.5.0` `<List variant="segmented">` + `<ListItem role="switch" ...>`
+ * + `<Switch interactive={false} />` so each row owns press, focus, and accessibility
+ * once while the indicator still animates in place. Keyed `<Each>` prevents `ListItem`
+ * mount-time index drift across toggles.
+ *
+ * Pure neighbor-press corner helpers (`resolveSegmentedListCorners`) stay exported for
+ * Venire-specific tests and parity layers per upstream issue #15.
  */
 
-import { signal, Text, View, type JSX } from "nsh";
-import { Button } from "nsh/base";
-import { Switch } from "nsh-m3";
-import { configureVenireLayoutSpring, useVenireMotion } from "./expressive_motion";
-import { useVenireExpressiveTheme } from "./expressive_theme";
+import { type JSX } from "nsh";
+import { List, ListItem, Switch } from "nsh-m3";
 
 export type SegmentedListPosition = "single" | "first" | "middle" | "last";
 
@@ -98,124 +97,39 @@ export interface VenireSettingsToggleListProps {
 }
 
 export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
-  const theme = useVenireExpressiveTheme();
-  const motion = useVenireMotion();
-  const pressedIndex = signal<number | null>(null);
-
-  const setPressed = (idx: number | null) => {
-    if (pressedIndex() === idx) return;
-    configureVenireLayoutSpring("listItem", motion().tier, motion().systemReducedMotion);
-    pressedIndex.set(idx);
-  };
-
-  const outerRadius = () => props.outerRadius ?? theme().tokens.listGroupOuterRadius;
-  const innerRadius = () => props.innerRadius ?? theme().tokens.listGroupInnerRadius;
-  const neighborRadius = () => props.neighborRadius ?? 12;
-  const rowGap = () => props.gap ?? theme().tokens.listGroupGap;
-
   return (
-    <View
+    <List
       testID={props.testID ?? "venire-settings-toggle-list"}
+      variant="segmented"
       accessibilityLabel="设置开关列表"
-      style={{ flexDirection: "column", width: "100%", minWidth: 0, rowGap: rowGap() }}
     >
-      {props.items.map((item, index) => {
-        const enabled = item.enabled !== false;
-        const corners = () =>
-          resolveSegmentedListCorners({
-            index,
-            count: props.items.length,
-            pressedIndex: pressedIndex(),
-            outerRadius: outerRadius(),
-            innerRadius: innerRadius(),
-            neighborRadius: neighborRadius(),
-          });
-        const bg = () => {
-          const t = theme();
-          const c = t.colors;
-          if (t.capabilities.usesTintedRooms) {
-            if (pressedIndex() === index && enabled) return c.surfaceContainerHighest;
-            return c.surfaceBright;
-          }
-          if (pressedIndex() === index && enabled) return c.surfaceContainerHigh;
-          return c.surfaceContainerLow;
-        };
-
-        return (
-          <View
-            testID={`toggle-row-card-${item.id}`}
-            style={{
-              borderTopLeftRadius: corners().topLeft,
-              borderTopRightRadius: corners().topRight,
-              borderBottomLeftRadius: corners().bottomLeft,
-              borderBottomRightRadius: corners().bottomRight,
-              backgroundColor: bg(),
-              overflow: "hidden",
-              opacity: enabled ? 1 : 0.56,
-            }}
-          >
-            <Button
-              testID={`toggle-row-${item.id}`}
-              accessibilityLabel={item.description ? `${item.title}，${item.description}` : item.title}
-              accessibilityState={{ checked: item.value, disabled: !enabled }}
-              disabled={!enabled}
-              onPressDown={() => {
-                if (enabled) setPressed(index);
-              }}
-              onPressUp={() => setPressed(null)}
+      <Each of={props.items} key={(item) => item.id}>
+        {(item) => {
+          const enabled = () => item().enabled !== false;
+          return (
+            <ListItem
+              testID={`toggle-row-${item().id}`}
+              headline={item().title}
+              supportingText={item().description ?? null}
+              leading={item().leading}
+              role="switch"
+              accessibilityState={{ checked: item().value, disabled: !enabled() }}
+              disabled={!enabled()}
               onPress={() => {
-                setPressed(null);
-                if (enabled) item.onChange(!item.value);
+                const current = item();
+                if (current.enabled !== false) current.onChange(!current.value);
               }}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                width: "100%",
-                minHeight: 56,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                columnGap: 14,
-              }}
-            >
-              {item.leading ? <View style={{ flexShrink: 0 }}>{item.leading}</View> : null}
-              <View style={{ flex: 1, minWidth: 0, flexDirection: "column", rowGap: 2 }}>
-                <Text
-                  style={{
-                    fontSize: 15,
-                    fontWeight: "600",
-                    color: theme().colors.onSurface,
-                    flexShrink: 1,
-                  }}
-                >
-                  {item.title}
-                </Text>
-                {item.description ? (
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      color: theme().colors.onSurfaceVariant,
-                      flexShrink: 1,
-                    }}
-                  >
-                    {item.description}
-                  </Text>
-                ) : null}
-              </View>
-              <View style={{ flexShrink: 0 }}>
+              trailing={
                 <Switch
-                  checked={item.value}
-                  disabled={!enabled}
-                  accessibilityLabel={item.title}
-                  accessibilityState={{ checked: item.value, disabled: !enabled }}
-                  onChange={(e) => {
-                    if (enabled) item.onChange(e.checked);
-                  }}
+                  checked={item().value}
+                  disabled={!enabled()}
+                  interactive={false}
                 />
-              </View>
-            </Button>
-          </View>
-        );
-      })}
-    </View>
+              }
+            />
+          );
+        }}
+      </Each>
+    </List>
   );
 }

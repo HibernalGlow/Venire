@@ -83,3 +83,15 @@ test("VenireSuperellipseButtons keeps outer corners on first/last items and hide
   expect(src).toContain("columnGap: hasLabel() && props.leadingIcon ? 5 : 0");
   expect(src).toContain("{hasLabel() ? (");
 });
+
+test("VenireSuperellipse and VenireSuperellipseButtons use native borderCurve without <Canvas>", () => {
+  for (const rel of [
+    "packages/venire-ui/src/components/expressive/VenireSuperellipse.tsx",
+    "packages/venire-ui/src/components/expressive/VenireSuperellipseButtons.tsx",
+  ]) {
+    const src = readFileSync(join(REPO_NSH_DIR, rel), "utf8");
+    const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    expect(code, `${rel} must not mount <Canvas>`).not.toMatch(/<Canvas\b/);
+    expect(code, `${rel} must use native borderCurve`).toContain("borderCurve");
+  }
+});

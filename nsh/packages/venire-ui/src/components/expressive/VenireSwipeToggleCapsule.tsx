@@ -8,10 +8,10 @@
  * Reuses Batch 1/2 foundations:
  * - `useVenireExpressiveTheme` (surface/accent/outline tokens)
  * - `useVenireMotion` / `configureVenireLayoutSpring` (4-tier critically-damped motion)
- * - `VenireSuperellipseSurface` / `VENIRE_SHAPE_TOKENS` / `traceSuperellipsePath`
+ * - `VENIRE_SHAPE_TOKENS` + native `borderCurve: "continuous"`
  */
 
-import { Canvas, cleanup, signal, View, type JSX } from "nsh";
+import { cleanup, signal, View, type JSX } from "nsh";
 import { Tooltip } from "nsh-m3";
 import {
   configureVenireLayoutSpring,
@@ -19,10 +19,7 @@ import {
 } from "./expressive_motion";
 import { useVenireExpressiveTheme } from "./expressive_theme";
 import { useVenireActionGlow } from "./VenireActionGlowLayer";
-import {
-  traceSuperellipsePath,
-  VENIRE_SHAPE_TOKENS,
-} from "./VenireSuperellipse";
+import { VENIRE_SHAPE_TOKENS } from "./VenireSuperellipse";
 import { lerpHexColor, withHexAlpha } from "./VenireSurfaceTint";
 
 export type VenireSwipeAxis = "horizontal" | "vertical";
@@ -345,57 +342,10 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
     }
   };
 
-  const drawCapsule = (ctx: any, sz: { width: number; height: number }) => {
-    const w = sz.width;
-    const h = sz.height;
-    if (w <= 0 || h <= 0) return;
-
+  const isHoriz = () => axis() === "horizontal";
+  const fillRatio = () => currentFill();
+  const stateOverlayColor = () => {
     const p = palette();
-    const fill = currentFill();
-    const radius = resolvedRadius();
-    const isHoriz = axis() === "horizontal";
-
-    ctx.save();
-    traceSuperellipsePath(ctx, 0, 0, w, h, radius);
-    ctx.clip();
-
-    // Base track
-    ctx.fillStyle = p.track;
-    ctx.fillRect(0, 0, w, h);
-
-    // Liquid fill rect
-    if (fill > 0.001) {
-      const fx = 0;
-      const fy = isHoriz ? 0 : h * (1 - fill);
-      const fw = isHoriz ? w * fill : w;
-      const fh = isHoriz ? h : h * fill;
-      const edgeR = Math.min(radius, Math.min(fw, fh) * 0.5);
-      ctx.fillStyle = p.fill;
-      traceSuperellipsePath(ctx, fx, fy, fw, fh, edgeR);
-      ctx.fill();
-    }
-
-    // Drag edge indicator line while actively swiping
-    if (dragging() && fill > 0.02 && fill < 0.98) {
-      ctx.strokeStyle = withHexAlpha(p.activeFg, p.indicatorAlpha);
-      ctx.lineWidth = VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorStroke;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      if (isHoriz) {
-        const x = w * fill;
-        const inset = Math.min(VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorInset, h * 0.25);
-        ctx.moveTo(x, inset);
-        ctx.lineTo(x, h - inset);
-      } else {
-        const y = h * (1 - fill);
-        const inset = Math.min(VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorInset, w * 0.25);
-        ctx.moveTo(inset, y);
-        ctx.lineTo(w - inset, y);
-      }
-      ctx.stroke();
-    }
-
-    // State layer overlay (desktop zero-ripple feel; light/dark adaptive contrast)
     const stateAlpha = !enabled()
       ? 0
       : pressed()
@@ -403,22 +353,15 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
         : dragging()
           ? p.dragAlpha
           : 0;
-    if (stateAlpha > 0) {
-      const fg = lerpHexColor(p.inactiveFg, p.activeFg, fill);
-      ctx.fillStyle = withHexAlpha(fg, stateAlpha);
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    ctx.restore();
-
-    // Outline recedes as fill approaches 1.0
-    if (p.outline !== "transparent" && fill < 0.999) {
-      traceSuperellipsePath(ctx, 0.5, 0.5, Math.max(0, w - 1), Math.max(0, h - 1), Math.max(0, radius - 0.5));
-      ctx.strokeStyle = withHexAlpha(p.outline, 1 - fill);
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
+    if (stateAlpha <= 0) return null;
+    const fg = lerpHexColor(p.inactiveFg, p.activeFg, fillRatio());
+    return withHexAlpha(fg, stateAlpha);
   };
+  const edgeIndicatorInset = () => {
+    const span = isHoriz() ? measuredH() : measuredW();
+    return Math.min(VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorInset, Math.max(0, span * 0.25));
+  };
+  const showOutline = () => palette().outline !== "transparent" && fillRatio() < 0.999;
 
   const resolvedAccessibilityLabel = () => {
     const base = props.accessibilityLabel?.trim() || props.tooltip?.trim();
@@ -428,9 +371,6 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
     const axisHint = axis() === "vertical" ? "上下滑动切换" : "左右滑动切换";
     return `${base}（${status}，${axisHint}）`;
   };
-
-  const isStaticMotion = () => motion().tier === "off";
-  const staticPalette = () => palette();
 
   const capsuleBody = (
     <View
@@ -442,17 +382,18 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
         selected: props.active,
         disabled: !enabled(),
       }}
-      class="relative items-center justify-center"
+      class="relative items-center justify-center overflow-hidden"
       style={{
         minWidth: minWidth(),
         height: height(),
         paddingHorizontal: paddingH(),
-        ...(isStaticMotion()
+        borderCurve: "continuous",
+        borderRadius: resolvedRadius(),
+        backgroundColor: palette().track,
+        ...(showOutline()
           ? {
-              borderRadius: height() * 0.5,
-              backgroundColor: props.active ? staticPalette().fill : staticPalette().track,
-              borderWidth: !props.active && staticPalette().outline !== "transparent" ? 1 : 0,
-              borderColor: staticPalette().outline,
+              borderWidth: 1,
+              borderColor: withHexAlpha(palette().outline, 1 - fillRatio()),
             }
           : {}),
       }}
@@ -478,7 +419,66 @@ export function VenireSwipeToggleCapsule(props: VenireSwipeToggleCapsuleProps) {
         props.onToggle(next);
       }}
     >
-      {isStaticMotion() ? null : <Canvas class="absolute inset-0" draw={drawCapsule} />}
+      {/* Liquid fill */}
+      {fillRatio() > 0.001 ? (
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            bottom: 0,
+            ...(isHoriz()
+              ? { top: 0, width: `${fillRatio() * 100}%` }
+              : { right: 0, height: `${fillRatio() * 100}%` }),
+            borderCurve: "continuous",
+            borderRadius: Math.min(
+              resolvedRadius(),
+              Math.min(
+                isHoriz() ? measuredW() * fillRatio() : measuredW(),
+                isHoriz() ? measuredH() : measuredH() * fillRatio(),
+              ) * 0.5,
+            ),
+            backgroundColor: palette().fill,
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
+
+      {/* Drag edge indicator line while actively swiping */}
+      {dragging() && fillRatio() > 0.02 && fillRatio() < 0.98 ? (
+        <View
+          style={{
+            position: "absolute",
+            pointerEvents: "none",
+            borderRadius: 999,
+            backgroundColor: withHexAlpha(palette().activeFg, palette().indicatorAlpha),
+            ...(isHoriz()
+              ? {
+                  left: Math.max(0, measuredW() * fillRatio() - VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorStroke * 0.5),
+                  top: edgeIndicatorInset(),
+                  bottom: edgeIndicatorInset(),
+                  width: VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorStroke,
+                }
+              : {
+                  top: Math.max(0, measuredH() * (1 - fillRatio()) - VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorStroke * 0.5),
+                  left: edgeIndicatorInset(),
+                  right: edgeIndicatorInset(),
+                  height: VENIRE_SWIPE_TOGGLE_CONSTANTS.edgeIndicatorStroke,
+                }),
+          }}
+        />
+      ) : null}
+
+      {/* State layer overlay */}
+      {stateOverlayColor() ? (
+        <View
+          class="absolute inset-0"
+          style={{
+            backgroundColor: stateOverlayColor()!,
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
+
       <View class="flex-row items-center justify-center" style={{ gap: 6 }}>
         {props.children}
       </View>

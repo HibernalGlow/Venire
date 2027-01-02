@@ -1,6 +1,5 @@
 import { expect, open, test } from "nsh/test";
 import {
-  buildSuperellipseSvgPath,
   buildVenireLayoutSpring,
   buildVenireM3ThemeOptions,
   clampSuperellipseCorners,
@@ -263,8 +262,6 @@ test("R34 clean audit: zero legacy #6B8E42 seed & edge-case boundaries across ex
   expect(resolveVenireThemeSeed({ preset: "ptiloSage", systemAccent: null })).toBe("#5D7A44");
 
   // Superellipse degenerate dimensions stay safe and non-throwing
-  expect(buildSuperellipseSvgPath(-10, 40, 12)).toBe("");
-  expect(buildSuperellipseSvgPath(40, 0, 12)).toBe("");
   const clampedZero = clampSuperellipseCorners(0, 0, superellipseAll(20));
   expect(clampedZero.topLeft).toBe(0);
   expect(clampedZero.bottomRight).toBe(0);
