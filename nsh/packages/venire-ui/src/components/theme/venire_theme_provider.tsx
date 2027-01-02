@@ -1,5 +1,5 @@
 /**
- * Unified Venire Theme Provider built over `VenireThemeRegistry` and `nsh-m3` (`0.3.3`).
+ * Unified Venire Theme Provider built over `VenireThemeRegistry` and `nsh-m3` (`0.5.0`).
  *
  * Treats `material_3_expressive` (M3E) and `venire_energy` (EnergyUI) as equal
  * peer theme packs, exposing pack capabilities, design tokens, resolved M3 colors,
@@ -14,10 +14,15 @@ import {
   type ColorRole,
   type ComponentDefaults,
   type M3Theme,
+  type MotionConfig,
   type SchemeVariant,
   type ThemeOptions,
   type Typography,
 } from "nsh-m3";
+import {
+  useVenireMotion,
+  type VenireMotionTier,
+} from "../expressive/expressive_motion";
 import {
   VENIRE_EXPRESSIVE_SURFACES,
   VENIRE_YOIN_SURFACES,
@@ -36,6 +41,7 @@ import { EXPRESSIVE_THEME_PACK } from "./expressive_theme_pack";
 import { YOIN_THEME_PACK } from "./yoin_theme_pack";
 import {
   buildStaticFallbackCssVars,
+  buildVenireM3MotionConfig,
   ENERGY_THEME_PACK_ID,
   EXPRESSIVE_THEME_PACK_ID,
   VENIRE_DESIGN_TOKENS,
@@ -257,6 +263,8 @@ export interface VenireThemeProviderProps {
   readonly desktopFeel?: boolean;
   readonly contrast?: number;
   readonly scheme?: SchemeVariant;
+  readonly motion?: MotionConfig | null;
+  readonly motionTier?: VenireMotionTier;
   readonly typography?: Typography | null;
   readonly extraColors?: ColorOverrides | null;
   readonly components?: ComponentDefaults | null;
@@ -331,6 +339,11 @@ export function VenireThemeProvider(props: VenireThemeProviderProps) {
   const desktopFeel = computed<boolean>(() => props.desktopFeel !== false);
   const contrast = computed<number>(() => props.contrast ?? 0);
   const scheme = computed<SchemeVariant | undefined>(() => props.scheme);
+  const outerMotion = useVenireMotion();
+  const effectiveMotionTier = computed<VenireMotionTier>(
+    () => props.motionTier ?? outerMotion().tier,
+  );
+  const motionOverride = computed(() => props.motion ?? null);
   const typography = computed(() => props.typography ?? null);
   const extraColors = computed(() => props.extraColors ?? null);
   const components = computed(() => props.components ?? null);
@@ -344,10 +357,19 @@ export function VenireThemeProvider(props: VenireThemeProviderProps) {
       desktopFeel: desktopFeel(),
       contrast: contrast(),
       scheme: scheme(),
+      motion: motionOverride(),
+      motionTier: effectiveMotionTier(),
       typography: typography(),
       extraColors: extraColors(),
       components: components(),
     }),
+  );
+
+  const resolvedMotion = computed<MotionConfig | null>(
+    () =>
+      motionOverride() ??
+      options().motion ??
+      buildVenireM3MotionConfig(effectiveMotionTier()),
   );
 
   const resolved = computed(() => tryResolveM3Theme(options(), packId()));
@@ -395,6 +417,7 @@ export function VenireThemeProvider(props: VenireThemeProviderProps) {
               : (options().colors ?? null)
           }
           shapes={options().shapes ?? null}
+          motion={resolvedMotion()}
           typography={options().typography ?? null}
           components={options().components ?? null}
           containerColor={props.containerColor ?? "surface"}

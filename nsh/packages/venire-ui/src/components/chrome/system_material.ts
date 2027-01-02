@@ -10,16 +10,24 @@ export function materialSurfaces(read: (zone: MaterialZone) => number | null, fu
   const values = Object.fromEntries(MATERIAL_ZONES.map(zone =>
     [zone, computed(() => read(zone))])) as Record<MaterialZone, () => number | null>;
   const active = (zone: MaterialZone) => values[zone]() !== null;
-  const splitDetail = () => active("canvas") || active("inspector");
-  const splitHeader = () => fused() && (active("window") || active("content"));
+  // A configured zone at 100% still needs an opaque backing at clipped edges.
+  const opacity = (zone: MaterialZone) => values[zone]() ?? 100;
+  const translucent = (zone: MaterialZone) => opacity(zone) < 100;
+  const splitDetail = () => translucent("canvas") || translucent("inspector");
+  const splitHeader = () => fused() && (translucent("window") || translucent("content"));
   return {
-    active, splitDetail, splitHeader,
-    opacity: (zone: MaterialZone) => values[zone]() ?? 100,
-    paint(zone: MaterialZone, color: string) {
-      const opacity = values[zone]();
-      return opacity === null || opacity >= 100 ? color : rgbaColor(color, opacity / 100);
+    active, translucent, splitDetail, splitHeader,
+    // The native split handle occupies its own pixel outside both panels.
+    // Window and sidebar materials must not punch through that pixel.
+    divider(color: string) {
+      const alpha = Math.max(opacity("content"), opacity("canvas"), opacity("inspector"));
+      return alpha >= 100 ? color : rgbaColor(color, alpha / 100);
     },
-    content: (color: string) => active("content") || splitHeader() ? "transparent" : color,
+    opacity,
+    paint(zone: MaterialZone, color: string) {
+      return translucent(zone) ? rgbaColor(color, opacity(zone) / 100) : color;
+    },
+    content: (color: string) => translucent("content") || splitHeader() ? "transparent" : color,
     detail: (color: string) => splitDetail() ? "transparent" : color,
   };
 }

@@ -232,6 +232,7 @@ export * from "./components/expressive/VenireAutoMotion";
 export {
   NSH_M3_MOTION_TOKENS,
   VENIRE_CRITICAL_SPRINGS,
+  VENIRE_M3_MOTION_SPRINGS,
   VENIRE_MOTION_CURVES,
   VENIRE_MOTION_DURATIONS,
   VENIRE_MOTION_TIER_ORDER,
@@ -239,6 +240,7 @@ export {
   VenireMotionContext,
   VenireMotionScope,
   buildVenireLayoutSpring,
+  buildVenireM3MotionConfig,
   buildVenireTransitionStyle,
   configureVenireLayoutSpring,
   dampingRatioOf,

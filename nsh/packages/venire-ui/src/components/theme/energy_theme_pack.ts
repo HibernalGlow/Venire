@@ -15,6 +15,7 @@ import { VENIRE_ENERGY_HUE_PAIRS, VENIRE_ENERGY_SURFACES } from "../../tokens/ve
 import {
   applyAmoledOverrides,
   buildDesktopFeelComponents,
+  buildVenireM3MotionConfig,
   ENERGY_THEME_PACK_ID,
   VENIRE_DESIGN_TOKENS,
   VENIRE_EXPRESSIVE_SHAPES_SCALE,
@@ -185,6 +186,7 @@ export class EnergyThemePack implements VenireThemePack {
       contrast: input.contrast ?? 0,
       colors,
       shapes: VENIRE_EXPRESSIVE_SHAPES_SCALE,
+      motion: input.motion ?? buildVenireM3MotionConfig(input.motionTier ?? "rich"),
       typography: input.typography ?? null,
       components: buildDesktopFeelComponents(input.desktopFeel, input.components),
     };

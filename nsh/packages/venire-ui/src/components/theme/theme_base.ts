@@ -9,6 +9,8 @@
 import type {
   ColorOverrides,
   ComponentDefaults,
+  MotionConfig,
+  MotionSprings,
   SchemeVariant,
   Shapes,
   ThemeOptions,
@@ -127,6 +129,38 @@ export const VENIRE_EXPRESSIVE_SHAPES_SCALE: Shapes = {
   curve: "continuous",
 };
 
+/** Venire 4-tier motion preference name (zero runtime imports so `bun test` can load `theme_base.ts`). */
+export type VenireMotionTierName = "off" | "reduced" | "standard" | "rich";
+
+/**
+ * Critically-damped zero-overshoot `nsh-m3 0.5.0` spring overrides derived from `venire.DESIGN`.
+ * (`mass = 1.0`, `dampingRatio = damping / (2 * sqrt(stiffness)) >= 1.0`).
+ */
+export const VENIRE_M3_MOTION_SPRINGS: MotionSprings = {
+  fastSpatial: { stiffness: 620, dampingRatio: 49.85 / (2 * Math.sqrt(620)) },
+  defaultSpatial: { stiffness: 380, dampingRatio: 39.0 / (2 * Math.sqrt(380)) },
+  slowSpatial: { stiffness: 340, dampingRatio: 36.9 / (2 * Math.sqrt(340)) },
+  fastEffects: { stiffness: 3800, dampingRatio: 1.0 },
+  defaultEffects: { stiffness: 1600, dampingRatio: 1.0 },
+  slowEffects: { stiffness: 800, dampingRatio: 1.0 },
+};
+
+/** Maps Venire's 4-tier motion preference onto `nsh-m3 0.5.0` scoped `MotionConfig`. */
+export function buildVenireM3MotionConfig(
+  tier: VenireMotionTierName = "rich",
+): MotionConfig {
+  switch (tier) {
+    case "off":
+    case "reduced":
+      return { scheme: "standard", reduceMotion: true, springs: VENIRE_M3_MOTION_SPRINGS };
+    case "standard":
+      return { scheme: "standard", reduceMotion: false, springs: VENIRE_M3_MOTION_SPRINGS };
+    case "rich":
+    default:
+      return { scheme: "expressive", reduceMotion: false, springs: VENIRE_M3_MOTION_SPRINGS };
+  }
+}
+
 /**
  * Capability flags advertised by every theme pack so shared shell/settings UI
  * can adapt declaratively instead of branching on hardcoded theme IDs.
@@ -233,6 +267,8 @@ export interface VenireThemeBuildInput {
   readonly desktopFeel?: boolean;
   readonly contrast?: number;
   readonly scheme?: SchemeVariant;
+  readonly motion?: MotionConfig | null;
+  readonly motionTier?: VenireMotionTierName;
   readonly typography?: Typography | null;
   readonly extraColors?: ColorOverrides | null;
   readonly components?: ComponentDefaults | null;

@@ -23,6 +23,7 @@ import { VENIRE_YOIN_SHAPES_SCALE } from "../../tokens/theme_packs";
 import {
   applyAmoledOverrides,
   buildDesktopFeelComponents,
+  buildVenireM3MotionConfig,
   resolveVenireThemeSeed,
   VENIRE_DESIGN_TOKENS,
   YOIN_THEME_PACK_ID,
@@ -89,6 +90,7 @@ export class YoinThemePack implements VenireThemePack {
       contrast: input.contrast ?? 0,
       colors: Object.keys(colors).length > 0 ? colors : null,
       shapes: VENIRE_YOIN_SHAPES_SCALE,
+      motion: input.motion ?? buildVenireM3MotionConfig(input.motionTier ?? "rich"),
       typography: input.typography ?? null,
       components: buildDesktopFeelComponents(input.desktopFeel, input.components),
     };

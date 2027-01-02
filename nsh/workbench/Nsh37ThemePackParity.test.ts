@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
 import {
+  VENIRE_EXPRESSIVE_SHAPES_SCALE,
+  VENIRE_M3_MOTION_SPRINGS,
   VENIRE_PALETTE_PRESET_ORDER,
   VENIRE_PALETTE_PRESETS,
   applyAmoledOverrides,
+  buildVenireM3MotionConfig,
   normalizeHex,
   resolveVenireThemeSeed,
 } from "../packages/venire-ui/src/components/theme/theme_base";
@@ -73,4 +76,32 @@ test("applyAmoledOverrides forces pure black dark surfaces without mutating ligh
   expect(amoled.surfaceContainerLowest).toEqual({ light: "#FFFFFF", dark: "#000000" });
   expect(amoled.surfaceContainerLow).toEqual({ light: "#F7F8FA", dark: "#0A0C0E" });
   expect(applyAmoledOverrides(base, false)).toBe(base);
+});
+
+test("nsh-m3 0.5.0 continuous curve and critically-damped MotionConfig overrides", () => {
+  expect(VENIRE_EXPRESSIVE_SHAPES_SCALE.curve).toBe("continuous");
+
+  for (const token of ["fastSpatial", "defaultSpatial", "slowSpatial"] as const) {
+    const spring = VENIRE_M3_MOTION_SPRINGS[token];
+    expect(spring?.stiffness).toBeGreaterThan(0);
+    expect(spring?.dampingRatio).toBeGreaterThanOrEqual(0.999);
+  }
+
+  const offCfg = buildVenireM3MotionConfig("off");
+  expect(offCfg.reduceMotion).toBe(true);
+  expect(offCfg.scheme).toBe("standard");
+  expect(offCfg.springs).toBe(VENIRE_M3_MOTION_SPRINGS);
+
+  const reducedCfg = buildVenireM3MotionConfig("reduced");
+  expect(reducedCfg.reduceMotion).toBe(true);
+  expect(reducedCfg.scheme).toBe("standard");
+
+  const standardCfg = buildVenireM3MotionConfig("standard");
+  expect(standardCfg.reduceMotion).toBe(false);
+  expect(standardCfg.scheme).toBe("standard");
+
+  const richCfg = buildVenireM3MotionConfig("rich");
+  expect(richCfg.reduceMotion).toBe(false);
+  expect(richCfg.scheme).toBe("expressive");
+  expect(richCfg.springs).toBe(VENIRE_M3_MOTION_SPRINGS);
 });

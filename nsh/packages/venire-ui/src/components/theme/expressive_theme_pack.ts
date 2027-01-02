@@ -7,6 +7,7 @@ import type { ColorOverrides, ThemeOptions } from "nsh-m3";
 import {
   applyAmoledOverrides,
   buildDesktopFeelComponents,
+  buildVenireM3MotionConfig,
   EXPRESSIVE_THEME_PACK_ID,
   resolveVenireThemeSeed,
   VENIRE_DESIGN_TOKENS,
@@ -53,6 +54,7 @@ export class ExpressiveThemePack implements VenireThemePack {
       contrast: input.contrast ?? 0,
       colors: Object.keys(colors).length > 0 ? colors : null,
       shapes: VENIRE_EXPRESSIVE_SHAPES_SCALE,
+      motion: input.motion ?? buildVenireM3MotionConfig(input.motionTier ?? "rich"),
       typography: input.typography ?? null,
       components: buildDesktopFeelComponents(input.desktopFeel, input.components),
     };
