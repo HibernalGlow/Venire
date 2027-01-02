@@ -26,7 +26,7 @@ export function Tree_XPostMediaGallery__buildTile(props: {
     <View
       role="button"
       accessibilityLabel={props.item.alt ?? `媒体项 ${props.index + 1}`}
-      onClick={() => props.onOpen?.(props.index)}
+      onPress={() => props.onOpen?.(props.index)}
       class="flex-1"
       style={{ cursor: "pointer" }}
     >
