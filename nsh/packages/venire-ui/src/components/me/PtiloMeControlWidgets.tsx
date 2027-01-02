@@ -88,7 +88,7 @@ export function MeCardStyleWidget(
         </View>
         <Text
           class="text-[12px] leading-[16px] font-extrabold truncate min-w-0"
-          style={{ color: accent().onContainer, flexShrink: 1, minWidth: 0, numberOfLines: 1, textOverflow: "ellipsis" }}
+          style={{ color: accent().onContainer, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}
         >
           {`插画卡片 · ${CARD_ASPECT_LABELS[activeAspect()]}`}
         </Text>
@@ -165,7 +165,7 @@ export function MeAppearanceWidget(
         </View>
         <Text
           class="text-[13px] leading-[17px] font-black truncate min-w-0"
-          style={{ color: accent().onContainer, flexShrink: 1, minWidth: 0, numberOfLines: 1, textOverflow: "ellipsis" }}
+          style={{ color: accent().onContainer, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}
         >
           {THEME_MODE_LABELS[activeMode()]}
         </Text>
@@ -191,7 +191,7 @@ export function MeAppearanceWidget(
       <View class="flex-row justify-end min-w-0">
         <Text
           class="text-[10px] leading-[12px] truncate"
-          style={{ color: s().onSurfaceVariant, flexShrink: 1, minWidth: 0, numberOfLines: 1, textOverflow: "ellipsis" }}
+          style={{ color: s().onSurfaceVariant, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}
         >
           在主题设置中可跟随系统配色
         </Text>
@@ -253,7 +253,7 @@ export function MeDockNavWidget(
         </View>
         <Text
           class="text-[13px] leading-[17px] font-extrabold truncate min-w-0"
-          style={{ color: accent().onContainer, flexShrink: 1, minWidth: 0, numberOfLines: 1, textOverflow: "ellipsis" }}
+          style={{ color: accent().onContainer, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}
         >
           {`Dock 与导航 · ${expanded() ? "展开" : "收起"}`}
         </Text>
@@ -344,7 +344,7 @@ export function MeSystemQuickWidget(
         </View>
         <Text
           class="text-[12px] leading-[16px] font-extrabold truncate min-w-0"
-          style={{ color: s().onSurface, flexShrink: 1, minWidth: 0, numberOfLines: 1, textOverflow: "ellipsis" }}
+          style={{ color: s().onSurface, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}
         >
           {`图床 · ${props.directConnect ? "直连开" : "直连关"}`}
         </Text>
@@ -417,7 +417,7 @@ export function MeFrequentSettingsWidget(
             >
               <Text
                 class="flex-1 text-[11px] leading-[14px] font-medium truncate min-w-0"
-                style={{ color: s().onSurface, flexShrink: 1, minWidth: 0, numberOfLines: 1, textOverflow: "ellipsis" }}
+                style={{ color: s().onSurface, flexShrink: 1, minWidth: 0, textOverflow: "ellipsis" }}
               >
                 {row.label}
               </Text>

@@ -4,7 +4,7 @@
  *
  * Unified on `nsh-m3@0.3.3` (`ButtonGroup`, `ButtonGroupItem`, `Chip`, `Switch`)
  * and `VenireSuperellipseSurface` continuous-corner geometry, while keeping the
- * `MeTinyBadge` -> `./MeTinyBadge.gen` compatibility entry required by NSH-9 AC #1.
+ * `MeTinyBadge` -> `./MeTinyBadge` compatibility entry (rewritten from `MeTinyBadge.gen`).
  */
 
 import { Canvas, Text, View } from "nsh";
