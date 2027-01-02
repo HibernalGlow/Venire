@@ -15,40 +15,58 @@ const PACK_CYCLE = [
 export function GalleryApp() {
   const packIdx = signal(0);
   const dark = signal(true);
+  const page = signal<1 | 2>(1);
   const active = () => PACK_CYCLE[packIdx()];
 
   return (
-    <View style={{ width: 1280, height: 1520, position: "relative" }}>
+    <View style={{ width: 1280, height: 800, position: "relative" }}>
       <VenireThemeGallery
         themePackId={active().id}
         preset={active().preset}
         customSeedColor={active().seed}
         appearanceOverride={dark() ? "dark" : "light"}
+        page={page()}
         width={1280}
-        height={1520}
+        height={800}
       />
       <View
         style={{
           position: "absolute",
-          top: 26,
+          top: 23,
           right: 170,
           flexDirection: "row",
-          columnGap: 8,
+          columnGap: 6,
         }}
       >
         <View
           role="button"
-          accessibilityLabel="gallery-toggle-mode"
-          onPress={() => dark.update((v) => !v)}
+          accessibilityLabel="gallery-toggle-page"
+          onPress={() => page.update((p) => (p === 1 ? 2 : 1))}
           style={{
-            height: 30,
-            paddingHorizontal: 12,
+            height: 28,
+            paddingHorizontal: 11,
             borderRadius: 999,
             backgroundColor: dark() ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
             justifyContent: "center",
           }}
         >
-          <Text style={{ fontSize: 11.5, fontWeight: "600", color: dark() ? "#FFFFFF" : "#181A1F" }}>
+          <Text style={{ fontSize: 11, fontWeight: "600", color: dark() ? "#FFFFFF" : "#181A1F" }}>
+            {`P${page()}`}
+          </Text>
+        </View>
+        <View
+          role="button"
+          accessibilityLabel="gallery-toggle-mode"
+          onPress={() => dark.update((v) => !v)}
+          style={{
+            height: 28,
+            paddingHorizontal: 11,
+            borderRadius: 999,
+            backgroundColor: dark() ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+            justifyContent: "center",
+          }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: "600", color: dark() ? "#FFFFFF" : "#181A1F" }}>
             {dark() ? "Light" : "Dark"}
           </Text>
         </View>
@@ -57,14 +75,14 @@ export function GalleryApp() {
           accessibilityLabel="gallery-next-pack"
           onPress={() => packIdx.update((i) => (i + 1) % PACK_CYCLE.length)}
           style={{
-            height: 30,
-            paddingHorizontal: 12,
+            height: 28,
+            paddingHorizontal: 11,
             borderRadius: 999,
             backgroundColor: dark() ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
             justifyContent: "center",
           }}
         >
-          <Text style={{ fontSize: 11.5, fontWeight: "600", color: dark() ? "#FFFFFF" : "#181A1F" }}>
+          <Text style={{ fontSize: 11, fontWeight: "600", color: dark() ? "#FFFFFF" : "#181A1F" }}>
             {`Pack: ${active().label}`}
           </Text>
         </View>
