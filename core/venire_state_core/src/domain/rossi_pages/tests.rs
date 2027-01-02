@@ -435,3 +435,40 @@ fn horizontal_swipes_follow_tab_order_and_leave_detached_bubbles_alone() {
     assert!(!pages.view().reader_active);
     assert_eq!(pages.view().active, Some(select(2)));
 }
+
+#[test]
+fn close_others_is_atomic_keeps_bubbles_and_preserves_reader() {
+    let mut pages = Pages::default();
+    for title in ["ranking", "book", "latest", "recent"] {
+        pages.apply(open("source", title));
+    }
+    let tabs = pages.view().tabs;
+    let id = |i: usize| tabs[i].id.clone();
+    pages.apply(Detach { id: id(1) });
+    assert!(pages.validate(&CloseOthers { id: "missing".into() }).is_err());
+
+    // Closing others from an inactive docked tab removes only other docked tabs,
+    // preserves detached bubbles, and promotes the kept tab to active.
+    assert!(pages.apply(CloseOthers { id: id(0) }));
+    let view = pages.view();
+    assert_eq!(view.tabs.len(), 1);
+    assert_eq!(view.tabs[0].id, id(0));
+    assert_eq!(view.active, Some(id(0)));
+    assert_eq!(view.bubbles.len(), 1);
+    assert_eq!(view.bubbles[0].id, id(1));
+
+    // No-op when no other docked tabs exist.
+    assert!(!pages.apply(CloseOthers { id: id(0) }));
+
+    // When a second docked tab is opened while Reader is active, closing others
+    // keeps Reader active and leaves only the kept docked tab.
+    pages.apply(open("source", "search"));
+    let second = pages.view().tabs[1].id.clone();
+    pages.apply(ResumeReader);
+    assert!(pages.apply(CloseOthers { id: second.clone() }));
+    let after = pages.view();
+    assert!(after.reader_active);
+    assert_eq!(after.tabs.len(), 1);
+    assert_eq!(after.tabs[0].id, second);
+    assert_eq!(after.bubbles.len(), 1);
+}

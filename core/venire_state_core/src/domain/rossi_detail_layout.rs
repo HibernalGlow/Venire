@@ -27,6 +27,10 @@ pub const ROSSI_DEFAULT_PREVIEW_PERCENT: u32 = 28;
 pub const ROSSI_MIN_PREVIEW_BODY: i64 = 60;
 pub const ROSSI_RESERVED_CHROME_HEIGHT: i64 = 145;
 
+fn default_true() -> bool {
+    true
+}
+
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +38,14 @@ pub struct RossiDetailLayout {
     pub fullscreen: bool,
     pub preview_percent: u32,
     pub tags_first: bool,
+    #[serde(default = "default_true")]
+    pub show_like_action: bool,
+    #[serde(default = "default_true")]
+    pub show_comment_action: bool,
+    #[serde(default = "default_true")]
+    pub show_local_collect_action: bool,
+    #[serde(default = "default_true")]
+    pub show_cloud_collect_action: bool,
 }
 
 impl Default for RossiDetailLayout {
@@ -42,6 +54,10 @@ impl Default for RossiDetailLayout {
             fullscreen: false,
             preview_percent: ROSSI_DEFAULT_PREVIEW_PERCENT,
             tags_first: false,
+            show_like_action: true,
+            show_comment_action: true,
+            show_local_collect_action: true,
+            show_cloud_collect_action: true,
         }
     }
 }
@@ -53,6 +69,10 @@ pub struct RossiDetailLayoutPatch {
     pub fullscreen: Option<bool>,
     pub preview_percent: Option<f64>,
     pub tags_first: Option<bool>,
+    pub show_like_action: Option<bool>,
+    pub show_comment_action: Option<bool>,
+    pub show_local_collect_action: Option<bool>,
+    pub show_cloud_collect_action: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +81,14 @@ pub struct RossiDetailSourceRecord {
     pub fullscreen: bool,
     pub preview_percent: u32,
     pub tags_first: bool,
+    #[serde(default = "default_true")]
+    pub show_like_action: bool,
+    #[serde(default = "default_true")]
+    pub show_comment_action: bool,
+    #[serde(default = "default_true")]
+    pub show_local_collect_action: bool,
+    #[serde(default = "default_true")]
+    pub show_cloud_collect_action: bool,
     pub independent: bool,
 }
 
@@ -70,6 +98,10 @@ impl RossiDetailSourceRecord {
             fullscreen: layout.fullscreen,
             preview_percent: layout.preview_percent,
             tags_first: layout.tags_first,
+            show_like_action: layout.show_like_action,
+            show_comment_action: layout.show_comment_action,
+            show_local_collect_action: layout.show_local_collect_action,
+            show_cloud_collect_action: layout.show_cloud_collect_action,
             independent,
         }
     }
@@ -79,6 +111,10 @@ impl RossiDetailSourceRecord {
             fullscreen: self.fullscreen,
             preview_percent: self.preview_percent,
             tags_first: self.tags_first,
+            show_like_action: self.show_like_action,
+            show_comment_action: self.show_comment_action,
+            show_local_collect_action: self.show_local_collect_action,
+            show_cloud_collect_action: self.show_cloud_collect_action,
         }
     }
 }
@@ -173,10 +209,30 @@ pub fn decode_rossi_detail_record(raw: &str) -> Option<RossiDetailSourceRecord> 
         .get("independent")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let show_like_action = obj
+        .get("showLikeAction")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let show_comment_action = obj
+        .get("showCommentAction")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let show_local_collect_action = obj
+        .get("showLocalCollectAction")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let show_cloud_collect_action = obj
+        .get("showCloudCollectAction")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
     Some(RossiDetailSourceRecord {
         fullscreen,
         preview_percent,
         tags_first,
+        show_like_action,
+        show_comment_action,
+        show_local_collect_action,
+        show_cloud_collect_action,
         independent,
     })
 }
@@ -248,6 +304,10 @@ pub fn plan_set_independent(
             "fullscreen": next_record.fullscreen,
             "previewPercent": next_record.preview_percent,
             "tagsFirst": next_record.tags_first,
+            "showLikeAction": next_record.show_like_action,
+            "showCommentAction": next_record.show_comment_action,
+            "showLocalCollectAction": next_record.show_local_collect_action,
+            "showCloudCollectAction": next_record.show_cloud_collect_action,
             "independent": next_record.independent,
         }),
         snapshot: RossiDetailLayoutSnapshot {
@@ -291,6 +351,14 @@ pub fn plan_update_layout(
             .preview_percent
             .map(clamp_preview_percent)
             .unwrap_or(current.preview_percent),
+        show_like_action: patch.show_like_action.unwrap_or(current.show_like_action),
+        show_comment_action: patch.show_comment_action.unwrap_or(current.show_comment_action),
+        show_local_collect_action: patch
+            .show_local_collect_action
+            .unwrap_or(current.show_local_collect_action),
+        show_cloud_collect_action: patch
+            .show_cloud_collect_action
+            .unwrap_or(current.show_cloud_collect_action),
     };
     let next_rev = if next == current {
         revision
@@ -307,6 +375,10 @@ pub fn plan_update_layout(
             "fullscreen": next.fullscreen,
             "previewPercent": next.preview_percent,
             "tagsFirst": next.tags_first,
+            "showLikeAction": next.show_like_action,
+            "showCommentAction": next.show_comment_action,
+            "showLocalCollectAction": next.show_local_collect_action,
+            "showCloudCollectAction": next.show_cloud_collect_action,
             "independent": true,
         })
     } else {
@@ -314,6 +386,10 @@ pub fn plan_update_layout(
             "fullscreen": next.fullscreen,
             "previewPercent": next.preview_percent,
             "tagsFirst": next.tags_first,
+            "showLikeAction": next.show_like_action,
+            "showCommentAction": next.show_comment_action,
+            "showLocalCollectAction": next.show_local_collect_action,
+            "showCloudCollectAction": next.show_cloud_collect_action,
         })
     };
     RossiDetailWritePlan {
@@ -347,6 +423,10 @@ pub fn plan_reset_layout(
         },
         preview_percent: Some(defaults.preview_percent as f64),
         tags_first: Some(defaults.tags_first),
+        show_like_action: Some(defaults.show_like_action),
+        show_comment_action: Some(defaults.show_comment_action),
+        show_local_collect_action: Some(defaults.show_local_collect_action),
+        show_cloud_collect_action: Some(defaults.show_cloud_collect_action),
     };
     plan_update_layout(plugin_id, site_raw, source_raw, patch, revision)
 }
@@ -420,6 +500,18 @@ impl RossiDetailLayoutState {
                 .preview_percent
                 .map(clamp_preview_percent)
                 .unwrap_or(snap.layout.preview_percent),
+            show_like_action: patch
+                .show_like_action
+                .unwrap_or(snap.layout.show_like_action),
+            show_comment_action: patch
+                .show_comment_action
+                .unwrap_or(snap.layout.show_comment_action),
+            show_local_collect_action: patch
+                .show_local_collect_action
+                .unwrap_or(snap.layout.show_local_collect_action),
+            show_cloud_collect_action: patch
+                .show_cloud_collect_action
+                .unwrap_or(snap.layout.show_cloud_collect_action),
         };
         if next != snap.layout {
             if snap.independent {
@@ -473,17 +565,20 @@ mod tests {
             RossiDetailLayoutPatch {
                 tags_first: Some(true),
                 preview_percent: Some(36.0),
+                show_comment_action: Some(false),
                 ..Default::default()
             },
         );
         assert_eq!(state.revision(), 1);
         assert_eq!(state.snapshot("pica").layout.preview_percent, 36);
+        assert!(!state.snapshot("pica").layout.show_comment_action);
 
-        // Enable independent on jm: copies site (tags_first=true, preview_percent=36)
+        // Enable independent on jm: copies site (tags_first=true, preview_percent=36, show_comment=false)
         let snap = state.set_independent("jm", true);
         assert!(snap.independent);
         assert_eq!(snap.layout.preview_percent, 36);
         assert!(snap.layout.tags_first);
+        assert!(!snap.layout.show_comment_action);
 
         // Override jm privately
         state.update(
@@ -491,35 +586,57 @@ mod tests {
             RossiDetailLayoutPatch {
                 fullscreen: Some(true),
                 preview_percent: Some(50.0),
+                show_cloud_collect_action: Some(false),
                 ..Default::default()
             },
         );
         assert!(state.snapshot("jm").layout.fullscreen);
+        assert!(!state.snapshot("jm").layout.show_cloud_collect_action);
         assert!(!state.snapshot("pica").layout.fullscreen);
+        assert!(state.snapshot("pica").layout.show_cloud_collect_action);
 
         // Toggle off: follows site again, keeps private choice for next toggle on
         let off = state.set_independent("jm", false);
         assert!(!off.independent);
         assert!(!off.layout.fullscreen);
         assert_eq!(off.layout.preview_percent, 36);
+        assert!(off.layout.show_cloud_collect_action);
 
         let on_again = state.set_independent("jm", true);
         assert!(on_again.independent);
         assert!(on_again.layout.fullscreen);
         assert_eq!(on_again.layout.preview_percent, 50);
+        assert!(!on_again.layout.show_cloud_collect_action);
     }
 
     #[test]
-    fn detached_reset_preserves_fullscreen() {
-        let site = r#"{"fullscreen":true,"previewPercent":52,"tagsFirst":true}"#;
+    fn detached_reset_preserves_fullscreen_and_restores_action_visibility() {
+        let site = r#"{"fullscreen":true,"previewPercent":52,"tagsFirst":true,"showLikeAction":false,"showCommentAction":false}"#;
         let plan = plan_reset_layout("jm", Some(site), None, true, 5);
         assert_eq!(plan.key, ROSSI_SITE_KEY);
         assert!(plan.snapshot.layout.fullscreen);
         assert_eq!(plan.snapshot.layout.preview_percent, 28);
         assert!(!plan.snapshot.layout.tags_first);
+        assert!(plan.snapshot.layout.show_like_action);
+        assert!(plan.snapshot.layout.show_comment_action);
+        assert!(plan.snapshot.layout.show_local_collect_action);
+        assert!(plan.snapshot.layout.show_cloud_collect_action);
         assert_eq!(plan.snapshot.revision, 6);
 
         let full_reset = plan_reset_layout("jm", Some(site), None, false, 6);
         assert!(!full_reset.snapshot.layout.fullscreen);
+    }
+
+    #[test]
+    fn legacy_three_field_record_defaults_action_visibility_to_true() {
+        let legacy = r#"{"fullscreen":false,"previewPercent":35,"tagsFirst":true}"#;
+        let snap = resolve_detail_layout_from_raw("jm", Some(legacy), None, 2);
+        assert_eq!(snap.layout.preview_percent, 35);
+        assert!(snap.layout.tags_first);
+        assert!(snap.layout.show_like_action);
+        assert!(snap.layout.show_comment_action);
+        assert!(snap.layout.show_local_collect_action);
+        assert!(snap.layout.show_cloud_collect_action);
+        assert_eq!(snap.revision, 2);
     }
 }

@@ -78,6 +78,9 @@ pub enum PagesEvent {
     Close {
         id: String,
     },
+    CloseOthers {
+        id: String,
+    },
     Move {
         id: String,
         target: String,
@@ -320,7 +323,11 @@ impl Pages {
             }
             Detach { id } if self.page(id)?.detached => return Err(invalid()),
             Dock { id } if !self.page(id)?.detached => return Err(invalid()),
-            Select { id } | Close { id } | Cover { id, .. } | Rename { id, .. } => {
+            Select { id }
+            | Close { id }
+            | CloseOthers { id }
+            | Cover { id, .. }
+            | Rename { id, .. } => {
                 self.page(id)?;
             }
             Bubble { event } => {
@@ -536,6 +543,27 @@ impl Pages {
                 self.visit(Some(id));
             }
             Close { id } => self.remove(&id),
+            CloseOthers { id } => {
+                let others: Vec<_> = self
+                    .pages
+                    .iter()
+                    .filter(|p| !p.detached && p.id != id)
+                    .map(|p| p.id.clone())
+                    .collect();
+                if others.is_empty() {
+                    return false;
+                }
+                for other in others {
+                    self.remove(&other);
+                }
+                let kept_docked = self.page(&id).is_ok_and(|p| !p.detached);
+                if kept_docked
+                    && !self.reader_active
+                    && self.active().map(String::as_str) != Some(id.as_str())
+                {
+                    self.visit(Some(id));
+                }
+            }
             Reconcile { enabled } => {
                 let stale: Vec<_> = self
                     .pages
