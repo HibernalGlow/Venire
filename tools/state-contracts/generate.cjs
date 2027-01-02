@@ -54,10 +54,18 @@ async function generate() {
   if (keys(ViewDelta) !== keys(VenireViewModel)) throw new Error("Projection and delta keys differ");
   ViewDelta.properties = structuredClone(VenireViewModel.properties);
   const ajv = new Ajv({ strict: false, validateFormats: false });
-  for (const [key, schema] of Object.entries({ inputs: data.inputs, outputs: data.outputs })) {
-    const samples = key === "inputs"
-      ? { event: [data.input] }
-      : { snapshot: [data.initial, data.active], delta: [data.delta] };
+  const validateQuery = ajv.compile(data.queries);
+  if (!validateQuery(data.query)) throw new Error(ajv.errorsText(validateQuery.errors));
+  const operations = schema => schema.oneOf.map(branch => branch.properties.op.const).sort().join(",");
+  if (operations(data.queries) !== operations(data.results.definitions.RossiResult)) {
+    throw new Error("Rossi query and result operations differ");
+  }
+  for (const [key, schema, samples] of [
+    ["inputs", data.inputs, { event: [data.input] }],
+    ["outputs", data.outputs, { snapshot: [data.initial, data.active], delta: [data.delta] }],
+    ["rossiQueries", data.queries, {}],
+    ["rossiResults", data.results, { response: [data.reply, data.failure] }],
+  ]) {
     for (const [field, values] of Object.entries(samples)) {
       const validate = ajv.compile({ definitions: schema.definitions, ...schema.properties[field] });
       for (const value of values) {
@@ -85,7 +93,7 @@ async function generate() {
     }
   }
   if (check) await require("./test.cjs")(data);
-  console.log("Validated Rust event, snapshots and patch. " + files.size + " generated files " + (check ? "verified" : "updated"));
+  console.log("Validated Rust event, snapshots, patch and Rossi queries. " + files.size + " generated files " + (check ? "verified" : "updated"));
 }
 
 generate().catch(error => { console.error(error); process.exitCode = 1; });

@@ -20,7 +20,19 @@ struct Outputs {
     execute: ExecuteResult,
 }
 
+#[derive(JsonSchema)]
+#[allow(dead_code)]
+struct RossiOutputs {
+    result: RossiResult,
+    response: RossiResponse,
+}
+
 fn main() {
+    let queries = SchemaSettings::draft07().for_deserialize().into_generator().into_root_schema_for::<RossiQuery>();
+    let results = SchemaSettings::draft07().for_serialize().into_generator().into_root_schema_for::<RossiOutputs>();
+    let query = json!({"op":"compare_version","left":"2","right":"1"});
+    let reply: serde_json::Value = serde_json::from_str(&StateFacade::rossi_query(query.to_string())).unwrap();
+    let failure: serde_json::Value = serde_json::from_str(&StateFacade::rossi_query("{}".into())).unwrap();
     let inputs = SchemaSettings::draft07()
         .for_deserialize()
         .into_generator()
@@ -45,6 +57,6 @@ fn main() {
     };
     println!(
         "{}",
-        json!({ "inputs": inputs, "outputs": outputs, "initial": initial, "active": active, "input": input, "delta": delta })
+        json!({ "queries":queries,"results":results,"query":query,"reply":reply,"failure":failure,"inputs": inputs, "outputs": outputs, "initial": initial, "active": active, "input": input, "delta": delta })
     );
 }

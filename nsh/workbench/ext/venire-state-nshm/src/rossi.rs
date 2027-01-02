@@ -274,10 +274,20 @@ pub enum RossiResult {
     ReaderProgressMetrics{progress_ratio:f64,edge_progress_ratio:f64,track_position_percent:f64,show_slider_ticks:bool},
 }
 
+#[cfg_attr(feature="schema",derive(schemars::JsonSchema))]
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum RossiResponse {
+    Success {ok:bool, #[serde(flatten)] result:RossiResult},
+    Failure {ok:bool, error:String},
+}
+
 pub fn response(raw:&str)->String {
-    #[derive(Serialize)]
-    struct Success {ok:bool, #[serde(flatten)] result:RossiResult}
-    crate::wire::response(crate::wire::decode(raw).and_then(query).map(|result|Success{ok:true,result}))
+    let response = match crate::wire::decode(raw).and_then(query) {
+        Ok(result) => RossiResponse::Success{ok:true,result},
+        Err(error) => RossiResponse::Failure{ok:false,error},
+    };
+    crate::wire::encode(&response)
 }
 
 fn query(req:RossiQuery) -> Result<RossiResult,String> {
