@@ -245,7 +245,7 @@ describe("Sidebar & mobile dock shapes + elastic indicator parity", () => {
       strength: 1,
       pulse: 0,
     });
-    expect("color" in gCalm.front).toBe(false);
+    expect(gCalm.front).toBeNull();
     expect(gCalm.back.opacity).toBeCloseTo(0.21, 4);
   });
 

@@ -13,9 +13,16 @@
  */
 
 import {
-  Canvas, cleanup, computed, context, effect, signal, Text, View,
-  type Accessor, type JSX,
+  Canvas, cleanup, computed, context, effect, shadersAvailable, signal, Text, View,
+  type Accessor, type JSX, type ShaderUniform,
 } from "nsh";
+import { VenireShaderSurface } from "../theme/VenireShaderSurface";
+import {
+  BOREALIS_DOME_WGSL,
+  ENERGY_RIBBON_WGSL,
+  RADIAL_VOICE_BEACON_WGSL,
+  THINKING_MORPH_WGSL,
+} from "./shaders";
 import { Button, Icon, TextField } from "nsh-m3";
 import { SEARCH, STAR } from "nsh-m3/icons/rounded";
 import {
@@ -356,7 +363,7 @@ export function VenireEnergyCanvasStage(props: VenireEnergyCanvasStageProps) {
         recedeProgress = 0;
       }
     }
-    if (!(recedeProgress < 1 || (!isReceded() && !props.lowPowerMode))) {
+    if (!(recedeProgress < 1 || (!shadersAvailable() && !isReceded() && !props.lowPowerMode))) {
       stopLoop();
       return;
     }
@@ -474,7 +481,49 @@ export function VenireEnergyCanvasStage(props: VenireEnergyCanvasStageProps) {
     ctx.fillRect(0, 0, w, h);
   };
 
-  const statusText = isLoopActive() ? `Canvas Fallback · ${fps()} fps` : "Canvas Fallback · idle";
+  const wgslConfig = (): { source: string; uniforms: Record<string, ShaderUniform> } | null => {
+    const r = recede();
+    const inten = intensity();
+    switch (props.scene) {
+      case "spectrumShiftRibbon":
+        return {
+          source: ENERGY_RIBBON_WGSL,
+          uniforms: { intensity: inten, recede: r, focused: 0, time_offset: 0 },
+        };
+      case "concentratedBlueHorizon":
+        return {
+          source: ENERGY_RIBBON_WGSL,
+          uniforms: { intensity: inten, recede: r, focused: 1, time_offset: 0 },
+        };
+      case "radialVoiceBeacon":
+        return {
+          source: RADIAL_VOICE_BEACON_WGSL,
+          uniforms: { intensity: inten, recede: r, time_offset: 0, alpha_mode: 0 },
+        };
+      case "borealisNavyDome":
+        return {
+          source: BOREALIS_DOME_WGSL,
+          uniforms: { intensity: inten, recede: r, time_offset: 0 },
+        };
+      case "thinkingMorphPolygons":
+        return {
+          source: THINKING_MORPH_WGSL,
+          uniforms: { intensity: inten, recede: r, time_offset: 0, transparent_bg: 0 },
+        };
+      case "recededRest":
+        return null;
+    }
+  };
+
+  const shaderReady = () => shadersAvailable() && wgslConfig() !== null;
+  const statusText = () =>
+    shaderReady()
+      ? isReceded() || props.lowPowerMode
+        ? "WGSL Shader · idle"
+        : "WGSL Shader · live"
+      : isLoopActive()
+        ? `Canvas Fallback · ${fps()} fps`
+        : "Canvas Fallback · idle";
 
   return (
     <View
@@ -488,7 +537,18 @@ export function VenireEnergyCanvasStage(props: VenireEnergyCanvasStageProps) {
         backgroundColor: "#000000",
       }}
     >
-      <Canvas class="w-full h-full" draw={drawStage} />
+      {wgslConfig() ? (
+        <VenireShaderSurface
+          source={wgslConfig()!.source}
+          uniforms={wgslConfig()!.uniforms}
+          paused={isReceded() || Boolean(props.lowPowerMode)}
+          frameRate={60}
+          class="w-full h-full"
+          fallback={() => <Canvas class="w-full h-full" draw={drawStage} />}
+        />
+      ) : (
+        <Canvas class="w-full h-full" draw={drawStage} />
+      )}
       <View
         style={{
           position: "absolute",
@@ -503,7 +563,7 @@ export function VenireEnergyCanvasStage(props: VenireEnergyCanvasStageProps) {
         }}
       >
         <Text style={{ color: "#F2F3F5", fontSize: 11, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
-          {statusText}
+          {statusText()}
         </Text>
       </View>
       {props.overlay ?? null}

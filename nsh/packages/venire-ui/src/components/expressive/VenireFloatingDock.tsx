@@ -72,19 +72,18 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
 
   const safeBottom = () => normalizeSafeAreaBottom(props.safeAreaBottom);
 
-  const resolveDestLayers = (dest: VenireDockDestination): VenireNavigationLayersSpec => {
-    const fallback = dest.layers ?? {
-      back: VenireNavigationLayers.forId(dest.id).back,
-      front: VenireNavigationLayers.forId(dest.id).front,
-      overlap: VenireNavigationLayers.forId(dest.id).overlap,
-      randomOnSelect: VenireNavigationLayers.forId(dest.id).randomOnSelect,
-    };
-    const base = drawnLayers()[dest.id] ?? fallback;
-    return { ...base, overlap: props.overlapShapes?.() ?? base.overlap ?? false };
-  };
-
   // 1:1 VenireNavigationLayerBuilder semantics: one random draw per actual tab change.
   const drawnLayers = signal<Record<string, VenireNavigationLayersSpec>>({});
+  const toFallbackLayers = (dest: VenireDockDestination): VenireNavigationLayersSpec => {
+    if (dest.layers) return dest.layers;
+    const spec = VenireNavigationLayers.forId(dest.id);
+    return {
+      back: spec.back,
+      front: spec.front,
+      overlap: spec.overlap,
+      randomOnSelect: spec.randomOnSelect,
+    };
+  };
   let prevDrawnId = "";
   effect(() => {
     const activeId = props.selectedId ?? "";
@@ -92,12 +91,17 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
     if (activeId && activeId !== prevDrawnId) {
       prevDrawnId = activeId;
       const item = list.find((d) => d.id === activeId);
-      const lyr = item?.layers ?? {
-        back: VenireNavigationLayers.forId(activeId).back,
-        front: VenireNavigationLayers.forId(activeId).front,
-        overlap: VenireNavigationLayers.forId(activeId).overlap,
-        randomOnSelect: VenireNavigationLayers.forId(activeId).randomOnSelect,
-      };
+      const lyr = item
+        ? toFallbackLayers(item)
+        : (() => {
+            const spec = VenireNavigationLayers.forId(activeId);
+            return {
+              back: spec.back,
+              front: spec.front,
+              overlap: spec.overlap,
+              randomOnSelect: spec.randomOnSelect,
+            };
+          })();
       if (props.randomShapes?.() || lyr.randomOnSelect) {
         const base = { ...untracked(drawnLayers) };
         const prev = base[activeId] ?? lyr;
@@ -116,6 +120,11 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
       }
     }
   });
+
+  const resolveDestLayers = (dest: VenireDockDestination): VenireNavigationLayersSpec => {
+    const base = drawnLayers()[dest.id] ?? toFallbackLayers(dest);
+    return { ...base, overlap: props.overlapShapes?.() ?? base.overlap ?? false };
+  };
 
   return (
     <View

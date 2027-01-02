@@ -22,6 +22,11 @@ import {
   type VenirePalettePreset,
 } from "../expressive/expressive_theme";
 import {
+  ENERGY_THEME_PACK_ID,
+  EXPRESSIVE_THEME_PACK_ID,
+  VenireThemeRegistry,
+} from "../theme";
+import {
   VenireSettingsToggleList,
   type VenireSettingToggleItem,
 } from "../expressive/VenireSettingsToggleList";
@@ -98,24 +103,28 @@ export function PtiloSettingsThemeLiveStage(props: {
     props.bridge.writeSetting("appearance.customSeedColor", "");
   };
 
-  const toggleItems = (): readonly VenireSettingToggleItem[] => [
-    {
-      id: "theme-dynamic-color",
-      title: "跟随系统动态取色",
-      description: "优先读取系统强调色；不可用时回退默认主题色",
-      leading: <SettingsStageEmblem section="theme" name="sparkle" tone="primary" />,
-      value: props.bridge.boolValue("appearance.useDynamicColor", false),
-      onChange: (next) => props.bridge.writeSetting("appearance.useDynamicColor", next),
-    },
-    {
+  const toggleItems = (): readonly VenireSettingToggleItem[] => {
+    const items: VenireSettingToggleItem[] = [];
+    if (themeState().capabilities.acceptsDynamicColor) {
+      items.push({
+        id: "theme-dynamic-color",
+        title: "跟随系统动态取色",
+        description: "优先读取系统强调色；不可用时回退默认主题色",
+        leading: <SettingsStageEmblem section="theme" name="sparkle" tone="primary" />,
+        value: props.bridge.boolValue("appearance.useDynamicColor", false),
+        onChange: (next) => props.bridge.writeSetting("appearance.useDynamicColor", next),
+      });
+    }
+    items.push({
       id: "theme-amoled-black",
       title: "AMOLED 纯黑表面",
       description: "深色模式下将画布背景压低至纯黑表面",
       leading: <SettingsStageEmblem section="theme" name="contrast" tone="tertiary" />,
       value: props.bridge.boolValue("appearance.blackTheme", false),
       onChange: (next) => props.bridge.writeSetting("appearance.blackTheme", next),
-    },
-  ];
+    });
+    return items;
+  };
 
   const cardBorder = () => withAlpha(c().outlineVariant, themeState().isDark ? 0.55 : 0.35);
   const cardSurface = () => (themeState().amoledBlack ? c().surface : c().surfaceContainerLow);
@@ -234,22 +243,33 @@ export function PtiloSettingsThemeLiveStage(props: {
               accessibilityState={{ selected: !themeState().isDark }}
               onPress={() => props.bridge.writeSetting("appearance.themeMode", "light")}
             />
-            <ButtonGroupItem
-              testID="theme-pack-m3e"
-              label="M3E"
-              selected={!isEnergyPack()}
-              accessibilityLabel="切换为 M3E 设计语言"
-              accessibilityState={{ selected: !isEnergyPack() }}
-              onPress={() => props.bridge.writeSetting("appearance.themePackId", "material_3_expressive")}
-            />
-            <ButtonGroupItem
-              testID="theme-pack-energy"
-              label="EnergyUI"
-              selected={isEnergyPack()}
-              accessibilityLabel="切换为 EnergyUI 设计语言"
-              accessibilityState={{ selected: isEnergyPack() }}
-              onPress={() => applyPreset("energy")}
-            />
+            {VenireThemeRegistry.I.packs.map((pack) => {
+              const isEnergy = pack.id === ENERGY_THEME_PACK_ID;
+              const isM3e = pack.id === EXPRESSIVE_THEME_PACK_ID;
+              const selected = themePackId() === pack.id || (isM3e && !isEnergyPack());
+              const label = isM3e ? "M3E" : isEnergy ? "EnergyUI" : pack.displayName;
+              const testID = isM3e
+                ? "theme-pack-m3e"
+                : isEnergy
+                  ? "theme-pack-energy"
+                  : `theme-pack-${pack.id}`;
+              return (
+                <ButtonGroupItem
+                  testID={testID}
+                  label={label}
+                  selected={selected}
+                  accessibilityLabel={`切换为 ${label} 设计语言`}
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    if (isEnergy) {
+                      applyPreset("energy");
+                    } else {
+                      props.bridge.writeSetting("appearance.themePackId", pack.id);
+                    }
+                  }}
+                />
+              );
+            })}
           </ButtonGroup>
         </View>
       </Card>
@@ -286,49 +306,57 @@ export function PtiloSettingsThemeLiveStage(props: {
               );
             })}
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <TextField
-                testID="theme-custom-seed-input"
-                variant="outlined"
-                size="compact"
-                value={seedDraft()}
-                placeholder="#RRGGBB 自定义种子色"
-                accessibilityLabel="自定义种子色输入框，格式为 #RRGGBB"
-                onChange={(e) => {
-                  seedDraft.set(e.value);
-                  if (seedError()) seedError.set("");
-                }}
-              />
-            </View>
-            <View style={{ flexShrink: 0 }}>
-              <Button
-                testID="theme-custom-seed-apply"
-                label="应用"
-                variant="filled"
-                size="extraSmall"
-                shape="round"
-                accessibilityLabel="应用自定义种子色"
-                onPress={applyCustomSeed}
-              />
-            </View>
-            <View style={{ flexShrink: 0 }}>
-              <Button
-                testID="theme-custom-seed-clear"
-                label="重置"
-                variant="text"
-                size="extraSmall"
-                shape="round"
-                accessibilityLabel="重置自定义种子色"
-                onPress={clearCustomSeed}
-              />
-            </View>
-          </View>
-          {seedError() ? (
-            <Text style={{ fontSize: 11.5, color: c().error }}>
-              {seedError()}
+          {themeState().capabilities.acceptsCustomSeed ? (
+            <>
+              <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <TextField
+                    testID="theme-custom-seed-input"
+                    variant="outlined"
+                    size="compact"
+                    value={seedDraft()}
+                    placeholder="#RRGGBB 自定义种子色"
+                    accessibilityLabel="自定义种子色输入框，格式为 #RRGGBB"
+                    onChange={(e) => {
+                      seedDraft.set(e.value);
+                      if (seedError()) seedError.set("");
+                    }}
+                  />
+                </View>
+                <View style={{ flexShrink: 0 }}>
+                  <Button
+                    testID="theme-custom-seed-apply"
+                    label="应用"
+                    variant="filled"
+                    size="extraSmall"
+                    shape="round"
+                    accessibilityLabel="应用自定义种子色"
+                    onPress={applyCustomSeed}
+                  />
+                </View>
+                <View style={{ flexShrink: 0 }}>
+                  <Button
+                    testID="theme-custom-seed-clear"
+                    label="重置"
+                    variant="text"
+                    size="extraSmall"
+                    shape="round"
+                    accessibilityLabel="重置自定义种子色"
+                    onPress={clearCustomSeed}
+                  />
+                </View>
+              </View>
+              {seedError() ? (
+                <Text style={{ fontSize: 11.5, color: c().error }}>
+                  {seedError()}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={{ fontSize: 11.5, color: c().onSurfaceVariant }}>
+              当前主题包使用固定官方色板（极简中性灰基底 + 光学强调色），已关闭动态取色与自定义种子色。
             </Text>
-          ) : null}
+          )}
         </View>
       </Card>
     ) },

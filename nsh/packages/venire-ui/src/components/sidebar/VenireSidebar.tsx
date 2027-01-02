@@ -6,7 +6,7 @@
  * (critically-damped zero-overshoot springs) with strict `reducedMotion` degradation.
  */
 
-import { computed, effect, Scroll, signal, Text, untracked, View, type JSX } from "nsh";
+import { cleanup, computed, effect, Scroll, signal, Text, untracked, View, type JSX } from "nsh";
 import { VenireWindowChromeContext } from "../chrome/venire_window_chrome_parity";
 import { tr } from "../../i18n/nsh_i18n";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
@@ -24,13 +24,15 @@ import {
 } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { IconButton } from "nsh-m3";
+import { venireStandardSpatialCurve } from "../icons/M3EShapes";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
-import { resolveSidebarPalette, rgbaColor } from "./sidebar_theme";
+import { lerpColorCss, resolveSidebarPalette, rgbaColor } from "./sidebar_theme";
 import { VenireNavigationLayers } from "../chrome/navigation_dock_parity_part2";
 import type { VenireNavigationLayersSpec } from "./VenireNavigationMark";
 import { VenireSidebarFooterRow } from "./VenireSidebarFooterRow";
 import { VenireSidebarGroupHeader } from "./VenireSidebarGroupHeader";
 import {
+  ENERGY_FAMILIES,
   VenireSidebarNavItem,
   type EnergyFamilyName,
 } from "./VenireSidebarNavItem";
@@ -103,6 +105,81 @@ export function resolveSidebarTransitionStyle(spec: VenireMotionSpec): VenireTra
   return buildVenireTransitionStyle(spec, "opacity", "opacity");
 }
 
+export const SIDEBAR_ITEM_STRIDE_PX = 44;
+export const SIDEBAR_GROUP_HEADER_HEIGHT_PX = 28;
+export const SIDEBAR_INDICATOR_HEIGHT_PX = 16;
+export const SIDEBAR_INDICATOR_INSET_TOP_PX = 14;
+export const SIDEBAR_INDICATOR_DURATION_MS = 260;
+const SIDEBAR_RAIL_DURATION_MS = 300;
+
+function toLayerSpec(raw: VenireNavigationLayers): VenireNavigationLayersSpec {
+  return {
+    back: raw.back,
+    front: raw.front,
+    overlap: raw.overlap,
+    randomOnSelect: raw.randomOnSelect,
+  };
+}
+
+function easeOutCubic(x: number): number {
+  const t = Math.max(0, Math.min(1, x));
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function easeInOutCubic(x: number): number {
+  const t = Math.max(0, Math.min(1, x));
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Computes the elastic sliding selection indicator top/height across nav rows.
+ * Leading edge accelerates ahead while trailing edge glides smoothly.
+ */
+export function computeElasticIndicatorFrame(
+  fromTop: number,
+  toTop: number,
+  progress: number,
+): { top: number; height: number; pulse: number } {
+  const t = Math.max(0, Math.min(1, progress));
+  if (Math.abs(toTop - fromTop) < 0.001) {
+    return { top: toTop, height: SIDEBAR_INDICATOR_HEIGHT_PX, pulse: 0 };
+  }
+  const leadT = easeOutCubic(Math.min(1, t / 0.62));
+  const trailT = easeInOutCubic(Math.max(0, Math.min(1, (t - 0.18) / 0.82)));
+  const movingDown = toTop >= fromTop;
+  const fromBottom = fromTop + SIDEBAR_INDICATOR_HEIGHT_PX;
+  const toBottom = toTop + SIDEBAR_INDICATOR_HEIGHT_PX;
+  const top = movingDown
+    ? fromTop + (toTop - fromTop) * trailT
+    : fromTop + (toTop - fromTop) * leadT;
+  const bottom = movingDown
+    ? fromBottom + (toBottom - fromBottom) * leadT
+    : fromBottom + (toBottom - fromBottom) * trailT;
+  return {
+    top,
+    height: Math.max(SIDEBAR_INDICATOR_HEIGHT_PX, bottom - top),
+    pulse: Math.sin(t * Math.PI),
+  };
+}
+
+/** Resolves the resting top offset (px) of the selected destination indicator. */
+export function computeSidebarSelectedIndicatorTop(
+  groups: readonly { readonly title: string; readonly items: readonly VenireSidebarDestinationSpec[] }[],
+  selectedId: string,
+): { top: number; item: VenireSidebarDestinationSpec } | null {
+  let y = 0;
+  for (const grp of groups) {
+    if (grp.title) y += SIDEBAR_GROUP_HEADER_HEIGHT_PX;
+    for (const item of grp.items) {
+      if (item.id === selectedId) {
+        return { top: y + SIDEBAR_INDICATOR_INSET_TOP_PX, item };
+      }
+      y += SIDEBAR_ITEM_STRIDE_PX;
+    }
+  }
+  return null;
+}
+
 export interface VenireSidebarDestinationSpec {
   readonly testID?: string;
   readonly id: string;
@@ -171,8 +248,50 @@ export function VenireSidebar(props: {
     materialActive()
       ? rgbaColor(palette().paneBg, materialAlpha())
       : palette().paneBg;
+
+  // Animate rail expand/collapse over 300ms when `props.progress` is omitted.
+  const animatedProgress = signal(props.expanded() ? 1 : 0);
+  let railRaf = 0;
+  const cancelRailRaf = () => {
+    if (railRaf && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(railRaf);
+      railRaf = 0;
+    }
+  };
+  cleanup(cancelRailRaf);
+  effect(() => {
+    const target = props.expanded() ? 1 : 0;
+    if (props.progress) {
+      cancelRailRaf();
+      return;
+    }
+    const spec = railSpec();
+    cancelRailRaf();
+    if (spec.isInstant || typeof requestAnimationFrame !== "function") {
+      animatedProgress.set(target);
+      return;
+    }
+    const from = untracked(animatedProgress);
+    if (Math.abs(target - from) < 0.001) {
+      animatedProgress.set(target);
+      return;
+    }
+    const start = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const tick = (now: number) => {
+      const elapsed = Math.max(0, (typeof now === "number" ? now : Date.now()) - start);
+      const p = Math.min(1, elapsed / SIDEBAR_RAIL_DURATION_MS);
+      animatedProgress.set(from + (target - from) * venireStandardSpatialCurve(p));
+      if (p < 1) {
+        railRaf = requestAnimationFrame(tick);
+      } else {
+        railRaf = 0;
+      }
+    };
+    railRaf = requestAnimationFrame(tick);
+  });
+
   const rawProgress = () =>
-    props.progress ? props.progress() : props.expanded() ? 1 : 0;
+    props.progress ? props.progress() : animatedProgress();
   const effectiveProgress = () =>
     resolveSidebarRailProgress(rawProgress(), props.expanded(), railSpec());
   const compactW = props.compactWidth ?? 64;
@@ -223,7 +342,9 @@ export function VenireSidebar(props: {
     if (activeId !== prevDrawnNavId) {
       prevDrawnNavId = activeId;
       const item = list.find((d) => d.id === activeId);
-      const lyr = item?.layers;
+      const lyr = item
+        ? (item.layers ?? toLayerSpec(VenireNavigationLayers.forId(activeId)))
+        : undefined;
       if (lyr && (props.randomShapes?.() || lyr.randomOnSelect)) {
         const prev = base[activeId] ?? lyr;
         const overlap = props.overlapShapes?.() ?? lyr.overlap ?? false;
@@ -231,12 +352,7 @@ export function VenireSidebar(props: {
           overlap,
           randomOnSelect: true,
         }).shuffled(activeId);
-        base[activeId] = {
-          back: next.back,
-          front: next.front,
-          overlap: next.overlap,
-          randomOnSelect: next.randomOnSelect,
-        };
+        base[activeId] = toLayerSpec(next);
       }
     }
     drawnLayers.set(base);
@@ -252,6 +368,78 @@ export function VenireSidebar(props: {
     }
     return result;
   });
+
+  // Shared elastic sliding selection indicator state across nav rows.
+  const selectedIndicator = computed(() =>
+    computeSidebarSelectedIndicatorTop(groups(), props.selectedId()),
+  );
+  const initialInd = untracked(selectedIndicator);
+  const indFromTop = signal(initialInd?.top ?? SIDEBAR_INDICATOR_INSET_TOP_PX);
+  const indToTop = signal(initialInd?.top ?? SIDEBAR_INDICATOR_INSET_TOP_PX);
+  const indFromFamily = signal<EnergyFamilyName>(initialInd?.item.family ?? "blue");
+  const indToFamily = signal<EnergyFamilyName>(initialInd?.item.family ?? "blue");
+  const indProgress = signal(1);
+  let indRaf = 0;
+  let lastIndId = props.selectedId();
+  const cancelIndRaf = () => {
+    if (indRaf && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(indRaf);
+      indRaf = 0;
+    }
+  };
+  cleanup(cancelIndRaf);
+  effect(() => {
+    const target = selectedIndicator();
+    const activeId = props.selectedId();
+    if (!target) return;
+    if (activeId === lastIndId) {
+      if (indRaf === 0) {
+        indFromTop.set(target.top);
+        indToTop.set(target.top);
+        indFromFamily.set(target.item.family);
+        indToFamily.set(target.item.family);
+        indProgress.set(1);
+      }
+      return;
+    }
+    const curFrame = computeElasticIndicatorFrame(
+      untracked(indFromTop),
+      untracked(indToTop),
+      untracked(indProgress),
+    );
+    const prevFam = untracked(indToFamily);
+    lastIndId = activeId;
+    cancelIndRaf();
+    if (railSpec().isInstant || typeof requestAnimationFrame !== "function") {
+      indFromTop.set(target.top);
+      indToTop.set(target.top);
+      indFromFamily.set(target.item.family);
+      indToFamily.set(target.item.family);
+      indProgress.set(1);
+      return;
+    }
+    indFromTop.set(curFrame.top);
+    indToTop.set(target.top);
+    indFromFamily.set(prevFam);
+    indToFamily.set(target.item.family);
+    indProgress.set(0);
+    const start = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const tick = (now: number) => {
+      const elapsed = Math.max(0, (typeof now === "number" ? now : Date.now()) - start);
+      const p = Math.min(1, elapsed / SIDEBAR_INDICATOR_DURATION_MS);
+      indProgress.set(p);
+      if (p < 1) {
+        indRaf = requestAnimationFrame(tick);
+      } else {
+        indFromTop.set(target.top);
+        indFromFamily.set(target.item.family);
+        indRaf = 0;
+      }
+    };
+    indRaf = requestAnimationFrame(tick);
+  });
+  const indicatorFrame = () =>
+    computeElasticIndicatorFrame(indFromTop(), indToTop(), indProgress());
 
   const toggle = () => (
     <VenireSidebarFooterRow
@@ -323,7 +511,7 @@ export function VenireSidebar(props: {
 
       {/* Scrollable Destination List */}
       <Scroll class="flex-1">
-        <View>
+        <View class="relative">
           {groups().length === 0 ? (
             effectiveProgress() >= 0.5 ? (
               <View class="px-[16px] py-[20px] items-center justify-center">
@@ -336,43 +524,75 @@ export function VenireSidebar(props: {
               </View>
             ) : null
           ) : (
-            groups().map((grp) => (
-              <View>
-                {grp.title ? <VenireSidebarGroupHeader
-                  title={grp.title}
-                  progress={effectiveProgress}
-                  isDark={props.isDark}
-                  themeMode={mode}
-                  sideInset={sideInset}
-                /> : null}
-                {grp.items.map((item) => (
-                  <VenireSidebarNavItem
-                    testID={item.testID ?? "sidebar-nav-" + item.id}
-                    glyph={item.glyph}
-                    label={item.label}
-                    family={item.family}
-                    selected={() => props.selectedId() === item.id}
+            <>
+              {groups().map((grp) => (
+                <View>
+                  {grp.title ? <VenireSidebarGroupHeader
+                    title={grp.title}
                     progress={effectiveProgress}
                     isDark={props.isDark}
                     themeMode={mode}
                     sideInset={sideInset}
-                    iconInset={iconInset}
-                    layers={() => {
-                      if (!props.backgroundShapes?.() || !item.layers) return undefined;
-                      const drawn = drawnLayers()[item.id] ?? item.layers;
-                      return {
-                        back: drawn.back,
-                        front: drawn.front,
-                        overlap: props.overlapShapes?.() ?? drawn.overlap ?? false,
-                        randomOnSelect: props.randomShapes?.() ?? drawn.randomOnSelect ?? false,
-                      };
+                  /> : null}
+                  {grp.items.map((item) => (
+                    <VenireSidebarNavItem
+                      testID={item.testID ?? "sidebar-nav-" + item.id}
+                      glyph={item.glyph}
+                      label={item.label}
+                      family={item.family}
+                      selected={() => props.selectedId() === item.id}
+                      progress={effectiveProgress}
+                      isDark={props.isDark}
+                      themeMode={mode}
+                      sideInset={sideInset}
+                      iconInset={iconInset}
+                      hideLocalIndicator={true}
+                      layers={() => {
+                        if (!props.backgroundShapes?.()) return undefined;
+                        const fallback = item.layers ?? toLayerSpec(VenireNavigationLayers.forId(item.id));
+                        const drawn = drawnLayers()[item.id] ?? fallback;
+                        return {
+                          back: drawn.back,
+                          front: drawn.front,
+                          overlap: props.overlapShapes?.() ?? drawn.overlap ?? false,
+                          randomOnSelect: props.randomShapes?.() ?? drawn.randomOnSelect ?? false,
+                        };
+                      }}
+                      layeredIcon={() => props.layeredIcon?.() ?? false}
+                      onPress={() => handleSelectNav(item.id)}
+                    />
+                  ))}
+                </View>
+              ))}
+              {selectedIndicator() ? (() => {
+                const frame = indicatorFrame();
+                const t = easeInOutCubic(indProgress());
+                const fromFam = ENERGY_FAMILIES[indFromFamily()];
+                const toFam = ENERGY_FAMILIES[indToFamily()];
+                const hi = lerpColorCss(fromFam.highlightColor, toFam.highlightColor, t);
+                const topC = lerpColorCss(fromFam.topColor, toFam.topColor, t);
+                const midC = lerpColorCss(fromFam.midColor, toFam.midColor, t);
+                return (
+                  <View
+                    testID="venire-sidebar-selection-indicator"
+                    style={{
+                      position: "absolute",
+                      left: sideInset,
+                      top: frame.top,
+                      height: frame.height,
+                      width: isCalm() ? 3 : 3.5,
+                      borderRadius: isCalm() ? 1.5 : 1.75,
+                      pointerEvents: "none",
+                      backgroundColor: isCalm() ? palette().primary : undefined,
+                      backgroundImage: isCalm() ? undefined : `linear-gradient(180deg, ${hi}, ${topC})`,
+                      boxShadow: isCalm() ? "none" : [
+                        { x: 0, y: 0, blur: 10, color: rgbaColor(midC, props.isDark() ? 0.76 : 0.52) },
+                      ],
                     }}
-                    layeredIcon={() => props.layeredIcon?.() ?? false}
-                    onPress={() => handleSelectNav(item.id)}
                   />
-                ))}
-              </View>
-            ))
+                );
+              })() : null}
+            </>
           )}
         </View>
       </Scroll>

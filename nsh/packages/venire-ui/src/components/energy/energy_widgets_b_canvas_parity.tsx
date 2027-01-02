@@ -11,7 +11,9 @@ import {
   VENIRE_ENERGY_ACCENT_PALETTES,
   type VenireEnergyAccentFamily,
 } from "../expressive/VenireEnergyDecorators";
+import { VenireShaderSurface } from "../theme/VenireShaderSurface";
 import { hexToRgba, lerpColorHex } from "./energy_math";
+import { RADIAL_VOICE_BEACON_WGSL, THINKING_MORPH_WGSL } from "./shaders";
 
 export type VenireEnergyState =
   | "idle"
@@ -121,42 +123,56 @@ export function VenireEnergyThinkingMorph(props: VenireEnergyThinkingMorphProps)
       accessibilityLabel={receded ? "思考变形指示器（已退场）" : "思考变形指示器"}
       style={{ width: size, height: size, opacity: receded ? 0 : 1 }}
     >
-      <Canvas
+      <VenireShaderSurface
+        source={THINKING_MORPH_WGSL}
+        paused={receded || props.animate === false}
+        frameRate={60}
         class="w-full h-full"
-        draw={(ctx, dim) => {
-          const w = dim.width;
-          const h = dim.height;
-          if (w <= 0 || h <= 0) return;
-
-          const i0 = Math.floor(phaseVal) % 6;
-          const i1 = (i0 + 1) % 6;
-          const t = easeInOutCubic(phaseVal - Math.floor(phaseVal));
-          const cx = w * 0.5;
-          const cy = h * 0.5;
-          const maxR = Math.min(w, h) * 0.46;
-          const steps = 96;
-
-          ctx.beginPath();
-          for (let s = 0; s <= steps; s++) {
-            const theta = (s / steps) * Math.PI * 2;
-            const r0 = radiusForThinkingShape(i0, theta);
-            const r1 = radiusForThinkingShape(i1, theta);
-            const r = (r0 + (r1 - r0) * t) * maxR;
-            const px = cx + Math.cos(theta) * r;
-            const py = cy + Math.sin(theta) * r;
-            if (s === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.closePath();
-
-          const c0 = lerpColorHex(THINKING_PALETTES[i0][0], THINKING_PALETTES[i1][0], t);
-          const c1 = lerpColorHex(THINKING_PALETTES[i0][1], THINKING_PALETTES[i1][1], t);
-          const grad = ctx.createLinearGradient(0, 0, w, h);
-          grad.addColorStop(0, c0);
-          grad.addColorStop(1, c1);
-          ctx.fillStyle = grad;
-          ctx.fill();
+        uniforms={{
+          intensity: 0.9,
+          recede: receded ? 1 : 0,
+          time_offset: phaseVal,
+          transparent_bg: 1,
         }}
+        fallback={() => (
+          <Canvas
+            class="w-full h-full"
+            draw={(ctx, dim) => {
+              const w = dim.width;
+              const h = dim.height;
+              if (w <= 0 || h <= 0) return;
+
+              const i0 = Math.floor(phaseVal) % 6;
+              const i1 = (i0 + 1) % 6;
+              const t = easeInOutCubic(phaseVal - Math.floor(phaseVal));
+              const cx = w * 0.5;
+              const cy = h * 0.5;
+              const maxR = Math.min(w, h) * 0.46;
+              const steps = 96;
+
+              ctx.beginPath();
+              for (let s = 0; s <= steps; s++) {
+                const theta = (s / steps) * Math.PI * 2;
+                const r0 = radiusForThinkingShape(i0, theta);
+                const r1 = radiusForThinkingShape(i1, theta);
+                const r = (r0 + (r1 - r0) * t) * maxR;
+                const px = cx + Math.cos(theta) * r;
+                const py = cy + Math.sin(theta) * r;
+                if (s === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+
+              const c0 = lerpColorHex(THINKING_PALETTES[i0][0], THINKING_PALETTES[i1][0], t);
+              const c1 = lerpColorHex(THINKING_PALETTES[i0][1], THINKING_PALETTES[i1][1], t);
+              const grad = ctx.createLinearGradient(0, 0, w, h);
+              grad.addColorStop(0, c0);
+              grad.addColorStop(1, c1);
+              ctx.fillStyle = grad;
+              ctx.fill();
+            }}
+          />
+        )}
       />
     </View>
   );
@@ -329,58 +345,72 @@ export function VenireEnergyVoiceBeacon(props: VenireEnergyVoiceBeaconProps): JS
           opacity: isActive ? 1 : 0,
         }}
       >
-        <Canvas
+        <VenireShaderSurface
+          source={RADIAL_VOICE_BEACON_WGSL}
+          paused={!isActive || props.animate === false}
+          frameRate={60}
           class="w-full h-full"
-          draw={(ctx, dim) => {
-            const w = dim.width;
-            const h = dim.height;
-            if (w <= 0 || h <= 0) return;
-
-            const pulse = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
-            const cx = w * 0.5;
-            const cy = h * 1.18;
-
-            const domeRadius = Math.max(w * 0.52, h * 0.85) * (1 + pulse * 0.08);
-            const domeGrad = ctx.createRadialGradient(cx, h * 0.96, 4, cx, h * 0.96, domeRadius);
-            domeGrad.addColorStop(0, hexToRgba(prismShift, isDark ? 0.42 : 0.36));
-            domeGrad.addColorStop(0.34, hexToRgba(leadCenter, isDark ? 0.34 : 0.28));
-            domeGrad.addColorStop(0.64, hexToRgba(leadLeft, isDark ? 0.22 : 0.16));
-            domeGrad.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.fillStyle = domeGrad;
-            ctx.fillRect(0, 0, w, h);
-
-            for (let i = 0; i < 3; i++) {
-              const r = h * (0.64 + i * 0.22 + pulse * 0.06);
-              const alpha = Math.max(0.18, Math.min(0.95, 0.86 - i * 0.24));
-              const arcGrad = ctx.createLinearGradient(0, 0, w, 0);
-              arcGrad.addColorStop(0, "rgba(0,0,0,0)");
-              arcGrad.addColorStop(0.18, hexToRgba(leadLeft, alpha));
-              arcGrad.addColorStop(0.38, hexToRgba(leadCenter, alpha));
-              arcGrad.addColorStop(0.54, hexToRgba(isDark ? "#FFFFFF" : prismShift, alpha));
-              arcGrad.addColorStop(0.78, hexToRgba(tailRight, alpha));
-              arcGrad.addColorStop(1, "rgba(0,0,0,0)");
-
-              ctx.strokeStyle = arcGrad;
-              ctx.lineWidth = i === 0 ? 3.0 : Math.max(1.2, 2.1 - i * 0.4);
-              ctx.beginPath();
-              ctx.arc(cx, cy, r, Math.PI * 1.14, Math.PI * 1.86);
-              ctx.stroke();
-            }
-
-            const crestGrad = ctx.createLinearGradient(0, 0, w, 0);
-            crestGrad.addColorStop(0, "rgba(0,0,0,0)");
-            crestGrad.addColorStop(0.2, leadLeft);
-            crestGrad.addColorStop(0.42, leadCenter);
-            crestGrad.addColorStop(0.56, isDark ? "#FFFFFF" : prismShift);
-            crestGrad.addColorStop(0.78, tailRight);
-            crestGrad.addColorStop(1, "rgba(0,0,0,0)");
-            ctx.strokeStyle = crestGrad;
-            ctx.lineWidth = 2.1;
-            ctx.beginPath();
-            ctx.moveTo(w * 0.08, h - 2);
-            ctx.quadraticCurveTo(cx, h * (0.58 - pulse * 0.06), w * 0.92, h - 2);
-            ctx.stroke();
+          uniforms={{
+            intensity: 0.95,
+            recede: isActive ? 0 : 1,
+            time_offset: phase,
+            alpha_mode: 1,
           }}
+          fallback={() => (
+            <Canvas
+              class="w-full h-full"
+              draw={(ctx, dim) => {
+                const w = dim.width;
+                const h = dim.height;
+                if (w <= 0 || h <= 0) return;
+
+                const pulse = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+                const cx = w * 0.5;
+                const cy = h * 1.18;
+
+                const domeRadius = Math.max(w * 0.52, h * 0.85) * (1 + pulse * 0.08);
+                const domeGrad = ctx.createRadialGradient(cx, h * 0.96, 4, cx, h * 0.96, domeRadius);
+                domeGrad.addColorStop(0, hexToRgba(prismShift, isDark ? 0.42 : 0.36));
+                domeGrad.addColorStop(0.34, hexToRgba(leadCenter, isDark ? 0.34 : 0.28));
+                domeGrad.addColorStop(0.64, hexToRgba(leadLeft, isDark ? 0.22 : 0.16));
+                domeGrad.addColorStop(1, "rgba(0,0,0,0)");
+                ctx.fillStyle = domeGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                for (let i = 0; i < 3; i++) {
+                  const r = h * (0.64 + i * 0.22 + pulse * 0.06);
+                  const alpha = Math.max(0.18, Math.min(0.95, 0.86 - i * 0.24));
+                  const arcGrad = ctx.createLinearGradient(0, 0, w, 0);
+                  arcGrad.addColorStop(0, "rgba(0,0,0,0)");
+                  arcGrad.addColorStop(0.18, hexToRgba(leadLeft, alpha));
+                  arcGrad.addColorStop(0.38, hexToRgba(leadCenter, alpha));
+                  arcGrad.addColorStop(0.54, hexToRgba(isDark ? "#FFFFFF" : prismShift, alpha));
+                  arcGrad.addColorStop(0.78, hexToRgba(tailRight, alpha));
+                  arcGrad.addColorStop(1, "rgba(0,0,0,0)");
+
+                  ctx.strokeStyle = arcGrad;
+                  ctx.lineWidth = i === 0 ? 3.0 : Math.max(1.2, 2.1 - i * 0.4);
+                  ctx.beginPath();
+                  ctx.arc(cx, cy, r, Math.PI * 1.14, Math.PI * 1.86);
+                  ctx.stroke();
+                }
+
+                const crestGrad = ctx.createLinearGradient(0, 0, w, 0);
+                crestGrad.addColorStop(0, "rgba(0,0,0,0)");
+                crestGrad.addColorStop(0.2, leadLeft);
+                crestGrad.addColorStop(0.42, leadCenter);
+                crestGrad.addColorStop(0.56, isDark ? "#FFFFFF" : prismShift);
+                crestGrad.addColorStop(0.78, tailRight);
+                crestGrad.addColorStop(1, "rgba(0,0,0,0)");
+                ctx.strokeStyle = crestGrad;
+                ctx.lineWidth = 2.1;
+                ctx.beginPath();
+                ctx.moveTo(w * 0.08, h - 2);
+                ctx.quadraticCurveTo(cx, h * (0.58 - pulse * 0.06), w * 0.92, h - 2);
+                ctx.stroke();
+              }}
+            />
+          )}
         />
       </View>
       {props.label ? (
