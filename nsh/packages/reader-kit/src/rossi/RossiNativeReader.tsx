@@ -47,6 +47,7 @@ import {
 } from "./rossi_operation_binding";
 import { fitPreference, layoutPreference, preferredDirection, preferredMode, readerPreferenceWriter, type ReaderPreferencePatch } from "./rossi_reader_preferences";
 import { createWheelDispatcher } from "./rossi_wheel";
+import { createGestureModeCoordinator } from "./rossi_gesture_mode";
 import { RossiOcrOverlay } from "./RossiOcrOverlay";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
 import {
@@ -156,6 +157,8 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const thumbnails = signal(preferences.showThumbnailStrip ?? true);
   const loupe = signal(preferences.magnifierEnabled ?? false);
   const radialOpen = signal(false);
+  const gestureMode = createGestureModeCoordinator(Reader);
+  effect(() => { gestureMode.syncOverlay(loupe(), radialOpen()); });
   const nineGridPreview = signal(false);
   const bindingBridge = () => resolveOperationBindingBridge(OperationBinding);
   const mediaMotion = useVenireMotionRole("mediaChrome");
@@ -374,7 +377,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     prevHoverLock = nextLock;
   });
   untracked(open);
-  cleanup(() => { images.reset(); hoverCtrl.dispose(); session()?.dispose(); });
+  cleanup(() => { images.reset(); hoverCtrl.dispose(); gestureMode.release(); session()?.dispose(); });
 
   const close = () => {
     if (closing) return;

@@ -1,10 +1,11 @@
 ---
 id: NSH-72
 title: Rossi Reader 领域逻辑下沉 Rust Core 与零拷贝句柄桥接（含放大镜与径向菜单边界）
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@hel'
 created_date: '2026-12-29 00:05'
-updated_date: '2026-12-29 00:05'
+updated_date: '2027-01-02 03:15'
 labels:
   - rust-first
   - rossi
