@@ -43,7 +43,9 @@ impl Trace {
                         let detail = json!({"seq":seq,"input":op.input,"engineUs":op.engine_us,
                     "archiveReadUs":op.timing.read_us,"decodeUs":op.timing.decode_us,
                     "resizeUs":op.timing.resize_us,"uploadUs":op.upload_us,
-                    "gpuDoneMs":elapsed,"endpoint":"on_gpu_done"});
+                    "uploadMs":op.upload_us as f64 / 1000.,
+                    "gpuDoneMs":elapsed,"endpoint":"on_gpu_done",
+                    "presentOwnedByHost":true});
                         if writeln!(stages, "{detail}").is_err()
                             || writeln!(events, "{row}").is_err()
                         {

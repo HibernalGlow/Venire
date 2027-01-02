@@ -23,6 +23,11 @@ use std::{
 #[path = "sr_gpu.rs"]
 mod sr_gpu;
 
+// Aligned with `core/venire_state_core::domain::reader_tile_budget`.
+const WHOLE_MAX_DESKTOP: u32 = 8192;
+const GPU_BUDGET_BYTES_DESKTOP: u64 = 384 << 20;
+const GPU_BUDGET_BYTES_MOBILE: u64 = 96 << 20;
+
 #[derive(Default)]
 struct Input {
     pan_x: f32,
@@ -286,8 +291,8 @@ impl Viewport {
                 continue;
             }
             let source = self.sizes[v.page];
-            if source.0.max(source.1) > 8192
-                && r.width.max(r.height) > 8192.
+            if source.0.max(source.1) > WHOLE_MAX_DESKTOP
+                && r.width.max(r.height) > WHOLE_MAX_DESKTOP as f32
                 && let Some([a, b, c, d]) = r.visible_in(screen)
             {
                 let (x, y) = gpu::rotate(a, b, 4 - self.turn);
@@ -782,9 +787,9 @@ impl Viewport {
         let budget = if self.pressure {
             0
         } else if cfg!(target_os = "android") {
-            96 << 20
+            GPU_BUDGET_BYTES_MOBILE
         } else {
-            384 << 20
+            GPU_BUDGET_BYTES_DESKTOP
         };
         let mut total = self.sr.bytes() + self.cache.values().map(|c| c.image.bytes).sum::<u64>();
         while total > budget {
