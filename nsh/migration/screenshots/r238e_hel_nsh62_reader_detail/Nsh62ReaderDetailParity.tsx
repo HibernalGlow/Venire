@@ -1,4 +1,4 @@
-import { mount, View } from "nsh";
+import { mount, View, windowSize } from "nsh";
 import { VenireExpressiveThemeProvider } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { RossiReaderWithDetail } from "../../../packages/reader-kit/src/rossi/RossiReaderWithDetail";
 import type { PtiloDetailSidebarMode } from "../../../packages/venire-ui/src/components/detail/detail_sidebar_modes_contract";
@@ -58,6 +58,9 @@ export interface Nsh62ReaderDetailParityProps {
 }
 
 export function Nsh62ReaderDetailParity(props: Nsh62ReaderDetailParityProps = {}) {
+  const effectiveWidth = () => props.viewportWidth ?? windowSize().width;
+  const effectiveHeight = () => props.viewportHeight ?? windowSize().height;
+
   return (
     <VenireExpressiveThemeProvider preset="ptiloSage" appearanceOverride="dark" containerColor="surface">
       <View testID="nsh62-parity-root" class="flex-1 w-full h-full">
@@ -68,9 +71,10 @@ export function Nsh62ReaderDetailParity(props: Nsh62ReaderDetailParityProps = {}
           initialPageIndex={0}
           initialDetailMode={props.mode ?? "dockedRight"}
           initialDetailOpen={props.initialDetailOpen ?? true}
-          isPhone={props.isPhone ?? false}
-          viewportWidth={props.viewportWidth ?? 960}
-          viewportHeight={props.viewportHeight ?? 604}
+          isPhone={props.isPhone}
+          viewportWidth={effectiveWidth()}
+          viewportHeight={effectiveHeight()}
+          safeAreaTop={0}
           bookmarkedIds={["p-01"]}
         />
       </View>

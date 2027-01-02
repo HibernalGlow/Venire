@@ -260,8 +260,8 @@ export function ReaderDetailMetadataPanel(props: ReaderDetailMetadataPanelProps)
             testID="reader-detail-return-btn"
             variant="filled"
             size="small"
-            label="返回阅读"
-            accessibilityLabel="返回阅读"
+            label={props.compact ? "关闭详情" : "返回阅读"}
+            accessibilityLabel={props.compact ? "关闭图片详情并返回阅读位置" : "返回阅读"}
             onPress={props.onClose}
           />
         </View>
