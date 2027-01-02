@@ -35,6 +35,9 @@ pub fn is_private_sync_key(key: &str) -> bool {
         ) || k.ends_with("password")
             || k.ends_with("apikey")
             || k.ends_with("secret")
+            || k.ends_with("secretvalue")
+            || k.ends_with("cookie")
+            || k.ends_with("cookies")
             || (k.ends_with("token") && k != "shapetoken")
     })
 }
@@ -96,6 +99,7 @@ mod tests {
             "authorization",
             "cookie",
             "cookies",
+            "sessionCookie",
             "webDavPassword",
             "api_key",
             "clientSecret",

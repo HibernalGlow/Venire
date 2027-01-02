@@ -176,6 +176,9 @@ export function isSensitiveSyncKey(key: string): boolean {
       k.endsWith("passwd") ||
       k.endsWith("apikey") ||
       k.endsWith("secret") ||
+      k.endsWith("secretvalue") ||
+      k.endsWith("cookie") ||
+      k.endsWith("cookies") ||
       (k.endsWith("token") && k !== "shapetoken"),
   );
 }
