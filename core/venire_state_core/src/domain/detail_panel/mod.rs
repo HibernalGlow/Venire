@@ -7,6 +7,7 @@ pub mod download;
 pub mod drag;
 mod layout;
 mod tabs;
+pub mod tag_menu;
 mod tags;
 mod translation;
 use crate::Revisioned;
@@ -37,6 +38,9 @@ pub enum Event {
     },
     Tags {
         input: tags::Input,
+    },
+    TagMenu {
+        change: tag_menu::Change,
     },
     Tabs {
         scope: String,
@@ -156,6 +160,7 @@ struct Pending {
 pub struct Model {
     comments: comments::Pages,
     tabs: tabs::Sessions,
+    tag_menu: tag_menu::TagMenuState,
     revision: u64,
     jobs: HashMap<u64, Pending>,
     actions: actions::Actions,
@@ -175,6 +180,7 @@ impl Model {
             Event::ReleaseComments { cursor } => self.comments.release(cursor),
             Event::Dictionary { input } => dictionary::plan(input),
             Event::Tags { input } => tags::project(input),
+            Event::TagMenu { change } => self.tag_menu.apply(change),
             Event::Tabs { scope, change } => self.tabs.apply(scope, change, ticket),
             Event::Context { nav } => Some(json!({"context":layout::context(&nav)})),
             Event::Edit {
@@ -318,6 +324,7 @@ impl Model {
             Event::Reset => {
                 self.comments = Default::default();
                 self.tabs = Default::default();
+                self.tag_menu = Default::default();
                 self.jobs.clear();
                 self.batches.clear();
                 self.actions = Default::default();
