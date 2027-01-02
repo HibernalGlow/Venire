@@ -62,10 +62,7 @@ function Cover(props:RailProps & {item:RossiPage}) {
   let lastPressAt = 0;
   const close = () => { if (drag?.canPress(id()) !== false) pages.send({op:"close",id:id()}); };
   const closeOthers = () => {
-    const current = id();
-    for (const t of pages.view().tabs) {
-      if (t.id !== current) pages.send({op:"close",id:t.id});
-    }
+    if (drag?.canPress(id()) !== false) pages.send({op:"closeOthers",id:id()});
   };
   const activate = () => {
     if (drag?.canPress(id()) === false) return;
@@ -96,8 +93,9 @@ function Cover(props:RailProps & {item:RossiPage}) {
   const connected = () => Boolean(props.showSelectedClose) && selected();
   const card = () => <View class="relative" testID={"rossi-cover-" + id()}
     style={circle() ? {width:44,height:44,flexShrink:0,borderRadius:22,alignSelf:"center"} :
-      {borderRadius:connected()?12:14,overflow:"hidden",flex:connected()?1:undefined,
-      height:props.horizontal?coverHeight()+52:undefined,width:props.horizontal && !connected() ? (compact()?144:194) : undefined,
+      {borderRadius:connected()?12:14,overflow:"hidden",flex:(connected() || !props.horizontal)?1:undefined,minWidth:(connected() || !props.horizontal)?0:undefined,
+      height:props.horizontal?(connected()?"100%":coverHeight()+52):undefined,
+      width:props.horizontal && !connected() ? (compact()?144:194) : undefined,
       backgroundColor:selected()?c().secondaryContainer:c().surfaceContainerHigh,
       borderWidth:connected()?0:2,borderColor:selected() ? c().primary : c().outlineVariant}}
     hoverStyle={circle()?{backgroundColor:c().secondaryContainer}:{borderColor:selected()?c().primary:c().outline}}
@@ -173,21 +171,34 @@ function Cover(props:RailProps & {item:RossiPage}) {
       <Text class="text-[13px] font-medium" style={{color:destructive?c().error:c().onSurface}}>{labelText}</Text>
     </MenuItem>
   );
+  const itemWidth = () => (compact() ? 144 : 194);
   const content = (
-    <BubbleDragTarget item={dragItem()} edge={dragEdge()} actions={dragActions}>
-      {connected() ? (
-        <View testID={"rossi-connected-" + id()} class="flex-row items-stretch self-center"
-          style={{
-            gap: 2,
-            padding: 2,
-            width: props.horizontal ? (compact() ? 144 : 194) : undefined,
-            borderRadius: circle() ? 24 : 16,
-            borderCurve: "continuous",
-            backgroundColor: c().secondaryContainer,
-            borderWidth: 1,
-            borderColor: c().primary,
-          }}>
-          {card()}
+    <BubbleDragTarget item={dragItem()} edge={dragEdge()} actions={dragActions}
+      style={props.horizontal && !circle() ? { width: itemWidth(), flexShrink: 0 } : !circle() ? { alignSelf: "stretch", width: "100%", minWidth: 0, flexShrink: 0 } : { flexShrink: 0 }}>
+      <View testID={connected() ? "rossi-connected-" + id() : "rossi-item-" + id()}
+        class={circle() ? "flex-row items-stretch self-center" : "flex-row items-stretch"}
+        style={connected() ? {
+          gap: 2,
+          padding: 2,
+          flexShrink: 0,
+          alignSelf: props.horizontal ? "center" : "stretch",
+          width: props.horizontal && !circle() ? itemWidth() : !circle() ? "100%" : undefined,
+          minWidth: !props.horizontal && !circle() ? 0 : undefined,
+          height: props.horizontal && !circle() ? coverHeight() + 52 : undefined,
+          borderRadius: circle() ? 24 : 16,
+          borderCurve: "continuous",
+          backgroundColor: c().secondaryContainer,
+          borderWidth: 1,
+          borderColor: c().primary,
+        } : {
+          flexShrink: 0,
+          alignSelf: props.horizontal ? "center" : "stretch",
+          width: props.horizontal && !circle() ? itemWidth() : !circle() ? "100%" : undefined,
+          minWidth: !props.horizontal && !circle() ? 0 : undefined,
+          height: props.horizontal && !circle() ? coverHeight() + 52 : undefined,
+        }}>
+        {card()}
+        {connected() ? (
           <View role="button" focusable testID={"rossi-close-" + id()}
             accessibilityLabel={tr("bubble.close", {name: label()})}
             tooltip={tr("bubble.close", {name: label()})}
@@ -204,8 +215,8 @@ function Cover(props:RailProps & {item:RossiPage}) {
             }}>
             <Icon source={CLOSE} size={14} color="onSecondaryContainer" />
           </View>
-        </View>
-      ) : card()}
+        ) : null}
+      </View>
     </BubbleDragTarget>
   );
   return <ContextMenu trigger={content} items={menuItems()} onSelect={e => handleMenuSelect(e.id)}

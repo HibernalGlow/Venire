@@ -59,7 +59,7 @@ type Event =
   | {op:"beginReading" | "resumeReader" | "view" | "back" | "home" | "collapse" | "toggleSize"}
   | {op:"reconcile"; enabled:string[]}
   | {op:"open"; pluginId:string; title:string; route:Destination}
-  | {op:"select" | "close" | "detach" | "dock"; id:string}
+  | {op:"select" | "close" | "closeOthers" | "detach" | "dock"; id:string}
   | {op:"cover"; id:string; url:string}
   | {op:"rename"; id:string; title:string}
   | {op:"move"; id:string; target:string; after:boolean};
