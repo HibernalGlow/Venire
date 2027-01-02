@@ -129,10 +129,12 @@ export function resolveVenireThemeColors(
   packId?: VenireThemePackId,
 ): VenireResolvedColors {
   const vars = theme.cssVars[appearance] ?? {};
-  const fb =
-    packId === YOIN_THEME_PACK_ID
-      ? VENIRE_YOIN_SURFACES[appearance]
-      : VENIRE_EXPRESSIVE_SURFACES[appearance];
+  const usesTintedRooms =
+    Boolean(packId && VenireThemeRegistry.I.has(packId)) &&
+    VenireThemeRegistry.I.resolve(packId).capabilities.usesTintedRooms;
+  const fb = usesTintedRooms
+    ? VENIRE_YOIN_SURFACES[appearance]
+    : VENIRE_EXPRESSIVE_SURFACES[appearance];
   const pick = (key: string, fallback: string) => vars[key] ?? fallback;
   return {
     primary: pick("m3-primary", fb.primary),

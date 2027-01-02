@@ -9,8 +9,7 @@
 
 import { computed, type Accessor } from "nsh";
 import {
-  YOIN_THEME_PACK,
-  YOIN_THEME_PACK_ID,
+  VenireThemeRegistry,
   resolveVenireM3ThemeSafe,
   resolveVenireThemeColors,
   type VenirePalettePreset,
@@ -28,17 +27,18 @@ export function createShellRooms(
   return computed(() => {
     const seedCfg = resolvedSeed();
     const dark = isDark();
-    if (seedCfg.themePack !== YOIN_THEME_PACK_ID) {
+    const pack = VenireThemeRegistry.I.resolve(seedCfg.themePack);
+    if (!pack.capabilities.usesTintedRooms) {
       return resolveShellRooms(seedCfg.themePack, null, dark);
     }
-    const opts = YOIN_THEME_PACK.buildThemeOptions({
+    const opts = pack.buildThemeOptions({
       preset: seedCfg.preset as VenirePalettePreset,
       customSeedColor: seedCfg.source === "customSeedColor" ? seedCfg.seed : null,
       systemAccent: seedCfg.source === "systemAccent" ? seedCfg.seed : null,
       amoledBlack: seedCfg.amoledBlack,
     });
-    const m3 = resolveVenireM3ThemeSafe(opts, YOIN_THEME_PACK_ID);
-    const colors = resolveVenireThemeColors(m3, dark ? "dark" : "light", YOIN_THEME_PACK_ID);
-    return resolveShellRooms(YOIN_THEME_PACK_ID, colors, dark);
+    const m3 = resolveVenireM3ThemeSafe(opts, pack.id);
+    const colors = resolveVenireThemeColors(m3, dark ? "dark" : "light", pack.id);
+    return resolveShellRooms(pack.id, colors, dark);
   });
 }

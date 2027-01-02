@@ -23,8 +23,7 @@ import {
   type DetailModuleId,
 } from "../../packages/venire-ui/src/tokens/freya_defaults";
 import {
-  ENERGY_THEME_PACK_ID,
-  YOIN_THEME_PACK_ID,
+  VENIRE_THEME_PACK_SPECS,
   parseVenireThemePackId,
   themePackToUiMode,
   uiModeToThemePack,
@@ -218,8 +217,9 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
    */
   const resolveThemeSeedConfig = (systemAccent?: string | null): FreyaThemeSeedConfig => {
     const themePack = themePackId();
-    const isEnergy = themePack === ENERGY_THEME_PACK_ID;
-    const isYoin = themePack === YOIN_THEME_PACK_ID;
+    const spec = VENIRE_THEME_PACK_SPECS[themePack];
+    const isEnergy = !spec.capabilities.acceptsDynamicColor;
+    const prefersSystem = spec.capabilities.usesTintedRooms;
     const rawPreset = themePreset().trim();
     const dynamicEnabled = useDynamicColor();
     const preset = isEnergy
@@ -228,12 +228,12 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
         ? "system"
         : rawPreset in THEME_PRESET_SEEDS
           ? rawPreset
-          : isYoin
+          : prefersSystem
             ? "system"
             : "ptiloSage";
-    const custom = isEnergy ? null : customSeedColor();
+    const custom = spec.capabilities.acceptsCustomSeed ? customSeedColor() : null;
     const sys = normalizeHexSeed(systemAccent);
-    const defaultSeed = isYoin ? "#6750A4" : "#5D7A44";
+    const defaultSeed = spec.capabilities.defaultSeed;
     const seed = custom
       ? custom
       : preset !== "system"
@@ -247,7 +247,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
         ? "preset"
         : sys
           ? "systemAccent"
-          : isYoin
+          : prefersSystem
             ? "packDefault"
             : "ptiloSage";
     return {
