@@ -75,7 +75,7 @@ function createDiscoverView(width: number, height: number) {
           themeMode={() => "calm_m3e"}
         />
 
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0, height }}>
           <PtiloDiscoverPage
             isDark={isDark}
             themePreset="ptiloSage"
