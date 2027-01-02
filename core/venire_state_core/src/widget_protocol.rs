@@ -47,8 +47,13 @@ pub fn query(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
         msg["defaults"] = json!(defaults);
     }
     if msg["op"] == "merge" {
-        let view = runtime.view();
-        let board = view.data.widget_boards.get(&key).ok_or("unknown board")?;
+        let view = runtime.view_domain("widget_boards");
+        let board = view
+            .data
+            .widget_boards
+            .as_ref()
+            .and_then(|boards| boards.get(&key))
+            .ok_or("unknown board")?;
         return merge_document(msg["document"].take(), &key, board).map_err(|e| e.to_string());
     }
     let document = msg.get_mut("document").map(Value::take);
@@ -57,15 +62,16 @@ pub fn query(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
         *saved =
             read_items(&document.ok_or("missing document")?, &key).map_err(|e| e.to_string())?;
     }
-    let before = runtime.view().revision;
+    let before = runtime.revision();
     let revision = runtime
         .dispatch(VenireEvent::WidgetBoard(event))
         .map_err(|e| e.to_string())?;
-    let snapshot = runtime.view();
+    let snapshot = runtime.view_domain("widget_boards");
     let board = snapshot
         .data
         .widget_boards
-        .get(&key)
+        .as_ref()
+        .and_then(|boards| boards.get(&key))
         .ok_or("missing board projection")?;
     Ok(
         json!({"changed":revision!=before, "board":board, "narrow":board.slots(2), "wide":board.slots(4)}),

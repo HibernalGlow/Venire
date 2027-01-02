@@ -252,3 +252,102 @@ pub(super) async fn cloud_sync(mode: String) -> String {
         Err(code) => wire::error(code),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    struct Controlled {
+        started: mpsc::Sender<()>,
+        outcome: mpsc::Receiver<Completion>,
+    }
+    impl HostExecutor for Controlled {
+        fn execute(&self, op: &HostOperation) -> Completion {
+            assert!(matches!(op, HostOperation::RunRossiCloudSync { .. }));
+            self.started.send(()).unwrap();
+            self.outcome.recv_timeout(Duration::from_secs(10)).unwrap()
+        }
+    }
+
+    #[test]
+    fn pending_work_allows_reads_and_only_host_can_complete() {
+        let start = || {
+            VenireEvent::RossiSyncConfig(RossiSyncConfigEvent::TriggerCloudSync {
+                mode: "auto".into(),
+            })
+        };
+        for result in [
+            Err("offline"),
+            Ok(Outcome {
+                merged: 7,
+                uploaded: true,
+            }),
+        ] {
+            let (tx, mut rx) = oneshot::channel();
+            let job = {
+                let runtime = write_runtime();
+                runtime.dispatch(start()).unwrap();
+                let [request] = runtime.drain_host_buffer().try_into().unwrap();
+                Job {
+                    request,
+                    generation: GENERATION.load(Ordering::Relaxed),
+                    reply: Some(tx),
+                }
+            };
+            let (started, ready) = mpsc::channel();
+            let (release, outcome) = mpsc::channel();
+            let worker = std::thread::spawn(move || job.run(&Controlled { started, outcome }));
+            ready.recv_timeout(Duration::from_secs(10)).unwrap();
+            let pending: Value = wire::decode(&state::get_domain("rossi_sync_config")).unwrap();
+            assert_eq!(
+                pending["data"]["rossi_sync_config"]["sync_phase"],
+                "syncing"
+            );
+            assert!(rx.try_recv().unwrap().is_none());
+            {
+                let runtime = write_runtime();
+                let revision = runtime.revision();
+                assert!(dispatch_and_resolve(&runtime, start()).is_err());
+                let fake = RossiSyncConfigEvent::FinishCloudSync {
+                    ok: true,
+                    message: "forged".into(),
+                    merged_records: 999,
+                    completed_at_ms: 1,
+                };
+                assert!(
+                    dispatch_and_resolve(&runtime, VenireEvent::RossiSyncConfig(fake)).is_err()
+                );
+                assert_eq!(runtime.revision(), revision);
+            }
+            let success = result.is_ok();
+            release.send(result).unwrap();
+            worker.join().unwrap();
+            let reply = rx.try_recv().unwrap().unwrap();
+            let view = read_runtime().view().data;
+            if success {
+                assert!(reply.unwrap().uploaded);
+                assert_eq!(view.rossi_sync_config.last_merged_records, 7);
+                assert_eq!(
+                    view.rossi_sync_config.sync_phase,
+                    CloudSyncRunPhase::Succeeded
+                );
+                assert_eq!(view.last_host_error, None);
+            } else {
+                assert_eq!(reply.unwrap_err(), "offline");
+                assert_eq!(view.rossi_sync_config.sync_phase, CloudSyncRunPhase::Failed);
+                let runtime = write_runtime();
+                runtime
+                    .dispatch(VenireEvent::HostAck {
+                        operation: HostOperation::RefreshRpcCacheStats,
+                        ack: HostAck::Delegated,
+                    })
+                    .unwrap();
+                assert_eq!(
+                    runtime.view().data.last_host_error.as_deref(),
+                    Some("offline")
+                );
+            }
+        }
+    }
+}

@@ -5,7 +5,10 @@ use venire_state_core::{Revisioned, VenireEvent, VenireStateRuntime};
 
 // The workbench has one pointer owner. Sampling must not serialize the whole
 // strip or issue a Crux revision until an actual gesture command is committed.
-fn island(runtime: impl std::ops::Deref<Target=VenireStateRuntime>, input: &Value) -> Result<String, String> {
+fn island<W: std::ops::Deref<Target = VenireStateRuntime>>(
+    write: impl FnOnce() -> W,
+    input: &Value,
+) -> Result<String, String> {
     static POINTER: Mutex<Option<(String, Island)>> = Mutex::new(None);
     let owner = input["owner"].as_str().ok_or("missing island owner")?;
     let mut pointer = POINTER.lock().unwrap_or_else(|e| e.into_inner());
@@ -27,55 +30,74 @@ fn island(runtime: impl std::ops::Deref<Target=VenireStateRuntime>, input: &Valu
     }
     drop(pointer);
     let mut reply = serde_json::json!(feedback);
-    if let Some(event) = feedback.command.take()
-        && runtime.view_domain("rossi_pages").data.rossi_pages.and_then(|pages| pages.floating).as_deref() == Some(owner)
-    {
-        runtime
-            .dispatch(VenireEvent::RossiPages(PagesEvent::Bubble {
-                event: Box::new(event),
-            }))
-            .map_err(|e| e.to_string())?;
-        reply["changed"] = Value::Bool(true);
+    if let Some(event) = feedback.command.take() {
+        let runtime = write();
+        if runtime
+            .view_domain("rossi_pages")
+            .data
+            .rossi_pages
+            .and_then(|pages| pages.floating)
+            .as_deref()
+            == Some(owner)
+        {
+            runtime
+                .dispatch(VenireEvent::RossiPages(PagesEvent::Bubble {
+                    event: Box::new(event),
+                }))
+                .map_err(|e| e.to_string())?;
+            reply["changed"] = Value::Bool(true);
+        }
     }
-    drop(runtime);
     Ok(reply.to_string())
 }
 
-pub(super) fn request(runtime: impl std::ops::Deref<Target=VenireStateRuntime>, raw: &str) -> Result<String, String> {
-    let input: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
-    match input["op"].as_str() {
-        Some("view") => {}
-        // A settled scroll does not invalidate the strip. Its next navigation
-        // snapshot already contains the checkpoint, including evicted pages.
-        Some("checkpoint") => {
+pub(super) fn facade(raw: &str) -> Result<String, String> {
+    handle(raw, crate::read_runtime, crate::write_runtime)
+}
+
+#[cfg(test)]
+fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<String, String> {
+    handle(raw, || runtime, || runtime)
+}
+
+fn handle<R, W>(
+    raw: &str,
+    read: impl FnOnce() -> R,
+    write: impl FnOnce() -> W,
+) -> Result<String, String>
+where
+    R: std::ops::Deref<Target = VenireStateRuntime>,
+    W: std::ops::Deref<Target = VenireStateRuntime>,
+{
+    let input: Value = crate::wire::decode(raw)?;
+    let snapshot = match input["op"].as_str() {
+        Some("view") => read().view_domain("rossi_pages"),
+        Some("island") => return island(write, &input),
+        Some("route") => {
+            let id = input["id"].as_str().ok_or("missing page id")?;
+            let route = read().rossi_page_route(id).ok_or("unknown Rossi page")?;
+            return Ok(crate::wire::encode(&route));
+        }
+        op => {
+            let checkpoint = op == Some("checkpoint");
             let event = serde_json::from_value(input).map_err(|e| e.to_string())?;
+            let runtime = write();
             let revision = runtime
                 .dispatch(VenireEvent::RossiPages(event))
                 .map_err(|e| e.to_string())?;
-            drop(runtime);
-            return Ok(serde_json::json!({"revision":revision}).to_string());
+            if checkpoint {
+                drop(runtime);
+                return Ok(crate::wire::encode(
+                    &serde_json::json!({"revision":revision}),
+                ));
+            }
+            runtime.view_domain("rossi_pages")
         }
-        Some("island") => return island(runtime, &input),
-        Some("route") => {
-            let id = input["id"].as_str().ok_or("missing page id")?;
-            let route = runtime.rossi_page_route(id).ok_or("unknown Rossi page")?;
-            drop(runtime);
-            return serde_json::to_string(&route).map_err(|e| e.to_string());
-        }
-        _ => {
-            let event = serde_json::from_value(input).map_err(|e| e.to_string())?;
-            runtime
-                .dispatch(VenireEvent::RossiPages(event))
-                .map_err(|e| e.to_string())?;
-        }
-    }
-    let snapshot = runtime.view_domain("rossi_pages");
-    drop(runtime);
-    serde_json::to_string(&Revisioned::new(
+    };
+    Ok(crate::wire::encode(&Revisioned::new(
         snapshot.revision,
         snapshot.data.rossi_pages,
-    ))
-    .map_err(|e| e.to_string())
+    )))
 }
 
 #[test]

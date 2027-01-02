@@ -9,10 +9,11 @@ impl StateFacade {
     /// Project one brightness profile and optionally apply a background edit.
     pub fn system_material(request_json: String) -> String {
         use venire_state_core::domain::system_material::resolve;
-        match serde_json::from_str(&request_json) {
-            Ok(request) => serde_json::to_string(&resolve(request)).unwrap(),
-            Err(_) => r#"{"error":"invalid_material_request"}"#.into(),
-        }
+        wire::response(
+            wire::decode(&request_json)
+                .map(resolve)
+                .map_err(|_| "invalid_material_request".into()),
+        )
     }
 
     /// Resolve detail edits and deliver only the current Crux operation.
@@ -117,8 +118,7 @@ impl StateFacade {
 
     /// Read one Rossi launch route or dispatch an event and return only the page strip.
     pub fn rossi_pages(request_json: String) -> String {
-        rossi_pages::request(write_runtime(), &request_json)
-            .unwrap_or_else(|error| wire::error(&error))
+        rossi_pages::facade(&request_json).unwrap_or_else(|error| wire::error(&error))
     }
 
     /// Run a stateless read-only Rossi projection query (card badges, comment/history
