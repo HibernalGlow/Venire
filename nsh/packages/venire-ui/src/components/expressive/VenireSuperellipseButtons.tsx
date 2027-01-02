@@ -1,19 +1,18 @@
 /**
  * Continuous-curvature Superellipse button and connected-group adapters for Venire NSH.
  *
- * `nsh-m3@0.3.3` `ButtonGroup` / `Button` / `IconButton` only render circular border radii.
- * These thin adapters layer `VenireSuperellipseSurface` continuous-curvature cubic Bezier
- * contours over `nsh-m3` `ButtonGroup variant="connected"` so buttons and segmented groups
- * match Flutter `RoundedSuperellipseBorder` + `ConnectedButtonGroup` geometry.
+ * Uses NSH 0.12 native `borderCurve: "continuous"` and `nsh-m3 0.5.0` `Shapes.curve`
+ * (zero `<Canvas>` draw overhead) while keeping per-item connected corner geometry
+ * aligned with Flutter `RoundedSuperellipseBorder` + `ConnectedButtonGroup`.
  */
 
-import { Canvas, Text, View, type JSX } from "nsh";
-import { ButtonGroup, type ButtonGroupProps } from "nsh-m3";
+import { Text, View, type JSX } from "nsh";
+import { ButtonGroup, ButtonGroupItem, type ButtonGroupProps } from "nsh-m3";
 import {
   VENIRE_DEFAULT_CORNER_SMOOTHING,
   VENIRE_SHAPE_TOKENS,
   VenireSuperellipseSurface,
-  traceSuperellipsePath,
+  normalizeSuperellipseCorners,
   type VenireCornerInput,
   type VenireSuperellipseCorners,
 } from "./VenireSuperellipse";
@@ -92,48 +91,20 @@ export interface VenireSuperellipseButtonProps {
 }
 
 /**
- * Interactive button surface with true continuous-curvature superellipse corners.
+ * Interactive button surface with native continuous-curvature superellipse corners.
  */
 export function VenireSuperellipseButton(props: VenireSuperellipseButtonProps) {
   const theme = useVenireExpressiveTheme();
   const radius = () =>
     props.radius ?? (props.selected ? VENIRE_SHAPE_TOKENS.large : VENIRE_SHAPE_TOKENS.extraLarge);
+  const corners = () => normalizeSuperellipseCorners(radius());
   const fill = () =>
     props.fillColor ??
     (props.selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh);
-
-  const draw = (ctx: any, sz: { width: number; height: number }) => {
-    const w = sz.width;
-    const h = sz.height;
-    if (w <= 0 || h <= 0) return;
-
-    const strokeW = Math.max(0, props.borderWidth ?? 0);
-    const hasStroke = strokeW > 0 && Boolean(props.borderColor);
-    const inset = hasStroke ? strokeW * 0.5 : 0;
-    const iw = Math.max(0, w - inset * 2);
-    const ih = Math.max(0, h - inset * 2);
-
-    traceSuperellipsePath(
-      ctx,
-      inset,
-      inset,
-      iw,
-      ih,
-      radius(),
-      props.smoothing ?? VENIRE_DEFAULT_CORNER_SMOOTHING,
-    );
-
-    const bg = fill();
-    if (bg) {
-      ctx.fillStyle = bg;
-      ctx.fill();
-    }
-    if (hasStroke && props.borderColor) {
-      ctx.strokeStyle = props.borderColor;
-      ctx.lineWidth = strokeW;
-      ctx.stroke();
-    }
-  };
+  const strokeW = () => Math.max(0, props.borderWidth ?? 0);
+  const hasStroke = () => strokeW() > 0 && Boolean(props.borderColor);
+  const curve = () =>
+    (props.smoothing ?? VENIRE_DEFAULT_CORNER_SMOOTHING) > 0 ? "continuous" : "circular";
 
   return (
     <View
@@ -149,10 +120,16 @@ export function VenireSuperellipseButton(props: VenireSuperellipseButtonProps) {
         position: "relative",
         minWidth: 0,
         opacity: props.disabled ? 0.38 : 1,
+        borderCurve: curve(),
+        borderTopLeftRadius: corners().topLeft,
+        borderTopRightRadius: corners().topRight,
+        borderBottomRightRadius: corners().bottomRight,
+        borderBottomLeftRadius: corners().bottomLeft,
+        ...(fill() ? { backgroundColor: fill() } : {}),
+        ...(hasStroke() ? { borderWidth: strokeW(), borderColor: props.borderColor } : {}),
         ...(props.style ?? {}),
       }}
     >
-      <Canvas class="absolute inset-0" draw={draw} />
       {props.children}
     </View>
   );
@@ -185,16 +162,32 @@ export interface VenireSuperellipseConnectedItemProps {
 }
 
 /**
- * Connected-group button item that renders true per-item continuous-curvature
- * superellipse corners via `superellipseConnectedCorners(index, count, ...)`.
+ * Connected-group button item backed by `nsh-m3 0.5.0` `ButtonGroupItem` (which inherits
+ * theme-level `Shapes.curve = "continuous"` and has no circular parent clip).
  *
- * Avoids relying on parent circular `overflow: hidden` clipping or `nsh-m3@0.3.3`
- * `ButtonGroupItem`'s uniform `ShapeToken::Small` corners.
+ * Falls back to the thin `VenireSuperellipseButton` wrapper only when a caller forces
+ * explicit `outerRadius`/`innerRadius`/`selectedRadius`/`vertical` overrides, custom
+ * fills/borders/text colors, long-press/context-menu handlers, smoothing overrides, or
+ * icon-only items (avoiding `ButtonGroupItem`'s empty-label gap).
  */
 export function VenireSuperellipseConnectedItem(props: VenireSuperellipseConnectedItemProps) {
   const theme = useVenireExpressiveTheme();
   const height = () => props.size ?? 38;
   const hasLabel = () => Boolean(props.label && props.label.length > 0);
+  const needsThinWrapper = () =>
+    props.vertical === true ||
+    props.outerRadius !== undefined ||
+    props.innerRadius !== undefined ||
+    props.selectedRadius !== undefined ||
+    props.fillColor !== undefined ||
+    props.textColor !== undefined ||
+    props.borderColor !== undefined ||
+    props.borderWidth !== undefined ||
+    props.onLongPress !== undefined ||
+    props.onContextMenu !== undefined ||
+    props.smoothing !== undefined ||
+    !hasLabel();
+
   const corners = () =>
     superellipseConnectedCorners(props.index, props.count, {
       outerRadius: props.outerRadius ?? height() * 0.5,
@@ -210,7 +203,27 @@ export function VenireSuperellipseConnectedItem(props: VenireSuperellipseConnect
     props.textColor ??
     (props.selected ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant);
 
-  return (
+  return !needsThinWrapper() ? (
+    <ButtonGroupItem
+      testID={props.testID}
+      label={props.label ?? ""}
+      leadingIcon={props.leadingIcon}
+      selected={props.selected}
+      disabled={props.disabled}
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
+      onPress={
+        props.onPress
+          ? () => props.onPress?.({} as import("nsh").PressEvent)
+          : undefined
+      }
+      class={props.class}
+      style={{
+        height: height(),
+        flexShrink: 0,
+        ...(props.style ?? {}),
+      }}
+    />
+  ) : (
     <VenireSuperellipseButton
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
@@ -264,19 +277,17 @@ export interface VenireSuperellipseConnectedGroupProps extends Omit<ButtonGroupP
   readonly containerClass?: string;
   readonly containerStyle?: Record<string, any>;
   /**
-   * When `true`, renders a plain flex row without `nsh-m3` `ButtonGroup`'s circular
-   * `overflow: hidden` clip so child `VenireSuperellipseConnectedItem` nodes keep their
-   * per-item continuous-curvature superellipse corners unclipped.
+   * Retained for caller compatibility. `nsh-m3 0.5.0` `ButtonGroup` no longer applies
+   * circular `overflow: hidden` clipping and inherits theme `Shapes.curve = "continuous"`,
+   * so all groups now delegate directly to `<ButtonGroup variant="connected">`.
    */
   readonly perItemContours?: boolean;
 }
 
 /**
- * Connected button group with continuous-curvature superellipse geometry.
- * - With `perItemContours`: renders children directly inside a spaced flex row so each
- *   `VenireSuperellipseConnectedItem` draws its own `superellipseConnectedCorners(index, count)`.
- * - Without `perItemContours`: preserves backward compatibility by wrapping `nsh-m3`
- *   `ButtonGroup variant="connected"` inside `VenireSuperellipseSurface`.
+ * Connected button group delegating directly to `nsh-m3 0.5.0`
+ * `<ButtonGroup variant="connected">`, wrapped in `VenireSuperellipseSurface` only
+ * when explicit container fill/border/class/style overrides are supplied.
  */
 export function VenireSuperellipseConnectedGroup(props: VenireSuperellipseConnectedGroupProps) {
   const {
@@ -287,28 +298,30 @@ export function VenireSuperellipseConnectedGroup(props: VenireSuperellipseConnec
     borderWidth,
     containerClass,
     containerStyle,
-    perItemContours,
+    perItemContours: _perItemContours,
     spacing,
+    size,
     ...groupProps
   } = props;
 
-  if (perItemContours) {
-    return (
-      <View
-        testID={(groupProps as { testID?: string }).testID}
-        role="group"
-        class={containerClass ?? "flex-row items-center"}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          columnGap: spacing ?? 2,
-          ...(containerStyle ?? {}),
-          ...((groupProps as { style?: Record<string, any> }).style ?? {}),
-        }}
-      >
-        {groupProps.children}
-      </View>
-    );
+  const hasWrapperStyle =
+    fillColor !== undefined ||
+    borderColor !== undefined ||
+    borderWidth !== undefined ||
+    containerClass !== undefined ||
+    containerStyle !== undefined;
+
+  const groupNode = (
+    <ButtonGroup
+      variant="connected"
+      size={size ?? 38}
+      spacing={spacing ?? 2}
+      {...groupProps}
+    />
+  );
+
+  if (!hasWrapperStyle) {
+    return groupNode;
   }
 
   return (
@@ -321,7 +334,7 @@ export function VenireSuperellipseConnectedGroup(props: VenireSuperellipseConnec
       class={containerClass}
       style={containerStyle}
     >
-      <ButtonGroup variant="connected" spacing={spacing ?? 2} {...groupProps} />
+      {groupNode}
     </VenireSuperellipseSurface>
   );
 }

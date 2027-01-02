@@ -9,6 +9,21 @@
  */
 
 import { Canvas, createAnimatedValue, effect, Text, View } from "nsh";
+import { ButtonGroup, ButtonGroupItem, Icon } from "nsh-m3";
+import {
+  APPS,
+  AUTO_AWESOME,
+  TUNE as EDIT,
+  FAVORITE,
+  LAYERS,
+  LEADERBOARD,
+  LAYERS as LIST,
+  MORE_VERT,
+  PLAY_ARROW,
+  REFRESH,
+  SEARCH,
+  SETTINGS,
+} from "nsh-m3/icons/rounded";
 import {
   VENIRE_CRITICAL_SPRINGS,
   VENIRE_MOTION_DURATIONS,
@@ -25,7 +40,6 @@ import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { FREYA_PTILO_DEFAULTS } from "../../tokens/freya_defaults";
 import { VENIRE_EXPRESSIVE_SURFACES } from "../../tokens/venire_theme";
 import {
-  drawChromeGlyph,
   hexToRgba,
   resolveChromePalette,
   VENIRE_ENERGY_FAMILIES,
@@ -33,6 +47,21 @@ import {
   type VenireEnergyAccentFamily,
   type VenireThemeMode,
 } from "./chrome_tokens";
+
+const SEGMENT_GLYPH_ICON_MAP: Readonly<Record<ChromeGlyphName, string>> = {
+  apps: APPS,
+  sparkle: AUTO_AWESOME,
+  leaderboard: LEADERBOARD,
+  layers: LAYERS,
+  search: SEARCH,
+  refresh: REFRESH,
+  settings: SETTINGS,
+  list: LIST,
+  edit: EDIT,
+  more: MORE_VERT,
+  heart: FAVORITE,
+  play: PLAY_ARROW,
+};
 
 export type TopBarNavMotionTarget = "tab" | "workspace" | "overflow" | "layout";
 
@@ -189,164 +218,201 @@ export function VenireSegmentedBar<T extends string = string>(
     props.onChanged(value);
   };
 
+  const themeMode = () =>
+    props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
+  const isEnergy = () => themeMode() === "energy";
+
   const totalWidth = () =>
     props.options.length * itemWidth() +
     Math.max(0, props.options.length - 1) * spacing;
 
   if (props.options.length === 0) return null;
 
+  // Keep Energy vs M3E inside a single reactive JSX ternary so live themeMode
+  // switches update cleanly without remounting PtiloTopBar.
   return (
-    <View
-      accessibilityLabel="分段切换栏"
-      class="relative flex-row items-center"
-      style={{ width: totalWidth(), height, flexShrink: 0, maxWidth: "100%", overflow: "hidden" }}
-    >
-      {/* Background connected segments + sliding Energy/M3E selection pill */}
-      <Canvas
-        class="absolute inset-0 w-full h-full"
-        draw={(cx, size) => {
-          const w = size.width;
-          const h = size.height;
-          if (w <= 0 || h <= 0) return;
+    <>
+      {!isEnergy() ? (
+        <View
+          accessibilityLabel="分段切换栏"
+          class="flex-row items-center"
+          style={{ height, flexShrink: 0, maxWidth: "100%", overflow: "hidden" }}
+        >
+          <ButtonGroup
+            variant="connected"
+            size={height}
+            spacing={spacing}
+            accessibilityLabel="分段切换栏"
+          >
+            {props.options.map((opt) => {
+              const isSelected = () => props.selected() === opt.value;
+              const showLabel = () => {
+                const m = activeMode();
+                if (m === "expanded") return true;
+                if (m === "compact") return false;
+                return isSelected();
+              };
+              return (
+                <ButtonGroupItem
+                  label={showLabel() ? opt.label : ""}
+                  accessibilityLabel={opt.label}
+                  selected={isSelected()}
+                  onPress={() => handleSelect(opt.value)}
+                  leadingIcon={
+                    <Icon
+                      source={SEGMENT_GLYPH_ICON_MAP[opt.glyph]}
+                      size={16}
+                    />
+                  }
+                  style={
+                    activeMode() === "compact"
+                      ? { width: itemWidth(), paddingHorizontal: 0 }
+                      : { minWidth: itemWidth() }
+                  }
+                />
+              );
+            })}
+          </ButtonGroup>
+        </View>
+      ) : (
+        <View
+          accessibilityLabel="分段切换栏"
+          class="relative flex-row items-center"
+          style={{ width: totalWidth(), height, flexShrink: 0, maxWidth: "100%", overflow: "hidden" }}
+        >
+          {/* Background connected segments + sliding Energy 2-stop gradient wash */}
+          <Canvas
+            class="absolute inset-0 w-full h-full"
+            draw={(cx, size) => {
+              const w = size.width;
+              const h = size.height;
+              if (w <= 0 || h <= 0) return;
 
-          const dark = props.isDark();
-          const mode = props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-          const palette = resolveChromePalette(dark, mode, theme().colors);
-          const count = props.options.length;
-          const segW = itemWidth();
-          const curIdx = selectedIdx();
-          const animIdx = resolveSegmentedIndicatorIndex(
-            props.animatedIndexOverride ? props.animatedIndexOverride() : curIdx,
-            curIdx,
-            tabSpec(),
-          );
+              const dark = props.isDark();
+              const mode = themeMode();
+              const palette = resolveChromePalette(dark, mode, theme().colors);
+              const count = props.options.length;
+              const segW = itemWidth();
+              const curIdx = selectedIdx();
+              const animIdx = resolveSegmentedIndicatorIndex(
+                props.animatedIndexOverride ? props.animatedIndexOverride() : curIdx,
+                curIdx,
+                tabSpec(),
+              );
 
-          // 1. Resting connected button segments (M3E outer=pill, inner=8px)
-          for (let i = 0; i < count; i++) {
-            const x = i * (segW + spacing);
-            const distFromIndicator = Math.abs(i - animIdx);
-            const selFactor = Math.max(0, 1 - distFromIndicator);
-            const baseRadii = resolveSegmentRadii(
-              i,
-              count,
-              false,
-              outerCorner,
-              innerCorner,
-            );
-            const radii: [number, number, number, number] = [
-              baseRadii[0] + (outerCorner - baseRadii[0]) * selFactor,
-              baseRadii[1] + (outerCorner - baseRadii[1]) * selFactor,
-              baseRadii[2] + (outerCorner - baseRadii[2]) * selFactor,
-              baseRadii[3] + (outerCorner - baseRadii[3]) * selFactor,
-            ];
+              // 1. Resting connected button segments (M3E outer=pill, inner=8px)
+              for (let i = 0; i < count; i++) {
+                const x = i * (segW + spacing);
+                const distFromIndicator = Math.abs(i - animIdx);
+                const selFactor = Math.max(0, 1 - distFromIndicator);
+                const baseRadii = resolveSegmentRadii(
+                  i,
+                  count,
+                  false,
+                  outerCorner,
+                  innerCorner,
+                );
+                const radii: [number, number, number, number] = [
+                  baseRadii[0] + (outerCorner - baseRadii[0]) * selFactor,
+                  baseRadii[1] + (outerCorner - baseRadii[1]) * selFactor,
+                  baseRadii[2] + (outerCorner - baseRadii[2]) * selFactor,
+                  baseRadii[3] + (outerCorner - baseRadii[3]) * selFactor,
+                ];
 
-            cx.beginPath();
-            cx.roundRect(x, 0, segW, h, radii);
-            cx.fillStyle = palette.surfaceContainerHigh;
-            cx.fill();
-          }
+                cx.beginPath();
+                cx.roundRect(x, 0, segW, h, radii);
+                cx.fillStyle = palette.surfaceContainerHigh;
+                cx.fill();
+              }
 
-          // 2. Sliding active pill indicator
-          const clampedIdx = Math.max(0, Math.min(count - 1, animIdx));
-          const pillX = clampedIdx * (segW + spacing);
-          const nearestOpt = props.options[Math.round(clampedIdx)] ?? props.options[0];
-          const fam =
-            VENIRE_ENERGY_FAMILIES[nearestOpt?.family ?? "blue"];
+              // 2. Sliding active pill indicator with Energy 2-stop selection wash
+              const clampedIdx = Math.max(0, Math.min(count - 1, animIdx));
+              const pillX = clampedIdx * (segW + spacing);
+              const nearestOpt = props.options[Math.round(clampedIdx)] ?? props.options[0];
+              const fam =
+                VENIRE_ENERGY_FAMILIES[nearestOpt?.family ?? "blue"];
 
-          cx.save();
-          cx.beginPath();
-          cx.roundRect(pillX, 0, segW, h, outerCorner);
-          cx.clip();
+              cx.save();
+              cx.beginPath();
+              cx.roundRect(pillX, 0, segW, h, outerCorner);
+              cx.clip();
 
-          // Tonal secondaryContainer base
-          cx.fillStyle = palette.secondaryContainer;
-          cx.fillRect(pillX, 0, segW, h);
+              // Tonal secondaryContainer base
+              cx.fillStyle = palette.secondaryContainer;
+              cx.fillRect(pillX, 0, segW, h);
 
-          if (mode === "energy") {
-            // Subtle Energy 2-stop selection wash over the sliding indicator
-            const wash = cx.createLinearGradient(pillX, 0, pillX + segW, h);
-            wash.addColorStop(0, hexToRgba(fam.topColor, dark ? 0.24 : 0.16));
-            wash.addColorStop(1, hexToRgba(fam.highlightColor, dark ? 0.12 : 0.08));
-            cx.fillStyle = wash;
-            cx.fillRect(pillX, 0, segW, h);
+              // Subtle Energy 2-stop selection wash over the sliding indicator
+              const wash = cx.createLinearGradient(pillX, 0, pillX + segW, h);
+              wash.addColorStop(0, hexToRgba(fam.topColor, dark ? 0.24 : 0.16));
+              wash.addColorStop(1, hexToRgba(fam.highlightColor, dark ? 0.12 : 0.08));
+              cx.fillStyle = wash;
+              cx.fillRect(pillX, 0, segW, h);
 
-            // Crisp hairline rim on active pill
-            cx.strokeStyle = hexToRgba(fam.midColor, dark ? 0.36 : 0.28);
-          } else {
-            // Calm M3E Expressive primary outline rim
-            cx.strokeStyle = hexToRgba(palette.primary, dark ? 0.42 : 0.34);
-          }
-          cx.lineWidth = 1;
-          cx.beginPath();
-          cx.roundRect(pillX + 0.5, 0.5, segW - 1, h - 1, outerCorner - 0.5);
-          cx.stroke();
-          cx.restore();
-        }}
-      />
+              // Crisp hairline rim on active pill
+              cx.strokeStyle = hexToRgba(fam.midColor, dark ? 0.36 : 0.28);
+              cx.lineWidth = 1;
+              cx.beginPath();
+              cx.roundRect(pillX + 0.5, 0.5, segW - 1, h - 1, outerCorner - 0.5);
+              cx.stroke();
+              cx.restore();
+            }}
+          />
 
-      {/* Interactive foreground labels & vector glyphs */}
-      <View class="flex-row items-center" style={{ gap: spacing }}>
-        {props.options.map((opt, idx) => {
-          const isSelected = () => props.selected() === opt.value;
-          const showLabel = () => {
-            const m = activeMode();
-            if (m === "expanded") return true;
-            if (m === "compact") return false;
-            return isSelected();
-          };
-          const fgColor = () => {
-            const mode = props.themeMode ? props.themeMode() : FREYA_PTILO_DEFAULTS.appearance.themeMode;
-            const p = resolveChromePalette(props.isDark(), mode, theme().colors);
-            return isSelected() ? p.onSecondaryContainer : p.onSurfaceVariant;
-          };
+          {/* Interactive foreground labels & official nsh-m3 vector icons */}
+          <View class="flex-row items-center" style={{ gap: spacing }}>
+            {props.options.map((opt, idx) => {
+              const isSelected = () => props.selected() === opt.value;
+              const showLabel = () => {
+                const m = activeMode();
+                if (m === "expanded") return true;
+                if (m === "compact") return false;
+                return isSelected();
+              };
+              const fgColor = () => {
+                const p = resolveChromePalette(props.isDark(), themeMode(), theme().colors);
+                return isSelected() ? p.onSecondaryContainer : p.onSurfaceVariant;
+              };
 
-          return (
-            <View
-              role="button"
-              accessibilityLabel={opt.label}
-              accessibilityState={{ selected: isSelected() }}
-              onPress={() => handleSelect(opt.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  handleSelect(opt.value);
-                } else if (e.key === "ArrowLeft" && idx > 0) {
-                  handleSelect(props.options[idx - 1].value);
-                } else if (e.key === "ArrowRight" && idx < props.options.length - 1) {
-                  handleSelect(props.options[idx + 1].value);
-                }
-              }}
-              class="flex-row items-center justify-center overflow-hidden"
-              style={{ width: itemWidth(), height, flexShrink: 0 }}
-            >
-              <Canvas
-                style={{ width: 16, height: 16, flexShrink: 0 }}
-                draw={(cx, sz) => {
-                  drawChromeGlyph(
-                    cx,
-                    opt.glyph,
-                    sz.width / 2,
-                    sz.height / 2,
-                    16,
-                    fgColor(),
-                    isSelected(),
-                  );
-                }}
-              />
-              {showLabel() ? (
-                <Text
-                  class={`pl-[6px] text-[13px] truncate ${
-                    isSelected() ? "font-bold" : "font-semibold"
-                  }`}
-                  style={{ color: fgColor(), flexShrink: 1, minWidth: 0 }}
+              return (
+                <View
+                  role="button"
+                  accessibilityLabel={opt.label}
+                  accessibilityState={{ selected: isSelected() }}
+                  onPress={() => handleSelect(opt.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      handleSelect(opt.value);
+                    } else if (e.key === "ArrowLeft" && idx > 0) {
+                      handleSelect(props.options[idx - 1].value);
+                    } else if (e.key === "ArrowRight" && idx < props.options.length - 1) {
+                      handleSelect(props.options[idx + 1].value);
+                    }
+                  }}
+                  class="flex-row items-center justify-center overflow-hidden"
+                  style={{ width: itemWidth(), height, flexShrink: 0 }}
                 >
-                  {opt.label}
-                </Text>
-              ) : null}
-            </View>
-          );
-        })}
-      </View>
-    </View>
+                  <Icon
+                    source={SEGMENT_GLYPH_ICON_MAP[opt.glyph]}
+                    size={16}
+                    color={fgColor()}
+                  />
+                  {showLabel() ? (
+                    <Text
+                      class={`pl-[6px] text-[13px] truncate ${
+                        isSelected() ? "font-bold" : "font-semibold"
+                      }`}
+                      style={{ color: fgColor(), flexShrink: 1, minWidth: 0 }}
+                    >
+                      {opt.label}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    </>
   );
 }
 

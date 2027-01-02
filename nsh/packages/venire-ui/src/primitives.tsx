@@ -8,7 +8,16 @@
  * effects automatically.
  */
 
-import { Text, View } from "nsh";
+import { Text, View, type JSX } from "nsh";
+import {
+  Button,
+  Card,
+  Dialog,
+  Icon,
+  IconButton,
+  SidebarItem,
+} from "nsh-m3";
+import { CHEVRON_RIGHT } from "nsh-m3/icons/rounded";
 
 export type VenireThemeMode = "energy_dark" | "energy_light";
 
@@ -138,11 +147,14 @@ export function VenireSurfaceCard(props: {
   children?: unknown;
 }) {
   return (
-    <View
-      class={`rounded-[24px] border ${props.palette().sectionBorder} ${props.palette().sectionBg} ${props.class ?? ""}`}
+    <Card
+      variant="outlined"
+      radius={24}
+      containerColor="surfaceContainerLow"
+      class={props.class ?? ""}
     >
-      {props.children as never}
-    </View>
+      {props.children as JSX.Element}
+    </Card>
   );
 }
 
@@ -166,13 +178,15 @@ export function VenireSectionHeader(props: {
         </View>
       </View>
       {props.onAction ? (
-        <View
-          role="button"
+        <IconButton
+          accessibilityLabel={props.title}
+          variant="tonal"
+          size={28}
+          shape="round"
           onPress={props.onAction}
-          class={`w-7 h-7 rounded-full items-center justify-center ${props.palette().surfaceHigh}`}
         >
-          <Text class={`text-xs font-semibold ${props.palette().muted}`}>›</Text>
-        </View>
+          <Icon source={CHEVRON_RIGHT} size={16} color="onSurfaceVariant" />
+        </IconButton>
       ) : null}
     </View>
   );
@@ -186,19 +200,31 @@ export function VenireSidebarItem(props: {
   palette: () => VenirePalette;
   onPress: () => void;
 }) {
-  return (
-    <View
-      role="button"
+  return props.expanded() ? (
+    <SidebarItem
+      label={props.label}
+      icon={
+        <Text
+          class={`text-sm font-semibold ${
+            props.active() ? props.palette().activeNavIcon : props.palette().muted
+          }`}
+        >
+          {props.glyph}
+        </Text>
+      }
+      selected={props.active()}
       onPress={props.onPress}
-      class={`${
-        props.expanded()
-          ? "flex-row items-center gap-3 px-3 h-10 rounded-[12px] border"
-          : "flex-row items-center justify-center h-10 w-11 rounded-[12px] border self-center"
-      } ${
-        props.active()
-          ? `${props.palette().activeNavBg} ${props.palette().activeNavBorder}`
-          : "border-transparent"
-      }`}
+    />
+  ) : (
+    <IconButton
+      accessibilityLabel={props.label}
+      variant={props.active() ? "tonal" : "text"}
+      selected={props.active()}
+      size={40}
+      shape="square"
+      radius={12}
+      onPress={props.onPress}
+      class="self-center"
     >
       <Text
         class={`text-sm font-semibold ${
@@ -207,16 +233,7 @@ export function VenireSidebarItem(props: {
       >
         {props.glyph}
       </Text>
-      {props.expanded() ? (
-        <Text
-          class={`text-[13px] font-semibold ${
-            props.active() ? props.palette().activeNavText : props.palette().text
-          }`}
-        >
-          {props.label}
-        </Text>
-      ) : null}
-    </View>
+    </IconButton>
   );
 }
 
@@ -227,31 +244,43 @@ export function VenireIconActionButton(props: {
   palette: () => VenirePalette;
   onPress: () => void;
 }) {
-  return (
-    <View
-      role="button"
+  const isActive = () => Boolean(props.active && props.active());
+  return props.label ? (
+    <Button
+      label={props.label}
+      variant={isActive() ? "filled" : "tonal"}
+      size={36}
+      shape="round"
+      selected={isActive()}
+      leadingIcon={
+        <Text
+          class={`text-xs font-semibold ${
+            isActive() ? "text-[#FFFFFF]" : props.palette().pillText
+          }`}
+        >
+          {props.glyph}
+        </Text>
+      }
       onPress={props.onPress}
-      class={`flex-row items-center justify-center gap-1.5 ${
-        props.label ? "px-3.5 h-9 rounded-full" : "w-9 h-9 rounded-[12px]"
-      } ${props.active && props.active() ? "bg-[#2C72F5]" : props.palette().pillBg}`}
+    />
+  ) : (
+    <IconButton
+      accessibilityLabel={props.glyph}
+      variant={isActive() ? "filled" : "tonal"}
+      size={36}
+      shape="square"
+      radius={12}
+      selected={isActive()}
+      onPress={props.onPress}
     >
       <Text
         class={`text-xs font-semibold ${
-          props.active && props.active() ? "text-[#FFFFFF]" : props.palette().pillText
+          isActive() ? "text-[#FFFFFF]" : props.palette().pillText
         }`}
       >
         {props.glyph}
       </Text>
-      {props.label ? (
-        <Text
-          class={`text-xs font-semibold ${
-            props.active && props.active() ? "text-[#FFFFFF]" : props.palette().pillText
-          }`}
-        >
-          {props.label}
-        </Text>
-      ) : null}
-    </View>
+    </IconButton>
   );
 }
 
@@ -261,45 +290,45 @@ export function VenirePillButton(props: {
   palette: () => VenirePalette;
   onPress: () => void;
 }) {
+  const isActive = () => Boolean(props.active && props.active());
   return (
-    <View
-      role="button"
+    <Button
+      label={props.label}
+      variant={isActive() ? "filled" : "tonal"}
+      size={28}
+      shape="round"
+      selected={isActive()}
       onPress={props.onPress}
-      class={`px-3 py-1.5 rounded-full border ${
-        props.active && props.active()
-          ? "bg-[#2C72F5] border-[#5D98FF]"
-          : `${props.palette().pillBg} ${props.palette().border}`
-      }`}
-    >
-      <Text
-        class={`text-xs font-medium ${
-          props.active && props.active() ? "text-[#FFFFFF]" : props.palette().pillText
-        }`}
-      >
-        {props.label}
-      </Text>
-    </View>
+    />
   );
 }
 
 export function VenirePopover(props: {
   title: string;
   closeLabel?: string;
+  open?: boolean;
   palette: () => VenirePalette;
   onClose: () => void;
   children?: unknown;
 }) {
   return (
-    <VenireSurfaceCard palette={props.palette} class="p-3.5 gap-2.5">
-      <View class="flex-row items-center justify-between gap-2">
-        <Text class={`text-xs font-bold ${props.palette().text}`}>{props.title}</Text>
-        <VenirePillButton
+    <Dialog
+      variant="basic"
+      open={props.open !== false}
+      title={props.title}
+      accessibilityLabel={props.title}
+      closeOnBackdrop={true}
+      onDismiss={props.onClose}
+      actions={
+        <Button
+          variant="text"
+          size="small"
           label={props.closeLabel ?? "关闭"}
-          palette={props.palette}
           onPress={props.onClose}
         />
-      </View>
-      {props.children}
-    </VenireSurfaceCard>
+      }
+    >
+      {props.children as JSX.Element}
+    </Dialog>
   );
 }

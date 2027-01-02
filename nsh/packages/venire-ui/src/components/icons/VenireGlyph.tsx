@@ -14,7 +14,7 @@ export type VenireGlyphName = SharedGlyphName;
 
 export function VenireGlyph(props: {
   name: VenireGlyphName | Glyph;
-  color: () => string;
+  color: string | (() => string);
   size?: number;
   /** Fill progress in `[0, 1]` (0 = outline, 1 = filled with detail cutout). */
   fill?: number | (() => number);
@@ -27,7 +27,7 @@ export function VenireGlyph(props: {
       class={`w-[${dim}px] h-[${dim}px]`}
       draw={(cx, size) => {
         const s = Math.min(size.width, size.height);
-        const col = props.color();
+        const col = typeof props.color === "function" ? props.color() : props.color;
         const { glyph, defaultFill } = resolveVenireGlyph(props.name);
         let fill = defaultFill;
         if (props.fill !== undefined) {
