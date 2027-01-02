@@ -244,6 +244,7 @@ const baseTokens = (styleId: string, islandSurfaceAlpha: number): VenireDesignTo
 export const VenireDesignTokens = {
   expressive: baseTokens("material_3_expressive", 0.92),
   energy: baseTokens("venire_energy", 0.96),
+  yoin: baseTokens("yoin_expressive", 0.94),
   copyWith: (base: VenireDesignTokensData, patch: Partial<VenireDesignTokensData>): VenireDesignTokensData => ({ ...base, ...patch }),
   lerp: (a: VenireDesignTokensData, b: VenireDesignTokensData, t: number): VenireDesignTokensData => ({
     styleId: t < 0.5 ? a.styleId : b.styleId,
@@ -314,11 +315,32 @@ class EnergyThemePackShim implements VenireThemePack {
   }
 }
 
+class YoinThemePack implements VenireThemePack {
+  static readonly packId = "yoin_expressive";
+  readonly id = YoinThemePack.packId;
+  readonly displayName = "Yoin 余韵";
+  readonly description = "Expressive dynamic color, tinted desktop rooms and pill navigation";
+  buildTheme(input: VenireThemePackBuildInput): VenireBuiltTheme {
+    const preset = input.preset ?? VenirePalettePreset.system;
+    const m3 = resolveVenireM3ThemeSafe(buildVenireM3ThemeOptions({
+      themePackId: this.id,
+      preset: preset as UiPalettePreset, customSeedColor: input.customSeedColor ?? null,
+      systemAccent: input.systemAccent ?? null, amoledBlack: input.amoledBlack ?? false,
+    }), this.id);
+    return {
+      packId: this.id, brightness: input.brightness, preset,
+      colors: resolveVenireThemeColors(m3, input.brightness, this.id), tokens: VenireDesignTokens.yoin,
+      motionTier: input.motionTier ?? "rich",
+    };
+  }
+}
+
 export class VenireThemeRegistry {
   static readonly I = new VenireThemeRegistry();
   private readonly _packs = new Map<string, VenireThemePack>([
     [ExpressiveThemePack.packId, new ExpressiveThemePack()],
     [EnergyThemePackShim.packId, new EnergyThemePackShim()],
+    [YoinThemePack.packId, new YoinThemePack()],
   ]);
   get packs(): readonly VenireThemePack[] { return Array.from(this._packs.values()); }
   register(pack: VenireThemePack): void { this._packs.set(pack.id, pack); }
@@ -332,7 +354,13 @@ export const VenireTheme = {
 
 export function useVenireTokens(): Accessor<VenireDesignTokensData> {
   const theme = useVenireExpressiveTheme();
-  return computed(() => (theme().isEnergy ? VenireDesignTokens.energy : VenireDesignTokens.expressive));
+  return computed(() =>
+    theme().isEnergy
+      ? VenireDesignTokens.energy
+      : theme().isYoin
+        ? VenireDesignTokens.yoin
+        : VenireDesignTokens.expressive,
+  );
 }
 
 // ---------------------------------------------------------------------------

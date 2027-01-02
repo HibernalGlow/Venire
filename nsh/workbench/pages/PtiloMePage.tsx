@@ -123,7 +123,8 @@ function PtiloMePageInner(props: PtiloMePageProps) {
     isPhone() ? resolveMeSafeAreaTop(props.safeAreaTop, 22, 6) : 12;
   const contentPadBottom = () =>
     isPhone() ? resolveMobileBottomPadding(props.safeAreaBottom, { base: 24, fallback: 48 }) : 12;
-  const pal = (): MeThemePalette => (theme().isEnergy ? "energy" : "ptilo_sage");
+  const pal = (): MeThemePalette =>
+    theme().isEnergy ? "energy" : theme().isYoin ? "yoin" : "ptilo_sage";
   const s = () => meSchemeFromResolvedColors(theme().colors, theme().isDark);
 
   const profile = () =>

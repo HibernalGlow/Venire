@@ -7,6 +7,7 @@
  */
 
 import type { VenireShapeConfig } from "../../packages/venire-ui/src/components/expressive";
+import type { VenireBuiltinThemePackId, VenireThemeSeedSource } from "../../packages/venire-ui/src/tokens/theme_packs";
 import type {
   PtiloCardAspectMode,
   PtiloCardInfoStyle,
@@ -84,9 +85,10 @@ export interface FreyaKvReaders {
 }
 
 export interface FreyaThemeSeedConfig {
+  readonly themePack: VenireBuiltinThemePackId;
   readonly preset: string;
   readonly seed: string;
-  readonly source: "customSeedColor" | "preset" | "systemAccent" | "ptiloSage";
+  readonly source: VenireThemeSeedSource;
   readonly customSeedColor: string | null;
   readonly useDynamicColor: boolean;
   readonly amoledBlack: boolean;

@@ -11,11 +11,11 @@ import { BreezeFacade } from "venire-breeze-native";
 import { rossiTagSearch, type RossiSearchRequest } from "./src/rossiDetail";
 import { setBreezeFacadeForRuntime } from "./src/rossiBackend";
 import {
+  VenireAmbientAurora,
   VenireThemeProvider,
-  ENERGY_THEME_PACK_ID,
-  EXPRESSIVE_THEME_PACK_ID,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/theme";
+import { createShellRooms } from "./src/appShellRooms";
 import { VenireShapeScope } from "../packages/venire-ui/src/components/expressive/expressive_shapes";
 import { bindAppRootBackHandler, createAppMobileSafeArea, shouldHideMobileBottomDock } from "./src/appMobileShell";
 import {
@@ -111,8 +111,15 @@ export function App() {
   } | null>(null);
   let quillCmdSeq = 0;
   const resolvedSeed = computed(() => sharedStore.resolveThemeSeedConfig(accentColor()), {
-    equals: (a, b) => !!a && a.preset === b.preset && a.source === b.source && a.seed === b.seed && a.amoledBlack === b.amoledBlack,
+    equals: (a, b) =>
+      !!a &&
+      a.themePack === b.themePack &&
+      a.preset === b.preset &&
+      a.source === b.source &&
+      a.seed === b.seed &&
+      a.amoledBlack === b.amoledBlack,
   });
+  const rooms = createShellRooms(resolvedSeed, isDark);
 
   const initialTab = normalizeNavId(sharedStore.resolveStartupTab(), false);
   const selectedNav = signal<string>(initialTab);
@@ -190,8 +197,8 @@ export function App() {
   const { Scope: BubbleScope, Rail: BubbleRail, Stage: BubbleStage } = bubbleShell;
   backend.bootOriginalRustBackend();
 
-  const bg = () => (isDark() ? "#000000" : "#FFFFFF");
-  const panelBg = () => (isDark() ? "#0D0E10" : "#F7F8FA");
+  const bg = () => rooms().windowBg;
+  const panelBg = () => rooms().roomBg;
   const desktopDestinations = () =>
     isTelegramWorkspace()
       ? buildQuillSidebarDestinations()
@@ -490,7 +497,7 @@ export function App() {
 
   return (
     <VenireThemeProvider
-      themePackId={sharedStore.uiThemeStyle() === "energy" ? ENERGY_THEME_PACK_ID : EXPRESSIVE_THEME_PACK_ID}
+      themePackId={resolvedSeed().themePack}
       preset={resolvedSeed().preset as VenirePalettePreset}
       customSeedColor={resolvedSeed().source === "customSeedColor" ? resolvedSeed().seed : null}
       amoledBlack={resolvedSeed().amoledBlack}
@@ -571,8 +578,22 @@ export function App() {
               />
             ) : null}
             <View class="flex-1 flex-row">
-            <View class="flex-col h-full" style={{display: rossiFull() ? "none" : undefined}} accessibilityElementsHidden={rossiFull()}>
-              <View class="flex-1">
+            <View
+              class="flex-col h-full"
+              style={{
+                display: rossiFull() ? "none" : undefined,
+                padding: rooms().enabled ? rooms().roomGap : 0,
+              }}
+              accessibilityElementsHidden={rossiFull()}
+            >
+              <View
+                class="flex-1"
+                style={
+                  rooms().enabled
+                    ? { borderRadius: rooms().roomRadius, overflow: "hidden" }
+                    : undefined
+                }
+              >
                 <VenireSidebar
                   destinations={desktopDestinations()} selectedId={selectedNav} onSelect={handleSelectNav}
                   workspaces={sidebarWorkspaces()} activeWorkspaceId={activeWorkspaceId}
@@ -609,11 +630,31 @@ export function App() {
               class="flex-1 flex-col overflow-hidden"
               style={{
                 backgroundColor: surfaces.splitHeader() ? "transparent" : surfaces.paint("content", panelBg()),
+                backgroundImage:
+                  rooms().enabled && !surfaces.splitHeader()
+                    ? rooms().roomBackgroundImage
+                    : undefined,
                 borderTopWidth: sidebarMaterialEnabled() ? 0.5 : 0,
                 borderTopColor: isDark() ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                ...(rooms().enabled
+                  ? {
+                      marginTop: desktopTitleBarStyle() === "transparent" ? 0 : rooms().roomGap,
+                      marginRight: rooms().roomGap,
+                      marginBottom: rooms().roomGap,
+                      borderRadius: rooms().roomRadius,
+                    }
+                  : {}),
               }}
             >
               {surfaces.splitHeader() ? <DesktopMaterialGround color={panelBg} windowColor={bg} /> : null}
+              {rooms().enabled && !surfaces.splitHeader() ? (
+                <VenireAmbientAurora
+                  testID="desktop-yoin-ambient-aurora"
+                  class="absolute inset-0"
+                  style={{ pointerEvents: "none" }}
+                  presence={0.72}
+                />
+              ) : null}
               {/* Keep a grip in flow when a scrolling title leaves the viewport. */}
               {desktopTitleBarStyle() === "fused" ? (
                 <View testID="desktop-fused-window-drag" desktop={{ windowDrag: true }}
