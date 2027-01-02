@@ -5,7 +5,6 @@
  */
 
 import { Text, View } from "nsh";
-import type { ColorRole } from "nsh-m3";
 import { VenireNavigationHighlightLayer } from "../expressive/VenireNavigationHighlightLayer";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -72,6 +71,7 @@ export function VenireSidebarNavItem(props: {
   themeMode?: () => VenireThemeMode;
   sideInset?: number;
   iconInset?: number;
+  hideLocalIndicator?: boolean;
   layers?: () => VenireNavigationLayersSpec | undefined;
   layeredIcon?: () => boolean;
   onPress: () => void;
@@ -139,18 +139,20 @@ export function VenireSidebarNavItem(props: {
             }}
           >
 
-            <View
-              style={{
-                position: "absolute", left: 0, top: 12, height: 16,
-                width: isCalm() ? 3 : 3.5,
-                borderRadius: isCalm() ? 1.5 : 1.75,
-                backgroundColor: isCalm() ? palette().primary : undefined,
-                backgroundImage: isCalm() ? undefined : `linear-gradient(180deg, ${fam.highlightColor}, ${fam.topColor})`,
-                boxShadow: isCalm() ? "none" : [
-                  { x: 0, y: 0, blur: 10, color: rgbaColor(fam.midColor, props.isDark() ? 0.76 : 0.52) },
-                ],
-              }}
-            />
+            {props.hideLocalIndicator ? null : (
+              <View
+                style={{
+                  position: "absolute", left: 0, top: 12, height: 16,
+                  width: isCalm() ? 3 : 3.5,
+                  borderRadius: isCalm() ? 1.5 : 1.75,
+                  backgroundColor: isCalm() ? palette().primary : undefined,
+                  backgroundImage: isCalm() ? undefined : `linear-gradient(180deg, ${fam.highlightColor}, ${fam.topColor})`,
+                  boxShadow: isCalm() ? "none" : [
+                    { x: 0, y: 0, blur: 10, color: rgbaColor(fam.midColor, props.isDark() ? 0.76 : 0.52) },
+                  ],
+                }}
+              />
+            )}
           </View>
         ) : null}
 
@@ -160,6 +162,7 @@ export function VenireSidebarNavItem(props: {
           layers={() => props.layers?.()}
           selected={props.selected}
           isEnergy={() => !isCalm()}
+          tintHex={() => (isCalm() ? palette().primary : fam.midColor)}
           role={
             isCalm() || props.family === "blue" || props.family === "cyan"
               ? "primary"
@@ -186,9 +189,11 @@ export function VenireSidebarNavItem(props: {
               <VenireNavigationMark
                 layers={props.layers()!}
                 family={fam}
+                familyName={props.family}
                 glyph={props.glyph}
                 selected={props.selected}
                 isDark={props.isDark}
+                isCalm={isCalm}
                 size={24}
               />
             ) : (

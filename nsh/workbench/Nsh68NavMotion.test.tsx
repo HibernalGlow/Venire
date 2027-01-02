@@ -17,13 +17,19 @@ import {
 import { PtiloTopBar } from "../packages/venire-ui/src/components/chrome/PtiloTopBar";
 import {
   VenireSidebar,
+  computeElasticIndicatorFrame,
   computeSidebarRailWidth,
+  computeSidebarSelectedIndicatorTop,
   resolveSidebarM3MotionToken,
   resolveSidebarMotionRole,
   resolveSidebarMotionSpec,
   resolveSidebarRailProgress,
   resolveSidebarTransitionStyle,
 } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
+import { computeNavigationHighlightGeometry } from "../packages/venire-ui/src/components/expressive/VenireNavigationHighlightLayer";
+import { buildRossiMobileDockTabs, buildRossiSidebarDestinations } from "./src/rossiContract";
+import { buildXMobileDockTabs, buildXSidebarDestinations } from "./src/xContract";
+import { buildQuillSidebarDestinations } from "./src/quillContract";
 import {
   PtiloDetailSidebarModes,
   computeDetailSidebarPanelTransform,
@@ -209,5 +215,72 @@ describe("NSH-68 R64 · PtiloDetailSidebarModes 4-mode spring/curve transitions"
     }
 
     expect(typeof PtiloDetailSidebarModes).toBe("function");
+  });
+});
+
+describe("Sidebar & mobile dock shapes + elastic indicator parity", () => {
+  test("VenireNavigationHighlight geometry matches Flutter Energy/Calm and onSolid math", () => {
+    const gEnergy = computeNavigationHighlightGeometry({
+      width: 120,
+      height: 52,
+      energy: true,
+      onSolid: true,
+      tint: "#FF88AA",
+      overlap: 1,
+      strength: 1,
+      pulse: 0,
+    });
+    expect(gEnergy.front).not.toBeNull();
+    expect((gEnergy.front as { color: string }).color).toBe("#FFFFFF");
+    expect(gEnergy.back.color).toBe("#FF88AA");
+    expect(gEnergy.back.opacity).toBeCloseTo(0.16, 4);
+
+    const gCalm = computeNavigationHighlightGeometry({
+      width: 196,
+      height: 40,
+      energy: false,
+      onSolid: false,
+      tint: "#446633",
+      overlap: 0,
+      strength: 1,
+      pulse: 0,
+    });
+    expect("color" in gCalm.front).toBe(false);
+    expect(gCalm.back.opacity).toBeCloseTo(0.21, 4);
+  });
+
+  test("VenireSidebar elastic indicator stretches mid-flight and settles at exact stride", () => {
+    const mid = computeElasticIndicatorFrame(42, 130, 0.45);
+    expect(mid.height).toBeGreaterThan(16);
+    const end = computeElasticIndicatorFrame(42, 130, 1);
+    expect(end.top).toBe(130);
+    expect(end.height).toBe(16);
+    const top = computeSidebarSelectedIndicatorTop(
+      [
+        {
+          title: "探索",
+          items: [
+            { id: "a", label: "A", glyph: "sparkle", group: "探索", family: "blue" },
+            { id: "b", label: "B", glyph: "apps", group: "探索", family: "blue" },
+          ],
+        },
+      ],
+      "b",
+    );
+    expect(top?.top).toBe(28 + 44 + 14);
+  });
+
+  test("Rossi, X, and Telegram destinations all provide deterministic layers", () => {
+    for (const item of [
+      ...buildRossiSidebarDestinations(true),
+      ...buildRossiMobileDockTabs(false),
+      ...buildXSidebarDestinations(),
+      ...buildXMobileDockTabs(),
+      ...buildQuillSidebarDestinations(),
+    ]) {
+      expect(item.layers?.back).toBeTruthy();
+      expect(item.layers?.front).toBeTruthy();
+      expect(item.layers?.back).not.toBe(item.layers?.front);
+    }
   });
 });

@@ -1,62 +1,149 @@
 /**
  * 1:1 port of Flutter `VenireNavigationHighlight` + `VenireNavigationSelection`
- * (`flutter/packages/venire_design_system/lib/src/navigation/venire_navigation_highlight.dart`)
- * backed by `nsh-m3@0.4.3` native `<Shape>` (all 35 official M3E shapes +
- * automatic `MotionToken::DefaultSpatial.spring()` silhouette morphing).
+ * (`flutter/packages/venire_design_system/lib/src/navigation/venire_navigation_highlight.dart`).
  *
- * Original Flutter pulse math (exact constants):
- * - `bend = energy ? 0.14 : 0.38` (rad)
- * - `pulse = enableSpatial && !reduced ? sin(t * PI) : 0`
- * - Back:  `x = right - span * (0.24 + overlap * 0.14 + pulse * 0.08)`
- *          `y = top + h * (0.73 - pulse * 0.12)`
- *          `rot = -0.17 - pulse * bend`
- *          `opacity = ((energy ? 0.25 : 0.21) - overlap * 0.09) * strength`
- * - Front: `x = right - span * (0.13 + pulse * 0.07)`
- *          `y = top + h * (0.69 + pulse * 0.05)`
- *          `rot = 0.20 + pulse * bend`
- *          `opacity = ((energy ? 0.21 : 0.18) * overlap) * strength`
+ * Uses a clipped `<Canvas>` calling `traceMaterialShapeUnitPath` so Energy family hex tints,
+ * `lerp(tint, #FFFFFF, 0.26)` rear tints, `onSolid` white face tints, and non-square
+ * aspect-stretched silhouettes (`span * 0.62 x h * 1.06`, `span * 0.54 x h * 1.08`) match Flutter 1:1.
  */
 
-import { cleanup, effect, signal, untracked, View } from "nsh";
-import { Shape, type ColorRole } from "nsh-m3";
+import { Canvas, cleanup, effect, signal, untracked, View } from "nsh";
+import type { ColorRole } from "nsh-m3";
+import { traceMaterialShapeUnitPath } from "../chrome/navigation_dock_parity_part2";
 import type { VenireNavigationLayersSpec } from "../sidebar/VenireNavigationMark";
+import { lerpColorCss, rgbaColor } from "../sidebar/sidebar_theme";
 import { resolveVenireMotionSpec, useVenireMotion } from "./expressive_motion";
+import { useVenireExpressiveTheme } from "./expressive_theme";
 
-const RAD_TO_DEG = 180 / Math.PI;
+const FALLBACK_WHITE = "#FFFFFF";
 
 export interface VenireNavigationHighlightLayerProps {
   readonly layers: () => VenireNavigationLayersSpec | undefined;
   readonly selected: () => boolean;
   readonly isEnergy: () => boolean;
-  readonly role: ColorRole;
+  /** Preferred exact hex tint (e.g. `accentFamily.midColor`, `colors.primary`, `pill.coreColor`, `colors.tertiaryContainer`). */
+  readonly tintHex?: () => string;
+  /** Fallback M3 color role used only when `tintHex` is omitted. */
+  readonly role?: ColorRole;
   readonly backRoleOnSolid?: ColorRole;
   readonly onSolid?: boolean;
   readonly height: number;
+  /** Optional width cap; omit on variable-width dock pills so the canvas fills the pill (`left: 0, right: 0`). */
   readonly maxWidth?: number;
   readonly borderRadius?: number;
+  /** Optional external animation controls so sliding dock pills drive synchronized highlight frames. */
+  readonly strengthOverride?: () => number;
+  readonly pulseOverride?: () => number;
+  readonly progressOverride?: () => number;
 }
 
-/** Ease-out cubic matching M3E spatial deceleration. */
+export interface NavigationSilhouetteSpec {
+  readonly color: string;
+  readonly opacity: number;
+  readonly tx: number;
+  readonly ty: number;
+  readonly scaleX: number;
+  readonly scaleY: number;
+  readonly rotation: number;
+}
+
 function easeOutCubic(x: number): number {
   const t = Math.max(0, Math.min(1, x));
   return 1 - Math.pow(1 - t, 3);
 }
 
-/**
- * Shared animated shape-silhouette highlight layer for sidebar rows and mobile dock pills.
- * Drives `strength` (`0..1`) and `pulse = sin(t * PI)` across selection transitions while
- * delegating silhouette geometry and shape morphing to `nsh-m3@0.4.3` `<Shape>`.
- */
+/** Trace a rounded rectangle clip path with fallback when `ctx.roundRect` is unavailable. */
+export function traceRoundedRectClip(
+  ctx: any,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+): void {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/** Exact Flutter `VenireNavigationHighlight.paintIn` math exposed for headless unit verification. */
+export function computeNavigationHighlightGeometry(params: {
+  readonly width: number;
+  readonly height: number;
+  readonly energy: boolean;
+  readonly onSolid: boolean;
+  readonly tint: string;
+  readonly overlap: number;
+  readonly strength: number;
+  readonly pulse: number;
+}): {
+  readonly span: number;
+  readonly back: NavigationSilhouetteSpec;
+  readonly front: NavigationSilhouetteSpec | null;
+} {
+  const w = params.width;
+  const h = params.height;
+  const span = Math.min(w, h * 2.1);
+  const bend = params.energy ? 0.14 : 0.38;
+  const overlap = Math.max(0, Math.min(1, params.overlap));
+  const alpha = Math.max(0, Math.min(1, params.strength));
+  const rearTint = params.onSolid ? params.tint : lerpColorCss(params.tint, FALLBACK_WHITE, 0.26);
+  const faceTint = params.onSolid ? (params.energy ? FALLBACK_WHITE : params.tint) : params.tint;
+
+  return {
+    span,
+    back: {
+      color: lerpColorCss(faceTint, rearTint, overlap),
+      opacity: ((params.energy ? 0.25 : 0.21) - overlap * 0.09) * alpha,
+      tx: w - span * (0.24 + overlap * 0.14 + params.pulse * 0.08),
+      ty: h * (0.73 - params.pulse * 0.12),
+      scaleX: span * 0.62,
+      scaleY: h * 1.06,
+      rotation: -0.17 - params.pulse * bend,
+    },
+    front:
+      overlap > 0
+        ? {
+            color: faceTint,
+            opacity: (params.energy ? 0.21 : 0.18) * overlap * alpha,
+            tx: w - span * (0.13 + params.pulse * 0.07),
+            ty: h * (0.69 + params.pulse * 0.05),
+            scaleX: span * 0.54,
+            scaleY: h * 1.08,
+            rotation: 0.2 + params.pulse * bend,
+          }
+        : null,
+  };
+}
+
+function resolveRoleHex(role: ColorRole | undefined, colors: Record<string, string>): string {
+  if (!role) return colors.primary ?? FALLBACK_WHITE;
+  return colors[role] ?? colors.primary ?? FALLBACK_WHITE;
+}
+
 export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightLayerProps) {
+  const theme = useVenireExpressiveTheme();
   const motion = useVenireMotion();
   const h = props.height;
-  const maxW = props.maxWidth ?? Math.round(h * 2.1);
   const radius = props.borderRadius ?? 999;
 
-  // Selection strength `t` in [0, 1]
   const strength = signal(props.selected() ? 1 : 0);
-  // Track last active shape pair so exiting silhouettes remain visible during fade-out
+  const overlapProgress = signal(props.layers()?.overlap ? 1 : 0);
   let lastLayers: VenireNavigationLayersSpec | undefined = props.layers();
+  let prevOverlap = props.layers()?.overlap ? 1 : 0;
   let rafId = 0;
 
   const cancelRaf = () => {
@@ -71,19 +158,35 @@ export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightL
     const sel = props.selected();
     const nextLayers = props.layers();
     if (nextLayers) lastLayers = nextLayers;
-    const target = sel ? 1 : 0;
+    const targetStrength = sel ? 1 : 0;
+    const targetOverlap = (nextLayers ?? lastLayers)?.overlap ? 1 : 0;
     const m = motion();
     const spec = resolveVenireMotionSpec("navTab", m.tier, m.systemReducedMotion);
 
-    cancelRaf();
-    if (spec.isInstant || typeof requestAnimationFrame !== "function") {
-      strength.set(target);
+    if (props.strengthOverride) {
+      cancelRaf();
+      overlapProgress.set(targetOverlap);
+      prevOverlap = targetOverlap;
       return;
     }
 
-    const from = untracked(strength);
-    if (Math.abs(target - from) < 0.001) {
-      strength.set(target);
+    cancelRaf();
+    if (spec.isInstant || typeof requestAnimationFrame !== "function") {
+      strength.set(targetStrength);
+      overlapProgress.set(targetOverlap);
+      prevOverlap = targetOverlap;
+      return;
+    }
+
+    const fromStrength = untracked(strength);
+    const fromOverlap = prevOverlap;
+    if (
+      Math.abs(targetStrength - fromStrength) < 0.001 &&
+      Math.abs(targetOverlap - fromOverlap) < 0.001
+    ) {
+      strength.set(targetStrength);
+      overlapProgress.set(targetOverlap);
+      prevOverlap = targetOverlap;
       return;
     }
 
@@ -92,10 +195,13 @@ export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightL
     const tick = (now: number) => {
       const elapsed = Math.max(0, (typeof now === "number" ? now : Date.now()) - start);
       const p = Math.min(1, elapsed / duration);
-      strength.set(from + (target - from) * easeOutCubic(p));
+      const eased = easeOutCubic(p);
+      strength.set(fromStrength + (targetStrength - fromStrength) * eased);
+      overlapProgress.set(fromOverlap + (targetOverlap - fromOverlap) * eased);
       if (p < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
+        prevOverlap = targetOverlap;
         rafId = 0;
       }
     };
@@ -103,103 +209,86 @@ export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightL
   });
 
   const activeLayers = () => props.layers() ?? lastLayers;
-  const alpha = () => Math.max(0, Math.min(1, strength()));
-  const pulse = () => {
+  const effectiveStrength = () =>
+    Math.max(0, Math.min(1, props.strengthOverride ? props.strengthOverride() : strength()));
+  const effectivePulse = () => {
+    if (props.pulseOverride) return props.pulseOverride();
     const m = motion();
     if (m.systemReducedMotion || m.isOff) return 0;
-    return Math.sin(alpha() * Math.PI);
+    return Math.sin(effectiveStrength() * Math.PI);
   };
-  const energy = () => props.isEnergy();
-  const hasOverlap = () => Boolean(activeLayers()?.overlap);
-  const overlapVal = () => (hasOverlap() ? 1 : 0);
-  const bend = () => (energy() ? 0.14 : 0.38);
-
-  const backOpacity = () => {
-    const base = (energy() ? 0.25 : 0.21) - overlapVal() * 0.09;
-    return Math.max(0, base * alpha());
+  const effectiveOverlap = () => {
+    if (props.progressOverride) {
+      const target = activeLayers()?.overlap ? 1 : 0;
+      return prevOverlap + (target - prevOverlap) * Math.max(0, Math.min(1, props.progressOverride()));
+    }
+    return overlapProgress();
   };
-  const frontOpacity = () => {
-    const base = (energy() ? 0.21 : 0.18) * overlapVal();
-    return Math.max(0, base * alpha());
-  };
-
-  const backSize = Math.round(h * 1.06);
-  const frontSize = Math.round(h * 1.08);
-  const span = Math.min(maxW, h * 2.1);
-
-  const backRotDeg = () => (-0.17 - pulse() * bend()) * RAD_TO_DEG;
-  const frontRotDeg = () => (0.2 + pulse() * bend()) * RAD_TO_DEG;
-
-  const backTx = () => -pulse() * 0.08 * span;
-  const backTy = () => -pulse() * 0.12 * h;
-  const frontTx = () => -pulse() * 0.07 * span;
-  const frontTy = () => pulse() * 0.05 * h;
-
-  const backRight = () =>
-    Math.round(span * (0.24 + overlapVal() * 0.14) - backSize * 0.5);
-  const backTop = () => Math.round(h * 0.73 - backSize * 0.5);
-
-  const frontRight = () => Math.round(span * 0.13 - frontSize * 0.5);
-  const frontTop = () => Math.round(h * 0.69 - frontSize * 0.5);
-
-  const backColorRole = (): ColorRole => {
-    if (props.onSolid && props.backRoleOnSolid) return props.backRoleOnSolid;
-    return hasOverlap() ? "primaryContainer" : props.role;
-  };
-  const frontColorRole = (): ColorRole => {
-    if (props.onSolid && props.backRoleOnSolid) return props.backRoleOnSolid;
-    return props.role;
+  const resolvedTint = () => {
+    if (props.tintHex) return props.tintHex();
+    const colors = theme().colors as unknown as Record<string, string>;
+    const role = props.onSolid && props.backRoleOnSolid ? props.backRoleOnSolid : props.role;
+    return resolveRoleHex(role, colors);
   };
 
-  return activeLayers() && alpha() > 0.005 ? (
+  return activeLayers() && effectiveStrength() > 0.005 ? (
     <View
       style={{
         position: "absolute",
         right: 0,
         top: 0,
-        width: maxW,
+        ...(props.maxWidth !== undefined ? { width: props.maxWidth } : { left: 0 }),
         height: h,
         borderRadius: radius,
         overflow: "hidden",
         pointerEvents: "none",
       }}
     >
-      <View
-        style={{
-          position: "absolute",
-          right: backRight(),
-          top: backTop(),
-          opacity: backOpacity(),
-          transform: [{ translateX: backTx() }, { translateY: backTy() }],
-          pointerEvents: "none",
+      <Canvas
+        class="w-full h-full"
+        draw={(ctx: any, sz: { width: number; height: number }) => {
+          const lyr = activeLayers();
+          if (!lyr || sz.width <= 0 || sz.height <= 0) return;
+          const geom = computeNavigationHighlightGeometry({
+            width: sz.width,
+            height: sz.height,
+            energy: props.isEnergy(),
+            onSolid: Boolean(props.onSolid),
+            tint: resolvedTint(),
+            overlap: effectiveOverlap(),
+            strength: effectiveStrength(),
+            pulse: effectivePulse(),
+          });
+
+          const drawSilhouette = (
+            shape: VenireNavigationLayersSpec["back"],
+            s: NavigationSilhouetteSpec,
+          ) => {
+            if (s.opacity <= 0.002) return;
+            ctx.save();
+            ctx.translate(s.tx, s.ty);
+            ctx.rotate(s.rotation);
+            ctx.scale(s.scaleX, s.scaleY);
+            ctx.translate(-0.5, -0.5);
+            traceMaterialShapeUnitPath(ctx, shape);
+            ctx.fillStyle = rgbaColor(s.color, s.opacity);
+            ctx.fill();
+            ctx.restore();
+          };
+
+          ctx.save();
+          if (typeof ctx.clearRect === "function") {
+            ctx.clearRect(0, 0, sz.width, sz.height);
+          }
+          traceRoundedRectClip(ctx, 0, 0, sz.width, sz.height, radius);
+          ctx.clip();
+          drawSilhouette(lyr.back, geom.back);
+          if (geom.front) {
+            drawSilhouette(lyr.front, geom.front);
+          }
+          ctx.restore();
         }}
-      >
-        <Shape
-          shape={activeLayers()!.back}
-          size={backSize}
-          rotation={backRotDeg()}
-          containerColor={backColorRole()}
-        />
-      </View>
-      {hasOverlap() ? (
-        <View
-          style={{
-            position: "absolute",
-            right: frontRight(),
-            top: frontTop(),
-            opacity: frontOpacity(),
-            transform: [{ translateX: frontTx() }, { translateY: frontTy() }],
-            pointerEvents: "none",
-          }}
-        >
-          <Shape
-            shape={activeLayers()!.front}
-            size={frontSize}
-            rotation={frontRotDeg()}
-            containerColor={frontColorRole()}
-          />
-        </View>
-      ) : null}
+      />
     </View>
   ) : null;
 }

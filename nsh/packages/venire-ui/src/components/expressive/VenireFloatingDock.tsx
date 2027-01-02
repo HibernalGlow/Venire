@@ -13,7 +13,7 @@
 
 import { effect, signal, Text, untracked, View, type JSX } from "nsh";
 import { Button } from "nsh/base";
-import { Icon, Toolbar, type ColorRole } from "nsh-m3";
+import { Icon, Toolbar } from "nsh-m3";
 import { VenireNavigationHighlightLayer } from "./VenireNavigationHighlightLayer";
 import { VenireNavigationLayers } from "../chrome/navigation_dock_parity_part2";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
@@ -72,6 +72,17 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
 
   const safeBottom = () => normalizeSafeAreaBottom(props.safeAreaBottom);
 
+  const resolveDestLayers = (dest: VenireDockDestination): VenireNavigationLayersSpec => {
+    const fallback = dest.layers ?? {
+      back: VenireNavigationLayers.forId(dest.id).back,
+      front: VenireNavigationLayers.forId(dest.id).front,
+      overlap: VenireNavigationLayers.forId(dest.id).overlap,
+      randomOnSelect: VenireNavigationLayers.forId(dest.id).randomOnSelect,
+    };
+    const base = drawnLayers()[dest.id] ?? fallback;
+    return { ...base, overlap: props.overlapShapes?.() ?? base.overlap ?? false };
+  };
+
   // 1:1 VenireNavigationLayerBuilder semantics: one random draw per actual tab change.
   const drawnLayers = signal<Record<string, VenireNavigationLayersSpec>>({});
   let prevDrawnId = "";
@@ -81,8 +92,13 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
     if (activeId && activeId !== prevDrawnId) {
       prevDrawnId = activeId;
       const item = list.find((d) => d.id === activeId);
-      const lyr = item?.layers;
-      if (lyr && (props.randomShapes?.() || lyr.randomOnSelect)) {
+      const lyr = item?.layers ?? {
+        back: VenireNavigationLayers.forId(activeId).back,
+        front: VenireNavigationLayers.forId(activeId).front,
+        overlap: VenireNavigationLayers.forId(activeId).overlap,
+        randomOnSelect: VenireNavigationLayers.forId(activeId).randomOnSelect,
+      };
+      if (props.randomShapes?.() || lyr.randomOnSelect) {
         const base = { ...untracked(drawnLayers) };
         const prev = base[activeId] ?? lyr;
         const overlap = props.overlapShapes?.() ?? lyr.overlap ?? false;
@@ -182,34 +198,27 @@ export function VenireFloatingDock(props: VenireFloatingDockProps) {
                   opacity: disabled ? 0.38 : 1,
                 }}
               >
-                {(props.backgroundShapes?.() ?? true) && dest.layers ? (
+                {(props.backgroundShapes?.() ?? true) ? (
                   <VenireNavigationHighlightLayer
-                    layers={() => {
-                      const base = drawnLayers()[dest.id] ?? dest.layers!;
-                      return { ...base, overlap: props.overlapShapes?.() ?? base.overlap ?? false };
-                    }}
+                    layers={() => resolveDestLayers(dest)}
                     selected={isSelected}
-                    isEnergy={() => theme().isEnergy}
-                    role={
-                      dest.family === "blue" || dest.family === "cyan"
-                        ? "primary"
-                        : dest.family === "red" || dest.family === "violet"
-                          ? "tertiary"
-                          : "secondary"
-                    }
-                    onSolid={!theme().isEnergy}
-                    backRoleOnSolid={"onPrimary" as ColorRole}
+                    isEnergy={() => false}
+                    onSolid={true}
+                    tintHex={() => theme().colors.tertiaryContainer}
                     height={48}
                     borderRadius={999}
                   />
                 ) : null}
-                {dest.glyph && props.layeredIcons?.() && dest.layers ? (
+                {dest.glyph && props.layeredIcons?.() ? (
                   <VenireNavigationMark
-                    layers={drawnLayers()[dest.id] ?? dest.layers}
+                    layers={resolveDestLayers(dest)}
                     family={ENERGY_FAMILIES[dest.family ?? "blue"]}
+                    familyName={dest.family ?? "blue"}
                     glyph={dest.glyph}
                     selected={isSelected}
                     isDark={() => theme().isDark}
+                    isCalm={() => !theme().isEnergy}
+                    onPill={true}
                     size={22}
                   />
                 ) : dest.glyph ? (
