@@ -1,5 +1,13 @@
 export const BUBBLES_EN = {
   "bubble.view.desktop": "Desktop",
+  "artist.filter": "Filter works",
+  "artist.search": "Search this artist’s works",
+  "artist.browser": "Open artist in browser",
+  "artist.related": "Related artists",
+  "artist.collapse": "Collapse to bubble",
+  "artist.background": "View background image",
+  "artist.browserFailed": "Could not open the artist page",
+  "artist.filterFailed": "Filter unavailable. Showing all works.",
   "bubble.view.mobile": "Mobile",
   "bubble.placement": "Bubbles",
   "bubble.sidebarAuto": "Auto · Bottom of sidebar",
@@ -38,6 +46,14 @@ export const BUBBLES_EN = {
 };
 export const BUBBLES_ZH: typeof BUBBLES_EN = {
   "bubble.view.desktop": "桌面端",
+  "artist.filter": "筛选作品",
+  "artist.search": "画师内搜索与筛选",
+  "artist.browser": "在浏览器打开画师主页",
+  "artist.related": "相关画师",
+  "artist.collapse": "收为气泡",
+  "artist.background": "查看背景图",
+  "artist.browserFailed": "无法打开画师主页",
+  "artist.filterFailed": "筛选失败，当前显示全部作品",
   "bubble.view.mobile": "移动端",
   "bubble.placement": "气泡摆位",
   "bubble.sidebarAuto": "自动停靠在左侧栏底部",

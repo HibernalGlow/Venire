@@ -29,6 +29,37 @@ mod tests {
     use std::collections::BTreeMap;
 
     #[test]
+    fn artist_window_controls_distinguish_back_collapse_and_close() {
+        let mut engine = BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default());
+        let search = engine.open_special_panel(
+            SpecialPanelKind::Search,
+            true,
+            true,
+            Some(WorkspaceWindowMode::Fullscreen),
+            None,
+        );
+        let artist = engine.open_artist(
+            "1001".into(), "Artist".into(), String::new(), false, true, None, None,
+        );
+        assert!(artist.pinned_as_bubble);
+        engine.toggle_floating_mode(None);
+        assert_eq!(engine.snapshot().window_mode, WorkspaceWindowMode::Floating);
+        engine.toggle_floating_mode(None);
+        assert_eq!(engine.snapshot().window_mode, WorkspaceWindowMode::Fullscreen);
+        assert!(engine.navigate_back_in_workspace(None));
+        assert_eq!(engine.effective_selected_id(), Some(search.workspace_id.as_str()));
+
+        assert!(engine.select_workspace(&artist.workspace_id, true, true, None));
+        engine.set_window_mode(WorkspaceWindowMode::Collapsed, None);
+        assert_eq!(engine.effective_selected_id(), None);
+        assert_eq!(engine.workspaces().len(), 2);
+        assert!(engine.select_workspace(&artist.workspace_id, true, true, None));
+        assert!(engine.dismiss_workspace(&artist.workspace_id, None));
+        assert_eq!(engine.workspaces().len(), 1);
+        assert_eq!(engine.workspaces()[0].workspace_id, search.workspace_id);
+    }
+
+    #[test]
     fn back_stack_unwinds_local_detail_then_previous_bubble_then_feed() {
         let mut engine = BubbleEngine::new(Vec::new(), None, WorkspaceRetentionConfig::default());
         let artist = engine.open_artist(
