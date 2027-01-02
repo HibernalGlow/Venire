@@ -15,7 +15,7 @@ use venire_state_core::{
 
 #[test]
 fn crux_runtime_rossi_reader_engine_end_to_end_continuity() {
-    let mut rt = VenireStateRuntime::with_noop_handler();
+    let rt = VenireStateRuntime::with_noop_handler();
     let rev0 = rt.view().revision;
 
     // Invalid empty book_key must fail atomically without bumping revision
@@ -98,7 +98,7 @@ fn crux_runtime_rossi_reader_engine_end_to_end_continuity() {
 
 #[test]
 fn crux_runtime_force_upscale_resets_on_book_switch_and_close() {
-    let mut rt = VenireStateRuntime::with_noop_handler();
+    let rt = VenireStateRuntime::with_noop_handler();
     rt.dispatch(VenireEvent::RossiReaderSession(
         RossiReaderSessionEvent::OpenBook {
             unique_key: "local:book1".into(),
