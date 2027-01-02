@@ -1,45 +1,14 @@
 //! Each mounted compact shell owns an independent Crux runtime. A delayed
 //! scroll event for a disposed shell must never affect its successor.
-use std::{
-    collections::HashMap,
-    sync::{
-        Mutex, OnceLock,
-        atomic::{AtomicU64, Ordering},
-    },
-};
+use crate::sessions::SessionRegistry;
 use venire_state_core::domain::scroll_chrome::{ScrollChromeEvent, ScrollChromeRuntime};
 
-fn sessions() -> &'static Mutex<HashMap<u64, ScrollChromeRuntime>> {
-    static SESSIONS: OnceLock<Mutex<HashMap<u64, ScrollChromeRuntime>>> = OnceLock::new();
-    SESSIONS.get_or_init(Default::default)
-}
+static SESSIONS: SessionRegistry<ScrollChromeRuntime> = SessionRegistry::new();
 
-pub fn create() -> u64 {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    sessions()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(id, ScrollChromeRuntime::default());
-    id
-}
-
-pub fn dispose(id: u64) {
-    sessions()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(&id);
-}
-
+pub fn create() -> u64 { SESSIONS.create() }
+pub fn dispose(id: u64) { SESSIONS.dispose(id) }
 pub fn dispatch(id: u64, event: ScrollChromeEvent) -> String {
-    let snapshot = sessions()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_mut(&id)
-        .and_then(|rt| rt.dispatch(event));
-    snapshot
-        .and_then(|view| serde_json::to_string(&view).ok())
-        .unwrap_or_default()
+    SESSIONS.dispatch(id, |rt| rt.dispatch(event))
 }
 
 pub fn detail(id: u64, previous: f64, offset: f64, extent: f64, expansion: bool) -> String {

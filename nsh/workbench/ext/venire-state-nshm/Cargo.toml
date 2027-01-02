@@ -10,6 +10,11 @@ publish = false
 schema = ["dep:schemars", "venire_state_core/schema"]
 
 [dependencies]
+crux_core = "0.20"
+futures-channel = "0.3"
+venire-breeze-native = { path = "../venire-breeze-native" }
+zip = { version = "8.6.0", default-features = false }
+tempfile = "3"
 schemars = { version = "=1.2.3", optional = true }
 nsh-core = "0.12.0"
 serde = { version = "1.0", features = ["derive"] }

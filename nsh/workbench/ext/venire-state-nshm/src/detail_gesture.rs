@@ -1,40 +1,13 @@
 //! The desk and the mobile sheet may coexist. Never reuse an unmounted handle.
-use std::collections::HashMap;
-use std::sync::{
-    Mutex, OnceLock,
-    atomic::{AtomicU64, Ordering},
-};
+use crate::sessions::SessionRegistry;
 use venire_state_core::domain::detail_gesture::{Event, Runtime};
 
-fn sessions() -> &'static Mutex<HashMap<u64, Runtime>> {
-    static MAP: OnceLock<Mutex<HashMap<u64, Runtime>>> = OnceLock::new();
-    MAP.get_or_init(Default::default)
-}
+static SESSIONS: SessionRegistry<Runtime> = SessionRegistry::new();
 
-pub fn create() -> u64 {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    sessions()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(id, Runtime::default());
-    id
-}
-pub fn dispose(id: u64) {
-    sessions()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(&id);
-}
+pub fn create() -> u64 { SESSIONS.create() }
+pub fn dispose(id: u64) { SESSIONS.dispose(id) }
 pub fn dispatch(id: u64, event: Event) -> String {
-    let snapshot = sessions()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_mut(&id)
-        .and_then(|rt| rt.dispatch(event));
-    snapshot
-        .and_then(|v| serde_json::to_string(&v).ok())
-        .unwrap_or_default()
+    SESSIONS.dispatch(id, |rt| rt.dispatch(event))
 }
 
 #[test]

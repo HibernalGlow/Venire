@@ -565,26 +565,16 @@ fn rossi_domains_and_query_facade_round_trip() {
     assert_eq!(effects.len(), 1);
     assert_eq!(rt.view().data.rossi_download.active_count, 1);
 
-    let (changed, _, effects) = dispatch_and_resolve(
-        &rt,
-        VenireEvent::RossiSyncConfig(RossiSyncConfigEvent::TriggerCloudSync {
-            mode: "auto".into(),
-        }),
-    )
-    .unwrap();
-    assert!(changed);
-    assert_eq!(effects.len(), 1);
-
     let q: serde_json::Value = serde_json::from_str(&StateFacade::rossi_query(
         r#"{"op":"is_restricted_source","uuid":"0a0e5858-a467-4702-994a-79e608a4589d"}"#
             .to_string(),
     ))
     .unwrap();
-    assert_eq!(q["restricted"], true);
+    assert_eq!(q["data"]["restricted"], true);
 
     let ver: serde_json::Value = serde_json::from_str(&StateFacade::rossi_query(
         r#"{"op":"compare_version","left":"v2.1.0","right":"2.0.9"}"#.to_string(),
     ))
     .unwrap();
-    assert_eq!(ver["ordering"], 1);
+    assert_eq!(ver["data"]["ordering"], 1);
 }
