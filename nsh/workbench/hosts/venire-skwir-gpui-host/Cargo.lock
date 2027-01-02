@@ -13952,10 +13952,15 @@ dependencies = [
 name = "venire-state-nshm"
 version = "0.1.0"
 dependencies = [
+ "crux_core",
+ "futures-channel",
  "nsh-core",
  "serde",
  "serde_json",
+ "tempfile",
+ "venire-breeze-native",
  "venire_state_core",
+ "zip 8.6.0",
 ]
 
 [[package]]
