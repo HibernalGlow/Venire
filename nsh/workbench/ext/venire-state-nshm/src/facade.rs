@@ -128,6 +128,13 @@ impl StateFacade {
         wire::response(widget_board::request(&request_json))
     }
 
+    /// Execute Quick Review Crux domain session commands (`create_session`, `snapshot`,
+    /// `start_batch`, `mark_seen`, `mark_status`, `complete_batch`, `undo`, `reset_read`,
+    /// `close`) with zero per-frame RPC.
+    pub fn quick_review(request_json: String) -> String {
+        wire::response(quick_review::request(&request_json))
+    }
+
     /// Execute pure Rust search workspace dialect, grouping, timeline, and filter queries.
     pub fn search_workspace(request_json: String) -> String {
         wire::response(search_workspace::request(&request_json))

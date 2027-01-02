@@ -14,12 +14,13 @@
 mod detail_gesture;
 mod detail_panel;
 mod dev_launcher;
+mod quick_review;
 mod reactions;
 mod rossi;
 pub use rossi::{RossiQuery, RossiResponse, RossiResult};
 mod rossi_pages;
-mod scroll_chrome;
 mod mobile_adapt;
+mod scroll_chrome;
 mod search_workspace;
 mod settings_core;
 mod titlebar_gesture;
