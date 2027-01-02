@@ -1,4 +1,4 @@
-import { Text } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
 import { platform } from "os";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
@@ -35,19 +35,26 @@ export function RossiUpscaleModels(props: {
     </ButtonGroup>
   );
   return (
-    <>
+    <View class="flex-col gap-[6px]">
       {platform() === "macos" ? (
-        <>
+        <View class="flex-col gap-[4px]">
           <Text style={{ fontSize: 11, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
             Core ML
           </Text>
-          {group(coreML)}
-          <Text style={{ fontSize: 11, fontWeight: "600", color: theme().colors.onSurfaceVariant }}>
+          <Scroll horizontal>{group(coreML)}</Scroll>
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: "600",
+              color: theme().colors.onSurfaceVariant,
+              marginTop: 2,
+            }}
+          >
             ONNX
           </Text>
-        </>
+        </View>
       ) : null}
-      {group(onnx)}
-    </>
+      <Scroll horizontal>{group(onnx)}</Scroll>
+    </View>
   );
 }

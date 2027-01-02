@@ -508,11 +508,7 @@ export function RossiUpscalePopover(props: RossiUpscalePopoverProps) {
             <MetricRow label="模型" value={u().modelId || "—"} />
             <MetricRow label="超分倍数" value={u().scale > 0 ? `${u().scale}×` : "—"} />
             <View style={{ marginTop: 4 }}>
-              <Scroll horizontal>
-                <View class="flex-row items-center gap-[6px]">
-                  <RossiUpscaleModels selected={u().modelId} onSelect={props.onSelectModel} />
-                </View>
-              </Scroll>
+              <RossiUpscaleModels selected={u().modelId} onSelect={props.onSelectModel} />
             </View>
           </View>
 
