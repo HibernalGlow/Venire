@@ -399,6 +399,127 @@ export function PtiloSettingsThemeLiveStage(props: {
     { id: "switches", content: (
       <VenireSettingsToggleList testID="theme-toggle-list" items={toggleItems()} />
     ) },
+    { id: "siteThemes", title: "站点独立主题色", content: (
+      <Card variant="filled" radius={20} containerColor="surfaceContainer">
+        <View
+          testID="theme-site-colors-card"
+          style={{
+            padding: 14,
+            rowGap: 10,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: cardBorder(),
+          }}
+        >
+          <View style={{ rowGap: 2 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: "800", color: c().onSurface }}>
+              站点独立主题色
+            </Text>
+            <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
+              每个站点独立保存种子色，Yoin 下自动生成 SPEC_2025 风格色板
+            </Text>
+          </View>
+          {([
+            { key: "pixiv", label: "Pixiv", fallback: DEFAULT_SITE_THEME_CONFIGS.pixiv?.seed ?? "#5D7A44" },
+            { key: "telegram", label: "Telegram", fallback: DEFAULT_SITE_THEME_CONFIGS.telegram?.seed ?? "#229ED9" },
+            { key: "x", label: "X / Twitter", fallback: DEFAULT_SITE_THEME_CONFIGS.x?.seed ?? "#111111" },
+            { key: "rossi", label: "Rossi", fallback: DEFAULT_SITE_THEME_CONFIGS.rossi?.seed ?? "#B3261E" },
+          ] as const).map((site) => {
+            const rawOverrides = () =>
+              decodeSiteThemeMap(props.bridge.stringValue(SITE_THEMES_STORE_KEY, "{}"));
+            const activeSeed = () =>
+              resolveSiteThemeConfig(site.key, rawOverrides())?.seed ?? site.fallback;
+            const draft = signal(activeSeed());
+            const err = signal("");
+            const saveSeed = (nextHex: string) => {
+              const current = rawOverrides();
+              const prev = current[site.key] ?? {};
+              props.bridge.writeSetting(
+                SITE_THEMES_STORE_KEY,
+                JSON.stringify({
+                  ...current,
+                  [site.key]: { ...prev, seed: nextHex },
+                }),
+              );
+            };
+            const applySite = () => {
+              const clean = draft().trim().toUpperCase();
+              if (!/^#[0-9A-F]{6}$/.test(clean)) {
+                err.set("需为 #RRGGBB");
+                return;
+              }
+              err.set("");
+              saveSeed(clean);
+            };
+            const resetSite = () => {
+              err.set("");
+              draft.set(site.fallback);
+              const current = rawOverrides();
+              const next = { ...current };
+              delete next[site.key];
+              props.bridge.writeSetting(SITE_THEMES_STORE_KEY, JSON.stringify(next));
+            };
+            return (
+              <View style={{ rowGap: 4 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8 }}>
+                  <View
+                    style={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: 999,
+                      flexShrink: 0,
+                      backgroundColor: activeSeed(),
+                      borderWidth: 1,
+                      borderColor: withAlpha(c().outlineVariant, themeState().isDark ? 0.65 : 0.4),
+                    }}
+                  />
+                  <Text style={{ width: 76, flexShrink: 0, fontSize: 12, fontWeight: "700", color: c().onSurface }}>
+                    {site.label}
+                  </Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <TextField
+                      testID={`theme-site-${site.key}-input`}
+                      variant="outlined"
+                      size="compact"
+                      value={draft()}
+                      placeholder={site.fallback}
+                      accessibilityLabel={`${site.label} 主题色`}
+                      onChange={(e) => {
+                        draft.set(e.value);
+                        if (err()) err.set("");
+                      }}
+                    />
+                  </View>
+                  <View style={{ flexShrink: 0 }}>
+                    <Button
+                      testID={`theme-site-${site.key}-apply`}
+                      label="应用"
+                      variant="tonal"
+                      size="extraSmall"
+                      shape="round"
+                      onPress={applySite}
+                    />
+                  </View>
+                  <View style={{ flexShrink: 0 }}>
+                    <Button
+                      testID={`theme-site-${site.key}-reset`}
+                      label="默认"
+                      variant="text"
+                      size="extraSmall"
+                      shape="round"
+                      onPress={resetSite}
+                    />
+                  </View>
+                </View>
+                {err() ? (
+                  <Text style={{ fontSize: 11, color: c().error, paddingLeft: 26 }}>{err()}</Text>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </Card>
+    ) },
   );
 
   return (

@@ -175,6 +175,11 @@ export interface VenireNavigationCustomizationDialogProps {
   readonly initialTab?: "desktop" | "mobile";
   readonly orderOnly?: boolean;
   readonly footer?: JSX.Element;
+  readonly desktopGroups?: {
+    render: (main: () => readonly string[], saving: () => boolean) => JSX.Element;
+    reset: () => void;
+    confirm: () => boolean;
+  };
 }
 
 function ShapeSwatchCanvas(props: {
@@ -240,6 +245,10 @@ export function VenireNavigationCustomizationDialog(
   const handleSave = async () => {
     if (!props.onSave) {
       props.onDismiss?.();
+      return;
+    }
+    if (props.desktopGroups && !props.desktopGroups.confirm()) {
+      setActiveTab("desktop");
       return;
     }
     setSaving(true);
@@ -772,6 +781,7 @@ export function VenireNavigationCustomizationDialog(
       {/* Scrollable Main + Actions + Available Pool */}
       <Scroll style={{ flexShrink: 1, minHeight: 0, maxHeight: 380 }}>
         <View style={{ rowGap: 8, paddingBottom: 6 }}>
+          {activeTab() === "desktop" ? props.desktopGroups?.render(() => desktop().main, saving) : null}
           <Text
             style={{
               fontSize: 13,
@@ -851,6 +861,7 @@ export function VenireNavigationCustomizationDialog(
           label={labels.reset}
           disabled={saving()}
           onPress={() => {
+            props.desktopGroups?.reset();
             setDesktop(props.defaultDesktop);
             setMobile(props.mobile ? (props.defaultMobile ?? props.defaultDesktop) : null);
             props.onChanged?.(desktop(), mobile());

@@ -45,7 +45,10 @@ export interface GeneratedYoinColorRoles {
   readonly surfaceContainer: DualHexRole;
   readonly surfaceContainerHigh: DualHexRole;
   readonly surfaceContainerHighest: DualHexRole;
+  readonly surfaceVariant: DualHexRole;
   readonly onSurfaceVariant: DualHexRole;
+  readonly surfaceTint: DualHexRole;
+  readonly inversePrimary: DualHexRole;
   readonly outline: DualHexRole;
   readonly outlineVariant: DualHexRole;
   readonly error: DualHexRole;
@@ -84,7 +87,10 @@ export const YOIN_SPEC2025_VIOLET_ROLES: GeneratedYoinColorRoles = {
   surfaceContainer: { light: "#F7E9FF", dark: "#1F152A" },
   surfaceContainerHigh: { light: "#F3E2FF", dark: "#261A33" },
   surfaceContainerHighest: { light: "#EFDBFF", dark: "#2D203C" },
+  surfaceVariant: { light: "#EFDBFF", dark: "#2D203C" },
   onSurfaceVariant: { light: "#6B5681", dark: "#B7A4C7" },
+  surfaceTint: { light: "#6850A5", dark: "#D4C3FF" },
+  inversePrimary: { light: "#CAB6FF", dark: "#6850A5" },
   outline: { light: "#88729E", dark: "#7F6F90" },
   outlineVariant: { light: "#C1A8D8", dark: "#504260" },
   error: { light: "#AC3149", dark: "#FD6F85" },
@@ -236,7 +242,10 @@ export function generateYoinColorRoles(rawSeed: string): GeneratedYoinColorRoles
       surfaceContainer: { light: "#ECEEF2", dark: "#1A1C21" },
       surfaceContainerHigh: { light: "#E5E7EC", dark: "#21242A" },
       surfaceContainerHighest: { light: "#DDE0E6", dark: "#282B33" },
+      surfaceVariant: { light: "#DDE0E6", dark: "#282B33" },
       onSurfaceVariant: { light: "#575D68", dark: "#A8AEB8" },
+      surfaceTint: { light: "#14161A", dark: "#E6E8ED" },
+      inversePrimary: { light: "#E3E5EA", dark: "#14161A" },
       outline: { light: "#777E8B", dark: "#707682" },
       outlineVariant: { light: "#C6CBD4", dark: "#41454E" },
       error: { light: "#AC3149", dark: "#FD6F85" },
@@ -347,7 +356,13 @@ export function generateYoinColorRoles(rawSeed: string): GeneratedYoinColorRoles
       light: oklchToHex(0.91, nC * 1.2, pH),
       dark: oklchToHex(0.275, nC * 1.45, pH),
     },
+    surfaceVariant: {
+      light: oklchToHex(0.91, nC * 1.2, pH),
+      dark: oklchToHex(0.275, nC * 1.45, pH),
+    },
     onSurfaceVariant: { light: lightMutedInk, dark: darkMutedInk },
+    surfaceTint: { light: lightPrimary, dark: darkPrimary },
+    inversePrimary: { light: lightPC, dark: lightPrimary },
     outline: {
       light: oklchToHex(0.58, nC * 1.3, pH),
       dark: oklchToHex(0.54, nC * 1.05, pH),
