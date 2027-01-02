@@ -639,7 +639,7 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
         editing={() => props.customizing}
         toggleEditing={props.onToggleCustomizing}
         flexibleHeight={true}
-        hideHeader={!props.customizing}
+        alwaysShowHeader={true}
         shellMeta={(scope) => resolveShellMeta(scope.id)}
         render={(scope) => {
           switch (scope.id) {

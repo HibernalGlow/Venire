@@ -70,6 +70,7 @@ import {
   INPUT_MODES,
   SearchBoardHeader,
   SearchBoardMainContent,
+  SearchBoardPreviewPane,
 } from "./src/PtiloSearchBoardSections";
 
 export interface PtiloSearchBoardViewProps {
@@ -983,19 +984,11 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         </SiteScroll>
       </View>
 
+      {!props.compact && headerMode() !== "local" ? (
+        <SearchBoardPreviewPane artwork={null} activePage={0} onPreview={(id, page) => openResult(id, page)} isDark={dark} bookmarkedIds={props.bookmarkedIds} sidePaneBg={c().surfaceContainerLow} pillBorder={pillBorder()} textPrimary={textPrimary()} textMuted={textMuted()} onToggleBookmark={props.onToggleBookmark} onOpenDetail={(id, page) => openResult(id, page)} />
+      ) : null}
       {filterOpen() ? (
-        <SearchFilterDialog
-          open={filterOpen()}
-          filters={filters()}
-          onChange={(next) => filters.set(next)}
-          onClose={() => filterOpen.set(false)}
-          onApply={() => {
-            filterOpen.set(false);
-            runSearch(queryDraft(), false);
-          }}
-          textPrimary={textPrimary()}
-          textSecondary={textSecondary()}
-        />
+        <SearchFilterDialog open={filterOpen()} filters={filters()} onChange={(next) => filters.set(next)} onClose={() => filterOpen.set(false)} onApply={() => { filterOpen.set(false); runSearch(queryDraft(), false); }} textPrimary={textPrimary()} textSecondary={textSecondary()} />
       ) : null}
     </View>
   );
