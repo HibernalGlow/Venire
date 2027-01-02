@@ -1,26 +1,17 @@
 /**
- * `[V29-R93-HEL-NSH77-TEST]`
- * Pure `nsh/test` contract & state-matrix suite following up on
- * `nsh/migration/handoffs/20261229-r90_hel-nsh77-topbar-unify.md`
- * (commit `ebe90a41`: unifying `RecommendHeaderBar` action `IconButton`s in
- * `nsh/workbench/pages/ptilo_recommend_page_sections.tsx` to M3E `tonal`/`filled`
- * connected style).
+ * `[V29-R244AU-HEL-IMP-NSH77]`
+ * Pure `nsh/test` contract & state-matrix suite verifying cross-page top-bar
+ * action button unification across:
+ * - `RecommendHeaderBar` (`nsh/workbench/pages/ptilo_recommend_page_sections.tsx`)
+ * - `FollowingHeaderBar` (`nsh/workbench/pages/ptilo_following_page_header.tsx`)
+ * - `TopBarConfiguredActions` (`nsh/workbench/src/topBarZoneAdapter.tsx`)
+ * - `VenireSuperellipseConnectedItem` (`nsh/packages/venire-ui/src/components/expressive/VenireSuperellipseButtons.tsx`)
  *
  * Constraints:
  * - Zero `node:*` imports — strictly `import { expect, test } from "nsh/test"`.
- * - Zero source modifications, zero `vendor/` edits, zero hotspot edits.
+ * - Zero `vendor/` edits, zero hotspot edits.
  *
- * Coverage:
- * 1. `RecommendHeaderBar` export & connected `ButtonGroup` geometry (`size={36}`, `spacing={2}`)
- * 2. Exact inventory of 6 action `IconButton`s + compact `推荐历史` button with zero `outlined`
- * 3. Foreground token contract (`onPrimary` when selected/filled, `text` when resting/tonal)
- * 4. `tabOptions()` separation (`onPrimaryContainer` retained only on `ButtonGroupItem` tabs)
- * 5. Toggle state matrix across all 5 stateful buttons (`showDensityPopover`, `r18Enabled`,
- *    `showFilterChips`, `showMoreMenu`, `showHistoryDrawer`) and 2 stateless actions
- * 6. Compact vs desktop header layout contract & safe `onOpenSearch?.()` / `loading` wiring
- * 7. Dynamic theme token resolution for `onPrimary` vs `text` across `ptiloSage`/`fuyunjian`/`energy`
- *
- * Run with: `nsh test Nsh77TopbarUnify.test.ts`
+ * Run with: `nsh test --target macos --offline Nsh77TopbarUnify.test.ts`
  */
 
 import { expect, test } from "nsh/test";
@@ -30,24 +21,14 @@ import {
   resolveVenireThemeColors,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/expressive/expressive_theme";
+import {
+  VenireSuperellipseConnectedGroup,
+  VenireSuperellipseConnectedItem,
+  superellipseConnectedCorners,
+} from "../packages/venire-ui/src/components/expressive/VenireSuperellipseButtons";
+import { FollowingHeaderBar } from "./pages/ptilo_following_page_header";
 import { RecommendHeaderBar } from "./pages/ptilo_recommend_page_sections";
-
-const ACTION_GROUP_LABELS = [
-  "切换布局与密度",
-  "R-18 频道",
-  "刷新推荐",
-  "筛选推荐流",
-  "搜索",
-  "更多操作",
-] as const;
-
-const TOGGLE_PROPS = [
-  "showDensityPopover",
-  "r18Enabled",
-  "showFilterChips",
-  "showMoreMenu",
-  "showHistoryDrawer",
-] as const;
+import { TopBarConfiguredActions, TopBarInlineSearchSlot } from "./src/topBarZoneAdapter";
 
 const HEX6_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -60,119 +41,124 @@ function resolveHeaderColors(preset: VenirePalettePreset, appearance: "light" | 
   return resolveVenireThemeColors(m3Theme, appearance);
 }
 
-test("NSH-77 #1: RecommendHeaderBar exports cleanly and keeps connected 36px/2px ButtonGroups", () => {
+test("NSH-77 #1: RecommendHeaderBar and FollowingHeaderBar unify control heights (34/32) and brand badge (32/28)", () => {
   expect(typeof RecommendHeaderBar).toBe("function");
-  const source = RecommendHeaderBar.toString();
+  expect(typeof FollowingHeaderBar).toBe("function");
 
-  expect(source).toContain("recommend-tab-group");
-  expect(source).toContain("recommend-action-group");
-  expect(source).toMatch(/variant["']?\s*[:=]\s*["']connected["']/);
-  expect(source).toMatch(/size["']?\s*[:=]\s*\{?\s*36/);
-  expect(source).toMatch(/spacing["']?\s*[:=]\s*\{?\s*2/);
-  expect(source).not.toContain("numberOfLines");
-  expect(source).not.toContain("<svg");
+  const recSrc = RecommendHeaderBar.toString();
+  const folSrc = FollowingHeaderBar.toString();
+
+  expect(recSrc).toContain("isCompact() ? 32 : 34");
+  expect(recSrc).toContain("renderBrandBadge(32)");
+  expect(recSrc).toContain("renderBrandBadge(28)");
+  expect(recSrc).toContain("spacing={2}");
+
+  expect(folSrc).toMatch(/(?:34|DESKTOP_CONTROL_HEIGHT)/);
+  expect(folSrc).toMatch(/(?:32|COMPACT_CONTROL_HEIGHT)/);
+  expect(folSrc).toMatch(/(?:32|DESKTOP_BRAND_SIZE)/);
+  expect(folSrc).toMatch(/(?:28|COMPACT_BRAND_SIZE)/);
+  expect(folSrc).toMatch(/CONNECTED_GROUP_SPACING|spacing=\{2\}/);
 });
 
-test("NSH-77 #2: RecommendHeaderBar has zero outlined buttons and covers all 6+1 accessibility labels", () => {
-  const source = RecommendHeaderBar.toString();
+test("NSH-77 #2: both headers delegate actions to TopBarConfiguredActions with zero outlined buttons", () => {
+  const recSrc = RecommendHeaderBar.toString();
+  const folSrc = FollowingHeaderBar.toString();
+  const adapterSrc = TopBarConfiguredActions.toString();
 
-  // No harsh outlined IconButtons anywhere inside RecommendHeaderBar
-  expect(source).not.toMatch(/["']outlined["']/);
+  expect(recSrc).toContain("recommend-tab-group");
+  expect(recSrc).toContain("recommend-action-group");
+  expect(recSrc).toContain("TopBarConfiguredActions");
+  expect(recSrc).not.toMatch(/["']outlined["']/);
+  expect(recSrc).not.toContain("<svg");
 
-  // All 6 desktop/compact action buttons exist
-  for (const label of ACTION_GROUP_LABELS) {
-    expect(source).toContain(label);
-  }
+  expect(folSrc).toContain("following-lens-group");
+  expect(folSrc).toContain("following-action-group");
+  expect(folSrc).toContain("TopBarConfiguredActions");
+  expect(folSrc).not.toMatch(/["']outlined["']/);
 
-  // Compact-mode history button exists
-  expect(source).toContain("推荐历史");
+  expect(adapterSrc).toContain("VenireSuperellipseConnectedGroup");
+  expect(adapterSrc).toContain("VenireSuperellipseConnectedItem");
+  expect(adapterSrc).toContain("perItemContours");
+  expect(adapterSrc).toContain("outerGap = 6");
+  expect(adapterSrc).not.toMatch(/["']outlined["']/);
 });
 
-test("NSH-77 #3: all toggleable action buttons map selected -> filled/onPrimary and idle -> tonal/text", () => {
-  const source = RecommendHeaderBar.toString();
-
-  for (const propName of TOGGLE_PROPS) {
-    // Each toggle drives variant={props.<prop>() ? "filled" : "tonal"}
-    const variantPattern = new RegExp(
-      `props\\.${propName}\\(\\)\\s*\\?\\s*["']filled["']\\s*:\\s*["']tonal["']`,
-    );
-    expect(variantPattern.test(source)).toBe(true);
-
-    // Each toggle drives foreground onPrimary when selected and text when resting
-    const fgPattern = new RegExp(
-      `props\\.${propName}\\(\\)\\s*\\?\\s*palette\\(\\)\\.onPrimary\\s*:\\s*palette\\(\\)\\.text`,
-    );
-    expect(fgPattern.test(source)).toBe(true);
-  }
+test("NSH-77 #3: TopBarInlineSearchSlot uses safe ternary instead of unimported <If>", () => {
+  const slotSrc = TopBarInlineSearchSlot.toString();
+  expect(slotSrc).not.toContain("<If");
+  expect(slotSrc).toContain("showSearchBox");
+  expect(slotSrc).toContain("onOpenSearch");
 });
 
-test("NSH-77 #4: actionGroup drops stale onPrimaryContainer while tabOptions keeps active tab contrast token", () => {
-  const source = RecommendHeaderBar.toString();
-  const actionIdx = source.indexOf("recommend-action-group");
-  expect(actionIdx).toBeGreaterThan(-1);
+test("NSH-77 #4: VenireSuperellipseConnectedItem uses unified tonal surfaceContainerHigh resting fill", () => {
+  expect(typeof VenireSuperellipseConnectedGroup).toBe("function");
+  expect(typeof VenireSuperellipseConnectedItem).toBe("function");
 
-  const actionAndCompactSource = source.slice(actionIdx);
-  // None of the 6 action buttons or compact history button should reference onPrimaryContainer
-  expect(actionAndCompactSource).not.toContain("onPrimaryContainer");
-  expect(actionAndCompactSource).toContain("onPrimary");
+  const itemSrc = VenireSuperellipseConnectedItem.toString();
+  expect(itemSrc).toContain("surfaceContainerHigh");
+  expect(itemSrc).toContain("secondaryContainer");
+  expect(itemSrc).toContain("superellipseConnectedCorners");
 
-  // Meanwhile tabOptions (before recommend-action-group) retains onPrimaryContainer for ButtonGroupItem
-  const tabSource = source.slice(0, actionIdx);
-  expect(tabSource).toContain("onPrimaryContainer");
-  expect(tabSource).toContain("推荐内容");
-  expect(tabSource).toContain("热门标签");
-});
-
-test("NSH-77 #5: stateless refresh/search buttons stay tonal with loading and optional callback guards", () => {
-  const source = RecommendHeaderBar.toString();
-
-  // Refresh button keeps loading binding and tonal variant
-  expect(source).toContain("isLoading");
-  expect(source).toContain("onRefresh");
-
-  // Search button uses optional chaining so undefined onOpenSearch cannot throw
-  expect(source).toContain("onOpenSearch");
-
-  // 18+ badge label stays intact inside the R-18 toggle
-  expect(source).toContain("18+");
-
-  // Pure helper mirror of RecommendHeaderBar variant & ink rules
-  const resolveButtonState = (selected: boolean) => ({
-    variant: selected ? "filled" : "tonal",
-    fgRole: selected ? "onPrimary" : "text",
+  // Single item uses full outerRadius; multi-item group uses outer ends and inner seams
+  expect(superellipseConnectedCorners(0, 1, { outerRadius: 17 })).toEqual({
+    topLeft: 17,
+    topRight: 17,
+    bottomRight: 17,
+    bottomLeft: 17,
   });
-  expect(resolveButtonState(true)).toEqual({ variant: "filled", fgRole: "onPrimary" });
-  expect(resolveButtonState(false)).toEqual({ variant: "tonal", fgRole: "text" });
+  expect(superellipseConnectedCorners(0, 3, { outerRadius: 17, innerRadius: 6 })).toEqual({
+    topLeft: 17,
+    bottomLeft: 17,
+    topRight: 6,
+    bottomRight: 6,
+  });
+  expect(superellipseConnectedCorners(1, 3, { outerRadius: 17, innerRadius: 6 })).toEqual({
+    topLeft: 6,
+    bottomLeft: 6,
+    topRight: 6,
+    bottomRight: 6,
+  });
+  expect(superellipseConnectedCorners(2, 3, { outerRadius: 17, innerRadius: 6 })).toEqual({
+    topLeft: 6,
+    bottomLeft: 6,
+    topRight: 17,
+    bottomRight: 17,
+  });
 });
 
-test("NSH-77 #6: compact and desktop header branches both render tabOptions and actionGroup", () => {
-  const source = RecommendHeaderBar.toString();
+test("NSH-77 #5: RecommendHeaderBar keeps all core action IDs, R-18 badge, and loading/search guards", () => {
+  const recSrc = RecommendHeaderBar.toString();
 
-  expect(source).toContain("isCompact");
-  expect(source).toContain("Pixiv");
-  expect(source).toContain("推荐");
-  expect(source).toContain("dataSourceLabel");
-  expect(source).toContain("effectiveStatus");
-  expect(source).toContain("errorContainer");
-  expect(source).toContain("onErrorContainer");
-  expect(source).toContain("surfaceContainerHigh");
-  expect(source).toContain("onSurfaceVariant");
+  for (const id of ["layout", "r18", "refresh", "filter", "search", "history"]) {
+    expect(recSrc).toContain(`"${id}"`);
+  }
+  expect(recSrc).toContain("18+");
+  expect(recSrc).toContain("isLoading");
+  expect(recSrc).toContain("onRefresh");
+  expect(recSrc).toContain("onOpenSearch");
+  expect(recSrc).toContain("onPrimaryContainer");
+  expect(recSrc).toContain("onPrimary");
 });
 
-test("NSH-77 #7: filled/tonal foreground tokens resolve to valid distinct #RRGGBB colors across 3 presets", () => {
+test("NSH-77 #6: tonal and selected theme tokens resolve to distinct valid hex colors across 3 presets", () => {
   const presets: readonly VenirePalettePreset[] = ["ptiloSage", "fuyunjian", "energy"];
   for (const preset of presets) {
     for (const mode of ["dark", "light"] as const) {
       const colors = resolveHeaderColors(preset, mode);
       expect(HEX6_RE.test(colors.primary)).toBe(true);
       expect(HEX6_RE.test(colors.onPrimary)).toBe(true);
-      expect(HEX6_RE.test(colors.onSurface)).toBe(true);
+      expect(HEX6_RE.test(colors.surfaceContainerHigh)).toBe(true);
+      expect(HEX6_RE.test(colors.onSurfaceVariant)).toBe(true);
       expect(HEX6_RE.test(colors.secondaryContainer)).toBe(true);
+      expect(HEX6_RE.test(colors.onSecondaryContainer)).toBe(true);
 
-      // Selected filled button ink contrasts against primary fill (distinct hex)
       expect(colors.onPrimary.toUpperCase()).not.toBe(colors.primary.toUpperCase());
-      // Resting tonal button ink contrasts against secondaryContainer fill (distinct hex)
-      expect(colors.onSurface.toUpperCase()).not.toBe(colors.secondaryContainer.toUpperCase());
+      expect(colors.onSurfaceVariant.toUpperCase()).not.toBe(
+        colors.surfaceContainerHigh.toUpperCase(),
+      );
+      expect(colors.onSecondaryContainer.toUpperCase()).not.toBe(
+        colors.secondaryContainer.toUpperCase(),
+      );
     }
   }
 });

@@ -103,7 +103,7 @@ export function RecommendHeaderBar(props: {
   const showStatusBadge = () =>
     props.effectiveStatus() === "error" || props.effectiveStatus() === "loading";
 
-  const controlSize = () => (isCompact() ? 34 : 36);
+  const controlSize = () => (isCompact() ? 32 : 34);
 
   const tabMode = () => props.zoneConfig?.()?.tabDisplayMode ?? "compact";
 
@@ -355,7 +355,7 @@ export function RecommendHeaderBar(props: {
       style={{ gap: 6, paddingVertical: 0 }}
     >
       <View class="flex-row items-center" style={{ gap: 10, flexShrink: 1, minWidth: 0 }}>
-        {renderBrandBadge(30)}
+        {renderBrandBadge(32)}
         <Text
           accessibilityLabel={tr("recommend.page_short_a11y")}
           style={{

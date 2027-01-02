@@ -205,7 +205,7 @@ export function VenireSuperellipseConnectedItem(props: VenireSuperellipseConnect
     });
   const fill = () =>
     props.fillColor ??
-    (props.selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainer);
+    (props.selected ? theme().colors.secondaryContainer : theme().colors.surfaceContainerHigh);
   const fg = () =>
     props.textColor ??
     (props.selected ? theme().colors.onSecondaryContainer : theme().colors.onSurfaceVariant);
