@@ -65,6 +65,11 @@ import type { VenireActionRuleEditorMode } from "./venire_top_workspace_rule_ker
 export type PtiloTopBarEditorActionMeta = VenireRuleEditorActionMeta;
 
 export interface PtiloTopBarCustomizerPanelProps {
+  readonly pageHeaderPreview?: (props: {
+    zone: () => PtiloTopBarZoneConfig;
+    desktop: () => boolean;
+    onEditActions: () => void;
+  }) => import("nsh").JSX.Element;
   readonly liveStage?: boolean;
   readonly stageTitle?: () => string | undefined;
   readonly pageId: string;
@@ -292,6 +297,7 @@ export function PtiloTopBarShapeToggleStrip(props: {
 }
 
 export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProps) {
+  const PageHeaderPreview = props.pageHeaderPreview;
   const material = SystemMaterial();
   const draft = signal<PtiloTopBarCustomization>(props.customization());
   const initialBubble = props.bubblePlacement();
@@ -444,7 +450,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
     readonly glyph: VenireGlyphName;
   }[] = [
     { id: "layout", label: "布局", glyph: "sliders" },
-    { id: "topBar", label: "顶栏按钮", glyph: "apps" },
+    ...(props.topBarActionMetas.length ? [{ id: "topBar" as const, label: "顶栏按钮", glyph: "apps" as const }] : []),
     ...(hasPageActions
       ? [{ id: "pageActions" as const, label: "页面按钮", glyph: "layers" as const }]
       : []),
@@ -545,7 +551,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
         />
 
         {/* Interactive Live Preview Card */}
-        {props.liveStage && props.sampleTabs.length === 0 ? null : (
+        {props.liveStage && !PageHeaderPreview && props.sampleTabs.length === 0 ? null : (
           <Card
             variant="outlined"
             radius={16}
@@ -566,7 +572,9 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                   实时预览（可点击切换）
                 </Text>
               </View>
-              <PtiloTopBar
+              {PageHeaderPreview ? (
+                <PageHeaderPreview zone={activeConfig} desktop={desktop} onEditActions={() => section.set("pageActions")} />
+              ) : <PtiloTopBar
                 title={() => pageTitle()}
                 badgeIcon={() => "sparkle"}
                 badgeFamily={() => "blue"}
@@ -584,7 +592,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                 onToggleOverflow={() =>
                   previewOverflowOpen.set(!previewOverflowOpen())
                 }
-              />
+              />}
             </View>
           </Card>
         )}

@@ -57,6 +57,7 @@ export interface TopBarConfiguredActionSpec {
   readonly renderSlot?: () => JSX.Element;
   readonly renderIcon: (selected: boolean) => JSX.Element;
   readonly onPress?: () => void;
+  readonly onLongPress?: () => void;
 }
 
 interface ResolvedConfiguredAction {
@@ -66,6 +67,7 @@ interface ResolvedConfiguredAction {
 
 function partitionConfiguredActionRuns(
   entries: readonly ResolvedConfiguredAction[],
+  respectShape: boolean,
 ): { readonly connected: boolean; readonly entries: readonly ResolvedConfiguredAction[] }[] {
   const runs: { readonly connected: boolean; readonly entries: readonly ResolvedConfiguredAction[] }[] = [];
   let buf: ResolvedConfiguredAction[] = [];
@@ -75,7 +77,7 @@ function partitionConfiguredActionRuns(
     buf = [];
   };
   for (const entry of entries) {
-    if (!entry.spec.renderSlot) {
+    if (!entry.spec.renderSlot && (!respectShape || entry.shaped)) {
       buf.push(entry);
     } else {
       flush();
@@ -88,6 +90,7 @@ function partitionConfiguredActionRuns(
 
 export function TopBarConfiguredActions(props: {
   readonly zoneConfig?: () => PtiloTopBarZoneConfig | null | undefined;
+  readonly respectShape?: boolean;
   readonly ruleSource?: "topBarActions" | "pageActions";
   readonly actions: readonly TopBarConfiguredActionSpec[];
   readonly size: () => number;
@@ -163,6 +166,7 @@ export function TopBarConfiguredActions(props: {
   const renderStandaloneBtn = (entry: ResolvedConfiguredAction) => {
     const spec = entry.spec;
     if (spec.renderSlot) return spec.renderSlot();
+    if (spec.onLongPress) return renderConnectedItem(entry, 0, 1);
     const isSel = Boolean(spec.selected);
     return (
       <IconButton
@@ -202,6 +206,7 @@ export function TopBarConfiguredActions(props: {
         leadingIcon={spec.renderIcon(isSel)}
         selected={isSel}
         disabled={Boolean(spec.loading)}
+        onLongPress={spec.onLongPress}
         style={badgeText ? { paddingHorizontal: 8 } : { width: h, paddingHorizontal: 0 }}
         onPress={spec.onPress}
       />
@@ -216,7 +221,7 @@ export function TopBarConfiguredActions(props: {
       class="flex-row items-center shrink-0"
       style={{ gap, flexShrink: 0 }}
     >
-      {partitionConfiguredActionRuns(resolved().visible).map((run) =>
+      {partitionConfiguredActionRuns(resolved().visible, Boolean(props.respectShape)).map((run) =>
         run.connected ? (
           <VenireSuperellipseConnectedGroup perItemContours spacing={gap}>
             {run.entries.map((entry, idx) =>

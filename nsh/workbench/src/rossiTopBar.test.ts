@@ -63,7 +63,8 @@ test("RossiDiscoverPage uses connected button groups, hoists waterfall toggle to
   expect(navHelpers).toContain("ROSSI_DISCOVER_PAGE_ACTION_METAS");
   expect(navHelpers).toContain('id: "jump"');
   expect(navHelpers).toContain("resolvePageActionMetasForNav");
-  expect(app).toContain("pageActionMetas={resolvePageActionMetasForNav(selectedNav())}");
+  expect(app).toContain("resolvePageActionMetasForNav(editorPage())");
+  expect(app).toContain('page === "artist" ? page : selectedNav()');
   expect(app).toContain("liveStage");
   expect(app).toContain("sharedStore.topBarDraft.set({custom,bubble})");
   expect(app).not.toContain("ROSSI_PREVIEW_TABS");
