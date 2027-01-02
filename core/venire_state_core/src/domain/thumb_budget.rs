@@ -664,4 +664,16 @@ mod tests {
         assert_eq!(classify_thumb_job("book.pdf", 1024), ThumbJobClass::Heavy);
         assert_eq!(classify_thumb_job("volume.cbz", 1024), ThumbJobClass::Heavy);
     }
+
+    #[test]
+    fn summarize_job_classes_counts_light_and_heavy_entries() {
+        let entries = [
+            ("a.jpg", 100_000u64),
+            ("b.jpeg", 2 << 20),
+            ("c.jpg", HEAVY_FILE_THRESHOLD_BYTES),
+            ("d.png", 1024),
+            ("e.cbz", 4096),
+        ];
+        assert_eq!(summarize_job_classes(&entries), (2, 3));
+    }
 }

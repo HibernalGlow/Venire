@@ -170,3 +170,82 @@ pub fn resolve(req: SidebarGroupsRequest) -> Result<SidebarGroupsView, String> {
         created,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn run(saved: &str, edit: Value) -> Result<SidebarGroupsView, String> {
+        resolve(
+            serde_json::from_value(json!({
+                "defaults": {"search":"探索", "downloads":"工具","settings":"工具"},
+                "saved":saved, "edit":edit
+            }))
+            .unwrap(),
+        )
+    }
+
+    #[test]
+    fn rename_and_move_survive_reload_without_renaming_new_entries() {
+        let view = run("", json!({"op":"create","name":"  常用  "})).unwrap();
+        let id = view.created.unwrap();
+        let view = run(
+            &view.saved,
+            json!({"op":"assign","entry":"downloads","group":id}),
+        )
+        .unwrap();
+        let view = run(&view.saved, json!({"op":"rename","group":id,"name":"归档"})).unwrap();
+        let view = run(&view.saved, Value::Null).unwrap();
+        assert_eq!(view.members["downloads"], id);
+        assert_eq!(
+            view.groups.iter().find(|g| g.id == id).unwrap().name,
+            "归档"
+        );
+        assert_ne!(view.members["settings"], id);
+        let view = run(&view.saved, json!({"op":"remove","group":id})).unwrap();
+        assert_eq!(view.members["downloads"], view.members["settings"]);
+        assert_eq!(view.groups.len(), 2);
+    }
+
+    #[test]
+    fn default_name_ungroup_reset_and_atomic_validation() {
+        let initial = run("broken", Value::Null).unwrap();
+        let tools = &initial.members["settings"];
+        let rename = json!({"op":"rename","group":tools,"name":"Work"});
+        let view = run(&initial.saved, rename.clone()).unwrap();
+        assert_eq!(view.members, initial.members);
+        assert_eq!(run(&view.saved, rename).unwrap().saved, view.saved);
+        for bad in ["", "    ", "line\nbreak", &"名".repeat(33)] {
+            assert_eq!(
+                run(&view.saved, json!({"op":"create","name":bad}))
+                    .err()
+                    .unwrap(),
+                "invalidName"
+            );
+        }
+        assert_eq!(
+            run(&view.saved, json!({"op":"create","name":" work "}))
+                .err()
+                .unwrap(),
+            "duplicateName"
+        );
+        assert!(run(&view.saved, json!({"op":"remove","group":tools})).is_err());
+        assert!(
+            run(
+                &view.saved,
+                json!({"op":"assign","entry":"search","group":"missing"})
+            )
+            .is_err()
+        );
+        let view = run(
+            &view.saved,
+            json!({"op":"assign","entry":"search","group":""}),
+        )
+        .unwrap();
+        assert_eq!(view.members["search"], "");
+        let view = run(&view.saved, json!({"op":"reset"})).unwrap();
+        assert_eq!(view.members, initial.members);
+        assert!(view.groups.iter().any(|g| g.name == "工具"));
+    }
+}
