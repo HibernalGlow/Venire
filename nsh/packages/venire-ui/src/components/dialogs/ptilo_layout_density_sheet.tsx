@@ -14,7 +14,7 @@
  */
 
 import { Scroll, Text, View } from "nsh";
-import { Button, ButtonGroup, ButtonGroupItem, Card, Switch } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Card, List, ListItem, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { AppGlyphs, VenireGlyph } from "../icons/VenireGlyph";
 import type {
@@ -106,46 +106,34 @@ function ToggleTile(props: {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   return (
-    <View
+    <ListItem
       testID={props.testID}
-      class="flex-row items-center justify-between"
-      style={{
-        gap: 12,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        borderRadius: 16,
-        backgroundColor: c().surfaceContainer,
-      }}
-    >
-      <View
-        class="items-center justify-center"
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: 12,
-          flexShrink: 0,
-          backgroundColor: props.checked() ? c().primaryContainer : c().surfaceContainerHigh,
-        }}
-      >
-        <VenireGlyph
-          name={props.glyph}
-          size={18}
-          color={() => (props.checked() ? c().onPrimaryContainer : c().onSurfaceVariant)}
-        />
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ fontSize: 13, fontWeight: "600", color: c().onSurface }}>
-          {props.title}
-        </Text>
-        <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>
-          {props.description}
-        </Text>
-      </View>
-      <Switch
-        checked={props.checked()}
-        onChange={(e) => props.onChange(e.checked)}
-      />
-    </View>
+      headline={props.title}
+      supportingText={props.description}
+      role="switch"
+      accessibilityState={{ checked: props.checked() }}
+      onPress={() => props.onChange(!props.checked())}
+      leading={
+        <View
+          class="items-center justify-center"
+          style={{
+            width: 34,
+            height: 34,
+            borderCurve: "continuous",
+            borderRadius: 12,
+            flexShrink: 0,
+            backgroundColor: props.checked() ? c().primaryContainer : c().surfaceContainerHigh,
+          }}
+        >
+          <VenireGlyph
+            name={props.glyph}
+            size={18}
+            color={() => (props.checked() ? c().onPrimaryContainer : c().onSurfaceVariant)}
+          />
+        </View>
+      }
+      trailing={<Switch checked={props.checked()} interactive={false} />}
+    />
   );
 }
 
@@ -259,7 +247,7 @@ export function PtiloLayoutDensitySheet(props: PtiloLayoutDensitySheetProps) {
 
           <View style={{ gap: 8 }}>
             <SectionHeader title="交互与动效" />
-            <View style={{ gap: 6 }}>
+            <List variant="segmented">
               <ToggleTile
                 testID="layout-density-carousel-toggle"
                 title="多图卡片内横向轮播"
@@ -276,7 +264,7 @@ export function PtiloLayoutDensitySheet(props: PtiloLayoutDensitySheetProps) {
                 checked={() => v().card_drag_follow}
                 onChange={(next) => props.onSetCardDragFollow?.(next)}
               />
-            </View>
+            </List>
           </View>
         </View>
       </Card>

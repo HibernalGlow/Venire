@@ -1,14 +1,18 @@
 // vendor/ptilo/flutter/lib/features/dialogs/ptilo_unified_collection_filter_sheet.dart
-// Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-X-REST-R46]).
+// Unified collection filter modal (`Dialog` on desktop, `BottomSheet` on compact).
 
 import { Text, View } from "nsh";
-import { BottomSheet, Button, Chip } from "nsh-m3";
+import { BottomSheet, Button, Chip, Dialog } from "nsh-m3";
+import type { PtiloArtistTagFacet } from "../detail/ptilo_artist_related_sheet";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import type { PtiloReactionCatalogItem } from "../reactions/ptilo_reaction_store";
 import {
+  PtiloUnifiedCollectionFilterContent,
   Tree__UnifiedFilterContentState_build,
   type FilterOptionItem,
   type UnifiedFilterContentProps,
 } from "./ptilo_unified_collection_filter_content";
+import type { PtiloUnifiedFilter } from "./ptilo_unified_filter_model";
 
 export interface UnifiedFilterModalProps extends UnifiedFilterContentProps {
   open: boolean;
@@ -66,12 +70,74 @@ export function Tree__UnifiedFilterPillRow_build(props: {
     <View class="flex-row flex-wrap gap-[8px]">
       {props.items.map((item) => (
         <Chip
-          key={item.id}
           label={item.label}
           selected={Boolean(item.selected)}
           onPress={() => props.onToggle?.(item.id)}
         />
       ))}
     </View>
+  );
+}
+
+export interface PtiloUnifiedCollectionFilterSheetProps {
+  readonly open: boolean;
+  readonly compact?: boolean;
+  readonly initialFilter: PtiloUnifiedFilter;
+  readonly title?: string;
+  readonly subtitle?: string;
+  readonly totalCount?: number;
+  readonly tagFacets?: readonly PtiloArtistTagFacet[];
+  readonly reactionCatalog?: readonly PtiloReactionCatalogItem[];
+  readonly focusQuery?: boolean;
+  readonly onDismiss: () => void;
+  readonly onApply: (next: PtiloUnifiedFilter) => void;
+}
+
+export function PtiloUnifiedCollectionFilterSheet(
+  props: PtiloUnifiedCollectionFilterSheetProps,
+) {
+  const renderContent = () => (
+    <PtiloUnifiedCollectionFilterContent
+      open={props.open}
+      compact={props.compact}
+      initialFilter={props.initialFilter}
+      title={props.title}
+      subtitle={props.subtitle}
+      totalCount={props.totalCount}
+      tagFacets={props.tagFacets}
+      reactionCatalog={props.reactionCatalog}
+      focusQuery={props.focusQuery}
+      onDismiss={props.onDismiss}
+      onApply={props.onApply}
+    />
+  );
+
+  if (props.compact) {
+    return (
+      <BottomSheet
+        testID="ptilo_collection_filter_sheet"
+        open={props.open}
+        modal={true}
+        showHandle={true}
+        accessibilityLabel="集合筛选"
+        onDismiss={props.onDismiss}
+      >
+        <View class="p-[16px] pb-[20px]">{renderContent()}</View>
+      </BottomSheet>
+    );
+  }
+
+  return (
+    <Dialog
+      testID="ptilo_collection_filter_sheet"
+      variant="basic"
+      open={props.open}
+      title=""
+      accessibilityLabel="集合筛选"
+      closeOnBackdrop={true}
+      onDismiss={props.onDismiss}
+    >
+      <View style={{ width: 860, maxWidth: "100%" }}>{renderContent()}</View>
+    </Dialog>
   );
 }

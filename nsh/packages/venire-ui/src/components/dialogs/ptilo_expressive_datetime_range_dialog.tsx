@@ -2,7 +2,7 @@
 // Rewritten from AST stub into a real typed NSH component ([V28-GEN-REWRITE-DIALOGS-1-R45]).
 
 import { signal, Text, View } from "nsh";
-import { Button, ButtonGroup, ButtonGroupItem, Card, Chip } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, Chip, Dialog } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface ExpressiveDateTimeRangeValue {
@@ -144,41 +144,85 @@ export function Tree__ExpressiveDateTimeRangeBodyState__buildMinuteGrid(props: {
   );
 }
 
-export function Tree__ExpressiveDateTimeRangeBodyState_build(
-  props: ExpressiveDateTimeRangeDialogProps = {},
-) {
-  const theme = useVenireExpressiveTheme();
+interface DateTimeRangeState {
+  readonly tab: () => "year" | "month" | "day" | "hour" | "minute";
+  readonly setTab: (next: "year" | "month" | "day" | "hour" | "minute") => void;
+  readonly year: () => number;
+  readonly setYear: (next: number) => void;
+  readonly month: () => number;
+  readonly setMonth: (next: number) => void;
+  readonly day: () => number;
+  readonly setDay: (next: number) => void;
+  readonly hour: () => number;
+  readonly setHour: (next: number) => void;
+  readonly minute: () => number;
+  readonly setMinute: (next: number) => void;
+}
+
+function createDateTimeRangeState(
+  initial?: Partial<ExpressiveDateTimeRangeValue>,
+): DateTimeRangeState {
   const now = new Date();
   const tab = signal<"year" | "month" | "day" | "hour" | "minute">("day");
-  const year = signal(props.initial?.year ?? now.getFullYear());
-  const month = signal(props.initial?.month ?? now.getMonth() + 1);
-  const day = signal(props.initial?.day ?? now.getDate());
-  const hour = signal(props.initial?.hour ?? 12);
-  const minute = signal(props.initial?.minute ?? 0);
+  const year = signal(initial?.year ?? now.getFullYear());
+  const month = signal(initial?.month ?? now.getMonth() + 1);
+  const day = signal(initial?.day ?? now.getDate());
+  const hour = signal(initial?.hour ?? 12);
+  const minute = signal(initial?.minute ?? 0);
+  return {
+    tab,
+    setTab: (v) => tab.set(v),
+    year,
+    setYear: (v) => year.set(v),
+    month,
+    setMonth: (v) => month.set(v),
+    day,
+    setDay: (v) => day.set(v),
+    hour,
+    setHour: (v) => hour.set(v),
+    minute,
+    setMinute: (v) => minute.set(v),
+  };
+}
 
+function DateTimeRangeQuickPanels(props: { state: DateTimeRangeState }) {
+  const theme = useVenireExpressiveTheme();
+  const s = props.state;
   return (
     <View class="flex-col gap-[12px]">
       <Text class="text-[13px] font-semibold" style={{ color: theme().colors.primary }}>
-        {`${year()}-${String(month()).padStart(2, "0")}-${String(day()).padStart(2, "0")} ${String(hour()).padStart(2, "0")}:${String(minute()).padStart(2, "0")}`}
+        {`${s.year()}-${String(s.month()).padStart(2, "0")}-${String(s.day()).padStart(2, "0")} ${String(s.hour()).padStart(2, "0")}:${String(s.minute()).padStart(2, "0")}`}
       </Text>
       <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="时间维度切换">
-        <ButtonGroupItem label="年" selected={tab() === "year"} onPress={() => tab.set("year")} />
-        <ButtonGroupItem label="月" selected={tab() === "month"} onPress={() => tab.set("month")} />
-        <ButtonGroupItem label="日" selected={tab() === "day"} onPress={() => tab.set("day")} />
-        <ButtonGroupItem label="时" selected={tab() === "hour"} onPress={() => tab.set("hour")} />
-        <ButtonGroupItem label="分" selected={tab() === "minute"} onPress={() => tab.set("minute")} />
+        <ButtonGroupItem label="年" selected={s.tab() === "year"} onPress={() => s.setTab("year")} />
+        <ButtonGroupItem label="月" selected={s.tab() === "month"} onPress={() => s.setTab("month")} />
+        <ButtonGroupItem label="日" selected={s.tab() === "day"} onPress={() => s.setTab("day")} />
+        <ButtonGroupItem label="时" selected={s.tab() === "hour"} onPress={() => s.setTab("hour")} />
+        <ButtonGroupItem label="分" selected={s.tab() === "minute"} onPress={() => s.setTab("minute")} />
       </ButtonGroup>
-      {tab() === "year" ? (
-        <Tree__ExpressiveDateTimeRangeBodyState__buildYearGrid selectedYear={year()} onSelect={(v) => year.set(v)} />
-      ) : tab() === "month" ? (
-        <Tree__ExpressiveDateTimeRangeBodyState__buildMonthGrid selectedMonth={month()} onSelect={(v) => month.set(v)} />
-      ) : tab() === "day" ? (
-        <Tree__ExpressiveDateTimeRangeBodyState__buildDayCalendar selectedDay={day()} onSelect={(v) => day.set(v)} />
-      ) : tab() === "hour" ? (
-        <Tree__ExpressiveDateTimeRangeBodyState__buildHourGrid selectedHour={hour()} onSelect={(v) => hour.set(v)} />
+      {s.tab() === "year" ? (
+        <Tree__ExpressiveDateTimeRangeBodyState__buildYearGrid selectedYear={s.year()} onSelect={s.setYear} />
+      ) : s.tab() === "month" ? (
+        <Tree__ExpressiveDateTimeRangeBodyState__buildMonthGrid selectedMonth={s.month()} onSelect={s.setMonth} />
+      ) : s.tab() === "day" ? (
+        <Tree__ExpressiveDateTimeRangeBodyState__buildDayCalendar selectedDay={s.day()} onSelect={s.setDay} />
+      ) : s.tab() === "hour" ? (
+        <Tree__ExpressiveDateTimeRangeBodyState__buildHourGrid selectedHour={s.hour()} onSelect={s.setHour} />
       ) : (
-        <Tree__ExpressiveDateTimeRangeBodyState__buildMinuteGrid selectedMinute={minute()} onSelect={(v) => minute.set(v)} />
+        <Tree__ExpressiveDateTimeRangeBodyState__buildMinuteGrid selectedMinute={s.minute()} onSelect={s.setMinute} />
       )}
+    </View>
+  );
+}
+
+export function Tree__ExpressiveDateTimeRangeBodyState_build(
+  props: ExpressiveDateTimeRangeDialogProps = {},
+) {
+  const state = createDateTimeRangeState(props.initial);
+
+  return (
+    <View class="flex-col gap-[12px]">
+      <DateTimeRangeQuickPanels state={state} />
       <View class="flex-row items-center justify-end gap-[8px] pt-[4px]">
         {props.onClose ? <Button variant="text" size="small" label="取消" onPress={props.onClose} /> : null}
         <Button
@@ -188,11 +232,11 @@ export function Tree__ExpressiveDateTimeRangeBodyState_build(
           label="确定"
           onPress={() =>
             props.onConfirm?.({
-              year: year(),
-              month: month(),
-              day: day(),
-              hour: hour(),
-              minute: minute(),
+              year: state.year(),
+              month: state.month(),
+              day: state.day(),
+              hour: state.hour(),
+              minute: state.minute(),
             })
           }
         />
@@ -204,19 +248,40 @@ export function Tree__ExpressiveDateTimeRangeBodyState_build(
 export function Tree_showPtiloExpressiveDateTimeRangeDialog(
   props: ExpressiveDateTimeRangeDialogProps = {},
 ) {
-  const theme = useVenireExpressiveTheme();
-  if (props.visible === false) return null;
+  const state = createDateTimeRangeState(props.initial);
+  const title = props.title ?? "选择日期与时间范围";
 
   return (
-    <View testID="expressive-datetime-range-dialog" class="w-full items-center justify-center p-[16px]">
-      <Card variant="elevated" radius={22} containerColor="surfaceContainerHigh" style={{ width: "100%", maxWidth: 440 }}>
-        <View class="p-[18px] gap-[10px]">
-          <Text class="text-[16px] font-bold" style={{ color: theme().colors.onSurface }}>
-            {props.title ?? "选择日期与时间范围"}
-          </Text>
-          <Tree__ExpressiveDateTimeRangeBodyState_build {...props} />
-        </View>
-      </Card>
-    </View>
+    <Dialog
+      testID="expressive-datetime-range-dialog"
+      variant="basic"
+      open={props.visible !== false}
+      title={title}
+      accessibilityLabel={title}
+      closeOnBackdrop={true}
+      onDismiss={props.onClose}
+      actions={
+        <>
+          {props.onClose ? <Button variant="text" size="small" label="取消" onPress={props.onClose} /> : null}
+          <Button
+            testID="datetime-range-confirm-btn"
+            variant="filled"
+            size="small"
+            label="确定"
+            onPress={() =>
+              props.onConfirm?.({
+                year: state.year(),
+                month: state.month(),
+                day: state.day(),
+                hour: state.hour(),
+                minute: state.minute(),
+              })
+            }
+          />
+        </>
+      }
+    >
+      <DateTimeRangeQuickPanels state={state} />
+    </Dialog>
   );
 }

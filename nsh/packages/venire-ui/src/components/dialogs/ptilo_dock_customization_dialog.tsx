@@ -15,6 +15,8 @@ import {
   Divider,
   Icon,
   IconButton,
+  List,
+  ListItem,
   Switch,
 } from "nsh-m3";
 import { ARROW_DOWNWARD, ARROW_UPWARD, CLOSE } from "nsh-m3/icons/rounded";
@@ -140,12 +142,15 @@ export function Tree_showPtiloDockCustomizationDialog(props: DockCustomizationDi
             </ButtonGroup>
 
             {scope() === "desktop" ? (
-              <View class="flex-row items-center gap-[8px]">
-                <Text class="text-[12px] font-semibold" style={{ color: c().onSurfaceVariant }}>
-                  默认收起侧栏
-                </Text>
-                <Switch checked={collapsed()} onChange={(e) => collapsed.set(e.checked)} />
-              </View>
+              <List variant="segmented" style={{ flex: 1, minWidth: 160 }}>
+                <ListItem
+                  headline="默认收起侧栏"
+                  role="switch"
+                  accessibilityState={{ checked: collapsed() }}
+                  onPress={() => collapsed.update((v) => !v)}
+                  trailing={<Switch checked={collapsed()} interactive={false} />}
+                />
+              </List>
             ) : null}
           </View>
 
@@ -170,23 +175,16 @@ export function Tree_showPtiloDockCustomizationDialog(props: DockCustomizationDi
             <View class="flex-col gap-[6px]">
               {draft().map((item, idx) => (
                 <Card key={`${item.id}_${idx}`} variant="outlined" radius={12} containerColor="surfaceContainerLow">
-                  <View class="flex-row items-center justify-between px-[10px] py-[6px] gap-[6px]">
-                    <View
-                      class="flex-row items-center gap-[8px]"
-                      role="button"
-                      style={{ flex: 1, minWidth: 0, cursor: "pointer" }}
-                      onClick={() => toggle(item.id)}
-                    >
-                      <Checkbox checked={item.visible} onChange={() => toggle(item.id)} />
-                      <Text class="text-[13px] font-semibold" style={{ color: c().onSurface }}>
-                        {item.label}
-                      </Text>
-                      <Badge
-                        inline
-                        label={item.group === "site" ? "站点" : "主导航"}
-                        containerColor="surfaceContainerHighest"
-                      />
-                    </View>
+                  <View class="flex-row items-center justify-between pr-[8px] gap-[4px]">
+                    <ListItem
+                      headline={item.label}
+                      supportingText={item.group === "site" ? "站点" : "主导航"}
+                      role="checkbox"
+                      accessibilityState={{ checked: item.visible }}
+                      leading={<Checkbox checked={item.visible} interactive={false} />}
+                      onPress={() => toggle(item.id)}
+                      style={{ flex: 1, minWidth: 0 }}
+                    />
                     <View class="flex-row items-center gap-[2px]">
                       <IconButton
                         size="extraSmall"
