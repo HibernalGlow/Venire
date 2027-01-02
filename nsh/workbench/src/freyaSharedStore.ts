@@ -480,7 +480,9 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
           ? entry.group
           : (() => {
               const sec = classifySidebarRoute(siteCtx.archetype, entry.id);
-              if (sec === "browse") return "站点浏览";
+              if (sec === "browse" || (siteCtx.archetype === "creatorArchive" && entry.id === "discover")) {
+                return "站点浏览";
+              }
               if (sec === "spine") return "全局资产";
               if (sec === "standalone") return "";
               return entry.group;
