@@ -8,7 +8,7 @@
  * `PtiloOverlayArtworkCard` with top-3 `cookie12Sided` rank badges.
  */
 
-import { Canvas, Image, List, signal, Text, View } from "nsh";
+import { Image, List, signal, Text, View } from "nsh";
 import {
   Button,
   Card,
@@ -56,102 +56,19 @@ import {
   type PresetItem,
 } from "./searchBackend";
 import { SearchIcon } from "./SearchIcons";
-
-const SORT_OPTIONS: readonly { key: LocalRankingSortKey; label: string }[] = [
-  { key: "bookmarks", label: "收藏↓" },
-  { key: "views", label: "浏览↓" },
-  { key: "rate", label: "收藏率↓" },
-  { key: "formula", label: "综合公式↓" },
-  { key: "date", label: "最新↓" },
-  { key: "date_asc", label: "最早↑" },
-];
-
-const TIME_RANGE_OPTIONS: readonly { key: LocalRankingTimeRangeKey; label: string }[] = [
-  { key: "all", label: "全部时间" },
-  { key: "24h", label: "24h" },
-  { key: "7d", label: "近一周" },
-  { key: "1m", label: "近一月" },
-  { key: "6m", label: "近半年" },
-  { key: "1y", label: "近一年" },
-];
-
-function fmtCompact(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 10_000) return `${(value / 10_000).toFixed(1)}w`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`;
-  return String(value);
-}
-
-function fmtDate(ms?: number | null): string {
-  if (!ms || ms <= 0) return "—";
-  const d = new Date(ms);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function resolveProviderLabel(providerId?: string): string {
-  const key = (providerId ?? "pixiv").trim().toLowerCase();
-  if (key === "pixiv" || !key) return "Pixiv";
-  if (key === "danbooru") return "Danbooru";
-  if (key === "gelbooru") return "Gelbooru";
-  if (key === "yandere") return "Yande.re";
-  if (key === "konachan") return "Konachan";
-  return providerId ?? "Pixiv";
-}
-
-function SortGlyph(props: { color: string; size?: number }) {
-  const s = () => props.size ?? 16;
-  return (
-    <Canvas
-      style={{ width: s(), height: s() }}
-      draw={(ctx: any, sz: { width: number; height: number }) => {
-        const w = sz.width;
-        const h = sz.height;
-        ctx.strokeStyle = props.color;
-        ctx.lineWidth = Math.max(1.5, w * 0.11);
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(w * 0.16, h * 0.28);
-        ctx.lineTo(w * 0.84, h * 0.28);
-        ctx.moveTo(w * 0.16, h * 0.52);
-        ctx.lineTo(w * 0.64, h * 0.52);
-        ctx.moveTo(w * 0.16, h * 0.76);
-        ctx.lineTo(w * 0.42, h * 0.76);
-        ctx.stroke();
-      }}
-    />
-  );
-}
-
-function CalendarGlyph(props: { color: string; size?: number }) {
-  const s = () => props.size ?? 16;
-  return (
-    <Canvas
-      style={{ width: s(), height: s() }}
-      draw={(ctx: any, sz: { width: number; height: number }) => {
-        const w = sz.width;
-        const h = sz.height;
-        ctx.strokeStyle = props.color;
-        ctx.lineWidth = Math.max(1.4, w * 0.1);
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.roundRect(w * 0.16, h * 0.24, w * 0.68, h * 0.6, w * 0.12);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(w * 0.16, h * 0.44);
-        ctx.lineTo(w * 0.84, h * 0.44);
-        ctx.moveTo(w * 0.34, h * 0.14);
-        ctx.lineTo(w * 0.34, h * 0.3);
-        ctx.moveTo(w * 0.66, h * 0.14);
-        ctx.lineTo(w * 0.66, h * 0.3);
-        ctx.stroke();
-      }}
-    />
-  );
-}
+import {
+  CalendarGlyph,
+  fmtCompact,
+  LocalRankingOverflowMenu,
+  LocalRankingPresetPickerPanel,
+  LocalRankingRevisionsCard,
+  LocalRankingStatsCard,
+  LocalRankingWorkMetricsCard,
+  resolveProviderLabel,
+  SORT_OPTIONS,
+  SortGlyph,
+  TIME_RANGE_OPTIONS,
+} from "./localRankingBoardHelpers";
 
 export interface LocalRankingBoardPaneProps {
   readonly compact: boolean;
@@ -627,175 +544,61 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
 
       {/* Inline Preset Picker Popover */}
       {presetPickerOpen() ? (
-        <Card
-          testID="local_ranking_preset_picker_panel"
-          variant="outlined"
-          style={{
-            backgroundColor: c().surfaceContainerHigh,
-            borderColor: c().outlineVariant,
-            borderRadius: 18,
-            padding: 12,
-            rowGap: 8,
+        <LocalRankingPresetPickerPanel
+          presets={allPresets()}
+          selectedPresetId={activePreset()?.id ?? props.activePresetId}
+          onSelectPreset={(id) => {
+            presetPickerOpen.set(false);
+            props.onSelectPreset(id);
           }}
-        >
-          <View class="flex-row items-center justify-between">
-            <Text class="text-[13px] font-bold" style={{ color: c().onSurface }}>
-              选择本地采集预设
-            </Text>
-            <Button
-              variant="text"
-              size="extraSmall"
-              label="返回看板"
-              onPress={() => {
-                presetPickerOpen.set(false);
-                props.onBackToBoard();
-              }}
-            />
-          </View>
-          {allPresets().length === 0 ? (
-            <Text class="text-[12px]" style={{ color: c().onSurfaceVariant }}>
-              暂无已保存的采集预设。
-            </Text>
-          ) : (
-            <View class="flex-col gap-[6px]">
-              {allPresets().map((preset) => {
-                const selected = preset.id === (activePreset()?.id ?? props.activePresetId);
-                return (
-                  <View
-                    role="button"
-                    onPress={() => {
-                      presetPickerOpen.set(false);
-                      props.onSelectPreset(preset.id);
-                    }}
-                    class="px-[12px] py-[9px] rounded-[12px] flex-row items-center justify-between gap-[8px]"
-                    style={{
-                      backgroundColor: selected
-                        ? c().secondaryContainer
-                        : c().surfaceContainerLow,
-                    }}
-                  >
-                    <View class="flex-row items-center gap-[8px] flex-1" style={{ minWidth: 0 }}>
-                      <SearchIcon
-                        kind="bookmarkFilled"
-                        size={14}
-                        color={selected ? c().onSecondaryContainer : c().primary}
-                      />
-                      <Text
-                        class="text-[13px] font-semibold truncate flex-1"
-                        style={{
-                          color: selected ? c().onSecondaryContainer : c().onSurface,
-                        }}
-                      >
-                        {preset.label}
-                      </Text>
-                    </View>
-                    <Text
-                      class="text-[11.5px]"
-                      style={{
-                        color: selected ? c().onSecondaryContainer : c().onSurfaceVariant,
-                      }}
-                    >
-                      {`${resolveProviderLabel(preset.providerId)} · ${preset.count}`}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          )}
-        </Card>
+          onBackToBoard={() => {
+            presetPickerOpen.set(false);
+            props.onBackToBoard();
+          }}
+        />
       ) : null}
 
       {/* Inline Overflow Menu Popover */}
       {overflowMenuOpen() ? (
-        <Card
-          testID="local_ranking_overflow_menu"
-          variant="outlined"
-          style={{
-            backgroundColor: c().surfaceContainerHigh,
-            borderColor: c().outlineVariant,
-            borderRadius: 16,
-            padding: 10,
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: 8,
+        <LocalRankingOverflowMenu
+          canCancel={props.collecting || props.runStatus?.status === "PAUSED"}
+          canClear={displayCount() > 0 && !props.collecting}
+          onRefresh={() => {
+            overflowMenuOpen.set(false);
+            props.onRefresh();
           }}
-        >
-          <Button
-            variant="tonal"
-            size="extraSmall"
-            label="刷新榜单"
-            onPress={() => {
-              overflowMenuOpen.set(false);
-              props.onRefresh();
-            }}
-          />
-          {props.collecting || props.runStatus?.status === "PAUSED" ? (
-            <Button
-              variant="tonal"
-              size="extraSmall"
-              label="停止采集"
-              onPress={() => {
-                overflowMenuOpen.set(false);
-                props.onCancelRun();
-              }}
-            />
-          ) : null}
-          <Button
-            variant="tonal"
-            size="extraSmall"
-            label="榜单统计"
-            onPress={() => {
-              overflowMenuOpen.set(false);
-              revisionsOpen.set(false);
-              statsOpen.update((v) => !v);
-            }}
-          />
-          <Button
-            variant="tonal"
-            size="extraSmall"
-            label="版本历史"
-            onPress={() => {
-              overflowMenuOpen.set(false);
-              statsOpen.set(false);
-              revisionsOpen.update((v) => !v);
-              props.onLoadRevisions();
-            }}
-          />
-          <Button
-            variant="tonal"
-            size="extraSmall"
-            label="采集设置"
-            testID="local_ranking_open_settings_btn"
-            onPress={() => {
-              overflowMenuOpen.set(false);
-              statsOpen.set(false);
-              revisionsOpen.set(false);
-              const next = !settingsOpen();
-              settingsOpen.set(next);
-              if (next) void loadPresetConfig();
-            }}
-          />
-          <Button
-            variant="tonal"
-            size="extraSmall"
-            label="全部预设"
-            onPress={() => {
-              overflowMenuOpen.set(false);
-              props.onBackToBoard();
-            }}
-          />
-          {displayCount() > 0 && !props.collecting ? (
-            <Button
-              variant="text"
-              size="extraSmall"
-              label="清空采集"
-              onPress={() => {
-                overflowMenuOpen.set(false);
-                props.onClearLocalRanking();
-              }}
-            />
-          ) : null}
-        </Card>
+          onCancelRun={() => {
+            overflowMenuOpen.set(false);
+            props.onCancelRun();
+          }}
+          onToggleStats={() => {
+            overflowMenuOpen.set(false);
+            revisionsOpen.set(false);
+            statsOpen.update((v) => !v);
+          }}
+          onToggleRevisions={() => {
+            overflowMenuOpen.set(false);
+            statsOpen.set(false);
+            revisionsOpen.update((v) => !v);
+            props.onLoadRevisions();
+          }}
+          onToggleSettings={() => {
+            overflowMenuOpen.set(false);
+            statsOpen.set(false);
+            revisionsOpen.set(false);
+            const next = !settingsOpen();
+            settingsOpen.set(next);
+            if (next) void loadPresetConfig();
+          }}
+          onBackToBoard={() => {
+            overflowMenuOpen.set(false);
+            props.onBackToBoard();
+          }}
+          onClearLocalRanking={() => {
+            overflowMenuOpen.set(false);
+            props.onClearLocalRanking();
+          }}
+        />
       ) : null}
 
       {/* ============ ROW 2: PtiloLocalRankingToolbar ============ */}
@@ -876,39 +679,9 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
       ) : null}
 
       {/* Optional Stats Panel */}
-      {statsOpen() ? (() => {
-        const st = computeStats();
-        return (
-          <Card
-            testID="local_ranking_stats_panel"
-            variant="outlined"
-            style={{
-              backgroundColor: c().surfaceContainerLow,
-              borderColor: c().outlineVariant,
-              borderRadius: 16,
-              padding: 14,
-              rowGap: 6,
-            }}
-          >
-            <View class="flex-row items-center justify-between">
-              <Text class="text-[13.5px] font-bold" style={{ color: c().onSurface }}>
-                榜单统计
-              </Text>
-              <Button variant="text" size="extraSmall" label="关闭" onPress={() => statsOpen.set(false)} />
-            </View>
-            {st ? (
-              <View class="flex-row flex-wrap gap-[14px]">
-                <Text class="text-[12px]" style={{ color: c().onSurfaceVariant }}>{`已加载 ${st.count} 篇`}</Text>
-                <Text class="text-[12px]" style={{ color: c().onSurfaceVariant }}>{`中位收藏 ${fmtCompact(st.medianBookmarks)}`}</Text>
-                <Text class="text-[12px]" style={{ color: c().onSurfaceVariant }}>{`总浏览 ${fmtCompact(st.totalViews)}`}</Text>
-                <Text class="text-[12px]" style={{ color: c().onSurfaceVariant }}>{`平均收藏率 ${st.avgRate}`}</Text>
-              </View>
-            ) : (
-              <Text class="text-[12px]" style={{ color: c().onSurfaceVariant }}>暂无统计数据。</Text>
-            )}
-          </Card>
-        );
-      })() : null}
+      {statsOpen() ? (
+        <LocalRankingStatsCard stats={computeStats()} onClose={() => statsOpen.set(false)} />
+      ) : null}
 
       {/* Optional Advanced Capture Settings Panel (13 canonical ~/.freya/ keys) */}
       {settingsOpen() ? (
@@ -981,96 +754,23 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
 
       {/* Optional Revisions Panel */}
       {revisionsOpen() ? (
-        <Card
-          testID="local_ranking_revisions_panel"
-          variant="outlined"
-          style={{
-            backgroundColor: c().surfaceContainerLow,
-            borderColor: c().outlineVariant,
-            borderRadius: 16,
-            padding: 14,
-            rowGap: 6,
-          }}
-        >
-          <View class="flex-row items-center justify-between">
-            <Text class="text-[13.5px] font-bold" style={{ color: c().onSurface }}>
-              采集版本历史
-            </Text>
-            <Button variant="text" size="extraSmall" label="关闭" onPress={() => revisionsOpen.set(false)} />
-          </View>
-          {props.revisions.length === 0 ? (
-            <Text class="text-[12px]" style={{ color: c().onSurfaceVariant }}>暂无历史快照。</Text>
-          ) : (
-            props.revisions.slice(0, 6).map((rev) => (
-              <View class="flex-row items-center justify-between py-[2px]">
-                <Text class="text-[12.5px] font-semibold" style={{ color: c().onSurface }}>
-                  {rev.archivedAt ? `归档于 ${fmtDate(rev.archivedAt)}` : "当前版本"}
-                </Text>
-                <Text class="text-[11.5px]" style={{ color: c().onSurfaceVariant }}>
-                  {`创建于 ${fmtDate(rev.createdAt)}`}
-                </Text>
-              </View>
-            ))
-          )}
-        </Card>
+        <LocalRankingRevisionsCard
+          revisions={props.revisions}
+          onClose={() => revisionsOpen.set(false)}
+        />
       ) : null}
 
       {/* Optional Work Metrics Dialog Card */}
       {metricsTarget() ? (() => {
         const target = metricsTarget()!;
-        const views = getViews(target.art);
-        const ratePct =
-          views > 0 ? `${((target.art.bookmarkCount / views) * 100).toFixed(2)}%` : "0.00%";
-        const pubDate = getCreateDate(target.art).slice(0, 10);
         return (
-          <Card
-            testID="local_ranking_work_metrics_card"
-            variant="outlined"
-            style={{
-              backgroundColor: c().surfaceContainerLow,
-              borderColor: c().outlineVariant,
-              borderRadius: 20,
-              padding: 16,
-              rowGap: 10,
-            }}
-          >
-            <View class="flex-row items-center justify-between gap-[10px]">
-              <View class="flex-row items-center gap-[8px] flex-1" style={{ minWidth: 0 }}>
-                <View
-                  class="px-[9px] py-[3px] rounded-full"
-                  style={{ backgroundColor: target.rank <= 3 ? c().primary : c().secondaryContainer }}
-                >
-                  <Text
-                    class="text-[12px] font-extrabold"
-                    style={{ color: target.rank <= 3 ? c().onPrimary : c().onSecondaryContainer }}
-                  >
-                    {`#${target.rank}`}
-                  </Text>
-                </View>
-                <View class="flex-col flex-1" style={{ minWidth: 0 }}>
-                  <Text class="text-[14px] font-bold truncate" style={{ color: c().onSurface }}>
-                    {target.art.title}
-                  </Text>
-                  <Text class="text-[12px] truncate" style={{ color: c().onSurfaceVariant }}>
-                    {target.art.artistName}
-                  </Text>
-                </View>
-              </View>
-              <Button variant="text" size="extraSmall" label="关闭" onPress={() => metricsTarget.set(null)} />
-            </View>
-            <View
-              class="rounded-[14px] p-[12px] flex-row flex-wrap gap-[14px]"
-              style={{ backgroundColor: c().surfaceContainer }}
-            >
-              <Text class="text-[12.5px]" style={{ color: c().onSurface }}>{`收藏：${target.art.bookmarkCount}`}</Text>
-              <Text class="text-[12.5px]" style={{ color: c().onSurface }}>{`浏览：${views}`}</Text>
-              <Text class="text-[12.5px]" style={{ color: c().onSurface }}>{`收藏率：${ratePct}`}</Text>
-              <Text class="text-[12.5px]" style={{ color: c().onSurface }}>{`页数：${target.art.pageCount ?? 1}P`}</Text>
-              {pubDate ? (
-                <Text class="text-[12.5px]" style={{ color: c().onSurface }}>{`发布：${pubDate}`}</Text>
-              ) : null}
-            </View>
-          </Card>
+          <LocalRankingWorkMetricsCard
+            art={target.art}
+            rank={target.rank}
+            views={getViews(target.art)}
+            pubDate={getCreateDate(target.art).slice(0, 10)}
+            onClose={() => metricsTarget.set(null)}
+          />
         );
       })() : null}
 

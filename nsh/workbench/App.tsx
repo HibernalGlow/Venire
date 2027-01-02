@@ -201,11 +201,11 @@ export function App() {
   const panelBg = () => rooms().roomBg;
   const desktopDestinations = () =>
     isTelegramWorkspace()
-      ? buildQuillSidebarDestinations()
+      ? sharedStore.groupDesktopDestinations(buildQuillSidebarDestinations())
       : isXWorkspace()
-        ? buildXSidebarDestinations()
+        ? sharedStore.groupDesktopDestinations(buildXSidebarDestinations())
         : isRossiWorkspace()
-          ? buildRossiSidebarDestinations(skwirEnabled())
+          ? sharedStore.groupDesktopDestinations(buildRossiSidebarDestinations(skwirEnabled()))
           : sharedStore.resolveDesktopDestinations(undefined, false);
   const mobileDockTabs = () =>
     isTelegramWorkspace()

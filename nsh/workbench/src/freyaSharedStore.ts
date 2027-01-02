@@ -13,6 +13,7 @@
  */
 
 import { signal } from "nsh";
+import { createSidebarProjection, defaultSidebarGroup, sidebarGroupsKey } from "./sidebarGroups";
 import type { VenireMobileDockDestination } from "../../packages/venire-ui/src/components/mobile";
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import type { VenireSidebarWorkspaceSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebarWorkspaceHeader";
@@ -44,7 +45,6 @@ import { ptiloSiteGlyphForKey } from "../../packages/venire-ui/src";
 import { buildDirectSiteSwitcherItems, canonicalSiteKeyForWorkspace } from "./directSiteCatalog";
 import { resolveActiveSiteContext } from "./siteArchetype";
 import {
-  classifySidebarRoute,
   resolveDefaultRouteForSite,
   resolveSidebarRouteLabel,
 } from "./siteSwitchCoordinator";
@@ -462,6 +462,20 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
 
   // --- Navigation / Dock / TopBar dynamic resolution ---
 
+  const projectSidebar = createSidebarProjection();
+  const groupDesktopDestinations = (
+    rows: readonly VenireSidebarDestinationSpec[],
+    ws: WorkspaceDefRecord = activeWorkspace(),
+    catalog?: readonly Pick<VenireSidebarDestinationSpec, "id" | "group">[],
+  ) => projectSidebar(rows, stringValue(sidebarGroupsKey(ws), ""), catalog);
+
+  const sidebarCatalog = (ws: WorkspaceDefRecord, includeWulfperl = false) => {
+    const { archetype } = activeSiteContext(ws);
+    return TAB_CATALOG.filter(entry => (includeWulfperl || entry.id !== "wulfperl")
+      && workspaceAllowsTab(ws, entry.id, includeWulfperl))
+      .map(entry => ({ ...entry, group: defaultSidebarGroup(archetype, entry) }));
+  };
+
   const resolveDesktopDestinations = (
     ws: WorkspaceDefRecord = activeWorkspace(),
     includeWulfperl = true,
@@ -546,21 +560,10 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       : {};
     const activeLayers = Object.keys(siteLayers).length > 0 ? siteLayers : globalLayers;
 
-    return orderedIds.map((id) => {
+    const rows = orderedIds.map((id) => {
       const entry = TAB_BY_ID[id];
       const lyr = activeLayers[id] ?? defaultPtiloTabLayers(id);
-      // Dock order controls placement within a section, never section membership.
-      let group = entry.group;
-      if (siteCtx.archetype !== "pixiv") {
-        const section = classifySidebarRoute(siteCtx.archetype, entry.id);
-        if (section === "browse" || (siteCtx.archetype === "creatorArchive" && entry.id === "discover")) {
-          group = "站点浏览";
-        } else if (section === "spine") {
-          group = "全局资产";
-        } else if (section === "standalone") {
-          group = "";
-        }
-      }
+      const group = defaultSidebarGroup(siteCtx.archetype, entry);
       return {
         id: entry.id,
         label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
@@ -570,6 +573,8 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
         layers: { back: lyr.back, front: lyr.front, overlap: lyr.overlap, randomOnSelect: lyr.randomOnSelect },
       };
     });
+    const saved = stringValue(sidebarGroupsKey(ws), "");
+    return saved ? projectSidebar(rows, saved, sidebarCatalog(ws, includeWulfperl)) : rows;
   };
 
   const resolveMobileDockTabs = (
@@ -802,6 +807,8 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     recommendedArtistsRefreshOnEnter,
     recommendRefreshOnEnter,
     resolveDesktopDestinations,
+    groupDesktopDestinations,
+    sidebarCatalog,
     resolveMobileDockTabs,
     resolveTopBarCustomization,
     topBarDraft, bubblePlacement,

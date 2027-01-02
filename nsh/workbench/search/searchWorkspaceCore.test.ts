@@ -8,8 +8,10 @@ import {
   applyUsersTierCore,
   buildBooruSearchRequestCore,
   canonicalBooruArtworkIdCore,
+  effectiveQueryPreviewCore,
   groupHistoryCore,
   groupPresetsCore,
+  listVisibilitySourcesCore,
   normalizeBooruSourceKeyCore,
   timelineBucketCore,
 } from "./searchWorkspaceCore";
@@ -96,4 +98,31 @@ export function runSearchWorkspaceCoreContracts(): void {
     UNSUPPORTED_CROSS_SOURCE_IDS.includes("all_prisma"),
     "UNSUPPORTED_CROSS_SOURCE_IDS documents all_prisma",
   );
+
+  const sources = listVisibilitySourcesCore();
+  assert(sources.length === 8, "visibility_sources returns 8 canonical sources");
+  assert(sources[0] === "pixiv", "first visibility source is pixiv");
+  assert(sources.includes("all_prisma"), "visibility_sources includes all_prisma");
+  assert(sources.includes("e621"), "visibility_sources includes e621");
+
+  const preview = effectiveQueryPreviewCore({
+    query: "blue_archive",
+    source: "Pixiv",
+    filters: {
+      sort_label: "按热度",
+      users_tier: "1000+",
+      start_date: "2026-01-01",
+    },
+  });
+  if (preview) {
+    assert(
+      preview.query.includes("1000users入り"),
+      "effectiveQueryPreviewCore appends pixiv users tier",
+    );
+    assert(preview.activeCount >= 2, "effectiveQueryPreviewCore counts active filters");
+    assert(
+      preview.dateDisablesPopular === true,
+      "effectiveQueryPreviewCore flags dateDisablesPopular when date filter is set",
+    );
+  }
 }
