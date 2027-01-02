@@ -20,6 +20,9 @@ import {
 } from "../../packages/venire-ui/src/components/dialogs/ptilo_stats_widgets";
 import { FreyaWidgetBoard, type FreyaWidgetShellMeta } from "./FreyaWidgetBoard";
 import { dispatchRpc } from "./ptiloBackend";
+import type { FreyaSharedStore } from "./freyaSharedStore";
+import { TopBarConfiguredActions } from "./topBarZoneAdapter";
+import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 
 interface Overview {
   overview: {
@@ -112,6 +115,8 @@ export function WidgetStatsPage(props: {
   bookmarkedIds: () => readonly string[];
   downloads: () => number | undefined;
   back: () => void;
+  sharedStore?: FreyaSharedStore;
+  onOpenTopBarCustomizer?: () => void;
 }) {
   const theme = useVenireExpressiveTheme();
   const range = signal("30d");
@@ -194,18 +199,55 @@ export function WidgetStatsPage(props: {
           <Text class="text-[20px] font-bold flex-1" style={{ color: theme().colors.onSurface, lineHeight: 24, minWidth: 0 }}>
             数据中心
           </Text>
-          <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="数据中心操作">
-            <ButtonGroupItem
-              selected={pixivOnly()}
-              label={pixivOnly() ? "仅看 Pixiv" : "全部来源"}
-              onPress={() => pixivOnly.update(v => !v)}
+          {props.sharedStore ? (
+            <TopBarConfiguredActions
+              testID="stats-topbar-actions"
+              zoneConfig={() => props.sharedStore?.resolveTopBarConfigForPage("stats")}
+              ruleSource="topBarActions"
+              size={() => 32}
+              spacing={2}
+              showCustomizeInOverflow={Boolean(props.onOpenTopBarCustomizer)}
+              onOpenCustomize={props.onOpenTopBarCustomizer}
+              actions={[
+                {
+                  id: "source",
+                  label: pixivOnly() ? "仅看 Pixiv" : "全部来源",
+                  selected: pixivOnly(),
+                  defaultPlacement: "visible",
+                  onPress: () => pixivOnly.update(v => !v),
+                  renderIcon: () => <VenireGlyph name="filter" size={15} />,
+                },
+                {
+                  id: "layout",
+                  label: editing() ? "完成编辑" : "定制布局",
+                  selected: editing(),
+                  defaultPlacement: "visible",
+                  onPress: () => editing.update(v => !v),
+                  renderIcon: () => <VenireGlyph name="dashboard" size={15} />,
+                },
+                {
+                  id: "refresh",
+                  label: "刷新",
+                  defaultPlacement: "hidden",
+                  onPress: () => void load(range()),
+                  renderIcon: () => <VenireGlyph name="refresh" size={15} />,
+                },
+              ]}
             />
-            <ButtonGroupItem
-              selected={editing()}
-              label={editing() ? "完成编辑" : "定制布局"}
-              onPress={() => editing.update(v => !v)}
-            />
-          </ButtonGroup>
+          ) : (
+            <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="数据中心操作">
+              <ButtonGroupItem
+                selected={pixivOnly()}
+                label={pixivOnly() ? "仅看 Pixiv" : "全部来源"}
+                onPress={() => pixivOnly.update(v => !v)}
+              />
+              <ButtonGroupItem
+                selected={editing()}
+                label={editing() ? "完成编辑" : "定制布局"}
+                onPress={() => editing.update(v => !v)}
+              />
+            </ButtonGroup>
+          )}
         </View>
 
         {/* Row 2: Connected Chinese period selector */}

@@ -44,6 +44,8 @@ import { asArtwork } from "./rossiArtwork";
 import { findDownloadChapterViaCrux } from "./rossiCruxBridge";
 import { pauseAllRossiDownloads, resumeAllRossiDownloads, rossiDownloadCruxView } from "./rossiDownloads";
 import { SharedDownloadSiteRegistry } from "../../packages/venire-ui/src/components/downloads/shared_download_parity";
+import { TopBarConfiguredActions, type TopBarConfiguredActionSpec } from "./topBarZoneAdapter";
+import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 
 export function DownloadWorkspace(props: {
   host: AppWorkspacePagesProps;
@@ -422,6 +424,57 @@ export function DownloadWorkspace(props: {
           canManage={host.backendReady}
           desktopFiles={!["android", "ios", "web"].includes(platform())}
           onRefresh={refresh}
+          actionsSlot={(ctx) => {
+            const list: TopBarConfiguredActionSpec[] = [];
+            if (ctx.showGridToggle) {
+              list.push({
+                id: "layout",
+                testID: ctx.isGrid ? "downloads-list" : "downloads-grid",
+                label: tr(ctx.isGrid ? "downloads.list" : "downloads.grid"),
+                defaultPlacement: "visible",
+                onPress: ctx.toggleGrid,
+                renderIcon: () => <VenireGlyph name={ctx.isGrid ? "layers" : "gridView"} size={15} />,
+              });
+            }
+            if (ctx.canManage) {
+              list.push({
+                id: "folder",
+                testID: "downloads-folder",
+                label: tr("downloads.folder"),
+                defaultPlacement: "visible",
+                onPress: ctx.openFolder,
+                renderIcon: () => <VenireGlyph name="folder" size={15} />,
+              });
+            }
+            list.push({
+              id: "tools",
+              testID: "downloads-tools",
+              label: tr("downloads.tools"),
+              selected: ctx.menuOpen,
+              defaultPlacement: "visible",
+              onPress: ctx.toggleMenu,
+              renderIcon: () => <VenireGlyph name="sliders" size={15} />,
+            });
+            list.push({
+              id: "refresh",
+              label: tr("common.refresh"),
+              defaultPlacement: "hidden",
+              onPress: refresh,
+              renderIcon: () => <VenireGlyph name="refresh" size={15} />,
+            });
+            return (
+              <TopBarConfiguredActions
+                testID="downloads-topbar-actions"
+                zoneConfig={() => store.resolveTopBarConfigForPage("downloads")}
+                ruleSource="topBarActions"
+                size={() => 32}
+                spacing={2}
+                showCustomizeInOverflow={Boolean(host.onOpenTopBarCustomizer)}
+                onOpenCustomize={host.onOpenTopBarCustomizer}
+                actions={list}
+              />
+            );
+          }}
           onBack={
             host.onBubbleBack ??
             (() => host.onSelectNav(host.isRossiWorkspace?.() ? "rossi:discover" : "recommend"))

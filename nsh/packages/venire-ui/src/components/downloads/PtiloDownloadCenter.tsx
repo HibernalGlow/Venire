@@ -94,6 +94,15 @@ export interface CenterProps {
   onRefresh: () => void;
   onBack: () => void;
   onOpenFolder: () => void;
+  actionsSlot?: (ctx: {
+    readonly isGrid: boolean;
+    readonly toggleGrid: () => void;
+    readonly openFolder: () => void;
+    readonly canManage: boolean;
+    readonly menuOpen: boolean;
+    readonly toggleMenu: () => void;
+    readonly showGridToggle: boolean;
+  }) => JSX.Element;
   onOpen: (row: CenterRow) => void;
   onDetail: (row: CenterRow) => void;
   onAction: (action: CenterAction, row?: CenterRow) => void;
@@ -273,6 +282,21 @@ export function PtiloDownloadCenter(p: CenterProps) {
     </Scroll>
   );
   const actions = () => {
+    if (p.actionsSlot) {
+      return (
+        <View style={{ flexShrink: 0 }}>
+          {p.actionsSlot({
+            isGrid: grid(),
+            toggleGrid: () => grid.update((v) => !v),
+            openFolder: p.onOpenFolder,
+            canManage: p.canManage(),
+            menuOpen: panel() === "menu",
+            toggleMenu: () => panel.update((v) => (v === "menu" ? "none" : "menu")),
+            showGridToggle: q().tab !== "history",
+          })}
+        </View>
+      );
+    }
     const list: { key: string; source: string; press: () => void; selected?: boolean }[] = [];
     if (q().tab !== "history") {
       list.push({
