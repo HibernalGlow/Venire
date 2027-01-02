@@ -335,9 +335,9 @@ export function detailSchemeFromExpressiveColors(
     onTertiaryContainer: colors.onTertiaryContainer,
     error: colors.error,
     errorContainer:
-      colors.errorContainer ??
-      detailAlphaBlend(colors.error, isDark ? 0.24 : 0.14, colors.surfaceContainerHigh),
-    onErrorContainer: colors.onErrorContainer ?? (isDark ? colors.error : colors.onSurface),
+      colors.errorContainer ?? (isDark ? "#93000A" : "#FFDAD6"),
+    onErrorContainer:
+      colors.onErrorContainer ?? (isDark ? "#FFDAD6" : "#410002"),
     surface: colors.surface,
     surfaceContainerLowest: colors.surfaceContainerLowest,
     surfaceContainerLow: colors.surfaceContainerLow,
