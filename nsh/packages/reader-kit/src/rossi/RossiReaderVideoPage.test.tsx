@@ -180,3 +180,54 @@ test("RossiReaderVideoPage exports cleanly without numberOfLines or inline svg",
   expect(src).not.toContain("numberOfLines");
   expect(src).not.toContain("<svg");
 });
+
+test("RossiReaderVideoPage supports compact, backend pill, pin, frame step, audio-only, and fullscreen props", () => {
+  const session = createRossiVideoSession({
+    pages: MIXED_PAGES,
+    initialPageIndex: 1,
+    libmpvAvailable: true,
+    nowMs: 0,
+  });
+  const el = RossiReaderVideoPage({
+    session,
+    page: MIXED_PAGES[1],
+    compact: false,
+    pinned: true,
+    audioOnly: true,
+    activeBackendId: "rossi.mpv",
+    onSwitchBackend: () => {},
+    onTogglePin: () => {},
+    onStepFrame: () => {},
+    onToggleAudioOnly: () => {},
+    onFullscreen: () => {},
+    onTogglePlayPause: () => {},
+    onSeekRelative: () => {},
+    onScrubChange: () => {},
+    onScrubCommit: () => {},
+    onSetRate: () => {},
+    onToggleMute: () => {},
+    onCycleLoopMode: () => {},
+    onPrevPage: () => {},
+    onNextPage: () => {},
+    onCloseSession: () => {},
+  });
+  expect(el).toBeTruthy();
+
+  const compactEl = RossiReaderVideoPage({
+    session,
+    page: MIXED_PAGES[1],
+    compact: true,
+    onFullscreen: () => {},
+    onTogglePlayPause: () => {},
+    onSeekRelative: () => {},
+    onScrubChange: () => {},
+    onScrubCommit: () => {},
+    onSetRate: () => {},
+    onToggleMute: () => {},
+    onCycleLoopMode: () => {},
+    onPrevPage: () => {},
+    onNextPage: () => {},
+    onCloseSession: () => {},
+  });
+  expect(compactEl).toBeTruthy();
+});
