@@ -21,9 +21,44 @@ pub const LOW_MEMORY_READ_BUDGET_BYTES: u64 = 128 << 20;
 pub const MIN_HEAVY_WORKERS: u32 = 4;
 /// Worker cap per pool in low-memory mode.
 pub const LOW_MEMORY_WORKER_CAP: u32 = 4;
+/// File size threshold at or above which even JPEG thumbnails are routed to the heavy pool (8 MiB).
+pub const HEAVY_FILE_THRESHOLD_BYTES: u64 = 8 << 20;
 
 /// High-bit flag marking aspect-preserving ("whole") thumbnails.
 pub const WHOLE_FLAG: u32 = 1 << 31;
+
+/// Pure scheduling class separating fast disk-hit / JPEG work from heavy decoders.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ThumbJobClass {
+    #[default]
+    Light,
+    Heavy,
+}
+
+/// Classifies a thumbnail decode request into `Light` or `Heavy` based on file extension and size.
+/// Heavy formats (PNG, TIFF, AVIF, JXL, WebP, HEIC/HEIF, GIF, PSD, PDF, CBZ/CBR/CB7/CBT/ZIP/RAR/7z/TAR)
+/// and any file at or above `HEAVY_FILE_THRESHOLD_BYTES` route to the heavy worker pool.
+pub fn classify_thumb_job(path: &str, byte_size: u64) -> ThumbJobClass {
+    if byte_size >= HEAVY_FILE_THRESHOLD_BYTES {
+        return ThumbJobClass::Heavy;
+    }
+    let trimmed = path.trim();
+    let Some(ext) = trimmed.rsplit('.').next() else {
+        return ThumbJobClass::Light;
+    };
+    if !trimmed.contains('.') {
+        return ThumbJobClass::Light;
+    }
+    match ext.to_ascii_lowercase().as_str() {
+        "png" | "tif" | "tiff" | "avif" | "jxl" | "webp" | "heic" | "heif" | "gif" | "psd"
+        | "pdf" | "cbz" | "cbr" | "cb7" | "cbt" | "zip" | "rar" | "7z" | "tar" => {
+            ThumbJobClass::Heavy
+        }
+        _ => ThumbJobClass::Light,
+    }
+}
 
 /// Scroll direction reported by virtualized `<List>` / grid viewports.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -602,5 +637,18 @@ mod tests {
                 source_key: "   ".into(),
             })
             .is_err());
+    }
+
+    #[test]
+    fn classifies_light_and_heavy_jobs_by_extension_and_size() {
+        assert_eq!(classify_thumb_job("page_01.jpg", 120_000), ThumbJobClass::Light);
+        assert_eq!(classify_thumb_job("page_02.JPEG", 4 << 20), ThumbJobClass::Light);
+        assert_eq!(classify_thumb_job("no_extension", 1024), ThumbJobClass::Light);
+        assert_eq!(classify_thumb_job("huge.jpg", HEAVY_FILE_THRESHOLD_BYTES), ThumbJobClass::Heavy);
+        assert_eq!(classify_thumb_job("cover.png", 1024), ThumbJobClass::Heavy);
+        assert_eq!(classify_thumb_job("scan.tiff", 1024), ThumbJobClass::Heavy);
+        assert_eq!(classify_thumb_job("photo.avif", 1024), ThumbJobClass::Heavy);
+        assert_eq!(classify_thumb_job("book.pdf", 1024), ThumbJobClass::Heavy);
+        assert_eq!(classify_thumb_job("volume.cbz", 1024), ThumbJobClass::Heavy);
     }
 }

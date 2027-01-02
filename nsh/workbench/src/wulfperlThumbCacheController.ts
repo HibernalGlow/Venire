@@ -14,6 +14,7 @@ import {
   getThumbSchedulerStats,
   isThumbCacheBridgeAvailable,
   planThumbCacheFrame,
+  planThumbViewportEntries,
   planThumbViewportFrame,
   remapThumbCacheShift,
   setThumbCacheSmall,
@@ -42,6 +43,17 @@ export interface WulfperlThumbCacheAdapter {
     cols: number,
     pageRows: number,
     dir: ThumbScrollDir,
+  ) => ThumbViewportPlanSnapshot;
+  readonly planViewportEntries?: (
+    side: number,
+    first: number,
+    last: number,
+    total: number,
+    cols: number,
+    pageRows: number,
+    dir: ThumbScrollDir,
+    paths: readonly string[],
+    byteSizes: readonly number[],
   ) => ThumbViewportPlanSnapshot;
   readonly finish: (
     index: number,
@@ -75,6 +87,8 @@ export interface WulfperlThumbViewportInput {
   readonly cols: number;
   readonly pageRows: number;
   readonly dir?: ThumbScrollDir;
+  readonly paths?: readonly string[];
+  readonly byteSizes?: readonly number[];
 }
 
 export interface WulfperlThumbCachePlanOutcome {
@@ -125,6 +139,7 @@ const DEFAULT_ADAPTER: WulfperlThumbCacheAdapter = {
   isAvailable: isThumbCacheBridgeAvailable,
   plan: planThumbCacheFrame,
   planViewport: planThumbViewportFrame,
+  planViewportEntries: planThumbViewportEntries,
   finish: finishThumbCacheEntry,
   setSmall: setThumbCacheSmall,
   clear: clearThumbCache,
@@ -253,7 +268,23 @@ export function createWulfperlThumbCacheController(
     }
 
     let snapshot: ThumbCachePlanSnapshot;
-    if (typeof adapter.planViewport === "function") {
+    if (
+      input.paths &&
+      input.paths.length > 0 &&
+      typeof adapter.planViewportEntries === "function"
+    ) {
+      snapshot = adapter.planViewportEntries(
+        safeSide,
+        safeFirst,
+        safeLast,
+        safeTotal,
+        safeCols,
+        safePageRows,
+        safeDir,
+        input.paths,
+        input.byteSizes ?? [],
+      );
+    } else if (typeof adapter.planViewport === "function") {
       snapshot = adapter.planViewport(
         safeSide,
         safeFirst,

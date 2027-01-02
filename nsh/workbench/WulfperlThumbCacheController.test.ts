@@ -416,4 +416,47 @@ describe("createWulfperlThumbCacheController", () => {
     });
     expect(replanned.deduped).toBe(false);
   });
+
+  test("planViewport routes through planViewportEntries when paths are provided", () => {
+    const mock = createMockAdapter();
+    let entriesCalls = 0;
+    const controller = createWulfperlThumbCacheController({
+      ...mock.adapter,
+      planViewportEntries: (side, first, last, _total, _cols, _pageRows, dir, paths, byteSizes) => {
+        entriesCalls += 1;
+        return {
+          tiles: paths.map((_, idx) => idx).slice(first, last + 1),
+          side,
+          epoch: 3,
+          results: last - first + 1,
+          capacity: 96,
+          usedBytes: 2 * 1024 * 1024,
+          budgetBytes: 96 * 1024 * 1024,
+          staleCount: 0,
+          dir,
+          lightCount: byteSizes.filter((b) => b < 8 * 1024 * 1024).length,
+          heavyCount: byteSizes.filter((b) => b >= 8 * 1024 * 1024).length,
+          dropped: [],
+        };
+      },
+    });
+
+    const outcome = controller.planViewport({
+      sourceKey: "dir:/mixed",
+      side: 320,
+      first: 0,
+      last: 2,
+      total: 3,
+      cols: 3,
+      pageRows: 1,
+      dir: "idle",
+      paths: ["a.jpg", "b.png", "c.cbz"],
+      byteSizes: [120_000, 512_000, 16 * 1024 * 1024],
+    });
+
+    expect(entriesCalls).toBe(1);
+    expect(outcome.deduped).toBe(false);
+    expect(outcome.snapshot.epoch).toBe(3);
+    expect(mock.getPlanCalls().length).toBe(0);
+  });
 });

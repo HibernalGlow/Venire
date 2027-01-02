@@ -14,9 +14,10 @@ pub use cache::{
     ThumbCache, WHOLE_FLAG, is_apart, is_whole, side_px,
 };
 pub use scheduler::{
-    FEW_WORKERS, JobClass, JobKey, MIN_HEAVY_WORKERS, READ_BUDGET_BYTES, ReadBudgetGate,
-    ReadPermit, SMALL_READ_BUDGET_BYTES, SchedulerStats, ScrollDir, ThumbJob, ThumbScheduler,
-    Viewport, heavy_workers, plan_viewport_frame,
+    FEW_WORKERS, HEAVY_FILE_THRESHOLD_BYTES, JobClass, JobKey, MIN_HEAVY_WORKERS,
+    READ_BUDGET_BYTES, ReadBudgetGate, ReadPermit, SMALL_READ_BUDGET_BYTES, SchedulerStats,
+    ScrollDir, ThumbJob, ThumbScheduler, Viewport, classify_job_class, heavy_workers,
+    plan_viewport_frame,
 };
 
 #[cfg(test)]

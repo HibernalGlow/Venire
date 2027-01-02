@@ -17,6 +17,28 @@ pub const FEW_WORKERS: usize = 4;
 pub const READ_BUDGET_BYTES: u64 = 512 << 20;
 /// Low-memory concurrent whole-file read budget (128 MiB).
 pub const SMALL_READ_BUDGET_BYTES: u64 = 128 << 20;
+/// File size threshold at or above which thumbnails route to the heavy pool (8 MiB).
+pub const HEAVY_FILE_THRESHOLD_BYTES: u64 = 8 << 20;
+
+/// Classifies a thumbnail decode request into `JobClass::Light` or `JobClass::Heavy`
+/// matching `venire_state_core::domain::thumb_budget::classify_thumb_job`.
+pub fn classify_job_class(path: &str, byte_size: u64) -> JobClass {
+    if byte_size >= HEAVY_FILE_THRESHOLD_BYTES {
+        return JobClass::Heavy;
+    }
+    let trimmed = path.trim();
+    let Some(ext) = trimmed.rsplit('.').next() else {
+        return JobClass::Light;
+    };
+    if !trimmed.contains('.') {
+        return JobClass::Light;
+    }
+    match ext.to_ascii_lowercase().as_str() {
+        "png" | "tif" | "tiff" | "avif" | "jxl" | "webp" | "heic" | "heif" | "gif" | "psd"
+        | "pdf" | "cbz" | "cbr" | "cb7" | "cbt" | "zip" | "rar" | "7z" | "tar" => JobClass::Heavy,
+        _ => JobClass::Light,
+    }
+}
 
 /// Computes heavy worker count from light worker count (at least `MIN_HEAVY_WORKERS`).
 #[inline]
@@ -552,5 +574,16 @@ mod tests {
             peak_bytes >> 20
         );
         assert_eq!(gate.held_bytes(), 0);
+    }
+
+    #[test]
+    fn classifies_light_and_heavy_jobs() {
+        assert_eq!(classify_job_class("page_01.jpg", 120_000), JobClass::Light);
+        assert_eq!(classify_job_class("page_02.JPEG", 4 << 20), JobClass::Light);
+        assert_eq!(classify_job_class("huge.jpg", HEAVY_FILE_THRESHOLD_BYTES), JobClass::Heavy);
+        assert_eq!(classify_job_class("cover.png", 1024), JobClass::Heavy);
+        assert_eq!(classify_job_class("scan.tiff", 1024), JobClass::Heavy);
+        assert_eq!(classify_job_class("book.pdf", 1024), JobClass::Heavy);
+        assert_eq!(classify_job_class("volume.cbz", 1024), JobClass::Heavy);
     }
 }

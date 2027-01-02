@@ -42,6 +42,8 @@ export interface ThumbViewportPlanSnapshot extends ThumbCachePlanSnapshot {
   readonly budgetBytes: number;
   readonly staleCount: number;
   readonly dir: ThumbScrollDir;
+  readonly lightCount?: number;
+  readonly heavyCount?: number;
 }
 
 export interface ThumbCacheRemapResult {
@@ -83,6 +85,17 @@ interface ThumbCacheBridgeLike {
     cols: number,
     pageRows: number,
     dir: ThumbScrollDir,
+  ) => string;
+  readonly thumbCachePlanEntries?: (
+    side: number,
+    first: number,
+    last: number,
+    total: number,
+    cols: number,
+    pageRows: number,
+    dir: ThumbScrollDir,
+    paths: string[],
+    byteSizes: number[],
   ) => string;
   readonly thumbCacheFinish?: (
     index: number,
@@ -274,6 +287,98 @@ export function clearThumbCache(): ThumbCacheClearResult {
         typeof parsed.epoch === "number" && Number.isFinite(parsed.epoch)
           ? parsed.epoch
           : 0,
+      dropped: toStringArray(parsed.dropped),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function planThumbViewportEntries(
+  side: number,
+  first: number,
+  last: number,
+  total: number,
+  cols: number,
+  pageRows: number,
+  dir: ThumbScrollDir = "idle",
+  paths: readonly string[] = [],
+  byteSizes: readonly number[] = [],
+): ThumbViewportPlanSnapshot {
+  const safeSide = toNonNegInt(side);
+  const fallback: ThumbViewportPlanSnapshot = {
+    tiles: [],
+    side: safeSide,
+    epoch: 0,
+    results: 0,
+    capacity: 0,
+    usedBytes: 0,
+    budgetBytes: 0,
+    staleCount: 0,
+    dir,
+    lightCount: 0,
+    heavyCount: 0,
+    dropped: [],
+  };
+  if (typeof bridge.thumbCachePlanEntries !== "function") {
+    return fallback;
+  }
+  try {
+    const raw = bridge.thumbCachePlanEntries(
+      safeSide,
+      toNonNegInt(first),
+      toNonNegInt(last),
+      toNonNegInt(total),
+      Math.max(1, toNonNegInt(cols)),
+      Math.max(1, toNonNegInt(pageRows)),
+      dir,
+      paths.map((p) => String(p ?? "")),
+      byteSizes.map(toNonNegInt),
+    );
+    const parsed = safeParseRecord(raw);
+    if (!parsed) return fallback;
+    return {
+      tiles: toNumberArray(parsed.tiles),
+      side:
+        typeof parsed.side === "number" && Number.isFinite(parsed.side)
+          ? parsed.side
+          : safeSide,
+      epoch:
+        typeof parsed.epoch === "number" && Number.isFinite(parsed.epoch)
+          ? parsed.epoch
+          : 0,
+      results:
+        typeof parsed.results === "number" && Number.isFinite(parsed.results)
+          ? parsed.results
+          : 0,
+      capacity:
+        typeof parsed.capacity === "number" && Number.isFinite(parsed.capacity)
+          ? parsed.capacity
+          : 0,
+      usedBytes:
+        typeof parsed.usedBytes === "number" && Number.isFinite(parsed.usedBytes)
+          ? parsed.usedBytes
+          : 0,
+      budgetBytes:
+        typeof parsed.budgetBytes === "number" && Number.isFinite(parsed.budgetBytes)
+          ? parsed.budgetBytes
+          : 0,
+      staleCount:
+        typeof parsed.staleCount === "number" && Number.isFinite(parsed.staleCount)
+          ? parsed.staleCount
+          : 0,
+      dir:
+        parsed.dir === "down" || parsed.dir === "up" || parsed.dir === "idle"
+          ? parsed.dir
+          : dir,
+      lightCount:
+        typeof parsed.lightCount === "number" && Number.isFinite(parsed.lightCount)
+          ? parsed.lightCount
+          : undefined,
+      heavyCount:
+        typeof parsed.heavyCount === "number" && Number.isFinite(parsed.heavyCount)
+          ? parsed.heavyCount
+          : undefined,
       dropped: toStringArray(parsed.dropped),
     };
   } catch {

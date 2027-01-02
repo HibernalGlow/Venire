@@ -211,6 +211,22 @@ impl WulfperlBridge {
         )
     }
 
+    /// Direction-aware viewport planning that classifies each tile into Light/Heavy
+    /// using real file paths and byte sizes for `ThumbScheduler` + `ReadBudgetGate`.
+    pub fn thumb_cache_plan_entries(
+        side: u32,
+        first: u32,
+        last: u32,
+        total: u32,
+        cols: u32,
+        page_rows: u32,
+        dir: String,
+        paths: Vec<String>,
+        byte_sizes: Vec<u64>,
+    ) -> String {
+        plan_entries_json(side, first, last, total, cols, page_rows, &dir, &paths, &byte_sizes)
+    }
+
     /// Remaps cached thumbnail indices across directory removals/insertions and bumps `epoch`.
     pub fn thumb_cache_remap_shift(
         removed_indices: Vec<u32>,
@@ -489,6 +505,79 @@ fn json_string_array(items: &[String]) -> String {
     format!("[{}]", items.iter().map(|s| json_escape(s)).collect::<Vec<_>>().join(","))
 }
 
+fn plan_entries_json(
+    side: u32,
+    first: u32,
+    last: u32,
+    total: u32,
+    cols: u32,
+    page_rows: u32,
+    dir: &str,
+    paths: &[String],
+    byte_sizes: &[u64],
+) -> String {
+    let scroll_dir = match dir.trim().to_ascii_lowercase().as_str() {
+        "down" => thumb_pool::ScrollDir::Down,
+        "up" => thumb_pool::ScrollDir::Up,
+        _ => thumb_pool::ScrollDir::Idle,
+    };
+    let mut c = thumb_cache().lock().unwrap_or_else(|e| e.into_inner());
+    let dropped = c.set_side(side);
+    let ask = thumb_pool::plan_viewport_frame(
+        &mut c,
+        thumb_pool::Viewport {
+            first: first as usize,
+            last: last as usize,
+            total: total as usize,
+            cols: cols.max(1) as usize,
+            page_rows: page_rows.max(1) as usize,
+            dir: scroll_dir,
+        },
+    );
+    let mut light_count = 0usize;
+    let mut heavy_count = 0usize;
+    let jobs: Vec<thumb_pool::ThumbJob> = ask
+        .tiles
+        .iter()
+        .map(|&idx| {
+            let path = paths.get(idx).map(String::as_str).unwrap_or("");
+            let byte_size = byte_sizes.get(idx).copied().unwrap_or(0);
+            let class = thumb_pool::classify_job_class(path, byte_size);
+            match class {
+                thumb_pool::JobClass::Light => light_count += 1,
+                thumb_pool::JobClass::Heavy => heavy_count += 1,
+            }
+            thumb_pool::ThumbJob::new(idx, ask.side, ask.epoch, class, byte_size)
+        })
+        .collect();
+    c.mark_submitted(jobs.len());
+    thumb_scheduler().set_wanted(jobs);
+    let tiles = ask
+        .tiles
+        .iter()
+        .map(|i| i.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    let dir_label = match scroll_dir {
+        thumb_pool::ScrollDir::Idle => "idle",
+        thumb_pool::ScrollDir::Down => "down",
+        thumb_pool::ScrollDir::Up => "up",
+    };
+    let stale_count = c.visible.iter().filter(|&&i| c.is_stale(i)).count();
+    format!(
+        "{{\"tiles\":[{tiles}],\"side\":{},\"epoch\":{},\"results\":{},\"capacity\":{},\"usedBytes\":{},\"budgetBytes\":{},\"staleCount\":{},\"lightCount\":{light_count},\"heavyCount\":{heavy_count},\"dir\":{},\"dropped\":{}}}",
+        ask.side,
+        ask.epoch,
+        ask.results,
+        c.capacity(),
+        c.estimated_held_bytes(),
+        c.budget_bytes(),
+        stale_count,
+        json_escape(dir_label),
+        json_string_array(&dropped)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -502,5 +591,20 @@ mod tests {
         );
         let roots = dispatch_blocking("available_roots", "{}");
         assert!(roots.contains("demo.cbz"), "roots={roots}");
+    }
+
+    #[test]
+    fn plan_entries_classifies_light_and_heavy_tiles() {
+        let _ = WulfperlBridge::thumb_cache_clear();
+        let paths = vec![
+            "a.jpg".to_string(),
+            "b.png".to_string(),
+            "c.cbz".to_string(),
+            "d.jpeg".to_string(),
+        ];
+        let sizes = vec![120_000u64, 512_000u64, 16 << 20, 12 << 20];
+        let json = plan_entries_json(320, 0, 3, 4, 2, 2, "idle", &paths, &sizes);
+        assert!(json.contains("\"lightCount\":1"), "json={json}");
+        assert!(json.contains("\"heavyCount\":3"), "json={json}");
     }
 }
