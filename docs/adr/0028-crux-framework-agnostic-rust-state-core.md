@@ -84,6 +84,16 @@ NSH 的 `subscribeDelta(cursor)` 是主动拉取接口。空游标、无效游�
 
 原生模块函数签名由 NSH 生成。Rust Serde 输入和输出分别导出 JSON Schema，生成只读 TS 契约和真实的初始快照。契约位置为 `nsh/workbench/src/stateContracts/`。运行 `npm --prefix tools/state-contracts run check` 可核对生成结果、真实样本、客户端合并逻辑与 TS 正反例。类型检查无法代替运行时业务校验，状态迁移仍由 Rust 决定。
 
+### 7. NSH 宿主执行与查询契约（NSH-125，2027-01-02）
+
+`venire-state-nshm` 的入口保留原生模块注册，`facade.rs` 转发到独立处理器。运行时写锁覆盖派发和请求取出，避免不同调用拿错回执。增量和单域读取使用读锁，取得投影后在锁外编码。局部手势与滚动使用独立的 `SessionRegistry<T>`，释放句柄后不再接受样本。保留旧订阅 ABI 供旧宿主回退。
+
+Rossi 同步、导出、恢复互斥。接受请求后，`HostExecutor` 在有界工作线程上调用已有的 Breeze 动态库。宿主回填 `HostAck::Ok` 或 `Failed` 和对应的领域终态。只有宿主完成事件才决定执行结果。并发提交返回忙，执行错误仅传递稳定错误码。TS 使用已保存的配置发起单次同步，凭据由 Breeze 读取。其他宿主操作随派发结果交给原有适配器，`Delegated` 表示转交，既不确认持久化也不清空已有错误。
+
+备份限于 Rossi v2 数据归档，使用 Stored ZIP、`config.json` 与最大 256 MiB 的 `objectbox.json`。导出不覆盖已有文件。恢复只读指定条目，拒绝包含下载文件的归档和缺表数据，在同一 SQLite 事务中恢复业务表、合并可迁移设置并保留本机下载队列。本机同步配置、下载文件及工作台布局不随归档迁移。归档含书架和插件数据，未加密，只应导入可信来源。
+
+`RossiQuery` 与 `RossiResult` 以 `op` 对应。Rust 导出请求、带标签的结果和错误信封，由生成器检查操作集合及样本。TS 通过生成的操作名推断结果类型。旧版裸响应只在 `rossiQueryClient.ts` 兼容。测试步骤见 [venire-dev 架构参考](../../.agents/skills/venire-dev/references/architecture-and-modules.md#crux-子应用与状态契约)。
+
 ## 分阶段落地路径
 
 1. **M0（基建与首期核心领域 — 本次实施）**：

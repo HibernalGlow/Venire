@@ -37,7 +37,11 @@
 4. `StateFacade.subscribeDelta("")` 取得初始快照，后续原样传回字符串游标。补丁按顶层字段替换，缺失字段保留原引用，显式 `null` 清空。组件优先读 `bridge.domain(key)` 或现有选择器。独立适配器使用 `getDomain(key)`，旧宿主保留 `getViewModel()` 回退。
 5. `nshm` 生成函数签名。业务 JSON 由 Rust 的 `schema` 特性、`examples/state_contracts.rs` 和 `tools/state-contracts` 生成。新领域直接引用 `stateContracts/inputs` 和 `outputs`。可复用类型别名，禁止复制联合类型或用双重断言掩盖字段漂移。
 
-从仓库根目录在后台运行下列无界面命令。初次使用或锁文件变动时安装依赖，修改 Rust 契约时重新生成并复核三份产物。验收时直接运行 `check`，它不会覆盖产物。相关 PR 通过 `.github/workflows/state-contracts.yml` 运行同一校验和增量回归。
+6. NSH-125 的 `facade.rs` 只注册和转发。共用的 JSON 编解码放在 `wire.rs`，运行时访问和游标在 `state.rs`。在同一写锁内派发并取出本次请求，复制所需投影后释放锁，再编码、等待或执行 I/O。只读查询优先使用读锁或无状态函数。独立手势和滚动会话复用 `SessionRegistry<T>`，覆盖多实例隔离与释放后晚到事件。
+7. Rossi 同步和备份使用 `host.rs` 的有界工作线程。派发成功只表示受理。执行成功或失败后，宿主解析原始请求并写回领域终态。TS 不发送完成事件。设置页先经 Breeze 保存凭据，再传模式给 `runRossiCloudSync`。只有旧宿主缺少该方法时才走旧路径，调用失败不二次执行。其他交给壳层的操作用 `HostAck::Delegated`，保留现有错误。
+8. 扩展只读查询时，同步修改 `rossi.rs` 的 `RossiQuery`、`RossiResult` 和处理分支。成功响应携带相同的 `op`、`ok: true` 和 `data`，失败返回 `ok: false` 和 `error`。仅 `rossiQueryClient.ts` 接受旧裸响应。补充生成样本或 `tools/state-contracts/contracts.test.ts` 的正反例。
+
+从仓库根目录在后台运行下列无界面命令。初次使用或锁文件变动时安装依赖，修改 Rust 契约时重新生成并复核五份产物（`inputs.d.ts`、`outputs.d.ts`、`initial.ts`、`rossiQueries.d.ts`、`rossiResults.d.ts`）。验收时直接运行 `check`，它不会覆盖产物。相关 PR 通过 `.github/workflows/state-contracts.yml` 运行同一校验和增量回归。
 
 ```sh
 npm --prefix tools/state-contracts ci --ignore-scripts
@@ -46,6 +50,18 @@ npm --prefix tools/state-contracts run check
 cargo test --locked --manifest-path core/venire_state_core/Cargo.toml
 cargo test --locked --manifest-path nsh/workbench/ext/venire-state-nshm/Cargo.toml
 cargo tree --locked --manifest-path core/venire_state_core/Cargo.toml -e normal
+```
+
+macOS 的真实动态库回归在后台使用临时数据库，不连接云端。先设置本次构建的绝对 `CARGO_TARGET_DIR` 和可写的 `TMPDIR`。用户要求在 BOX 构建时，先用 `hdiutil info` 确认 `/Volumes/VenireBuild` 对应 `/Volumes/BOX/VenireBuild.sparsebundle`，再使用该卷下的独立目录。
+
+```sh
+breeze=nsh/workbench/ext/venire-breeze-ffi/Cargo.toml
+state=nsh/workbench/ext/venire-state-nshm/Cargo.toml
+cargo build --locked --manifest-path "$breeze" &&
+  VENIRE_BREEZE_FFI_LIB="${CARGO_TARGET_DIR:?}/debug/libvenire_breeze_ffi.dylib" \
+  cargo test --locked --manifest-path "$state" --test rossi_host -- --ignored
+cargo test --locked --manifest-path "$breeze" --lib backup_ops
+cargo test --locked --manifest-path "$breeze" --test trim_boundary_gate
 ```
 
 ### Rossi/Fushi 播放器的共享包边界

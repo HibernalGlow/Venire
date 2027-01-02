@@ -33,3 +33,5 @@ bridge.rossiQuery({op:"compare_version", left:"1"})
 bridge.rossiQuery({op:"translate_tag", left:"2", right:"1"})
 // @ts-expect-error Read-only generated nested replies
 bridge.rossiQuery({op:"filter_comments", comments:[], masked_keywords:[]})?.[0].replies.push({})
+// @ts-expect-error Only the native worker may complete a backup
+bridge.dispatch({domain:"rossi_sync_config",payload:{op:"finish_backup",ok:true,message:"done"}})

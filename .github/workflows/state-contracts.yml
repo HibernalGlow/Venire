@@ -6,6 +6,9 @@ on:
       - "core/venire_state_core/**"
       - "core/venire_bubbles_core/**"
       - "nsh/workbench/ext/venire-state-nshm/**"
+      - "nsh/workbench/ext/venire-breeze-native/**"
+      - "nsh/workbench/src/rossiQueryClient.ts"
+      - "nsh/workbench/src/rossiCruxBridge.ts"
       - "nsh/workbench/src/venireState*.ts"
       - "nsh/workbench/src/stateContracts/**"
       - "tools/state-contracts/**"
@@ -40,4 +43,4 @@ jobs:
       - name: Check domain revisions and native subscriptions
         run: |
           cargo +nightly test --locked --manifest-path core/venire_state_core/Cargo.toml --test domain_deltas --test effect_router_tests
-          cargo +nightly test --locked --manifest-path nsh/workbench/ext/venire-state-nshm/Cargo.toml --test state_delta
+          cargo +nightly test --locked --manifest-path nsh/workbench/ext/venire-state-nshm/Cargo.toml --lib --test state_delta
