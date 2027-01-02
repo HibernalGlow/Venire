@@ -167,6 +167,9 @@ test("NSH-79 #5: FollowingToolbarRow handles all quickBarMode branches and sort/
   expect(src).toContain("following.sort_to_newest_a11y");
   expect(src).toContain("following.layout_to_stream_a11y");
   expect(src).toContain("following.layout_to_masonry_a11y");
+  expect(src).toContain("chevronDown");
+  expect(src).toContain("accessibilityState");
+  expect(src).toContain("onPrimary");
 });
 
 test("NSH-79 #6: FollowingArtistRail uses internal palette hook and tonal pills without caller signature break", () => {

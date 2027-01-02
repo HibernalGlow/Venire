@@ -228,6 +228,9 @@ export function FollowingToolbarRow(props: {
             leadingIcon={
               <VenireGlyph name="leaderboard" size={14} color={() => pal().onSurface} />
             }
+            trailingIcon={
+              <VenireGlyph name="chevronDown" size={12} color={() => pal().onSurfaceVariant} />
+            }
             onPress={props.onToggleSortOrder}
           />
         )}
@@ -244,7 +247,7 @@ export function FollowingToolbarRow(props: {
                   ? tr("following.layout_to_stream_a11y")
                   : tr("following.layout_to_masonry_a11y")
               }
-              variant="tonal"
+              variant={props.layoutMode() === "stream" ? "filled" : "tonal"}
               size={controlHeight()}
               selected={props.layoutMode() === "stream"}
               onPress={props.onToggleLayoutMode}
@@ -254,40 +257,45 @@ export function FollowingToolbarRow(props: {
                 size={15}
                 color={() =>
                   props.layoutMode() === "stream"
-                    ? pal().onSecondaryContainer
+                    ? pal().onPrimary
                     : pal().onSurface
                 }
               />
             </IconButton>
           </View>
         ) : (
-          <Button
-            testID="following-layout-mode-toggle"
-            variant="tonal"
-            size={controlHeight()}
-            accessibilityLabel={
-              props.layoutMode() === "masonry"
-                ? tr("following.layout_to_social_stream_a11y")
-                : tr("following.layout_to_masonry_a11y")
-            }
-            label={
-              props.layoutMode() === "masonry"
-                ? tr("following.layout_stream")
-                : tr("following.layout_masonry")
-            }
-            leadingIcon={
-              <VenireGlyph
-                name={props.layoutMode() === "masonry" ? "layers" : "apps"}
-                size={15}
-                color={() =>
-                  props.layoutMode() === "stream"
-                    ? pal().onSecondaryContainer
-                    : pal().onSurface
-                }
-              />
-            }
-            onPress={props.onToggleLayoutMode}
-          />
+          <View
+            style={{ flexShrink: 0 }}
+            accessibilityState={{ selected: props.layoutMode() === "stream" }}
+          >
+            <Button
+              testID="following-layout-mode-toggle"
+              variant={props.layoutMode() === "stream" ? "filled" : "tonal"}
+              size={controlHeight()}
+              accessibilityLabel={
+                props.layoutMode() === "masonry"
+                  ? tr("following.layout_to_social_stream_a11y")
+                  : tr("following.layout_to_masonry_a11y")
+              }
+              label={
+                props.layoutMode() === "masonry"
+                  ? tr("following.layout_stream")
+                  : tr("following.layout_masonry")
+              }
+              leadingIcon={
+                <VenireGlyph
+                  name={props.layoutMode() === "masonry" ? "layers" : "apps"}
+                  size={15}
+                  color={() =>
+                    props.layoutMode() === "stream"
+                      ? pal().onPrimary
+                      : pal().onSurface
+                  }
+                />
+              }
+              onPress={props.onToggleLayoutMode}
+            />
+          </View>
         )}
       </View>
     </View>
