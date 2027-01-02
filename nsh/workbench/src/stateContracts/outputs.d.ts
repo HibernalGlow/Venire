@@ -92,6 +92,7 @@ export interface Outputs {
     readonly delta: DeltaResult;
     readonly dispatch: DispatchResult;
     readonly execute: ExecuteResult;
+    readonly sidebar_groups: SidebarGroupsView;
     readonly snapshot: Revisioned;
     readonly subscribe: SubscribeResult;
 }
@@ -671,6 +672,17 @@ export interface ExecuteResult {
     readonly error?: (string | null);
     readonly ok: boolean;
     readonly revision: number;
+}
+export interface SidebarGroupsView {
+    readonly created: (string | null);
+    readonly groups: readonly SidebarGroup[];
+    readonly members: { readonly [k: string]: string; };
+    readonly saved: string;
+}
+export interface SidebarGroup {
+    readonly custom: boolean;
+    readonly id: string;
+    readonly name: string;
 }
 export interface SubscribeResult {
     readonly changed: boolean;

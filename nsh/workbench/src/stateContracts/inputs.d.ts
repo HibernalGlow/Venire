@@ -394,9 +394,15 @@ export type HostOperation = ({ readonly op: "persist_bubbles"; readonly state?: 
     | { readonly op: "clear_rpc_cache"; readonly scope_prefix?: (string | null); });
 export type ShellBridgeAck = ({ readonly status: "delivered"; }
     | { readonly status: "dismissed"; });
+export type SidebarGroupEdit = ({ readonly name: string; readonly op: "create"; }
+    | { readonly group: string; readonly name: string; readonly op: "rename"; }
+    | { readonly entry: string; readonly group: string; readonly op: "assign"; }
+    | { readonly group: string; readonly op: "remove"; }
+    | { readonly op: "reset"; });
 export interface Inputs {
     readonly command: StateCommand;
     readonly event: VenireEvent;
+    readonly sidebar_groups: SidebarGroupsRequest;
 }
 export interface WorkspaceRetentionConfig {
     readonly criticalMemoryTargetLiveCount?: number;
@@ -685,4 +691,9 @@ export interface VideoPageSessionState {
     readonly paused: boolean;
     readonly position_ms: number;
     readonly subtitle_track?: (string | null);
+}
+export interface SidebarGroupsRequest {
+    readonly defaults: { readonly [k: string]: string; };
+    readonly edit?: (SidebarGroupEdit | null);
+    readonly saved: string;
 }
