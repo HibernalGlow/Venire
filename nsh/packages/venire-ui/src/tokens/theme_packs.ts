@@ -231,7 +231,7 @@ function normalizePackHex(raw: string | null | undefined): string | null {
 }
 
 /** Linearly interpolates between two `#RRGGBB` colors, clamping `t` to `[0, 1]`. */
-export function lerpHexColor(a: string, b: string, t: number): string {
+export function lerpPackHexColor(a: string, b: string, t: number): string {
   const ha = normalizePackHex(a);
   const hb = normalizePackHex(b);
   if (!ha || !hb) return ha ?? hb ?? a;
@@ -378,7 +378,7 @@ export function resolveShellRooms(
     ? (colors?.surfaceContainerLowest ?? roomFallback)
     : (colors?.surface ?? roomFallback);
   const primaryContainer = colors?.primaryContainer ?? primaryContainerFallback;
-  const roomTopTint = lerpHexColor(roomBg, primaryContainer, spec.tokens.roomTopTintAlpha);
+  const roomTopTint = lerpPackHexColor(roomBg, primaryContainer, spec.tokens.roomTopTintAlpha);
 
   return {
     enabled: true,

@@ -9,7 +9,7 @@ import {
   YOIN_THEME_PACK_ID,
   exportThemePackSnapshot,
   isExpressiveThemeMode,
-  lerpHexColor,
+  lerpPackHexColor,
   parseVenireThemePackId,
   resolveShellRooms,
   resolveThemePackSeed,
@@ -106,9 +106,9 @@ test("resolveThemePackSeed matches Rust priority and hex validation", () => {
 });
 
 test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted rooms for yoin", () => {
-  assert.equal(lerpHexColor("#000000", "#FFFFFF", 0.5), "#808080");
-  assert.equal(lerpHexColor("#141218", "#4F378B", 0), "#141218");
-  assert.equal(lerpHexColor("#141218", "#4F378B", 1), "#4F378B");
+  assert.equal(lerpPackHexColor("#000000", "#FFFFFF", 0.5), "#808080");
+  assert.equal(lerpPackHexColor("#141218", "#4F378B", 0), "#141218");
+  assert.equal(lerpPackHexColor("#141218", "#4F378B", 1), "#4F378B");
 
   assert.deepEqual(resolveShellRooms(EXPRESSIVE_THEME_PACK_ID, null, true), {
     enabled: false,
@@ -132,7 +132,7 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
     roomBackgroundImage: undefined,
   });
 
-  const yoinDarkFbTop = lerpHexColor("#141218", "#4F378B", 0.42);
+  const yoinDarkFbTop = lerpPackHexColor("#141218", "#4F378B", 0.42);
   assert.deepEqual(resolveShellRooms(YOIN_THEME_PACK_ID, null, true), {
     enabled: true,
     roomGap: 8,
@@ -144,7 +144,7 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
     roomBackgroundImage: `linear-gradient(180deg, ${yoinDarkFbTop} 0%, #141218 48%, #141218 100%)`,
   });
 
-  const yoinLightFbTop = lerpHexColor("#FEF7FF", "#EADDFF", 0.42);
+  const yoinLightFbTop = lerpPackHexColor("#FEF7FF", "#EADDFF", 0.42);
   assert.deepEqual(resolveShellRooms(YOIN_THEME_PACK_ID, null, false), {
     enabled: true,
     roomGap: 8,
@@ -156,7 +156,7 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
     roomBackgroundImage: `linear-gradient(180deg, ${yoinLightFbTop} 0%, #FEF7FF 48%, #FEF7FF 100%)`,
   });
 
-  const liveDarkTop = lerpHexColor("#100E15", "#513B8E", 0.42);
+  const liveDarkTop = lerpPackHexColor("#100E15", "#513B8E", 0.42);
   assert.deepEqual(
     resolveShellRooms(
       YOIN_THEME_PACK_ID,
@@ -181,7 +181,7 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
     },
   );
 
-  const liveLightTop = lerpHexColor("#FFF8FE", "#E4D7FF", 0.42);
+  const liveLightTop = lerpPackHexColor("#FFF8FE", "#E4D7FF", 0.42);
   assert.deepEqual(
     resolveShellRooms(
       YOIN_THEME_PACK_ID,
