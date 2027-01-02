@@ -1,231 +1,45 @@
-//! `nshm` Facade for `NSH-75` non-UI platform services:
-//! - Gallery save planning (reusing `freya_core::resolve_android_mediastore_relative_path`)
-//!   and atomic desktop export
-//! - Background download session state machine (`Idle | Running | Paused | Cancelled | Completed`)
-//! - SOCKS5 / direct proxy URL validation, credential redaction, and `force_direct` evaluation
-//! - Device / battery / network download-throttling policy (battery-less desktop returns `null` safely)
+//! Thin `nshm` adapter for `NSH-75` non-UI platform services.
 //!
-//! All methods return the canonical JSON envelope:
-//! `{ "ok": true, "data": ... }` or `{ "ok": false, "error": { "message": "..." } }`.
+//! All domain state machines, validation rules, credential redaction, and throttling policies
+//! live in `core/venire_state_core::domain::platform_services` (single source of truth).
+//! This module performs only JSON envelope adaptation, `freya_core` MediaStore path reuse,
+//! and atomic desktop file export (`tmp -> rename`).
 
 use std::fs;
 use std::path::PathBuf;
 
 use freya_core::resolve_android_mediastore_relative_path;
 use nsh_core::prelude::*;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::json;
+use venire_state_core::domain::platform_services::{
+    BackgroundSessionEvent, BackgroundSessionSnapshot, DeviceRuntimeSnapshot, PlatformKind,
+    ProxyConfigInput, ProxyValidationError, evaluate_download_policy, evaluate_proxy_config,
+    reduce_background_session, validate_proxy_url,
+};
 
 use crate::{err_envelope, ok_envelope};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum PlatformKind {
-    Android,
-    Macos,
-    Ios,
-    Windows,
-    Linux,
-    Unknown,
-}
-
-impl PlatformKind {
-    fn parse(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "android" => Self::Android,
-            "macos" | "darwin" => Self::Macos,
-            "ios" => Self::Ios,
-            "windows" => Self::Windows,
-            "linux" => Self::Linux,
-            _ => Self::Unknown,
-        }
+fn parse_platform_kind(raw: &str) -> PlatformKind {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "android" => PlatformKind::Android,
+        "macos" | "darwin" => PlatformKind::Macos,
+        "ios" => PlatformKind::Ios,
+        "windows" => PlatformKind::Windows,
+        "linux" => PlatformKind::Linux,
+        _ => PlatformKind::Unknown,
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum BackgroundPhase {
-    Idle,
-    Running,
-    Paused,
-    Cancelled,
-    Completed,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BackgroundSnapshot {
-    #[serde(default)]
-    revision: u64,
-    phase: BackgroundPhase,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    session_id: Option<String>,
-    #[serde(default)]
-    active_count: u32,
-    #[serde(default)]
-    completed_count: u32,
-    #[serde(default)]
-    downloaded_bytes: u64,
-    #[serde(default)]
-    total_bytes: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pause_reason: Option<String>,
-}
-
-impl BackgroundSnapshot {
-    fn requires_foreground_service(&self) -> bool {
-        self.phase == BackgroundPhase::Running && self.active_count > 0
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
-enum BackgroundEvent {
-    Start {
-        session_id: String,
-        active_count: u32,
-        total_bytes: u64,
-    },
-    Progress {
-        active_count: u32,
-        completed_count: u32,
-        downloaded_bytes: u64,
-        total_bytes: u64,
-    },
-    Pause {
-        reason: String,
-    },
-    Resume,
-    Cancel,
-    Complete,
-}
-
-fn reduce_session(current: &BackgroundSnapshot, event: BackgroundEvent) -> BackgroundSnapshot {
-    let next_rev = current.revision.saturating_add(1);
-    match event {
-        BackgroundEvent::Start {
-            session_id,
-            active_count,
-            total_bytes,
-        } => {
-            let trimmed = session_id.trim();
-            let sid = (!trimmed.is_empty()).then(|| trimmed.to_owned());
-            let phase = if active_count > 0 && sid.is_some() {
-                BackgroundPhase::Running
-            } else {
-                BackgroundPhase::Idle
-            };
-            BackgroundSnapshot {
-                revision: next_rev,
-                phase,
-                session_id: sid,
-                active_count,
-                completed_count: 0,
-                downloaded_bytes: 0,
-                total_bytes,
-                pause_reason: None,
-            }
-        }
-        BackgroundEvent::Progress {
-            active_count,
-            completed_count,
-            downloaded_bytes,
-            total_bytes,
-        } => {
-            if matches!(
-                current.phase,
-                BackgroundPhase::Idle | BackgroundPhase::Cancelled | BackgroundPhase::Completed
-            ) {
-                return current.clone();
-            }
-            let clamped = if total_bytes > 0 {
-                downloaded_bytes.min(total_bytes)
-            } else {
-                downloaded_bytes
-            };
-            let phase = if active_count == 0 && current.phase == BackgroundPhase::Running {
-                BackgroundPhase::Completed
-            } else {
-                current.phase
-            };
-            BackgroundSnapshot {
-                revision: next_rev,
-                phase,
-                session_id: current.session_id.clone(),
-                active_count,
-                completed_count,
-                downloaded_bytes: clamped,
-                total_bytes,
-                pause_reason: current.pause_reason.clone(),
-            }
-        }
-        BackgroundEvent::Pause { reason } => {
-            if current.phase != BackgroundPhase::Running {
-                return current.clone();
-            }
-            let clean = reason.trim();
-            BackgroundSnapshot {
-                revision: next_rev,
-                phase: BackgroundPhase::Paused,
-                session_id: current.session_id.clone(),
-                active_count: current.active_count,
-                completed_count: current.completed_count,
-                downloaded_bytes: current.downloaded_bytes,
-                total_bytes: current.total_bytes,
-                pause_reason: (!clean.is_empty()).then(|| clean.to_owned()),
-            }
-        }
-        BackgroundEvent::Resume => {
-            if current.phase != BackgroundPhase::Paused || current.active_count == 0 {
-                return current.clone();
-            }
-            BackgroundSnapshot {
-                revision: next_rev,
-                phase: BackgroundPhase::Running,
-                session_id: current.session_id.clone(),
-                active_count: current.active_count,
-                completed_count: current.completed_count,
-                downloaded_bytes: current.downloaded_bytes,
-                total_bytes: current.total_bytes,
-                pause_reason: None,
-            }
-        }
-        BackgroundEvent::Cancel => {
-            if matches!(
-                current.phase,
-                BackgroundPhase::Idle | BackgroundPhase::Cancelled | BackgroundPhase::Completed
-            ) {
-                return current.clone();
-            }
-            BackgroundSnapshot {
-                revision: next_rev,
-                phase: BackgroundPhase::Cancelled,
-                session_id: current.session_id.clone(),
-                active_count: 0,
-                completed_count: current.completed_count,
-                downloaded_bytes: current.downloaded_bytes,
-                total_bytes: current.total_bytes,
-                pause_reason: None,
-            }
-        }
-        BackgroundEvent::Complete => {
-            if !matches!(
-                current.phase,
-                BackgroundPhase::Running | BackgroundPhase::Paused
-            ) {
-                return current.clone();
-            }
-            BackgroundSnapshot {
-                revision: next_rev,
-                phase: BackgroundPhase::Completed,
-                session_id: current.session_id.clone(),
-                active_count: 0,
-                completed_count: current.completed_count,
-                downloaded_bytes: current.total_bytes.max(current.downloaded_bytes),
-                total_bytes: current.total_bytes,
-                pause_reason: None,
-            }
-        }
+fn proxy_error_code(err: ProxyValidationError) -> &'static str {
+    match err {
+        ProxyValidationError::Empty => "EMPTY",
+        ProxyValidationError::ContainsWhitespace => "CONTAINS_WHITESPACE",
+        ProxyValidationError::InvalidUrl => "INVALID_URL",
+        ProxyValidationError::UnsupportedScheme => "UNSUPPORTED_SCHEME",
+        ProxyValidationError::MissingHost => "MISSING_HOST",
+        ProxyValidationError::InvalidPort => "INVALID_PORT",
+        ProxyValidationError::UnexpectedQueryOrFragment => "UNEXPECTED_QUERY_OR_FRAGMENT",
     }
 }
 
@@ -234,7 +48,7 @@ fn reduce_session(current: &BackgroundSnapshot, event: BackgroundEvent) -> Backg
 struct ProxyValidationPayload {
     valid: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    scheme: Option<String>,
+    scheme: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     host: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -244,211 +58,6 @@ struct ProxyValidationPayload {
     redacted_endpoint: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error_code: Option<&'static str>,
-}
-
-fn validate_proxy(raw: &str) -> ProxyValidationPayload {
-    if raw.is_empty() {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: None,
-            host: None,
-            port: None,
-            has_credentials: false,
-            redacted_endpoint: None,
-            error_code: Some("EMPTY"),
-        };
-    }
-    if raw.chars().any(char::is_whitespace) {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: None,
-            host: None,
-            port: None,
-            has_credentials: false,
-            redacted_endpoint: None,
-            error_code: Some("CONTAINS_WHITESPACE"),
-        };
-    }
-    if raw.contains('?') || raw.contains('#') {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: None,
-            host: None,
-            port: None,
-            has_credentials: false,
-            redacted_endpoint: None,
-            error_code: Some("UNEXPECTED_QUERY_OR_FRAGMENT"),
-        };
-    }
-    let sep = "://";
-    let Some((scheme_raw, rest)) = raw.split_once(sep) else {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: None,
-            host: None,
-            port: None,
-            has_credentials: false,
-            redacted_endpoint: None,
-            error_code: Some("INVALID_URL"),
-        };
-    };
-    let scheme = scheme_raw.to_ascii_lowercase();
-    if !matches!(scheme.as_str(), "http" | "https" | "socks5" | "socks5h") {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: None,
-            host: None,
-            port: None,
-            has_credentials: false,
-            redacted_endpoint: None,
-            error_code: Some("UNSUPPORTED_SCHEME"),
-        };
-    }
-
-    let authority = rest.split('/').next().unwrap_or("");
-    let (has_credentials, host_port) = match authority.rsplit_once('@') {
-        Some((creds, hp)) => (!creds.is_empty(), hp),
-        None => (false, authority),
-    };
-    if host_port.is_empty() {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: Some(scheme),
-            host: None,
-            port: None,
-            has_credentials,
-            redacted_endpoint: None,
-            error_code: Some("MISSING_HOST"),
-        };
-    }
-
-    let (host, port_str) = if let Some(after_bracket) = host_port.strip_prefix('[') {
-        let Some((ipv6, after_end)) = after_bracket.split_once(']') else {
-            return ProxyValidationPayload {
-                valid: false,
-                scheme: Some(scheme),
-                host: None,
-                port: None,
-                has_credentials,
-                redacted_endpoint: None,
-                error_code: Some("INVALID_URL"),
-            };
-        };
-        let Some(port_part) = after_end.strip_prefix(':') else {
-            return ProxyValidationPayload {
-                valid: false,
-                scheme: Some(scheme),
-                host: Some(format!("[{ipv6}]")),
-                port: None,
-                has_credentials,
-                redacted_endpoint: None,
-                error_code: Some("INVALID_PORT"),
-            };
-        };
-        (format!("[{ipv6}]"), port_part)
-    } else {
-        let Some((h, p)) = host_port.rsplit_once(':') else {
-            return ProxyValidationPayload {
-                valid: false,
-                scheme: Some(scheme),
-                host: Some(host_port.to_owned()),
-                port: None,
-                has_credentials,
-                redacted_endpoint: None,
-                error_code: Some("INVALID_PORT"),
-            };
-        };
-        (h.to_owned(), p)
-    };
-
-    if host.is_empty() || host == "[]" {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: Some(scheme),
-            host: None,
-            port: None,
-            has_credentials,
-            redacted_endpoint: None,
-            error_code: Some("MISSING_HOST"),
-        };
-    }
-
-    let Ok(port) = port_str.parse::<u16>() else {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: Some(scheme),
-            host: Some(host),
-            port: None,
-            has_credentials,
-            redacted_endpoint: None,
-            error_code: Some("INVALID_PORT"),
-        };
-    };
-    if port == 0 {
-        return ProxyValidationPayload {
-            valid: false,
-            scheme: Some(scheme),
-            host: Some(host),
-            port: None,
-            has_credentials,
-            redacted_endpoint: None,
-            error_code: Some("INVALID_PORT"),
-        };
-    }
-
-    let redacted_endpoint = if has_credentials {
-        format!("{scheme}{sep}***@{host}:{port}")
-    } else {
-        format!("{scheme}{sep}{host}:{port}")
-    };
-
-    ProxyValidationPayload {
-        valid: true,
-        scheme: Some(scheme),
-        host: Some(host),
-        port: Some(port),
-        has_credentials,
-        redacted_endpoint: Some(redacted_endpoint),
-        error_code: None,
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-struct ProxyConfigInput {
-    #[serde(default)]
-    force_direct: bool,
-    #[serde(default)]
-    bypass_system_proxy: bool,
-    #[serde(default)]
-    explicit_proxy_url: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum NetworkType {
-    Wifi,
-    Cellular,
-    Ethernet,
-    None,
-    Unknown,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct DeviceSnapshotInput {
-    platform: String,
-    #[serde(default)]
-    os_version: Option<String>,
-    network_type: NetworkType,
-    #[serde(default)]
-    is_metered: Option<bool>,
-    #[serde(default)]
-    battery_level: Option<u8>,
-    #[serde(default)]
-    is_charging: Option<bool>,
-    #[serde(default)]
-    is_power_save_mode: Option<bool>,
 }
 
 /// Thin `nshm` Facade for `NSH-75` non-UI platform native services.
@@ -471,7 +80,7 @@ impl FreyaPlatformFacade {
         }
         let target =
             resolve_android_mediastore_relative_path(&media_kind, &app_name, unified_downloads);
-        let plat = PlatformKind::parse(&platform);
+        let plat = parse_platform_kind(&platform);
         let (uses_mediastore, relative_path) = match plat {
             PlatformKind::Android => (true, target.relative_path),
             PlatformKind::Macos => {
@@ -530,26 +139,46 @@ impl FreyaPlatformFacade {
         }))
     }
 
-    /// Advances the background download session state machine and reports foreground-service demand.
+    /// Advances the Crux-compatible background download session snapshot in `venire_state_core`.
     pub fn background_session_transition(state_json: String, event_json: String) -> String {
-        let current: BackgroundSnapshot = match serde_json::from_str(&state_json) {
+        let current: BackgroundSessionSnapshot = match serde_json::from_str(&state_json) {
             Ok(s) => s,
             Err(err) => return err_envelope(&format!("invalid state_json: {err}")),
         };
-        let event: BackgroundEvent = match serde_json::from_str(&event_json) {
+        let event: BackgroundSessionEvent = match serde_json::from_str(&event_json) {
             Ok(e) => e,
             Err(err) => return err_envelope(&format!("invalid event_json: {err}")),
         };
-        let next = reduce_session(&current, event);
+        let next = reduce_background_session(&current, event);
         ok_envelope(json!({
             "snapshot": next,
             "requiresForegroundService": next.requires_foreground_service(),
         }))
     }
 
-    /// Validates a proxy URL (`http`, `https`, `socks5`, `socks5h`) and redacts credentials.
+    /// Validates a proxy URL (`http`, `https`, `socks5`, `socks5h`) via `venire_state_core`.
     pub fn proxy_validate(raw_url: String) -> String {
-        ok_envelope(validate_proxy(&raw_url))
+        let payload = match validate_proxy_url(&raw_url) {
+            Ok(valid) => ProxyValidationPayload {
+                valid: true,
+                scheme: Some(valid.scheme.as_str()),
+                host: Some(valid.host),
+                port: Some(valid.port),
+                has_credentials: valid.has_credentials,
+                redacted_endpoint: Some(valid.redacted_endpoint),
+                error_code: None,
+            },
+            Err(err) => ProxyValidationPayload {
+                valid: false,
+                scheme: None,
+                host: None,
+                port: None,
+                has_credentials: false,
+                redacted_endpoint: None,
+                error_code: Some(proxy_error_code(err)),
+            },
+        };
+        ok_envelope(payload)
     }
 
     /// Evaluates effective proxy routing (`forceDirect` bypasses explicit proxy; never leaks secrets).
@@ -558,57 +187,8 @@ impl FreyaPlatformFacade {
             Ok(c) => c,
             Err(err) => return err_envelope(&format!("invalid config_json: {err}")),
         };
-        let raw_explicit = cfg
-            .explicit_proxy_url
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
-
-        if cfg.force_direct {
-            return ok_envelope(json!({
-                "effectiveMode": "direct_forced",
-                "proxyType": "none",
-                "hasExplicitProxy": raw_explicit.is_some(),
-                "forceDirect": true,
-                "bypassSystemProxy": cfg.bypass_system_proxy,
-                "redactedEndpoint": serde_json::Value::Null,
-                "validationError": serde_json::Value::Null,
-            }));
-        }
-
-        if let Some(raw) = raw_explicit {
-            let check = validate_proxy(raw);
-            if check.valid {
-                return ok_envelope(json!({
-                    "effectiveMode": "explicit_proxy",
-                    "proxyType": check.scheme,
-                    "hasExplicitProxy": true,
-                    "forceDirect": false,
-                    "bypassSystemProxy": cfg.bypass_system_proxy,
-                    "redactedEndpoint": check.redacted_endpoint,
-                    "validationError": serde_json::Value::Null,
-                }));
-            }
-            return ok_envelope(json!({
-                "effectiveMode": if cfg.bypass_system_proxy { "direct_no_system" } else { "system_default" },
-                "proxyType": "invalid",
-                "hasExplicitProxy": true,
-                "forceDirect": false,
-                "bypassSystemProxy": cfg.bypass_system_proxy,
-                "redactedEndpoint": serde_json::Value::Null,
-                "validationError": check.error_code,
-            }));
-        }
-
-        ok_envelope(json!({
-            "effectiveMode": if cfg.bypass_system_proxy { "direct_no_system" } else { "system_default" },
-            "proxyType": if cfg.bypass_system_proxy { "none" } else { "system" },
-            "hasExplicitProxy": false,
-            "forceDirect": false,
-            "bypassSystemProxy": cfg.bypass_system_proxy,
-            "redactedEndpoint": serde_json::Value::Null,
-            "validationError": serde_json::Value::Null,
-        }))
+        let summary = evaluate_proxy_config(&cfg);
+        ok_envelope(summary)
     }
 
     /// Evaluates download throttling policy from a read-only device/battery/network snapshot.
@@ -617,37 +197,13 @@ impl FreyaPlatformFacade {
         allow_metered: bool,
         low_battery_threshold: u8,
     ) -> String {
-        let snap: DeviceSnapshotInput = match serde_json::from_str(&snapshot_json) {
+        let snap: DeviceRuntimeSnapshot = match serde_json::from_str(&snapshot_json) {
             Ok(s) => s,
             Err(err) => return err_envelope(&format!("invalid snapshot_json: {err}")),
         };
-        let decision = if snap.network_type == NetworkType::None {
-            json!({ "decision": "pause_offline" })
-        } else {
-            let metered = snap
-                .is_metered
-                .unwrap_or(snap.network_type == NetworkType::Cellular);
-            if metered && !allow_metered {
-                json!({ "decision": "pause_metered" })
-            } else if snap.is_power_save_mode == Some(true) && snap.is_charging != Some(true) {
-                json!({ "decision": "pause_power_save" })
-            } else if let Some(level) = snap.battery_level {
-                let clamped = level.min(100);
-                if clamped <= low_battery_threshold && snap.is_charging != Some(true) {
-                    json!({
-                        "decision": "pause_low_battery",
-                        "batteryLevel": clamped,
-                        "threshold": low_battery_threshold,
-                    })
-                } else {
-                    json!({ "decision": "allow" })
-                }
-            } else {
-                json!({ "decision": "allow" })
-            }
-        };
+        let decision = evaluate_download_policy(&snap, allow_metered, low_battery_threshold);
         ok_envelope(json!({
-            "platform": PlatformKind::parse(&snap.platform),
+            "platform": snap.platform,
             "osVersion": snap.os_version,
             "batteryLevel": snap.battery_level,
             "isCharging": snap.is_charging,
@@ -681,6 +237,17 @@ mod tests {
         assert_eq!(plan["ok"], true);
         assert_eq!(plan["data"]["usesMediaStore"], true);
         assert_eq!(plan["data"]["relativePath"], "Pictures/Freya/ptilo");
+
+        let mac_plan = parse(FreyaPlatformFacade::gallery_plan_save(
+            "/tmp/sample.png".to_owned(),
+            "image".to_owned(),
+            "ptilo".to_owned(),
+            false,
+            "macos".to_owned(),
+        ));
+        assert_eq!(mac_plan["ok"], true);
+        assert_eq!(mac_plan["data"]["usesMediaStore"], false);
+        assert_eq!(mac_plan["data"]["relativePath"], "Downloads/Freya/ptilo");
 
         let tmp = tempdir().expect("tempdir");
         let src = tmp.path().join("src.png");
@@ -726,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn background_session_facade_toggles_foreground_service() {
+    fn background_session_facade_delegates_to_state_core() {
         let idle = json!({
             "revision": 0,
             "phase": "idle",
@@ -757,10 +324,11 @@ mod tests {
         assert_eq!(r2["ok"], true);
         assert_eq!(r2["data"]["requiresForegroundService"], false);
         assert_eq!(r2["data"]["snapshot"]["phase"], "cancelled");
+        assert_eq!(r2["data"]["snapshot"]["revision"], 2);
     }
 
     #[test]
-    fn proxy_facade_validates_redacts_and_honors_force_direct() {
+    fn proxy_facade_delegates_validation_redaction_and_force_direct() {
         let valid = parse(FreyaPlatformFacade::proxy_validate(mk_proxy(
             "socks5h",
             "u:p@127.0.0.1:7890",
