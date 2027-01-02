@@ -21,6 +21,7 @@ struct LoadedWulfperlFfi {
 static FFI: OnceLock<Result<LoadedWulfperlFfi, String>> = OnceLock::new();
 static THUMB_CACHE: OnceLock<Mutex<thumb_pool::ThumbCache<String>>> = OnceLock::new();
 static THUMB_SCHEDULER: OnceLock<thumb_pool::ThumbScheduler> = OnceLock::new();
+static READ_BUDGET_GATE: OnceLock<thumb_pool::ReadBudgetGate> = OnceLock::new();
 
 fn thumb_cache() -> &'static Mutex<thumb_pool::ThumbCache<String>> {
     THUMB_CACHE.get_or_init(|| Mutex::new(thumb_pool::ThumbCache::new()))
@@ -28,6 +29,10 @@ fn thumb_cache() -> &'static Mutex<thumb_pool::ThumbCache<String>> {
 
 fn thumb_scheduler() -> &'static thumb_pool::ThumbScheduler {
     THUMB_SCHEDULER.get_or_init(thumb_pool::ThumbScheduler::new)
+}
+
+fn read_budget_gate() -> &'static thumb_pool::ReadBudgetGate {
+    READ_BUDGET_GATE.get_or_init(|| thumb_pool::ReadBudgetGate::new(thumb_pool::READ_BUDGET_BYTES))
 }
 
 #[native_module("venire-wulfperl-native")]
@@ -264,9 +269,10 @@ impl WulfperlBridge {
     pub fn thumb_scheduler_stats() -> String {
         let c = thumb_cache().lock().unwrap_or_else(|e| e.into_inner());
         let s = thumb_scheduler().stats();
+        let g = read_budget_gate();
         let stale_count = c.visible.iter().filter(|&&i| c.is_stale(i)).count();
         format!(
-            "{{\"len\":{},\"staleCount\":{stale_count},\"capacity\":{},\"usedBytes\":{},\"budgetBytes\":{},\"side\":{},\"epoch\":{},\"small\":{},\"lightQueued\":{},\"heavyQueued\":{},\"running\":{},\"wanted\":{},\"cancelledBeforeIo\":{},\"handedToHeavy\":{},\"lowMemory\":{}}}",
+            "{{\"len\":{},\"staleCount\":{stale_count},\"capacity\":{},\"usedBytes\":{},\"budgetBytes\":{},\"side\":{},\"epoch\":{},\"small\":{},\"lightQueued\":{},\"heavyQueued\":{},\"running\":{},\"wanted\":{},\"cancelledBeforeIo\":{},\"handedToHeavy\":{},\"lowMemory\":{},\"readBudgetHeldBytes\":{},\"readBudgetLimitBytes\":{}}}",
             c.len(),
             c.capacity(),
             c.estimated_held_bytes(),
@@ -280,8 +286,53 @@ impl WulfperlBridge {
             s.wanted,
             s.cancelled_before_io,
             s.handed_to_heavy,
-            s.low_memory
+            s.low_memory,
+            g.held_bytes(),
+            g.budget_bytes()
         )
+    }
+
+    /// Dequeues the highest-priority light job for `worker_idx` (or `"null"` if empty/throttled).
+    pub fn thumb_scheduler_next_light(worker_idx: u32) -> String {
+        format_job_json(thumb_scheduler().dequeue_light(worker_idx as usize))
+    }
+
+    /// Dequeues the highest-priority heavy job for `worker_idx` (or `"null"` if empty/throttled).
+    pub fn thumb_scheduler_next_heavy(worker_idx: u32) -> String {
+        format_job_json(thumb_scheduler().dequeue_heavy(worker_idx as usize))
+    }
+
+    /// Hands a cache-missed heavy job back to the priority-sorted heavy queue.
+    pub fn thumb_scheduler_handoff_heavy(index: u32, side: u32, epoch: u64, byte_size: u64) -> String {
+        let job = thumb_pool::ThumbJob::new(
+            index as usize,
+            side,
+            epoch,
+            thumb_pool::JobClass::Heavy,
+            byte_size,
+        );
+        let queued = thumb_scheduler().handoff_to_heavy(job);
+        format!("{{\"queued\":{queued}}}")
+    }
+
+    /// Pre-I/O cancellation guard verifying `key` is still in the active viewport `wanted` set.
+    pub fn thumb_scheduler_confirm_io(index: u32, side: u32, epoch: u64) -> String {
+        let wanted = thumb_scheduler().confirm_wanted_before_io(thumb_pool::JobKey {
+            index: index as usize,
+            side,
+            epoch,
+        });
+        format!("{{\"wanted\":{wanted}}}")
+    }
+
+    /// Marks `key` as finished inside `ThumbScheduler::running`.
+    pub fn thumb_scheduler_finish_job(index: u32, side: u32, epoch: u64) -> String {
+        thumb_scheduler().finish(thumb_pool::JobKey {
+            index: index as usize,
+            side,
+            epoch,
+        });
+        "{\"ok\":true}".to_owned()
     }
 }
 
