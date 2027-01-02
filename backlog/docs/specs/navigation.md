@@ -35,6 +35,17 @@ Ptilo 工作区 SHALL 提供一组固定的主导航 Tab，其集合与顺序 SH
 - **WHEN** 应用在桌面、平板或手机布局下显示主导航
 - **THEN** 系统 SHALL 按对应布局模式显示完整或精简的 Tab 集合，且所有 Tab SHALL 可达
 
+### Requirement: NSH 导航定制保留分组和选中形状
+NSH 侧栏 SHALL 按站点和入口确定分组。主导航的默认顺序用于未定制的布局。桌面侧栏与移动底栏 SHALL 以工作区和入口 ID 识别选中形状。
+
+#### Scenario: 添加、隐藏或调整入口顺序
+- **WHEN** 用户在 Pixiv 的「设置」后添加「下载」或调整现有入口顺序
+- **THEN** 侧栏 SHALL 保留所有非空分组，按组首次出现的顺序展示，每组内沿用用户顺序。「下载」和「设置」都属于「工具」。展示分组 SHALL NOT 改写已保存顺序或移动底栏布局。
+
+#### Scenario: 选中先前未激活的入口
+- **WHEN** 用户切换到任一可见导航入口，包括首次挂载时未选中的入口
+- **THEN** 该入口 SHALL 自动获得选中背景形状。默认每次进入时换形一次，重复点击当前入口、调整顺序或刷新无关设置时保持形状。手动固定的形状优先。退出时保留原轮廓至淡出结束，切换工作区后不复用上个工作区的随机结果。
+
 ### Requirement: 紧凑布局随列表滚动收起导航
 Ptilo 与 Rossi 的紧凑布局 SHALL 分别读取 `navigation.topBarHideOnScroll` 和 `navigation.bottomBarHideOnScroll`，两项默认开启。缺少底栏设置时沿用旧的 `navigation.autoHideBottomBar` 偏好。
 

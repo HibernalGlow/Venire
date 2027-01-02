@@ -20,6 +20,15 @@ title: "spec: venire-design-system-tactile-expressive"
 - **WHEN** 窗口宽度进入平板横屏或桌面端布局
 - **THEN** 该控件簇 SHALL NOT 浮空遮挡主内容区，而 SHALL 自动收拢至左侧常驻 Navigation Rail 或 Sidebar 底部槽位，并切换为 `components.desktop_interaction_layer` 的交互态层
 
+#### Scenario: 工作区气泡随导航布局切换
+- **WHEN** 展开或收起左侧常驻导航栏
+- **THEN** 工作区气泡 SHALL 留在导航栏底部，随栏宽切换列表与头像，不在页面顶栏、更多菜单或内容上方重复显示
+- **WHEN** 窗口切回底栏导航
+- **THEN** 气泡 SHALL 恢复移动端的顶栏、底栏或悬浮偏好，保留工作区与选中状态
+- **WHEN** 打开顶部功能区设置并切换桌面端与移动端预览
+- **THEN** 初始视图 SHALL 匹配当前导航布局。桌面端显示自动停靠位置，移动端可修改气泡摆位。切换预览不移动实际导航栏，单独编辑桌面顶栏不覆盖移动端气泡偏好与按钮位置
+- **AND** 视图选择沿用分段按钮的悬停、按压与选中反馈，位置说明即时替换。侧栏展开与收起复用 `navWorkspace`，气泡选择与拖放复用原有反馈，减弱动态效果时直接显示终态，无新增循环动效
+
 #### Scenario: 无障碍目标尺寸与降级
 - **WHEN** 用户开启系统减弱动态效果或进行单手触控操作
 - **THEN** 每枚独立零件的可点击目标 SHALL 满足 `policy.a11y.target_size`，且按压形变遵循 `tokens.motion.reduced_motion` 与临界阻尼零过冲约束

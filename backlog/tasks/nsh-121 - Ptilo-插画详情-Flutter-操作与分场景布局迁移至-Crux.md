@@ -30,7 +30,7 @@ workflow_history:
 - [ ] #3 位置菜单可直接选择左右停靠、左右浮动、居中、穹顶和已有自由浮动，窄屏适配
 - [ ] #4 详情自动与手动翻译、失败重试、原文切换、标签与设置共用后端
 - [ ] #5 全局与推荐、动态、快速回顾、画师、发现、搜索、榜单、收藏及其他上下文隔离，兼容 Flutter 原存储
-- [ ] #6 模块显隐排序、标签位置样式宽度、工具项排序分配与各项自定义实际生效并可恢复
+- [ ] #6 模块边框连续调节、显隐排序、标签位置样式宽度、工具项排序分配与各项自定义实际生效并可恢复
 - [ ] #7 Crux 业务状态、nshm 桥与纯绘制组件分层，无界面回归与性能检查
 - [ ] #8 隔离环境真实交互、四联图、动画帧及迁移门禁
 <!-- AC:END -->
@@ -56,10 +56,19 @@ workflow_history:
 
 ## 01-02 动态详情回归
 
-- [ ] 按 `ptilo_interactive_workspace.dart:776-809`、`ptilo_workspace_surfaces.dart:347-352` 和 `ptilo_live_detail_tabs.dart:19-26` 区分列表、详情内跳转和恢复。单作品在四种位置均不占标签空间。
-- [ ] 按 `ptilo_detail_illust_layout.dart:88-90,379-432,568-586,703-778` 和 `ptilo_detail_bento_cards.dart:342-516` 复核实际栏宽、折叠态标题、作者与关注联排和模块分列。
-- [ ] 按 `ptilo_tag_category_badges.dart:28-71`、`ptilo_detail_bento_sections.dart:230-253,374-412,907-938` 和 `ptilo_detail_tag_auto_pack.dart` 恢复原始分类、同行合并、同列堆叠与双向虚线。
-- [ ] 按用户新截图反馈，Ptilo 详情各模块共用底色并取消独立框线和重复内边距。Flutter 共享 Bento 默认仍带底色和边框，此处以用户明确的无缝要求为准。保留其他使用者的外观。
+- [x] 按 `ptilo_interactive_workspace.dart:776-809`、`ptilo_workspace_surfaces.dart:347-352` 和 `ptilo_live_detail_tabs.dart:19-26` 区分列表、详情内跳转和恢复。单作品在四种位置均不占标签空间。
+- [x] 按 `ptilo_detail_illust_layout.dart:88-90,379-432,568-586,703-778` 和 `ptilo_detail_bento_cards.dart:342-516` 复核实际栏宽、折叠态标题、作者与关注联排和模块分列。
+- [x] 按 `ptilo_tag_category_badges.dart:28-71`、`ptilo_detail_bento_sections.dart:230-253,374-412,907-938` 和 `ptilo_detail_tag_auto_pack.dart` 恢复原始分类、同行合并、同列堆叠与双向虚线。
+- [x] 按用户新截图反馈，Ptilo 详情各模块共用底色并取消独立框线和重复内边距。Flutter 共享 Bento 默认仍带底色和边框，此处以用户明确的无缝要求为准。保留其他使用者的外观。
+- [x] 自定义详情页与工具区 → 模块布局 → 模块边框。新配置和旧配置未设置时默认为 0，无框和有框按钮直达 0 和 100。拖动时实时预览标签和评论，松手后按全局或所选场景写入，保留小数和模块顺序。场景重置后继承全局设置。
+- [x] 按 `ptilo_bubble_workspace_host.dart:453-560` 使用独立历史。主工作区单项列表点击替换，详情内打开相关作品或已有多项时累积。画师气泡选择旧项置顶、返回弹出一项、全部关闭只清理该气泡。Rust 仅向 UI 投影最近 12 个 ID。
+- [ ] 在隔离的窄栏和宽屏宿主核对 0、临界值、50、100，重启后验证全局与动态场景，比较标签虚线、评论滚动、作者行、轮盘展开与恢复页码。所有勾选仅表示源码接线与后台测试。
+
+### 01-02 追加回归证据
+
+- Rust `--lib detail_` 61 项、布局 6 项、翻译 18 项、状态桥 `--lib detail_` 6 项通过。气泡桥测试在 Cargo 启动时未找到 Swift 运行库，向同一无界面测试二进制传入 `DYLD_LIBRARY_PATH=/usr/lib/swift` 和 `DYLD_FALLBACK_LIBRARY_PATH=/usr/lib/swift` 后 7 项通过。全库单元测试 333 项通过，`skwir_session.rs:853` 现有焦点断言失败。
+- 真实 detailPanel 桥加 Node 适配器验证跨账号、同号不同来源、动态和搜索往返、关联标签恢复页码、155/330 宽排布、37.125% 场景配置回读和顺序保留。动作回归 9 项通过。Node 布局、虚线、预览和轮盘回归 34 项通过，Bun 按钮宽度 2 项通过。
+- `tools/state-contracts` 生成与检查均通过。工作台全量 tsc 留有 203 条其他诊断，上述改动文件无诊断。新桥接字段为 `BubbleView.detailTabIds`。验证使用临时目录，无实机启动或真实账号写入。实机验收仍为 0 / 8。
 
 ## 验证记录
 
