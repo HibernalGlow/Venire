@@ -173,3 +173,115 @@ fn serialized_route_roundtrips_events_effects_and_views_for_future_flutter_bridg
         Some(Some(ShellBridgeAck::Delivered))
     );
 }
+
+#[test]
+fn account_switch_isolates_library_guard_and_preserves_monotonic_revision() {
+    let runtime = VenireStateRuntime::buffered();
+
+    // Register and activate account A.
+    let r1 = runtime
+        .dispatch(VenireEvent::AccountSync(
+            AccountSyncEvent::RegisterAccount {
+                profile: AccountProfile {
+                    account_id: "acct_a".into(),
+                    display_name: "Alice".into(),
+                    provider: "pixiv".into(),
+                },
+                activate: true,
+            },
+        ))
+        .unwrap();
+
+    // Bookmark + mute under account A.
+    let r2 = runtime
+        .dispatch(VenireEvent::LibraryGuard(
+            venire_state_core::LibraryGuardEvent::SetBookmarked {
+                artwork_id: "pixiv:101".into(),
+                bookmarked: true,
+            },
+        ))
+        .unwrap();
+    assert!(r2 > r1);
+
+    let r3 = runtime
+        .dispatch(VenireEvent::LibraryGuard(
+            venire_state_core::LibraryGuardEvent::AddMutedTag {
+                tag: "spoiler".into(),
+            },
+        ))
+        .unwrap();
+    assert!(r3 > r2);
+
+    // Atomic rejection on missing account leaves revision untouched.
+    assert!(
+        runtime
+            .dispatch(VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+                account_id: "missing_acct".into(),
+            }))
+            .is_err()
+    );
+    assert_eq!(runtime.revision(), r3);
+
+    // Register and activate account B -> LibraryGuard isolated in delta projection.
+    let r4 = runtime
+        .dispatch(VenireEvent::AccountSync(
+            AccountSyncEvent::RegisterAccount {
+                profile: AccountProfile {
+                    account_id: "acct_b".into(),
+                    display_name: "Bob".into(),
+                    provider: "pixiv".into(),
+                },
+                activate: true,
+            },
+        ))
+        .unwrap();
+    assert!(r4 > r3);
+
+    let delta = runtime.delta_since(r3);
+    assert_eq!(delta.revision, r4);
+    assert_eq!(
+        delta
+            .data
+            .account_sync
+            .as_ref()
+            .and_then(|v| v.active_account_id.as_deref()),
+        Some("acct_b")
+    );
+    assert_eq!(
+        delta
+            .data
+            .library_guard
+            .as_ref()
+            .map(|v| v.bookmarked_ids.as_slice()),
+        Some(&[][..])
+    );
+    assert_eq!(
+        delta
+            .data
+            .library_guard
+            .as_ref()
+            .map(|v| v.muted_tags.as_slice()),
+        Some(&[][..])
+    );
+    // Unrelated domain slices must not be serialized in the delta.
+    assert!(delta.data.downloads.is_none());
+    assert!(delta.data.novel_progress.is_none());
+    assert!(delta.data.artist_workspace.is_none());
+
+    // Scoped view_domain returns only library_guard.
+    let scoped = runtime.view_domain("library_guard");
+    assert_eq!(scoped.revision, r4);
+    assert!(scoped.data.library_guard.is_some());
+    assert!(scoped.data.account_sync.is_none());
+
+    // Switch back to account A -> original LibraryGuard state is restored cleanly.
+    let r5 = runtime
+        .dispatch(VenireEvent::AccountSync(AccountSyncEvent::SwitchAccount {
+            account_id: "acct_a".into(),
+        }))
+        .unwrap();
+    assert!(r5 > r4);
+    let restored = runtime.view_domain("library_guard").data.library_guard.unwrap();
+    assert_eq!(restored.bookmarked_ids, vec!["pixiv:101".to_string()]);
+    assert_eq!(restored.muted_tags, vec!["spoiler".to_string()]);
+}
