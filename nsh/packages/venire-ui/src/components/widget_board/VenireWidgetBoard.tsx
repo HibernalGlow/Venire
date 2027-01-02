@@ -12,11 +12,12 @@ import { computed, signal, Text, View, type JSX } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { Button, Chip, Icon, IconButton } from "nsh-m3";
 import {
+  APPS,
   ARROW_BACK as ARROW_DOWNWARD,
   CHEVRON_RIGHT as ARROW_UPWARD,
   CHECK,
   CLOSE,
-  TUNE as EDIT,
+  EDIT,
   AUTO_AWESOME as PALETTE,
   REFRESH as RESTART_ALT,
   REFRESH as SHUFFLE,
@@ -181,6 +182,7 @@ export function VenireWidgetEditControls(props: VenireWidgetEditControlsProps) {
 export interface VenireWidgetBoardHeaderProps {
   readonly title: string;
   readonly isEditing: boolean;
+  readonly editBannerText?: string;
   readonly onToggleEditing: () => void;
   readonly onResetBoard: () => void;
   readonly onShuffleShapes?: () => void;
@@ -192,6 +194,64 @@ export interface VenireWidgetBoardHeaderProps {
 
 export function VenireWidgetBoardHeader(props: VenireWidgetBoardHeaderProps) {
   const theme = useVenireExpressiveTheme();
+  if (props.isEditing && props.editBannerText) {
+    return (
+      <View
+        testID="widget-board-edit-banner"
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          borderRadius: 18,
+          backgroundColor: theme().colors.surfaceContainerHigh,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 200 }}>
+          <Icon source={APPS} size={16} color={theme().colors.primary} />
+          <Text
+            style={{
+              fontSize: 12.5,
+              fontWeight: "700",
+              color: theme().colors.onSurface,
+              flexShrink: 1,
+            }}
+          >
+            {props.editBannerText}
+          </Text>
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          {props.onShuffleShapes ? (
+            <Button
+              testID="widget-board-shuffle"
+              variant="tonal"
+              size="extraSmall"
+              label={props.shuffleShapesLabel ?? tr("board.shuffle")}
+              leadingIcon={<Icon source={SHUFFLE} size={15} />}
+              onPress={props.onShuffleShapes}
+            />
+          ) : null}
+          <Button
+            testID="widget-board-reset"
+            variant="text"
+            size="extraSmall"
+            label={props.resetLabel ?? tr("board.reset")}
+            onPress={props.onResetBoard}
+          />
+          <Button
+            testID="widget-board-toggle-edit"
+            variant="filled"
+            size="extraSmall"
+            label={props.doneLabel ?? tr("board.done")}
+            onPress={props.onToggleEditing}
+          />
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       style={{

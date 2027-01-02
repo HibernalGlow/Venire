@@ -364,6 +364,7 @@ function PtiloDiscoverPageInner(props: PtiloDiscoverPageProps) {
 
             {!allFeedsEmpty() || isEditing() ? (
               <FreyaWidgetBoard boardKey="discover" defaults={DEFAULT_DISCOVER_WIDGET_PLACEMENTS}
+                editBannerText={tr("discover.edit_banner_text")}
                 cellHeight={isCompact() ? 156 : width() < 1000 ? 156 : 168} editing={isEditing} toggleEditing={() => isEditing.update(v => !v)}
                 selfShelled={id => id === "hot_tags" || id === "latest" || id === "monthly"}
                 shellMeta={scope => scope.id === "shaft_ranks" ? { accentRole: "secondary" } : undefined}

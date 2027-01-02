@@ -23,6 +23,7 @@ export function FreyaWidgetBoard(props: {
   boardKey: string;
   defaults: readonly VenireWidgetPlacement[];
   title?: string;
+  editBannerText?: string;
   editing?: () => boolean;
   toggleEditing?: () => void;
   titleFor?: (id: string) => string;
@@ -60,6 +61,7 @@ export function FreyaWidgetBoard(props: {
           ) : null}
           {!props.hideHeader && port.view() && (props.alwaysShowHeader || editing() || !props.editing) ? (
             <VenireWidgetBoardHeader title={props.title ?? tr("board." + props.boardKey)}
+              editBannerText={props.editBannerText}
               isEditing={editing()} onToggleEditing={toggle}
               onShuffleShapes={editing() || props.alwaysShowHeader ? () => port.dispatch({ op: "shuffle", seed: Date.now() >>> 0, tokens: VENIRE_WIDGET_CONTAINER_POOL }) : undefined}
               onResetBoard={() => port.dispatch({ op: "reset" })} />

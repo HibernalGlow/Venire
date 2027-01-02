@@ -25,6 +25,7 @@ import {
   BOOKMARK,
   CHECK,
   CHEVRON_RIGHT,
+  EDIT,
   EXPLORE,
   FAVORITE,
   LAYERS,
@@ -84,6 +85,7 @@ export type PtiloDiscoverGlyphName =
   | "compass"
   | "play"
   | "check"
+  | "edit"
   | "sliders"
   | "search"
   | "refresh"
@@ -223,6 +225,7 @@ export const DISCOVER_ICON_SVGS: Record<PtiloDiscoverGlyphName, string> = {
   compass: EXPLORE,
   play: PLAY_ARROW,
   check: CHECK,
+  edit: EDIT,
   sliders: TUNE,
   search: SEARCH,
   refresh: REFRESH,
@@ -380,7 +383,7 @@ export function DiscoverActionCluster(props: {
         accessibilityState={{ selected: props.isEditing() }}
         selected={props.isEditing()}
         style={{ width: itemSize, paddingHorizontal: 0 }}
-        leadingIcon={<DiscoverIcon name={props.isEditing() ? "check" : "sliders"} size={iconSize} />}
+        leadingIcon={<DiscoverIcon name={props.isEditing() ? "check" : "edit"} size={iconSize} />}
         onPress={props.onToggleEdit}
       />
       <ButtonGroupItem
@@ -447,7 +450,7 @@ export function DiscoverActionCluster(props: {
         <MenuItem
           testID="discover-menu-edit"
           label={props.isEditing() ? tr("discover.edit_layout_done") : tr("discover.edit_layout_a11y")}
-          leadingIcon={<DiscoverIcon name={props.isEditing() ? "check" : "sliders"} size={16} />}
+          leadingIcon={<DiscoverIcon name={props.isEditing() ? "check" : "edit"} size={16} />}
           onSelect={() => {
             props.onMoreOpenChange?.(false);
             props.onToggleEdit();
