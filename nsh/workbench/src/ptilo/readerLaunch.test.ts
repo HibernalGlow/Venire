@@ -259,3 +259,89 @@ test("matched-only local archive opens do not read or overwrite full-archive pro
   handle.setPage(1);
   expect(writes).toBe(0);
 });
+
+test("ptilo and local launches drive Crux rossi_reader_session and download ReaderActivityGate", async () => {
+  const { resolveReaderSessionTarget } = await import("./readerLaunch");
+  const {
+    closeRossiReaderSession,
+    openRossiReaderSession,
+    setRossiStateFacadeForTest,
+    turnRossiReaderPage,
+  } = await import("../rossiCruxBridge");
+
+  const events: Array<{ domain: string; payload: Record<string, unknown> }> = [];
+  setRossiStateFacadeForTest({
+    dispatch: (raw) => {
+      events.push(JSON.parse(raw));
+      return '{"ok":true,"changed":true,"revision":1}';
+    },
+    getViewModel: () => '{"data":{}}',
+  });
+  try {
+    const ptiloLaunch = artworkReaderLaunch({
+      ...art,
+      pageCount: 2,
+      pageUrls: [
+        "https://i.pximg.net/img-original/a.jpg",
+        "https://i.pximg.net/img-original/b.jpg",
+      ],
+    })!;
+    const ptiloTarget = resolveReaderSessionTarget(ptiloLaunch);
+    expect(ptiloTarget).toEqual({ uniqueKey: "ptilo:pixiv:pixiv:712", chapterId: "ptilo" });
+
+    openRossiReaderSession({
+      uniqueKey: ptiloTarget.uniqueKey,
+      chapterId: ptiloTarget.chapterId,
+      pageIndex: 0,
+    });
+    turnRossiReaderPage(1);
+    closeRossiReaderSession();
+
+    const localLaunch = downloadReaderLaunch({
+      title: "vol1",
+      status: "completed",
+      targetPath: "/books/vol1.cbz",
+    })!;
+    const localTarget = resolveReaderSessionTarget(localLaunch);
+    expect(localTarget).toEqual({ uniqueKey: "local:/books/vol1.cbz", chapterId: "local" });
+
+    openRossiReaderSession({
+      uniqueKey: localTarget.uniqueKey,
+      chapterId: localTarget.chapterId,
+      pageIndex: 3,
+    });
+    closeRossiReaderSession();
+
+    expect(events).toEqual([
+      { domain: "rossi_download", payload: { op: "set_reader_active", active: true } },
+      {
+        domain: "rossi_reader_session",
+        payload: {
+          op: "open_book",
+          unique_key: "ptilo:pixiv:pixiv:712",
+          chapter_id: "ptilo",
+          page_index: 0,
+          shelf_context_keys: [],
+        },
+      },
+      { domain: "rossi_reader_session", payload: { op: "turn_page", page_index: 1 } },
+      { domain: "rossi_download", payload: { op: "set_reader_active", active: false } },
+      { domain: "rossi_reader_session", payload: { op: "close_book" } },
+      { domain: "rossi_download", payload: { op: "set_reader_active", active: true } },
+      {
+        domain: "rossi_reader_session",
+        payload: {
+          op: "open_book",
+          unique_key: "local:/books/vol1.cbz",
+          chapter_id: "local",
+          page_index: 3,
+          shelf_context_keys: [],
+        },
+      },
+      { domain: "rossi_download", payload: { op: "set_reader_active", active: false } },
+      { domain: "rossi_reader_session", payload: { op: "close_book" } },
+    ]);
+  } finally {
+    setRossiStateFacadeForTest(undefined);
+  }
+});

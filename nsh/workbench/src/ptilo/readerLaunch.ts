@@ -60,6 +60,23 @@ export interface ReaderLaunch {
   };
 }
 
+export interface ReaderSessionTarget {
+  readonly uniqueKey: string;
+  readonly chapterId: string;
+}
+
+/** Canonical Crux `rossi_reader_session` identity shared across all entry sources. */
+export function resolveReaderSessionTarget(launch: ReaderLaunch): ReaderSessionTarget {
+  const src = launch.source;
+  if (src.kind === "breezeComic") {
+    return { uniqueKey: `${src.pluginId}:${src.comicId}`, chapterId: src.chapterId };
+  }
+  if (src.kind === "ptilo") {
+    return { uniqueKey: `ptilo:${src.sourceId}:${src.artworkId}`, chapterId: "ptilo" };
+  }
+  return { uniqueKey: `local:${src.path}`, chapterId: "local" };
+}
+
 export function breezeComicReaderLaunch(params: {
   title: string;
   artist?: string;

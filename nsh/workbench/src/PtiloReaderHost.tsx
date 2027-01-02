@@ -21,7 +21,7 @@ import {
   createInitialReaderDetailState, openReaderImageDetail, closeReaderImageDetail,
   snapshotReaderViewport, updateReaderDetailSidebar, updateReaderDetailTransform,
 } from "../../packages/venire-ui/src/components/detail/reader_detail_adapter_contract";
-import { restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
+import { resolveReaderSessionTarget, restoreReaderProgress, type BreezeComicChapterRef, type openReaderProgress, type ReaderLaunch } from "./ptilo/readerLaunch";
 import { resolveOriginalMedia, resolvePtiloUgoiraPlayback } from "./ptiloBackend";
 import { downloadRequest } from "./downloadClient";
 import { maybeAutoBookmarkRossiDownload } from "./rossiDownloads";
@@ -296,8 +296,8 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   const progress = props.progress;
   coverDetailPlayback();
   const syncBreezeHistory = (pageIndex: number) => {
-    if (launch.source.kind !== "breezeComic") return;
     turnRossiReaderPage(pageIndex);
+    if (launch.source.kind !== "breezeComic") return;
     try {
       recordBreezeReadingProgress({
         pluginId: launch.source.pluginId,
@@ -323,28 +323,24 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   const requestedPage = Math.max(0, progress.descriptor.page ?? launch.requested ?? 0);
   const initialPage = launch.source.kind === "local" && launch.count == null
     ? requestedPage : Math.min(totalPages - 1, requestedPage);
-  const rossiBookKey = launch.source.kind === "breezeComic"
-    ? `${launch.source.pluginId}:${launch.source.comicId}`
-    : launch.source.kind === "ptilo"
-      ? `ptilo:${launch.source.sourceId}:${launch.source.artworkId}`
-      : `local:${launch.source.path}`;
+  const sessionTarget = resolveReaderSessionTarget(launch);
+  const rossiBookKey = sessionTarget.uniqueKey;
   const baseRossiPrefs = loadRossiPreferences(rossiBookKey);
   const hasPerWorkOverride = signal(false);
   const ptiloGlobalStorageKey = "ptilo.reader.prefs.v1:global";
   const ptiloWorkStorageKey = `ptilo.reader.prefs.v1:work:${rossiBookKey}`;
-  if (launch.source.kind === "breezeComic") {
-    hydrateRossiReaderGlobalPreference({readMode: 1, ...baseRossiPrefs});
-    openRossiReaderSession({
-      uniqueKey: rossiBookKey,
-      chapterId: launch.source.chapterId,
-      pageIndex: initialPage,
-      shelfContextKeys: props.shelfContextKeys,
-    });
-    cleanup(() => { closeRossiReaderSession(); });
-  }
-  let effectiveRossiPrefs = launch.source.kind === "breezeComic"
-    ? mergeRossiReaderPreferences(baseRossiPrefs, getRossiReaderSessionView())
-    : baseRossiPrefs;
+  // Drive Crux `rossi_reader_session` & download `ReaderActivityGate` for ALL launch kinds
+  // (Ptilo online, local/download/Skwir archives, and Breeze comics) so background downloads
+  // yield CPU/I/O while reading.
+  hydrateRossiReaderGlobalPreference({readMode: 1, ...baseRossiPrefs});
+  openRossiReaderSession({
+    uniqueKey: sessionTarget.uniqueKey,
+    chapterId: sessionTarget.chapterId,
+    pageIndex: initialPage,
+    shelfContextKeys: props.shelfContextKeys,
+  });
+  cleanup(() => { closeRossiReaderSession(); });
+  let effectiveRossiPrefs = mergeRossiReaderPreferences(baseRossiPrefs, getRossiReaderSessionView());
   const clearPerWorkOverride = () => {
     hasPerWorkOverride.set(false);
     void Storage.setItem(ptiloWorkStorageKey, "{}").catch(() => {});
@@ -352,7 +348,7 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
   const close = () => {
     const lastPage = progress.returnPage();
     if (lastPage !== undefined) syncBreezeHistory(lastPage);
-    if (launch.source.kind === "breezeComic") closeRossiReaderSession();
+    closeRossiReaderSession();
     props.onClose(lastPage);
   };
   const currentPage = signal(initialPage);
@@ -501,12 +497,10 @@ function ReaderOverlay(props: PtiloReaderHostProps & {progress: ReturnType<typeo
         if (launch.source.kind !== "breezeComic") {
           void Storage.setItem(storageKey, JSON.stringify(effectiveRossiPrefs)).catch(() => {});
         }
-        if (launch.source.kind === "breezeComic") {
-          if (scope === "perWork") {
-            setRossiBookPreferenceOverride(rossiBookKey, toBookPreferenceOverride(patch));
-          } else {
-            hydrateRossiReaderGlobalPreference(effectiveRossiPrefs);
-          }
+        if (scope === "perWork") {
+          setRossiBookPreferenceOverride(rossiBookKey, toBookPreferenceOverride(patch));
+        } else {
+          hydrateRossiReaderGlobalPreference(effectiveRossiPrefs);
         }
         return true;
       }}
