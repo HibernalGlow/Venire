@@ -70,6 +70,85 @@ pub enum Event {
     },
     Fold,
     Unfold,
+    SidebarResizeBegin {
+        side: SidebarResizeSide,
+        page_x: f64,
+        width: f64,
+        viewport_width: f64,
+    },
+    SidebarResizeMove {
+        page_x: f64,
+    },
+    SidebarResizeEnd,
+    SidebarResizeCancel,
+    SidebarResizePress,
+}
+
+#[derive(Debug, Copy, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SidebarResizeSide {
+    Left,
+    Right,
+}
+
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SidebarResizeView {
+    pub tracking: bool,
+    pub dragging: bool,
+    pub width: f64,
+    pub collapse_requested: bool,
+    pub resize_ended: bool,
+}
+
+const SIDEBAR_MIN_WIDTH: f64 = 280.0;
+const SIDEBAR_MAX_WIDTH: f64 = 820.0;
+const SIDEBAR_MIN_BACKGROUND_RESERVE: f64 = 160.0;
+const SIDEBAR_RESIZE_THRESHOLD: f64 = 6.0;
+
+fn clamp_sidebar_width(raw: f64, viewport_width: f64) -> f64 {
+    let vp = if viewport_width.is_finite() && viewport_width > 0.0 {
+        viewport_width
+    } else {
+        SIDEBAR_MAX_WIDTH + SIDEBAR_MIN_BACKGROUND_RESERVE
+    };
+    let max_w = (vp - SIDEBAR_MIN_BACKGROUND_RESERVE).clamp(SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH);
+    let safe_raw = if raw.is_finite() {
+        raw
+    } else {
+        SIDEBAR_MIN_WIDTH
+    };
+    safe_raw.clamp(SIDEBAR_MIN_WIDTH, max_w)
+}
+
+#[derive(Debug, Copy, Clone, PartialEq)]
+struct SidebarResizeDrag {
+    side: SidebarResizeSide,
+    start_x: f64,
+    last_x: f64,
+    viewport_width: f64,
+    tracking: bool,
+    dragging: bool,
+    did_drag: bool,
+    width: f64,
+    collapse_requested: bool,
+    resize_ended: bool,
+}
+
+impl Default for SidebarResizeDrag {
+    fn default() -> Self {
+        Self {
+            side: SidebarResizeSide::Right,
+            start_x: 0.0,
+            last_x: 0.0,
+            viewport_width: 1280.0,
+            tracking: false,
+            dragging: false,
+            did_drag: false,
+            width: 420.0,
+            collapse_requested: false,
+            resize_ended: false,
+        }
+    }
 }
 
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq)]
@@ -93,6 +172,8 @@ pub struct View {
     pub fold_comments: bool,
     pub show_restore: bool,
     pub action: Option<Action>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sidebar_resize: Option<SidebarResizeView>,
 }
 
 impl Default for View {
@@ -109,6 +190,7 @@ impl Default for View {
             fold_comments: false,
             show_restore: false,
             action: None,
+            sidebar_resize: None,
         }
     }
 }
@@ -146,6 +228,7 @@ struct Drag {
 #[derive(Default)]
 pub struct Model {
     drag: Option<Drag>,
+    sidebar_resize: SidebarResizeDrag,
     wheel: ReaderWheel,
     view: View,
     revision: u64,
@@ -466,6 +549,110 @@ impl Model {
                     0.68
                 };
             }
+            Event::SidebarResizeBegin {
+                side,
+                page_x,
+                width,
+                viewport_width,
+            } if page_x.is_finite() => {
+                let r = &mut self.sidebar_resize;
+                r.side = side;
+                r.start_x = page_x;
+                r.last_x = page_x;
+                r.viewport_width = viewport_width;
+                r.width = clamp_sidebar_width(width, viewport_width);
+                r.tracking = true;
+                r.dragging = false;
+                r.did_drag = false;
+                r.collapse_requested = false;
+                r.resize_ended = false;
+                v.sidebar_resize = Some(SidebarResizeView {
+                    tracking: true,
+                    dragging: false,
+                    width: r.width,
+                    collapse_requested: false,
+                    resize_ended: false,
+                });
+            }
+            Event::SidebarResizeMove { page_x } if page_x.is_finite() => {
+                let r = &mut self.sidebar_resize;
+                if r.tracking {
+                    if !r.dragging && (page_x - r.start_x).abs() >= SIDEBAR_RESIZE_THRESHOLD {
+                        r.dragging = true;
+                        r.did_drag = true;
+                    }
+                    if r.dragging {
+                        let dx = page_x - r.last_x;
+                        if dx != 0.0 {
+                            let signed = match r.side {
+                                SidebarResizeSide::Right => -dx,
+                                SidebarResizeSide::Left => dx,
+                            };
+                            r.last_x = page_x;
+                            r.width = clamp_sidebar_width(r.width + signed, r.viewport_width);
+                        }
+                    }
+                    v.sidebar_resize = Some(SidebarResizeView {
+                        tracking: r.tracking,
+                        dragging: r.dragging,
+                        width: r.width,
+                        collapse_requested: false,
+                        resize_ended: false,
+                    });
+                }
+            }
+            Event::SidebarResizeEnd => {
+                let r = &mut self.sidebar_resize;
+                let was_dragging = r.dragging;
+                r.tracking = false;
+                r.dragging = false;
+                r.collapse_requested = false;
+                r.resize_ended = was_dragging;
+                v.sidebar_resize = Some(SidebarResizeView {
+                    tracking: false,
+                    dragging: false,
+                    width: r.width,
+                    collapse_requested: false,
+                    resize_ended: was_dragging,
+                });
+            }
+            Event::SidebarResizeCancel => {
+                let r = &mut self.sidebar_resize;
+                r.tracking = false;
+                r.dragging = false;
+                r.did_drag = false;
+                r.collapse_requested = false;
+                r.resize_ended = false;
+                v.sidebar_resize = Some(SidebarResizeView {
+                    tracking: false,
+                    dragging: false,
+                    width: r.width,
+                    collapse_requested: false,
+                    resize_ended: false,
+                });
+            }
+            Event::SidebarResizePress => {
+                let r = &mut self.sidebar_resize;
+                let should_collapse = if r.did_drag {
+                    r.did_drag = false;
+                    false
+                } else if r.dragging {
+                    r.tracking = false;
+                    r.dragging = false;
+                    false
+                } else {
+                    true
+                };
+                r.collapse_requested = should_collapse;
+                r.resize_ended = false;
+                v.sidebar_resize = Some(SidebarResizeView {
+                    tracking: r.tracking,
+                    dragging: r.dragging,
+                    width: r.width,
+                    collapse_requested: should_collapse,
+                    resize_ended: false,
+                });
+            }
             Event::Fold if self.drag.is_none() && v.y < 0.1 && v.flip < 0.5 => v.flip = 1.,
             Event::Unfold if self.drag.is_none() && v.flip > 0.5 => v.flip = 0.,
             _ => {}
@@ -756,6 +943,57 @@ mod tests {
         assert_eq!(snapped.dock_alpha, 1.);
         // ToggleExpand restores back to resting.
         assert_eq!(send(ToggleExpand { compact: true }).unwrap(), View::default());
+    }
+
+    #[test]
+    fn sidebar_resize_threshold_clamping_and_tap_vs_drag() {
+        let mut rt = Runtime::default();
+        // Sub-threshold tap triggers collapse without changing width
+        rt.dispatch(SidebarResizeBegin {
+            side: SidebarResizeSide::Right,
+            page_x: 500.,
+            width: 420.,
+            viewport_width: 1180.,
+        });
+        let moved = rt.dispatch(SidebarResizeMove { page_x: 496. }).unwrap().data;
+        let sr = moved.sidebar_resize.unwrap();
+        assert!(sr.tracking);
+        assert!(!sr.dragging);
+        assert_eq!(sr.width, 420.);
+        rt.dispatch(SidebarResizeEnd);
+        let pressed = rt.dispatch(SidebarResizePress).unwrap().data;
+        assert!(pressed.sidebar_resize.unwrap().collapse_requested);
+
+        // Drag past 6px on right-docked handle widens when moving left (-dx) and clamps to 820
+        rt.dispatch(SidebarResizeBegin {
+            side: SidebarResizeSide::Right,
+            page_x: 800.,
+            width: 420.,
+            viewport_width: 1180.,
+        });
+        let widened = rt.dispatch(SidebarResizeMove { page_x: 700. }).unwrap().data;
+        let sr = widened.sidebar_resize.unwrap();
+        assert!(sr.dragging);
+        assert_eq!(sr.width, 520.);
+        let clamped_max = rt.dispatch(SidebarResizeMove { page_x: 100. }).unwrap().data;
+        assert_eq!(clamped_max.sidebar_resize.unwrap().width, 820.);
+        let ended = rt.dispatch(SidebarResizeEnd).unwrap().data;
+        assert!(ended.sidebar_resize.unwrap().resize_ended);
+        let suppressed = rt.dispatch(SidebarResizePress).unwrap().data;
+        assert!(!suppressed.sidebar_resize.unwrap().collapse_requested);
+
+        // Left-docked handle shrinks when moving left (+dx) and clamps to 280
+        rt.dispatch(SidebarResizeBegin {
+            side: SidebarResizeSide::Left,
+            page_x: 300.,
+            width: 320.,
+            viewport_width: 1180.,
+        });
+        let shrunk = rt.dispatch(SidebarResizeMove { page_x: 100. }).unwrap().data;
+        assert_eq!(shrunk.sidebar_resize.unwrap().width, 280.);
+        rt.dispatch(SidebarResizeCancel);
+        let tap_after_cancel = rt.dispatch(SidebarResizePress).unwrap().data;
+        assert!(tap_after_cancel.sidebar_resize.unwrap().collapse_requested);
     }
 
     #[test]
