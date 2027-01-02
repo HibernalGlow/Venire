@@ -3,7 +3,7 @@ use nsh_core::{JsonValue, prelude::*};
 use nsh_gpu::GpuRegistry;
 use reader_core::{
     ReaderCore, ReaderDirection, ReaderDispatchResult, ReaderEvent, ReaderExecuteResult,
-    ReaderFacadeCommand, ReaderFit, ReaderMode, ReaderSort,
+    ReaderFacadeCommand, ReaderFit, ReaderGestureMode, ReaderMode, ReaderSort,
 };
 use serde::Deserialize;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -464,6 +464,18 @@ impl Reader {
         let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
         core.stop_chapter_pre_translate();
     }
+    /// Transitions the mutually exclusive Rust gesture arbitration lock
+    /// (`idle | pan | pinch | loupe | radial`). Returns `"ok"` or an error string.
+    pub fn set_gesture_mode(mode: String) -> String {
+        let Some(parsed) = ReaderGestureMode::parse(&mode) else {
+            return format!("invalid_gesture_mode:{mode}");
+        };
+        let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+        match core.set_gesture_mode(parsed) {
+            Ok(_) => "ok".to_string(),
+            Err(err) => err,
+        }
+    }
     /// Ask the reader to release optional caches.
     pub fn memory_pressure() {
         send(Command::Pressure);
@@ -827,6 +839,37 @@ impl Reader {
                     error: None,
                 }
             }
+            Ok(ReaderEvent::SetGestureMode { mode }) => match ReaderGestureMode::parse(&mode) {
+                Some(parsed) => {
+                    let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    match core.set_gesture_mode(parsed) {
+                        Ok(changed) => ReaderDispatchResult {
+                            ok: true,
+                            changed,
+                            revision: core.revision(),
+                            session: core.session(),
+                            error: None,
+                        },
+                        Err(err) => ReaderDispatchResult {
+                            ok: false,
+                            changed: false,
+                            revision: core.revision(),
+                            session: core.session(),
+                            error: Some(err),
+                        },
+                    }
+                }
+                None => {
+                    let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                    ReaderDispatchResult {
+                        ok: false,
+                        changed: false,
+                        revision: core.revision(),
+                        session: core.session(),
+                        error: Some(format!("invalid_gesture_mode: {mode}")),
+                    }
+                }
+            },
             Ok(ReaderEvent::MemoryPressure) => {
                 send(Command::Pressure);
                 let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -933,6 +976,57 @@ impl Reader {
                     revision: core.revision(),
                     session: core.session(),
                     detail: Some(format!("pressure_count:{count}")),
+                    error: None,
+                }
+            }
+            Ok(ReaderFacadeCommand::CacheStats) => {
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let data = core.view().data;
+                let detail = serde_json::json!({
+                    "page": data.page,
+                    "sourcePage": data.source_page,
+                    "pageCount": data.page_count,
+                    "gestureMode": data.gesture_mode,
+                    "memoryPressureCount": data.memory_pressure_count,
+                    "canPrefetch": core.can_prefetch(),
+                })
+                .to_string();
+                ReaderExecuteResult {
+                    ok: true,
+                    command: "cache_stats".to_string(),
+                    revision: core.revision(),
+                    session: core.session(),
+                    detail: Some(detail),
+                    error: None,
+                }
+            }
+            Ok(ReaderFacadeCommand::TrimMemory) => {
+                send(Command::Pressure);
+                let mut core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                core.on_memory_pressure();
+                let count = core.view().data.memory_pressure_count;
+                ReaderExecuteResult {
+                    ok: true,
+                    command: "trim_memory".to_string(),
+                    revision: core.revision(),
+                    session: core.session(),
+                    detail: Some(format!("trimmed:pressure_count:{count}")),
+                    error: None,
+                }
+            }
+            Ok(ReaderFacadeCommand::Prefetch {
+                around_page,
+                ahead,
+                behind,
+            }) => {
+                let core = core_lock().lock().unwrap_or_else(|e| e.into_inner());
+                let (start, end, count) = core.prefetch_window(around_page, ahead, behind);
+                ReaderExecuteResult {
+                    ok: true,
+                    command: "prefetch".to_string(),
+                    revision: core.revision(),
+                    session: core.session(),
+                    detail: Some(format!("window:{start}..={end}:count:{count}")),
                     error: None,
                 }
             }

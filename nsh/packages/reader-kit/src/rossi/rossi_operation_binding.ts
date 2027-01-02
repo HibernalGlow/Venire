@@ -612,3 +612,29 @@ export function loadRadialSlots(
   const data = unwrapOk<{ slots?: RadialSlotLayout[] }>(bridge.radialLayout(configJson));
   return Array.isArray(data?.slots) ? data.slots : [];
 }
+
+export interface RadialHitResult {
+  readonly level: number;
+  readonly index: number;
+}
+
+/**
+ * Hit-tests a pointer offset relative to radial menu center using Rust's
+ * `wulfperl::operation_binding::radial::slot_at` (zero parallel polar math in TSX).
+ */
+export function hitTestRadialSlot(
+  bridge: OperationBindingBridge,
+  configJson: string,
+  dx: number,
+  dy: number,
+): RadialHitResult | null {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+  const data = unwrapOk<{ hit?: { level?: number; index?: number } | null }>(
+    bridge.radialHitTest(configJson, dx, dy),
+  );
+  const hit = data?.hit;
+  if (!hit || typeof hit.level !== "number" || typeof hit.index !== "number") {
+    return null;
+  }
+  return { level: hit.level, index: hit.index };
+}

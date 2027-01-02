@@ -32,6 +32,7 @@ import { RossiNineGridPreviewOverlay } from "./RossiNineGridPreviewOverlay";
 import {
   migrateBindingBundle,
   dispatchResolvedAction,
+  hitTestRadialSlot,
   keyEventToInputDescriptor,
   loadActionCatalog,
   loadDefaultBundle,
@@ -894,6 +895,10 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
           const bridge = bindingBridge();
           return bridge ? loadActionCatalog(bridge) : [];
         })()}
+        onHitTest={(dx, dy) => {
+          const bridge = bindingBridge();
+          return bridge ? hitTestRadialSlot(bridge, preferences?.radialJson ?? "", dx, dy) : null;
+        }}
         onSelectSlot={slot => {
           radialOpen.set(false);
           const dispatched = slot.itemId

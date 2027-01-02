@@ -4,11 +4,12 @@
  * with Rust's `wulfperl::operation_binding::radial::slot_at`.
  */
 
-import { Text, View } from "nsh";
+import { signal, Text, View } from "nsh";
 import { Button, Card } from "nsh-m3";
 import {
   actionDisplayLabel,
   type ActionCatalogEntry,
+  type RadialHitResult,
   type RadialSlotLayout,
 } from "./rossi_operation_binding";
 
@@ -19,6 +20,7 @@ export interface RossiRadialMenuOverlayProps {
   readonly centerX?: number;
   readonly centerY?: number;
   readonly isDark?: boolean;
+  readonly onHitTest?: (dx: number, dy: number) => RadialHitResult | null;
   readonly onSelectSlot: (slot: RadialSlotLayout) => void;
   readonly onClose: () => void;
 }
@@ -26,6 +28,12 @@ export interface RossiRadialMenuOverlayProps {
 export function RossiRadialMenuOverlay(props: RossiRadialMenuOverlayProps) {
   const stageSize = 360;
   const center = stageSize / 2;
+  const activeHit = signal<RadialHitResult | null>(null);
+
+  const handleStagePointer = (x: number, y: number) => {
+    if (!props.onHitTest) return;
+    activeHit.set(props.onHitTest(x - center, y - center));
+  };
 
   return (
     <>
@@ -39,9 +47,13 @@ export function RossiRadialMenuOverlay(props: RossiRadialMenuOverlayProps) {
             backgroundColor: (props.isDark ?? true) ? "rgba(0,0,0,0.52)" : "rgba(0,0,0,0.30)",
             zIndex: 80,
           }}
-          onPress={props.onClose}
+          onPress={() => {
+            activeHit.set(null);
+            props.onClose();
+          }}
         >
           <View
+            testID="rossi-radial-stage"
             class="relative items-center justify-center"
             style={{
               width: stageSize,
@@ -51,6 +63,8 @@ export function RossiRadialMenuOverlay(props: RossiRadialMenuOverlayProps) {
               borderWidth: 1,
               borderColor: (props.isDark ?? true) ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.12)",
             }}
+            onMouseMove={(e) => handleStagePointer(e.position.x, e.position.y)}
+            onMouseLeave={() => activeHit.set(null)}
           >
             {props.slots
               .filter((s) => s.selectable)
@@ -61,12 +75,17 @@ export function RossiRadialMenuOverlay(props: RossiRadialMenuOverlayProps) {
                 const y = center + Math.sin(rad) * r - 18;
                 const label =
                   slot.label || actionDisplayLabel(slot.legacyAction, props.catalog);
+                const isActive =
+                  activeHit()?.level === slot.level && activeHit()?.index === slot.index;
                 return (
                   <View
                     testID={`rossi-radial-slot-${slot.level}-${slot.index}`}
                     role="button"
                     accessibilityLabel={`轮盘动作：${label}`}
-                    onPress={() => props.onSelectSlot(slot)}
+                    onPress={() => {
+                      activeHit.set(null);
+                      props.onSelectSlot(slot);
+                    }}
                     class="absolute"
                     style={{
                       left: Math.round(x),
@@ -75,7 +94,11 @@ export function RossiRadialMenuOverlay(props: RossiRadialMenuOverlayProps) {
                       minHeight: 34,
                     }}
                   >
-                    <Card variant="filled" containerColor="surfaceContainerHigh" radius={12}>
+                    <Card
+                      variant={isActive ? "outlined" : "filled"}
+                      containerColor={isActive ? "primaryContainer" : "surfaceContainerHigh"}
+                      radius={12}
+                    >
                       <View class="items-center justify-center px-[8px] py-[6px]">
                         <Text
                           style={{ fontSize: 11, fontWeight: "600", textAlign: "center" }}
@@ -95,7 +118,10 @@ export function RossiRadialMenuOverlay(props: RossiRadialMenuOverlayProps) {
                 size="small"
                 label="关闭"
                 accessibilityLabel="关闭轮盘菜单"
-                onPress={props.onClose}
+                onPress={() => {
+                  activeHit.set(null);
+                  props.onClose();
+                }}
               />
             </View>
           </View>

@@ -777,6 +777,35 @@ impl ReaderCore {
         next.translate.stop_chapter();
         self.commit(next)
     }
+
+    /// Transitions the mutually exclusive reader gesture lock (`idle | pan | pinch | loupe | radial`).
+    /// Returns `Err` if a competing active gesture holds the lock.
+    pub fn set_gesture_mode(&mut self, mode: ReaderGestureMode) -> Result<bool, String> {
+        if !self.model.gesture_mode.can_transition_to(mode) {
+            return Err(format!(
+                "gesture_locked:{:?}->{:?}",
+                self.model.gesture_mode, mode
+            ));
+        }
+        if self.model.gesture_mode == mode {
+            return Ok(false);
+        }
+        let mut next = self.model.clone();
+        next.gesture_mode = mode;
+        Ok(self.commit(next))
+    }
+
+    /// Computes a clamped metadata-only prefetch window `[start, end]` without allocating buffers.
+    pub fn prefetch_window(&self, around_page: u32, ahead: u32, behind: u32) -> (usize, usize, usize) {
+        let total = self.model.page_count;
+        if total == 0 {
+            return (0, 0, 0);
+        }
+        let center = (around_page as usize).min(total - 1);
+        let start = center.saturating_sub(behind as usize);
+        let end = (center.saturating_add(ahead as usize)).min(total - 1);
+        (start, end, end - start + 1)
+    }
 }
 
 #[cfg(test)]
@@ -830,6 +859,47 @@ mod tests {
         assert_eq!(core.revision(), 6);
         assert!(!core.on_closed());
         assert_eq!(core.revision(), 6);
+    }
+
+    #[test]
+    fn gesture_mode_arbitration_is_mutually_exclusive_and_idempotent() {
+        let mut core = ReaderCore::new();
+        core.on_session_opened(3);
+        let rev0 = core.revision();
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Idle), Ok(false));
+        assert_eq!(core.revision(), rev0);
+
+        // Loupe locks out Pan, Pinch, and Radial until released back to Idle.
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Loupe), Ok(true));
+        assert_eq!(core.revision(), rev0 + 1);
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Loupe), Ok(false));
+        assert!(core.set_gesture_mode(ReaderGestureMode::Pan).is_err());
+        assert!(core.set_gesture_mode(ReaderGestureMode::Pinch).is_err());
+        assert!(core.set_gesture_mode(ReaderGestureMode::Radial).is_err());
+        assert_eq!(core.revision(), rev0 + 1);
+
+        // Release to Idle, then Radial locks out Pan.
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Idle), Ok(true));
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Radial), Ok(true));
+        assert!(core.set_gesture_mode(ReaderGestureMode::Pan).is_err());
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Idle), Ok(true));
+
+        // Pan and Pinch cannot steal directly without returning to Idle.
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Pan), Ok(true));
+        assert!(core.set_gesture_mode(ReaderGestureMode::Pinch).is_err());
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Idle), Ok(true));
+        assert_eq!(core.set_gesture_mode(ReaderGestureMode::Pinch), Ok(true));
+    }
+
+    #[test]
+    fn prefetch_window_clamps_to_page_count_without_allocating_bytes() {
+        let mut core = ReaderCore::new();
+        assert_eq!(core.prefetch_window(5, 8, 4), (0, 0, 0));
+        core.on_session_opened(2);
+        core.on_viewport_load_state(2, ReaderLoadState::Ready, 1, 1, 10);
+        assert_eq!(core.prefetch_window(1, 8, 4), (0, 9, 10));
+        assert_eq!(core.prefetch_window(5, 2, 1), (4, 7, 4));
+        assert_eq!(core.prefetch_window(99, 3, 2), (7, 9, 3));
     }
 
     #[test]
