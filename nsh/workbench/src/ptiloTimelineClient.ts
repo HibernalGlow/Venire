@@ -142,6 +142,17 @@ export interface TimelineScopeCapabilities {
   readonly supportsBurst: boolean;
 }
 
+export interface SearchTimelineEntryInput {
+  readonly id: string;
+  readonly timestampMs: number;
+}
+
+export interface SearchTimelineBucket {
+  readonly key: string;
+  readonly label: string;
+  readonly itemIds: readonly string[];
+}
+
 interface NativeTimelineFacadeLike {
   evaluateQuery?: (requestJson: string) => string;
   evaluate_query?: (requestJson: string) => string;
@@ -181,6 +192,16 @@ interface NativeTimelineFacadeLike {
   scope_capabilities?: (scope: string) => string;
   normalizeConfig?: (scope: string, configJson: string) => string;
   normalize_config?: (scope: string, configJson: string) => string;
+  groupSearchTimeline?: (
+    itemsJson: string,
+    nowMs: number,
+    tzOffsetSeconds: number,
+  ) => string;
+  group_search_timeline?: (
+    itemsJson: string,
+    nowMs: number,
+    tzOffsetSeconds: number,
+  ) => string;
   getConfig?: (scope: string) => Promise<string>;
   get_config?: (scope: string) => Promise<string>;
   setConfig?: (scope: string, configJson: string) => Promise<string>;
@@ -421,6 +442,20 @@ export function normalizeTimelineConfig(
     if (res) return res;
   }
   return config;
+}
+
+export function groupSearchTimeline(
+  items: readonly SearchTimelineEntryInput[],
+  nowMs = Date.now(),
+  tzOffsetSeconds = -new Date().getTimezoneOffset() * 60,
+): readonly SearchTimelineBucket[] | null {
+  const facade = getNativeFacade();
+  const fn = facade?.groupSearchTimeline ?? facade?.group_search_timeline;
+  if (!fn) return null;
+  const raw = invokeNativeSync(() =>
+    fn(JSON.stringify(items), nowMs, tzOffsetSeconds),
+  );
+  return raw ? unwrapEnvelope<SearchTimelineBucket[]>(raw) : null;
 }
 
 export async function getPersistedTimelineConfig(scope: string): Promise<TimelineConfig | null> {

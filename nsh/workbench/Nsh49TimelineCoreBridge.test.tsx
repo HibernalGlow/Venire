@@ -96,6 +96,7 @@ describe("NSH-49 Rust-Core venire_timeline_core bridge & pagination cursor", () 
     expect(texts).toContain("merge_dups=1");
     expect(texts).toContain("merge_cursor=24:cursor:offset=24:true");
     expect(texts).toContain("append_tail=11,13");
+    expect(texts).toContain("search_buckets=today,yesterday,last_7_days,this_month,earlier,unknown");
   });
 
   test("evaluateTimelineQuery and mergeTimelinePage contract (cursor advance & reset)", () => {

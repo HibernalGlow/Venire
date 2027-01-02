@@ -9,9 +9,10 @@
 use nsh_core::prelude::*;
 use serde::Deserialize;
 use venire_timeline_core::{
-    TimelineBucketer, TimelineConfig, TimelineCursorAdvanceInput, TimelineItemInput,
-    TimelinePaginationCursor, TimelineQueryEngine, TimelineQueryFilter, TimelineQueryItem,
-    TimelineQuerySort, TimelineScopeCapabilities, TimelineSection,
+    SearchTimelineEntryInput, TimelineBucketer, TimelineConfig, TimelineCursorAdvanceInput,
+    TimelineItemInput, TimelinePaginationCursor, TimelineQueryEngine, TimelineQueryFilter,
+    TimelineQueryItem, TimelineQuerySort, TimelineScopeCapabilities, TimelineSection,
+    group_search_timeline,
 };
 
 use crate::facades::dispatch_facade_async;
@@ -192,6 +193,23 @@ pub(crate) fn normalize_config_impl(scope: &str, config_json: &str) -> String {
     ok_envelope(&cfg)
 }
 
+pub(crate) fn group_search_timeline_impl(
+    items_json: &str,
+    now_ms: f64,
+    tz_offset_seconds: f64,
+) -> String {
+    let items: Vec<SearchTimelineEntryInput> = match serde_json::from_str(items_json) {
+        Ok(parsed) => parsed,
+        Err(err) => return error_envelope("INVALID_ARGUMENT", &format!("invalid items: {err}")),
+    };
+    let buckets = group_search_timeline(
+        &items,
+        now_ms.trunc() as i64,
+        tz_offset_seconds.trunc() as i32,
+    );
+    ok_envelope(&buckets)
+}
+
 /// Typed `nshm` facade for `venire_timeline_core` + persisted `timeline.*` config RPCs.
 #[module]
 pub struct PtiloTimelineFacade;
@@ -250,6 +268,16 @@ impl PtiloTimelineFacade {
     /// Normalizes a `TimelineConfig` against per-scope capabilities directly in Rust Core.
     pub fn normalize_config(scope: String, config_json: String) -> String {
         normalize_config_impl(&scope, &config_json)
+    }
+
+    /// Groups search history / preset items into rolling 7-day buckets (`today`,
+    /// `yesterday`, `last_7_days`, `this_month`, `earlier`, `unknown`) in Rust Core.
+    pub fn group_search_timeline(
+        items_json: String,
+        now_ms: f64,
+        tz_offset_seconds: f64,
+    ) -> String {
+        group_search_timeline_impl(&items_json, now_ms, tz_offset_seconds)
     }
 
     /// Reads persisted per-scope timeline configuration from `ptilo-engine` (`timeline.get_config`).

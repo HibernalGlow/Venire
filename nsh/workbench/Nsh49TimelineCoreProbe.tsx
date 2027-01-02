@@ -5,6 +5,7 @@ import {
   createInitialTimelineCursor,
   evaluateTimelineQuery,
   getTimelineScopeCapabilities,
+  groupSearchTimeline,
   isRustTimelineCoreAvailable,
   mergeTimelinePage,
   normalizeTimelineConfig,
@@ -109,6 +110,19 @@ export default function Nsh49TimelineCoreProbe() {
     0,
   );
 
+  const searchBuckets = groupSearchTimeline(
+    [
+      { id: "u", timestampMs: 0 },
+      { id: "e", timestampMs: Date.parse("2026-11-28T00:00:00Z") },
+      { id: "m", timestampMs: Date.parse("2026-12-05T00:00:00Z") },
+      { id: "w", timestampMs: Date.parse("2026-12-25T00:00:00Z") },
+      { id: "y", timestampMs: Date.parse("2026-12-29T10:00:00Z") },
+      { id: "t", timestampMs: Date.parse("2026-12-30T08:00:00Z") },
+    ],
+    NOW_MS,
+    0,
+  );
+
   return (
     <View class="flex-1 p-[16px] gap-[8px]">
       <Text>{`rust_available=${rustAvailable}`}</Text>
@@ -120,6 +134,7 @@ export default function Nsh49TimelineCoreProbe() {
       <Text>{`merge_dups=${merged.duplicateCount}`}</Text>
       <Text>{`merge_cursor=${merged.cursor.offset}:${merged.cursor.opaqueCursor}:${merged.cursor.hasMore}`}</Text>
       <Text>{`append_tail=${appendedSections[1]?.itemIds.join(",") ?? ""}`}</Text>
+      <Text>{`search_buckets=${(searchBuckets ?? []).map((b) => b.key).join(",")}`}</Text>
     </View>
   );
 }

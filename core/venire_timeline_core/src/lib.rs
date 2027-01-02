@@ -7,6 +7,7 @@ pub mod calendar;
 pub mod config;
 pub mod query;
 pub mod search_parser;
+pub mod search_timeline;
 
 pub use bucketer::{
     TimelineBucketKind, TimelineBucketer, TimelineItemInput, TimelineSection,
@@ -24,6 +25,9 @@ pub use query::{
     TimelineQueryResult, TimelineQuerySort,
 };
 pub use search_parser::{ParsedSearchQuery, matches_parsed_query, parse_search_query};
+pub use search_timeline::{
+    SearchTimelineBucket, SearchTimelineEntryInput, group_search_timeline,
+};
 
 #[cfg(test)]
 mod tests {

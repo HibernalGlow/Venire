@@ -117,7 +117,40 @@ const TIMELINE_BUCKET_META: readonly (readonly [string, string])[] = [
   ["unknown", "未记录时间"],
 ];
 
-/** Exact port of `ptiloGroupSearchItemsByTimeline` (`ptilo_search_grouping_widgets.dart:69-135`). */
+export interface SearchTimelineRustEntry {
+  readonly id: string;
+  readonly timestampMs: number;
+}
+
+export interface SearchTimelineRustBucket {
+  readonly key: string;
+  readonly label: string;
+  readonly itemIds: readonly string[];
+}
+
+export type SearchTimelineRustGrouper = (
+  entries: readonly SearchTimelineRustEntry[],
+  nowMs: number,
+  tzOffsetSeconds: number,
+) => readonly SearchTimelineRustBucket[] | null;
+
+let registeredSearchTimelineRustGrouper: SearchTimelineRustGrouper | null = null;
+
+/**
+ * Registers the Rust Core (`venire_timeline_core::group_search_timeline`) delegator
+ * while keeping `venire-ui` decoupled from `venire-ptilo-native`.
+ */
+export function registerSearchTimelineRustGrouper(
+  grouper: SearchTimelineRustGrouper | null,
+): void {
+  registeredSearchTimelineRustGrouper = grouper;
+}
+
+/**
+ * Delegates rolling 7-day timeline grouping to Rust Core (`venire_timeline_core`)
+ * when registered by the NSH host, falling back to exact Dart semantics only in
+ * standalone/headless unit tests without a native bridge.
+ */
 export function ptiloGroupSearchItemsByTimeline<T>(
   items: readonly T[],
   timestampOf: (item: T) => number,
@@ -125,6 +158,30 @@ export function ptiloGroupSearchItemsByTimeline<T>(
 ): readonly PtiloSearchTimelineBucket<T>[] {
   if (items.length === 0) return [];
   const ref = now ?? new Date();
+
+  if (registeredSearchTimelineRustGrouper) {
+    const byId = new Map<string, T>();
+    const entries: SearchTimelineRustEntry[] = items.map((item, idx) => {
+      const id = String(idx);
+      byId.set(id, item);
+      return { id, timestampMs: timestampOf(item) };
+    });
+    const rustBuckets = registeredSearchTimelineRustGrouper(
+      entries,
+      ref.getTime(),
+      -ref.getTimezoneOffset() * 60,
+    );
+    if (rustBuckets) {
+      return rustBuckets.map((bucket) => ({
+        key: bucket.key,
+        label: bucket.label,
+        items: bucket.itemIds
+          .map((id) => byId.get(id))
+          .filter((item): item is T => item !== undefined),
+      }));
+    }
+  }
+
   const todayStart = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate()).getTime();
   const dayMs = 24 * 60 * 60 * 1000;
   const yesterdayStart = todayStart - dayMs;
