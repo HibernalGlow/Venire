@@ -122,6 +122,53 @@ pub fn normalize_nav_tab_id(
     lower
 }
 
+/// Resolves the startup navigation tab using the exact priority chain:
+/// `session_tab -> home_tab -> archetype_home -> first_visible_tab -> "recommend"`.
+/// Any candidate equal to `"wulfperl"` is strictly rejected when `include_wulfperl == false`.
+pub fn resolve_startup_tab(
+    session_tab: Option<&str>,
+    home_tab: Option<&str>,
+    archetype_home: Option<&str>,
+    visible_tabs: &[String],
+    include_wulfperl: bool,
+    allowed_tabs: &[String],
+) -> String {
+    let accept = |raw: Option<&str>| -> Option<String> {
+        let candidate = raw?.trim();
+        if candidate.is_empty() {
+            return None;
+        }
+        let lower = candidate.to_ascii_lowercase();
+        if lower == "wulfperl" && !include_wulfperl {
+            return None;
+        }
+        if !allowed_tabs.is_empty()
+            && !allowed_tabs
+                .iter()
+                .any(|a| a.trim().eq_ignore_ascii_case(&lower))
+        {
+            return None;
+        }
+        Some(lower)
+    };
+
+    if let Some(tab) = accept(session_tab) {
+        return tab;
+    }
+    if let Some(tab) = accept(home_tab) {
+        return tab;
+    }
+    if let Some(tab) = accept(archetype_home) {
+        return tab;
+    }
+    for v in visible_tabs {
+        if let Some(tab) = accept(Some(v.as_str())) {
+            return tab;
+        }
+    }
+    DEFAULT_FALLBACK_NAV_TAB.to_string()
+}
+
 // ---------------------------------------------------------------------------
 // 2. Android Freya Data Directory Plan & Auth State
 // ---------------------------------------------------------------------------
@@ -680,6 +727,45 @@ mod tests {
         assert_eq!(
             normalize_nav_tab_id(Some("unknown"), true, &allowed, "recommend"),
             "recommend"
+        );
+    }
+
+    #[test]
+    fn resolve_startup_tab_rejects_wulfperl_when_disabled() {
+        let allowed = s(&["recommend", "discover", "search", "me", "wulfperl"]);
+        let visible = s(&["wulfperl", "discover", "me"]);
+        assert_eq!(
+            resolve_startup_tab(
+                Some("wulfperl"),
+                Some("wulfperl"),
+                Some("wulfperl"),
+                &visible,
+                false,
+                &allowed,
+            ),
+            "discover"
+        );
+        assert_eq!(
+            resolve_startup_tab(
+                Some("wulfperl"),
+                Some("wulfperl"),
+                Some("wulfperl"),
+                &s(&["wulfperl"]),
+                false,
+                &allowed,
+            ),
+            "recommend"
+        );
+        assert_eq!(
+            resolve_startup_tab(
+                Some("wulfperl"),
+                Some("discover"),
+                Some("recommend"),
+                &visible,
+                true,
+                &allowed,
+            ),
+            "wulfperl"
         );
     }
 
