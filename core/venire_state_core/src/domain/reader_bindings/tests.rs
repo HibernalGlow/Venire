@@ -2,8 +2,6 @@
 
 use super::*;
 
-    use super::*;
-
     fn sample_catalog() -> Vec<ActionCatalogItem> {
         vec![
             ActionCatalogItem {
