@@ -515,6 +515,7 @@ fn crux_event_model_effect_viewmodel_covers_all_five_domains_and_stays_lightweig
             "rossi_sync_config",
             "rpc_cache",
             "artist_workspace",
+            "x_workspace",
             "last_host_error",
             "active_opaque_surface_handle",
             "last_shell_ack",
