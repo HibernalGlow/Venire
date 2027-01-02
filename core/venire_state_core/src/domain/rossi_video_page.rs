@@ -167,6 +167,7 @@ pub enum VideoEffect {
     SetLoopFile { enabled: bool },
     SetAbLoop { range: Option<AbLoopRange> },
     SetVideoEnabled { enabled: bool },
+    StepFrame { delta: i32 },
     ReleaseHandle { page_index: usize },
 }
 
