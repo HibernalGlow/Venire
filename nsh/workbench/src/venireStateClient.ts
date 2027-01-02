@@ -23,9 +23,13 @@ export type {
 } from "./stateContracts/outputs";
 
 // Crux delivers these callbacks internally. Exclude them from the typed shell API.
+type SyncEvent = Extract<VenireEvent, { domain: "rossi_sync_config" }>;
 export type VenireStateEvent = Exclude<VenireEvent, {
-  domain: "host_ack" | "opaque_surface_resolved" | "shell_bridge_ack";
-}>;
+  domain: "host_ack" | "opaque_surface_resolved" | "shell_bridge_ack" | SyncEvent["domain"];
+}> | {
+  readonly domain: SyncEvent["domain"];
+  readonly payload: Exclude<SyncEvent["payload"], { op: "finish_cloud_sync" | "finish_backup" }>;
+};
 
 interface Signals {
   signal<T>(value: T): { (): T; set(next: T): void; update(fn: (prev: T) => T): void };

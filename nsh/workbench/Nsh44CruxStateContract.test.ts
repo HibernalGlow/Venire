@@ -1,5 +1,6 @@
 import { EMPTY_VENIRE_VIEW_MODEL } from "./src/stateContracts/initial";
-import type { VenireStateEvent } from "./src/venireStateClient";
+import { createStateClient, type StateFacadePort, type VenireStateEvent } from "./src/venireStateClient";
+import { createVenireDomainAdapters } from "./src/venireStateDomainAdapters";
 import { expect, test } from "nsh/test";
 import {
   mapFreyaDownloadRecord,
@@ -93,7 +94,8 @@ test("NSH-44: Revisioned<VenireViewModel> snapshot schema locks keys and exclude
   expect(parsed.revision >= 0).toBe(true);
 
   const dataKeys = Object.keys(parsed.data).sort();
-  expect(dataKeys.length).toBe(22);
+  expect(dataKeys.length).toBe(23);
+  expect(dataKeys.includes("rossi_reader_engine")).toBe(true);
   expect(dataKeys.includes("feed_density")).toBe(true);
   expect(dataKeys.includes("rpc_cache")).toBe(true);
   expect(snapshot.data.artist_workspace.active).toBe(null);
@@ -359,4 +361,167 @@ test("NSH-44: read-only queue projection falls back cleanly on null, empty, and 
 
   // Explicit ratio in [0,1] scales to integer percentage.
   expect(summarizeDownloadTasks(projected.tasks, 0.376).progressPct).toBe(38);
+});
+
+test("NSH-44: createVenireDomainAdapters consumes subscribeDelta and bridge.domain without parallel TS state", () => {
+  function makeSignal<T>(initial: T) {
+    let value = initial;
+    const getter = () => value;
+    getter.set = (next: T) => {
+      value = next;
+    };
+    getter.update = (fn: (prev: T) => T) => {
+      value = fn(value);
+    };
+    return getter;
+  }
+
+  let revision = 0;
+  let state = {
+    ...EMPTY_VENIRE_VIEW_MODEL.data,
+    account_sync: { ...EMPTY_VENIRE_VIEW_MODEL.data.account_sync },
+    library_guard: { ...EMPTY_VENIRE_VIEW_MODEL.data.library_guard },
+    artist_workspace: { ...EMPTY_VENIRE_VIEW_MODEL.data.artist_workspace },
+  };
+  let lastDelta: Record<string, unknown> = {};
+
+  const mockFacade: StateFacadePort = {
+    dispatch(eventJson: string): string {
+      const ev = JSON.parse(eventJson) as {
+        domain: string;
+        payload: Record<string, unknown>;
+      };
+      if (ev.domain === "account_sync" && ev.payload.type === "register_account") {
+        const profile = ev.payload.profile as { account_id: string; display_name: string; provider: string };
+        revision += 1;
+        state = {
+          ...state,
+          account_sync: {
+            ...state.account_sync,
+            active_account_id: profile.account_id,
+            accounts: [...state.account_sync.accounts, profile],
+          },
+        };
+        lastDelta = { account_sync: state.account_sync };
+        return JSON.stringify({ ok: true, changed: true, revision, effects: [] });
+      }
+      if (ev.domain === "account_sync" && ev.payload.type === "switch_account") {
+        return JSON.stringify({
+          ok: false,
+          changed: false,
+          revision,
+          effects: [],
+          error: "account_not_found",
+        });
+      }
+      if (ev.domain === "library_guard" && ev.payload.type === "set_bookmarked") {
+        const id = ev.payload.artwork_id as string;
+        const bookmarked = Boolean(ev.payload.bookmarked);
+        const nextIds = bookmarked
+          ? Array.from(new Set([...state.library_guard.bookmarked_ids, id]))
+          : state.library_guard.bookmarked_ids.filter((x) => x !== id);
+        revision += 1;
+        state = {
+          ...state,
+          library_guard: { ...state.library_guard, bookmarked_ids: nextIds },
+        };
+        lastDelta = { library_guard: state.library_guard };
+        return JSON.stringify({ ok: true, changed: true, revision, effects: [] });
+      }
+      if (ev.domain === "artist_workspace" && ev.payload.type === "set_follow") {
+        const key = `${ev.payload.source_id}:${ev.payload.artist_id}`;
+        const following = Boolean(ev.payload.following);
+        const nextKeys = following
+          ? Array.from(new Set([...state.artist_workspace.followed_artist_keys, key]))
+          : state.artist_workspace.followed_artist_keys.filter((x) => x !== key);
+        revision += 1;
+        state = {
+          ...state,
+          artist_workspace: { ...state.artist_workspace, followed_artist_keys: nextKeys },
+        };
+        lastDelta = { artist_workspace: state.artist_workspace };
+        return JSON.stringify({ ok: true, changed: true, revision, effects: [] });
+      }
+      return JSON.stringify({ ok: false, changed: false, revision, effects: [], error: "unsupported" });
+    },
+    subscribe(sinceRevision: number): string {
+      const changed = revision > sinceRevision;
+      return JSON.stringify({
+        revision,
+        changed,
+        view_model: changed ? { revision, data: state } : undefined,
+      });
+    },
+    subscribeDelta(cursor: string): string {
+      const targetCursor = `1:${revision}`;
+      if (!cursor || !cursor.startsWith("1:")) {
+        return JSON.stringify({ kind: "snapshot", cursor: targetCursor, snapshot: { revision, data: state } });
+      }
+      const prevRev = Number(cursor.split(":")[1]);
+      if (prevRev === revision) {
+        return JSON.stringify({ kind: "unchanged", cursor: targetCursor, revision });
+      }
+      return JSON.stringify({ kind: "delta", cursor: targetCursor, revision, data: lastDelta });
+    },
+    getDomain(key: string): string {
+      const data = Object.prototype.hasOwnProperty.call(state, key)
+        ? { [key]: state[key as keyof typeof state] }
+        : {};
+      return JSON.stringify({ revision, data });
+    },
+    getViewModel(): string {
+      return JSON.stringify({ revision, data: state });
+    },
+    async execute(): Promise<string> {
+      return JSON.stringify({ ok: true, command: "ping", revision, effects: [] });
+    },
+  };
+
+  const bridge = createStateClient(mockFacade, {
+    signal: makeSignal,
+    batch: (fn) => fn(),
+  });
+  const domains = createVenireDomainAdapters(bridge);
+
+  bridge.hydrate();
+  expect(bridge.revision()).toBe(0);
+  expect(bridge.domain("account_sync").active_account_id).toBe(null);
+
+  const reg = domains.accountSync.register(
+    { account_id: "acct_u", display_name: "U", provider: "pixiv" },
+    true,
+  );
+  expect(reg.ok).toBe(true);
+  expect(bridge.revision()).toBe(1);
+  expect(domains.accountSync.view().active_account_id).toBe("acct_u");
+
+  const bm = domains.libraryGuard.setBookmarked("pixiv:555", true);
+  expect(bm.ok).toBe(true);
+  expect(bridge.revision()).toBe(2);
+  expect(domains.libraryGuard.view().bookmarked_ids).toEqual(["pixiv:555"]);
+
+  const follow = domains.artistWorkspace.setFollow("pixiv", "888", true);
+  expect(follow.ok).toBe(true);
+  expect(bridge.revision()).toBe(3);
+  expect(domains.artistWorkspace.view().followed_artist_keys).toEqual(["pixiv:888"]);
+
+  // Rejected event must not bump revision or mutate domain projection.
+  const bad = domains.accountSync.switchTo("missing");
+  expect(bad.ok).toBe(false);
+  expect(bad.changed).toBe(false);
+  expect(bridge.revision()).toBe(3);
+  expect(domains.accountSync.view().active_account_id).toBe("acct_u");
+
+  // Repeat sync with identical cursor is a no-op (unchanged).
+  const unchanged = bridge.sync();
+  expect(unchanged.changed).toBe(false);
+  expect(unchanged.revision).toBe(3);
+
+  // Domain-scoped read returns authoritative slice.
+  const scoped = JSON.parse(mockFacade.getDomain!("library_guard")) as {
+    revision: number;
+    data: { library_guard: { bookmarked_ids: string[] } };
+  };
+  expect(scoped.revision).toBe(3);
+  expect(scoped.data.library_guard.bookmarked_ids).toEqual(["pixiv:555"]);
 });

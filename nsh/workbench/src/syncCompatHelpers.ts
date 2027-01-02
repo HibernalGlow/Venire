@@ -134,18 +134,17 @@ export const CANONICAL_SYNC_META_KEYS = new Set<string>([
 
 export const CANONICAL_DOMAIN_SET = new Set<string>(CANONICAL_SYNC_DOMAINS);
 
-const SENSITIVE_KEY_PATTERNS = [
-  "password",
-  "passwd",
-  "token",
-  "secret",
-  "apikey",
-  "api_key",
-  "cookie",
+const PRIVATE_SYNC_EXACT_KEYS = new Set<string>([
+  "ptiloaccount",
   "authorization",
-  "refreshtoken",
-  "accesstoken",
-];
+  "sessionid",
+  "syncsecrets",
+  "syncconfig",
+  "cookie",
+  "cookies",
+]);
+
+const MAX_CREDENTIAL_SANITIZE_DEPTH = 128;
 
 /** Canonical single Freya data root relative to user home. */
 export const FREYA_CANONICAL_ROOT_NAME = ".freya";
@@ -163,10 +162,22 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/**
+ * Matches `vendor/ptilo/.../cloud_and_oauth/privacy.rs::private` and
+ * `core/venire_sync_core/src/privacy.rs::is_private_sync_key` verbatim.
+ */
 export function isSensitiveSyncKey(key: string): boolean {
-  const lower = key.toLowerCase();
-  if (lower === "haswebdavpassword" || lower === "hasgithubtoken") return false;
-  return SENSITIVE_KEY_PATTERNS.some((pat) => lower.includes(pat));
+  const normalized = key.toLowerCase().replace(/[-_]/g, "");
+  if (normalized === "haswebdavpassword" || normalized === "hasgithubtoken") return false;
+  return normalized.split(".").some(
+    (k) =>
+      PRIVATE_SYNC_EXACT_KEYS.has(k) ||
+      k.endsWith("password") ||
+      k.endsWith("passwd") ||
+      k.endsWith("apikey") ||
+      k.endsWith("secret") ||
+      (k.endsWith("token") && k !== "shapetoken"),
+  );
 }
 
 export function isInternalSyncKey(key: string): boolean {
@@ -241,20 +252,56 @@ export function normalizeSyncConfig(
   return base as CanonicalSyncConfig;
 }
 
-/** Recursively strips sensitive credentials from a sync payload without dropping unknown safe fields. */
+/**
+ * Recursively strips sensitive credentials from a sync payload without dropping unknown safe fields.
+ * Also sanitizes embedded JSON strings (matching `privacy.rs`), re-encoding only when modified
+ * so equality and content fingerprints remain unchanged.
+ */
 export function stripSyncCredentials<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((item) => stripSyncCredentials(item)) as unknown as T;
-  }
-  if (!isPlainObject(value)) {
-    return value;
-  }
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (isSensitiveSyncKey(k)) continue;
-    out[k] = stripSyncCredentials(v);
-  }
-  return out as T;
+  const visit = (node: unknown, depth: number): { value: unknown; changed: boolean } => {
+    if (depth > MAX_CREDENTIAL_SANITIZE_DEPTH) {
+      return { value: null, changed: true };
+    }
+    if (Array.isArray(node)) {
+      let changed = false;
+      const out = node.map((item) => {
+        const res = visit(item, depth + 1);
+        if (res.changed) changed = true;
+        return res.value;
+      });
+      return changed ? { value: out, changed: true } : { value: node, changed: false };
+    }
+    if (isPlainObject(node)) {
+      const out: Record<string, unknown> = {};
+      let changed = false;
+      for (const [k, v] of Object.entries(node)) {
+        if (isSensitiveSyncKey(k)) {
+          changed = true;
+          continue;
+        }
+        const res = visit(v, depth + 1);
+        if (res.changed) changed = true;
+        out[k] = res.value;
+      }
+      return changed ? { value: out, changed: true } : { value: node, changed: false };
+    }
+    if (typeof node === "string") {
+      const trimmed = node.trimStart();
+      if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+        try {
+          const parsed: unknown = JSON.parse(node);
+          const res = visit(parsed, depth + 1);
+          if (res.changed) {
+            return { value: JSON.stringify(res.value), changed: true };
+          }
+        } catch {
+          // Not valid JSON; leave untouched.
+        }
+      }
+    }
+    return { value: node, changed: false };
+  };
+  return visit(value, 0).value as T;
 }
 
 export function deepEqual(a: unknown, b: unknown): boolean {

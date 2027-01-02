@@ -138,23 +138,32 @@ test("NSH-58 Slice1 #3: sensitive/internal key helpers and R81 documented baseli
     expect(isSensitiveSyncKey(key)).toBe(true);
   }
 
-  // R81 baseline drifts (current syncCompat.ts behavior vs privacy.rs):
-  // Update these expectations when syncCompat.ts is patched in the fix slice.
-  expect(isSensitiveSyncKey("ptiloAccount")).toBe(false);
-  expect(isSensitiveSyncKey("sessionId")).toBe(false);
-  expect(isSensitiveSyncKey("syncConfig")).toBe(false);
-  expect(isSensitiveSyncKey("shapeToken")).toBe(true);
+  // Exact parity with `vendor/ptilo/.../privacy.rs` and `core/venire_sync_core/src/privacy.rs`:
+  expect(isSensitiveSyncKey("ptiloAccount")).toBe(true);
+  expect(isSensitiveSyncKey("sessionId")).toBe(true);
+  expect(isSensitiveSyncKey("syncConfig")).toBe(true);
+  expect(isSensitiveSyncKey("shapeToken")).toBe(false);
 
+  const cleanJson = '{"theme":"dark","shapeToken":"round"}';
   const stripped = stripSyncCredentials({
-    ptiloAccount: { accessToken: "secret-tok", name: "keep-in-current-baseline" },
+    ptiloAccount: { accessToken: "secret-tok", name: "dropped" },
+    sessionId: "sess-drop",
+    syncConfig: { provider: "WEBDAV" },
     settings: { shapeToken: "round", apiKey: "drop-me" },
     settingsJson: '{"apiKey":"nested-in-string","shapeToken":"round"}',
+    cleanJson,
   });
-  expect(stripped.ptiloAccount).toEqual({ name: "keep-in-current-baseline" });
-  expect("shapeToken" in (stripped.settings as Record<string, unknown>)).toBe(false);
+  expect("ptiloAccount" in stripped).toBe(false);
+  expect("sessionId" in stripped).toBe(false);
+  expect("syncConfig" in stripped).toBe(false);
+  expect((stripped.settings as Record<string, unknown>).shapeToken).toBe("round");
   expect("apiKey" in (stripped.settings as Record<string, unknown>)).toBe(false);
-  // Current stripSyncCredentials does not recursively parse JSON string payloads
-  expect(stripped.settingsJson).toBe('{"apiKey":"nested-in-string","shapeToken":"round"}');
+  // Embedded JSON string recursively stripped secret while keeping shapeToken intact
+  const parsedSettingsJson = JSON.parse(stripped.settingsJson as string) as Record<string, unknown>;
+  expect("apiKey" in parsedSettingsJson).toBe(false);
+  expect(parsedSettingsJson.shapeToken).toBe("round");
+  // Clean JSON string stays byte-for-byte identical
+  expect(stripped.cleanJson).toBe(cleanJson);
 });
 
 test("NSH-58 Slice1 #4: all 12 v4 CMP envelope keys survive bidirectional merge via preservedUnknownKeys", () => {

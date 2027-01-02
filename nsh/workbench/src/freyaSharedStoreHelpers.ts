@@ -343,8 +343,12 @@ export function flattenKv(
   return out;
 }
 
-export function workspaceAllowsTab(ws: WorkspaceDefRecord | null, tabId: string): boolean {
-  if (tabId === "wulfperl") return true;
+export function workspaceAllowsTab(
+  ws: WorkspaceDefRecord | null,
+  tabId: string,
+  includeWulfperl = desktopWorkspaces(),
+): boolean {
+  if (tabId === "wulfperl") return Boolean(includeWulfperl);
   if (!ws) return true;
   const siteCtx = resolveActiveSiteContext(ws);
   if (!allowsTabName(siteCtx.archetype, tabId, { allowDiscoverForLegacy: true })) {

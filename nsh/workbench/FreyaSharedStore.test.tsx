@@ -609,3 +609,19 @@ test("resolveMobileDockTabs hides wulfperl by default and overrides historical c
   const desktopLikeMobile = store.resolveMobileDockTabs(ptiloWs, true);
   expect(desktopLikeMobile.some((d) => d.id === "wulfperl")).toBe(true);
 });
+
+test("resolveStartupTab strictly rejects stale wulfperl session when includeWulfperl=false", async () => {
+  const { adapter, ptiloWs } = createMockAdapter(
+    {},
+    { activeTab: "wulfperl" },
+  );
+  const store = createFreyaSharedStore(adapter);
+  await store.hydrate();
+
+  // Default (includeWulfperl=false) falls back from stale "wulfperl" session to homeTabName ("following")
+  expect(store.resolveStartupTab(ptiloWs)).toBe("following");
+  expect(store.resolveStartupTab(ptiloWs, { activeTab: "wulfperl" }, false)).toBe("following");
+
+  // Explicit includeWulfperl=true allows restoring "wulfperl" on Skwir-enabled desktop builds
+  expect(store.resolveStartupTab(ptiloWs, { activeTab: "wulfperl" }, true)).toBe("wulfperl");
+});

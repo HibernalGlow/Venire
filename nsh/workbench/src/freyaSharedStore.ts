@@ -433,7 +433,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     const pushIfAllowed = (id: string) => {
       if (id === "wulfperl" && !includeWulfperl) return;
       if (!TAB_BY_ID[id] || seen.has(id) || hiddenSet.has(id)) return;
-      if (!workspaceAllowsTab(ws, id)) return;
+      if (!workspaceAllowsTab(ws, id, includeWulfperl)) return;
       seen.add(id);
       orderedIds.push(id);
     };
@@ -457,7 +457,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       (e) =>
         (e.id !== "wulfperl" || includeWulfperl) &&
         !hiddenSet.has(e.id) &&
-        workspaceAllowsTab(ws, e.id),
+        workspaceAllowsTab(ws, e.id, includeWulfperl),
     ).map((e) => e.id);
     const hasCustomTabOrder =
       orderedIds.length !== defaultOrderedIds.length ||
@@ -539,7 +539,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     const pushIfAllowed = (id: string) => {
       if (id === "wulfperl" && !includeWulfperl) return;
       if (!TAB_BY_ID[id] || seen.has(id) || hiddenSet.has(id)) return;
-      if (!workspaceAllowsTab(ws, id)) return;
+      if (!workspaceAllowsTab(ws, id, includeWulfperl)) return;
       seen.add(id);
       orderedIds.push(id);
     };
@@ -638,6 +638,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   const resolveStartupTab = (
     ws: WorkspaceDefRecord = activeWorkspace(),
     session?: WorkspaceSessionSnapshot,
+    includeWulfperl = false,
   ): PtiloNavTabId => {
     const effectiveSession = session ?? sessions()[ws.id];
     const normalizeTab = (raw: unknown): PtiloNavTabId | null => {
@@ -645,7 +646,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       const lower = raw.trim().toLowerCase();
       const match = TAB_CATALOG.find((t) => t.id.toLowerCase() === lower);
       if (!match) return null;
-      return workspaceAllowsTab(ws, match.id) ? match.id : null;
+      return workspaceAllowsTab(ws, match.id, includeWulfperl) ? match.id : null;
     };
 
     const fromSession = normalizeTab(effectiveSession?.activeTab);
@@ -656,11 +657,11 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
 
     const siteCtx = activeSiteContext(ws);
     const archetypeHome = resolveDefaultRouteForSite(siteCtx);
-    if (archetypeHome in TAB_BY_ID && workspaceAllowsTab(ws, archetypeHome)) {
+    if (archetypeHome in TAB_BY_ID && workspaceAllowsTab(ws, archetypeHome, includeWulfperl)) {
       return archetypeHome as PtiloNavTabId;
     }
 
-    const visible = resolveDesktopDestinations(ws, false);
+    const visible = resolveDesktopDestinations(ws, includeWulfperl);
     if (visible.length > 0 && visible[0].id in TAB_BY_ID) {
       return visible[0].id as PtiloNavTabId;
     }

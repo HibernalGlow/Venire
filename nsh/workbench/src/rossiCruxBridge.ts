@@ -12,7 +12,7 @@
 
 declare function require(id: "venire-state-nshm"): unknown;
 
-import type { StateFacadePort } from "./venireStateBridge";
+import type { StateFacadePort, VenireStateEvent } from "./venireStateClient";
 import type { BreezeComicSummary, RossiPreferences } from "./rossiBackend";
 import { queryRossi, type RossiQuery } from "./rossiQueryClient";
 import type * as Queries from "./stateContracts/rossiQueries";
@@ -61,15 +61,10 @@ function parseJson<T>(raw: string | undefined): T | null {
   }
 }
 
-export function dispatchRossiDomainEvent(
-  domain:
-    | "rossi_policy"
-    | "rossi_shelf"
-    | "rossi_plugins"
-    | "rossi_download"
-    | "rossi_reader_session"
-    | "rossi_sync_config",
-  payload: Record<string, unknown>,
+type RossiEvent = Extract<VenireStateEvent, { domain: `rossi_${string}` }>;
+export function dispatchRossiDomainEvent<D extends RossiEvent["domain"]>(
+  domain: D,
+  payload: Extract<RossiEvent, { domain: D }>["payload"],
 ): { ok: boolean; changed: boolean; revision: number; error?: string } {
   const facade = activeFacade();
   if (!facade) return { ok: false, changed: false, revision: 0, error: "state_facade_unavailable" };

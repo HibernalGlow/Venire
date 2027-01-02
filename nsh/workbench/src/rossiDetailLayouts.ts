@@ -19,6 +19,10 @@ function decodeFallback(raw: string): (RossiDetailLayout & { independent: boolea
       fullscreen: data.fullscreen === true,
       tagsFirst: data.tagsFirst === true,
       previewPercent: previewPercent(data.previewPercent),
+      showLikeAction: data.showLikeAction !== false,
+      showCommentAction: data.showCommentAction !== false,
+      showLocalCollectAction: data.showLocalCollectAction !== false,
+      showCloudCollectAction: data.showCloudCollectAction !== false,
       independent: data.independent === true,
     };
   } catch { return; }
