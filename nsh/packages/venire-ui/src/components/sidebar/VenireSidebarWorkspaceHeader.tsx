@@ -120,7 +120,7 @@ export function VenireSidebarWorkspaceHeader(props: {
               <View class="flex-1 pl-[10px] min-w-0 overflow-hidden" style={{ flexShrink: 1 }}>
                 <View class="flex-row items-center gap-[3px] min-w-0">
                   <Text
-                    class="flex-1 min-w-0 text-[14px] font-extrabold leading-[16px] whitespace-nowrap truncate"
+                    class="min-w-0 text-[14px] font-extrabold leading-[16px] whitespace-nowrap truncate"
                     style={{ color: isCalm() ? accentColor() : palette().onSurface, flexShrink: 1 }}
                   >
                     {props.workspace().name}
