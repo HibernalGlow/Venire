@@ -27,7 +27,7 @@ import { IconButton } from "nsh-m3";
 import { venireStandardSpatialCurve } from "../icons/M3EShapes";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import { lerpColorCss, resolveSidebarPalette, rgbaColor } from "./sidebar_theme";
-import { VenireNavigationLayers } from "../chrome/navigation_dock_parity_part2";
+import { useNavigationLayers } from "../chrome/navigation_dock_parity_part2";
 import type { VenireNavigationLayersSpec } from "./VenireNavigationMark";
 import { VenireSidebarFooterRow } from "./VenireSidebarFooterRow";
 import { VenireSidebarGroupHeader } from "./VenireSidebarGroupHeader";
@@ -111,15 +111,6 @@ export const SIDEBAR_INDICATOR_HEIGHT_PX = 16;
 export const SIDEBAR_INDICATOR_INSET_TOP_PX = 14;
 export const SIDEBAR_INDICATOR_DURATION_MS = 260;
 const SIDEBAR_RAIL_DURATION_MS = 300;
-
-function toLayerSpec(raw: VenireNavigationLayers): VenireNavigationLayersSpec {
-  return {
-    back: raw.back,
-    front: raw.front,
-    overlap: raw.overlap,
-    randomOnSelect: raw.randomOnSelect,
-  };
-}
 
 function easeOutCubic(x: number): number {
   const t = Math.max(0, Math.min(1, x));
@@ -325,38 +316,7 @@ export function VenireSidebar(props: {
       props.workspaces.findIndex((w) => w.id === props.activeWorkspaceId()),
     );
 
-  // 1:1 VenireNavigationLayerBuilder semantics: one random draw per actual
-  // destination change; retain last draw on inactive items for smooth exits.
-  const drawnLayers = signal<Record<string, VenireNavigationLayersSpec>>({});
-  let prevDrawnWorkspace = "";
-  let prevDrawnNavId = "";
-  effect(() => {
-    const wsId = props.activeWorkspaceId();
-    const activeId = props.selectedId();
-    const list = props.destinations;
-    const base = wsId !== prevDrawnWorkspace ? {} : { ...untracked(drawnLayers) };
-    if (wsId !== prevDrawnWorkspace) {
-      prevDrawnWorkspace = wsId;
-      prevDrawnNavId = "";
-    }
-    if (activeId !== prevDrawnNavId) {
-      prevDrawnNavId = activeId;
-      const item = list.find((d) => d.id === activeId);
-      const lyr = item
-        ? (item.layers ?? toLayerSpec(VenireNavigationLayers.forId(activeId)))
-        : undefined;
-      if (lyr && (props.randomShapes?.() || lyr.randomOnSelect)) {
-        const prev = base[activeId] ?? lyr;
-        const overlap = props.overlapShapes?.() ?? lyr.overlap ?? false;
-        const next = new VenireNavigationLayers(prev.back, prev.front, {
-          overlap,
-          randomOnSelect: true,
-        }).shuffled(activeId);
-        base[activeId] = toLayerSpec(next);
-      }
-    }
-    drawnLayers.set(base);
-  });
+  const resolveDestLayers = useNavigationLayers(props, () => props.selectedId());
 
   // The rail survives workspace changes. Track its destinations while mounted.
   const groups = computed(() => {
@@ -547,17 +507,7 @@ export function VenireSidebar(props: {
                       sideInset={sideInset}
                       iconInset={iconInset}
                       hideLocalIndicator={true}
-                      layers={() => {
-                        if (!props.backgroundShapes?.()) return undefined;
-                        const fallback = item.layers ?? toLayerSpec(VenireNavigationLayers.forId(item.id));
-                        const drawn = drawnLayers()[item.id] ?? fallback;
-                        return {
-                          back: drawn.back,
-                          front: drawn.front,
-                          overlap: props.overlapShapes?.() ?? drawn.overlap ?? false,
-                          randomOnSelect: props.randomShapes?.() ?? drawn.randomOnSelect ?? false,
-                        };
-                      }}
+                      layers={() => props.backgroundShapes?.() === false ? undefined : resolveDestLayers(item)}
                       layeredIcon={() => props.layeredIcon?.() ?? false}
                       onPress={() => handleSelectNav(item.id)}
                     />

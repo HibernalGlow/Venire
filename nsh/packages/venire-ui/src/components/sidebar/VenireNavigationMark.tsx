@@ -7,7 +7,7 @@
 
 import { Canvas, cleanup, effect, signal, untracked, View } from "nsh";
 import type { MaterialShape } from "nsh-m3";
-import { traceMaterialShapeUnitPath } from "../chrome/navigation_dock_parity_part2";
+import { materialShapePath } from "../icons/M3EShapes";
 import { resolveVenireMotionSpec, useVenireMotion } from "../expressive/expressive_motion";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
@@ -170,30 +170,26 @@ export function VenireNavigationMark(props: {
           // 1. Back silhouette
           ctx.save();
           posBack();
-          traceMaterialShapeUnitPath(ctx, props.layers.back);
           ctx.fillStyle = rgbaColor(backColor, 0.62 + t * 0.38);
-          ctx.fill();
+          ctx.fill(materialShapePath(props.layers.back));
           ctx.restore();
 
           // 2. Front silhouette
           ctx.save();
           posFront();
-          traceMaterialShapeUnitPath(ctx, props.layers.front);
           ctx.fillStyle = frontStr;
-          ctx.fill();
+          ctx.fill(materialShapePath(props.layers.front));
           ctx.restore();
 
           // 3. 1+1=3 intersection clipped to back silhouette (exact inverse transform)
           ctx.save();
           posBack();
-          traceMaterialShapeUnitPath(ctx, props.layers.back);
-          ctx.clip();
+          ctx.clip(materialShapePath(props.layers.back));
           ctx.translate(0.5, 0.5);
           ctx.scale(1 / rearSize, 1 / rearSize);
           ctx.rotate(-backRot);
           ctx.translate(0.2 + p * 0.075, 0.18 - p * 0.08);
           posFront();
-          traceMaterialShapeUnitPath(ctx, props.layers.front);
           if (energy && typeof ctx.createRadialGradient === "function") {
             const gx = 0.12 + p * 0.3;
             const gy = 0.165;
@@ -205,7 +201,7 @@ export function VenireNavigationMark(props: {
           } else {
             ctx.fillStyle = lerpColorCss(jointColor, frontStr, 0.42);
           }
-          ctx.fill();
+          ctx.fill(materialShapePath(props.layers.front));
           ctx.restore();
 
           ctx.restore();

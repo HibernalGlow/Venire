@@ -41,8 +41,8 @@ struct Uniforms {
 fn auroraBloom(uv: vec2f, center: vec2f, radius: f32, col: vec3f, alpha: f32) -> vec4f {
   let d = length(uv - center);
   let t = clamp(d / max(radius, 0.001), 0.0, 1.0);
-  // Soft radial falloff matching Compose Brush.radialGradient reach.
-  let falloff = pow(1.0 - t, 1.30);
+  // Linear radial falloff matching Compose Brush.radialGradient reach.
+  let falloff = 1.0 - t;
   return vec4f(col, falloff * alpha);
 }
 
@@ -57,47 +57,59 @@ fn shade(uv: vec2f) -> vec4f {
   }
 
   let tau = 6.2831853;
+  // Exact port of ref/Yoin MemoriesAuroraBackground.kt
   let flow = phase * 0.18;
-  let breath = 0.5 * sin(phase * 1.9);
+  let breath = 0.5 + 0.5 * sin(phase * 1.9);
 
   let c0 = uniforms.uBaseColor.rgb;
   let c1 = uniforms.uAccentColor.rgb;
-  let c2 = mix(c0, c1, 0.25);
+  let c2 = mix(c0, c1, 0.5);
 
-  // Exact rest anchors at phase=0: (0.24, 0.22), (0.78, 0.44), (0.34, 0.80)
   let a0 = vec2f(0.24, 0.22);
   let a1 = vec2f(0.78, 0.44);
   let a2 = vec2f(0.34, 0.80);
 
-  let p0 = a0 + vec2f(sin(tau * flow * 0.6) * 0.20, sin(tau * flow * 0.78) * 0.16);
-  let p1 = a1 + vec2f(sin(tau * flow * 1.0) * 0.20, sin(tau * flow * 1.3) * 0.16);
-  let p2 = a2 + vec2f(sin(tau * flow * 1.4) * 0.20, sin(tau * flow * 1.82) * 0.16);
+  let ang0 = tau * flow * 0.6;
+  let ang1 = tau * flow * 1.0 + tau / 3.0;
+  let ang2 = tau * flow * 1.4 + (2.0 * tau) / 3.0;
+
+  let p0 = a0 + vec2f(cos(ang0) * 0.20, sin(ang0 * 1.3) * 0.16);
+  let p1 = a1 + vec2f(cos(ang1) * 0.20, sin(ang1 * 1.3) * 0.16);
+  let p2 = a2 + vec2f(cos(ang2) * 0.20, sin(ang2 * 1.3) * 0.16);
 
   let w0 = sin(tau * breath);
-  let w1 = sin(tau * breath + 1.0) * 0.5;
-  let w2 = sin(tau * breath + 2.0) * 0.5;
+  let w1 = sin(tau * breath + 1.0);
+  let w2 = sin(tau * breath + 2.0);
 
-  let r0 = (0.50 + 0.10 * w0) * 1.00;
-  let r1 = (0.50 + 0.08 * w1) * 0.86;
-  let r2 = (0.50 + 0.08 * w2) * 0.70;
+  let d0 = 1.0;
+  let d1 = 0.82;
+  let d2 = 0.64;
 
-  let k0 = 0.5 - 0.5 * cos(tau * flow);
-  let k1 = 0.5 - 0.5 * cos(tau * flow * 0.8);
-  let k2 = 0.5 - 0.5 * cos(tau * flow * 1.2);
+  let r0 = (0.50 + 0.12 * w0) * d0;
+  let r1 = (0.50 + 0.12 * w1) * d1;
+  let r2 = (0.50 + 0.12 * w2) * d2;
 
-  let b0 = auroraBloom(uv, p0, r0, mix(c0, c1, k0 * 0.35), alphaCap * presence * (0.94 + 0.06 * w0));
-  let b1 = auroraBloom(uv, p1, r1, mix(c1, c0, k1 * 0.35), alphaCap * presence * (0.94 + 0.06 * w1) * 0.96);
-  let b2 = auroraBloom(uv, p2, r2, mix(c2, c0, k2 * 0.4), alphaCap * presence * (0.94 + 0.06 * w2) * 0.90);
+  let cyc0 = mix(c0, c1, 0.5 + 0.5 * sin(tau * flow));
+  let cyc1 = mix(c1, c2, 0.5 + 0.5 * sin(tau * flow + 1.0));
+  let cyc2 = mix(c2, c0, 0.5 + 0.5 * sin(tau * flow + 2.0));
+
+  let al0 = alphaCap * presence * (0.80 + 0.20 * w0) * (0.72 + 0.28 * d0);
+  let al1 = alphaCap * presence * (0.80 + 0.20 * w1) * (0.72 + 0.28 * d1);
+  let al2 = alphaCap * presence * (0.80 + 0.20 * w2) * (0.72 + 0.28 * d2);
+
+  let b0 = auroraBloom(uv, p0, r0, cyc0, al0);
+  let b1 = auroraBloom(uv, p1, r1, cyc1, al1);
+  let b2 = auroraBloom(uv, p2, r2, cyc2, al2);
 
   if (isDark > 0.5) {
-    // Weighted soft screen-style aurora over dark room surface (straight RGB + alpha).
+    // Weighted soft screen-style aurora over dark room surface.
     let wSum = max(b0.a + b1.a + b2.a, 0.001);
     let rgb = clamp((b0.rgb * b0.a + b1.rgb * b1.a + b2.rgb * b2.a) / wSum, vec3f(0.0), vec3f(1.0));
     let alpha = clamp(wSum, 0.0, 0.42);
     return vec4f(rgb, alpha);
   }
 
-  // Gentle translucent tint wash in light mode.
+  // Gentle SrcOver tint wash in light mode.
   var accRgb = vec3f(0.0);
   var accA = 0.0;
   accRgb = mix(accRgb, b0.rgb, b0.a);

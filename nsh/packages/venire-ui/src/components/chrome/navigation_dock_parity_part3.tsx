@@ -7,12 +7,12 @@
 
 import { Canvas, View, type JSX } from "nsh";
 import type { MaterialShape } from "nsh-m3";
+import { materialShapePath } from "../icons/M3EShapes";
 import { hexToRgba, lerpColorHex, type VenireEnergyAccentFamily } from "./chrome_tokens";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   VenireNavigationLayers,
   stableLayerSeed,
-  traceMaterialShapeUnitPath,
 } from "./navigation_dock_parity_part2";
 
 // ---------------------------------------------------------------------------
@@ -92,9 +92,8 @@ export class VenireNavigationHighlight {
       ctx.rotate(rot);
       ctx.scale(w, hh);
       ctx.translate(-0.5, -0.5);
-      traceMaterialShapeUnitPath(ctx, shape);
       ctx.fillStyle = hexToRgba(color, opacity * alpha);
-      ctx.fill();
+      ctx.fill(materialShapePath(shape));
       ctx.restore();
     };
 

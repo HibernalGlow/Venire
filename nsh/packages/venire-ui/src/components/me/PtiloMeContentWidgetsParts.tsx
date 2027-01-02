@@ -98,6 +98,7 @@ export function MeDownloadsWidget(
       isDark={props.isDark}
       palette={props.palette}
       height={props.placement.customHeightDp}
+      onCardTap={props.onOpenDownloads}
       onOpenFullView={props.onOpenDownloads}
     >
       {/* Headline percentage + progress bar */}
@@ -224,6 +225,16 @@ export function MeDownloadsWidget(
             accessibilityLabel="刷新下载队列"
             onPress={() => props.onRefresh?.()}
           />
+          {failed() > 0 && props.onRetryAllFailed && props.onOpenDownloads ? (
+            <Button
+              testID="me_downloads_queue_btn"
+              variant="tonal"
+              size="extraSmall"
+              label="队列"
+              accessibilityLabel="打开下载队列"
+              onPress={() => props.onOpenDownloads?.()}
+            />
+          ) : null}
           <Button
             testID="me_downloads_primary_btn"
             variant="filled"

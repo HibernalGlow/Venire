@@ -112,7 +112,6 @@ export function PtiloLocalRankingRunControls(
       testID={props.testID ?? "ptilo-local-ranking-run-controls"}
       style={{
         flexDirection: "column",
-        rowGap: 6,
       }}
     >
       {/* Top Action Row */}

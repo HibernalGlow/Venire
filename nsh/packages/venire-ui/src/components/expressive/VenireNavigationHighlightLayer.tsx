@@ -7,9 +7,9 @@
  * aspect-stretched silhouettes (`span * 0.62 x h * 1.06`, `span * 0.54 x h * 1.08`) match Flutter 1:1.
  */
 
-import { Canvas, cleanup, effect, signal, untracked, View } from "nsh";
+import { Canvas, cleanup, computed, effect, signal, untracked, View } from "nsh";
 import type { ColorRole } from "nsh-m3";
-import { traceMaterialShapeUnitPath } from "../chrome/navigation_dock_parity_part2";
+import { materialShapePath } from "../icons/M3EShapes";
 import type { VenireNavigationLayersSpec } from "../sidebar/VenireNavigationMark";
 import { lerpColorCss, rgbaColor } from "../sidebar/sidebar_theme";
 import { resolveVenireMotionSpec, useVenireMotion } from "./expressive_motion";
@@ -140,10 +140,10 @@ export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightL
   const h = props.height;
   const radius = props.borderRadius ?? 999;
 
+  const layers = computed(() => props.layers());
   const strength = signal(props.selected() ? 1 : 0);
-  const overlapProgress = signal(props.layers()?.overlap ? 1 : 0);
-  let lastLayers: VenireNavigationLayersSpec | undefined = props.layers();
-  let prevOverlap = props.layers()?.overlap ? 1 : 0;
+  const overlapProgress = signal(layers()?.overlap ? 1 : 0);
+  let prevOverlap = layers()?.overlap ? 1 : 0;
   let rafId = 0;
 
   const cancelRaf = () => {
@@ -156,10 +156,9 @@ export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightL
 
   effect(() => {
     const sel = props.selected();
-    const nextLayers = props.layers();
-    if (nextLayers) lastLayers = nextLayers;
+    const nextLayers = layers();
     const targetStrength = sel ? 1 : 0;
-    const targetOverlap = (nextLayers ?? lastLayers)?.overlap ? 1 : 0;
+    const targetOverlap = nextLayers?.overlap ? 1 : 0;
     const m = motion();
     const spec = resolveVenireMotionSpec("navTab", m.tier, m.systemReducedMotion);
 
@@ -179,7 +178,7 @@ export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightL
     }
 
     const fromStrength = untracked(strength);
-    const fromOverlap = prevOverlap;
+    const fromOverlap = untracked(overlapProgress);
     if (
       Math.abs(targetStrength - fromStrength) < 0.001 &&
       Math.abs(targetOverlap - fromOverlap) < 0.001
@@ -208,18 +207,17 @@ export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightL
     rafId = requestAnimationFrame(tick);
   });
 
-  const activeLayers = () => props.layers() ?? lastLayers;
   const effectiveStrength = () =>
     Math.max(0, Math.min(1, props.strengthOverride ? props.strengthOverride() : strength()));
   const effectivePulse = () => {
-    if (props.pulseOverride) return props.pulseOverride();
     const m = motion();
-    if (m.systemReducedMotion || m.isOff) return 0;
+    if (m.systemReducedMotion || m.isOff || m.tier === "reduced") return 0;
+    if (props.pulseOverride) return props.pulseOverride();
     return Math.sin(effectiveStrength() * Math.PI);
   };
   const effectiveOverlap = () => {
     if (props.progressOverride) {
-      const target = activeLayers()?.overlap ? 1 : 0;
+      const target = layers()?.overlap ? 1 : 0;
       return prevOverlap + (target - prevOverlap) * Math.max(0, Math.min(1, props.progressOverride()));
     }
     return overlapProgress();
@@ -231,64 +229,68 @@ export function VenireNavigationHighlightLayer(props: VenireNavigationHighlightL
     return resolveRoleHex(role, colors);
   };
 
-  return activeLayers() && effectiveStrength() > 0.005 ? (
-    <View
-      style={{
-        position: "absolute",
-        right: 0,
-        top: 0,
-        ...(props.maxWidth !== undefined ? { width: props.maxWidth } : { left: 0 }),
-        height: h,
-        borderRadius: radius,
-        overflow: "hidden",
-        pointerEvents: "none",
-      }}
-    >
-      <Canvas
-        class="w-full h-full"
-        draw={(ctx: any, sz: { width: number; height: number }) => {
-          const lyr = activeLayers();
-          if (!lyr || sz.width <= 0 || sz.height <= 0) return;
-          const geom = computeNavigationHighlightGeometry({
-            width: sz.width,
-            height: sz.height,
-            energy: props.isEnergy(),
-            onSolid: Boolean(props.onSolid),
-            tint: resolvedTint(),
-            overlap: effectiveOverlap(),
-            strength: effectiveStrength(),
-            pulse: effectivePulse(),
-          });
-
-          const drawSilhouette = (
-            shape: VenireNavigationLayersSpec["back"],
-            s: NavigationSilhouetteSpec,
-          ) => {
-            if (s.opacity <= 0.002) return;
-            ctx.save();
-            ctx.translate(s.tx, s.ty);
-            ctx.rotate(s.rotation);
-            ctx.scale(s.scaleX, s.scaleY);
-            ctx.translate(-0.5, -0.5);
-            traceMaterialShapeUnitPath(ctx, shape);
-            ctx.fillStyle = rgbaColor(s.color, s.opacity);
-            ctx.fill();
-            ctx.restore();
-          };
-
-          ctx.save();
-          if (typeof ctx.clearRect === "function") {
-            ctx.clearRect(0, 0, sz.width, sz.height);
-          }
-          traceRoundedRectClip(ctx, 0, 0, sz.width, sz.height, radius);
-          ctx.clip();
-          drawSilhouette(lyr.back, geom.back);
-          if (geom.front) {
-            drawSilhouette(lyr.front, geom.front);
-          }
-          ctx.restore();
+  // Component bodies run once. Keep the visibility binding alive even for
+  // initially inactive rows, and release the canvas after the outgoing fade.
+  return (
+    <If when={effectiveStrength() > 0.005 && !!layers()}>
+      <View
+        testID="navigation-highlight"
+        style={{
+          position: "absolute",
+          right: 0,
+          top: 0,
+          ...(props.maxWidth !== undefined ? { width: props.maxWidth } : { left: 0 }),
+          height: h,
+          borderRadius: radius,
+          overflow: "hidden",
+          pointerEvents: "none",
         }}
-      />
-    </View>
-  ) : null;
+      >
+        <Canvas
+          class="w-full h-full"
+          draw={(ctx: any, sz: { width: number; height: number }) => {
+            const lyr = layers();
+            if (!lyr || sz.width <= 0 || sz.height <= 0) return;
+            const geom = computeNavigationHighlightGeometry({
+              width: sz.width,
+              height: sz.height,
+              energy: props.isEnergy(),
+              onSolid: Boolean(props.onSolid),
+              tint: resolvedTint(),
+              overlap: effectiveOverlap(),
+              strength: effectiveStrength(),
+              pulse: effectivePulse(),
+            });
+
+            const drawSilhouette = (
+              shape: VenireNavigationLayersSpec["back"],
+              s: NavigationSilhouetteSpec,
+            ) => {
+              if (s.opacity <= 0.002) return;
+              ctx.save();
+              ctx.translate(s.tx, s.ty);
+              ctx.rotate(s.rotation);
+              ctx.scale(s.scaleX, s.scaleY);
+              ctx.translate(-0.5, -0.5);
+              ctx.fillStyle = rgbaColor(s.color, s.opacity);
+              ctx.fill(materialShapePath(shape));
+              ctx.restore();
+            };
+
+            ctx.save();
+            if (typeof ctx.clearRect === "function") {
+              ctx.clearRect(0, 0, sz.width, sz.height);
+            }
+            traceRoundedRectClip(ctx, 0, 0, sz.width, sz.height, radius);
+            ctx.clip();
+            drawSilhouette(lyr.back, geom.back);
+            if (geom.front) {
+              drawSilhouette(lyr.front, geom.front);
+            }
+            ctx.restore();
+          }}
+        />
+      </View>
+    </If>
+  );
 }

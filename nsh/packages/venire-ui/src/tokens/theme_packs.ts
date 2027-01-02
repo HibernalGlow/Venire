@@ -524,13 +524,9 @@ export function resolveShellRooms(
 
   const windowFallback = isDark ? "#1F152A" : "#F7E9FF";
   const sidebarFallback = isDark ? "#181021" : "#FBF0FF";
-  const roomFallback = isDark ? "#000000" : "#FFF7FF";
+  const roomFallback = isDark ? "#000000" : "#FFFFFF";
   const primaryContainerFallback = isDark ? "#C7B4F5" : "#CAB6FF";
-  const roomBg = parseHex6(
-    isDark
-      ? (colors?.surfaceContainerLowest ?? roomFallback)
-      : (colors?.surface ?? roomFallback),
-  ) ?? roomFallback;
+  const roomBg = parseHex6(colors?.surfaceContainerLowest ?? roomFallback) ?? roomFallback;
   const primaryContainer = parseHex6(colors?.primaryContainer) ?? primaryContainerFallback;
   const roomTopTint = lerpOklabHexColor(roomBg, primaryContainer, spec.tokens.roomTopTintAlpha);
 
@@ -542,7 +538,7 @@ export function resolveShellRooms(
     roomBg,
     sidebarRoomBg: parseHex6(colors?.surfaceContainerLow) ?? sidebarFallback,
     roomTopTint,
-    roomBackgroundImage: `linear-gradient(180deg, ${roomTopTint} 0%, ${roomBg} 48%, ${roomBg} 100%)`,
+    roomBackgroundImage: `linear-gradient(180deg, ${roomTopTint} 0%, ${roomBg} 100%)`,
   };
 }
 

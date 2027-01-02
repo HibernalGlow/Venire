@@ -10,7 +10,7 @@ import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   resolveWorkspaceShapeKind,
-  traceM3EShapePath,
+  materialShapePath,
   type M3EShapeKind,
 } from "../icons/M3EShapes";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
@@ -94,9 +94,8 @@ export function VenireWorkspaceEmblem(props: {
         draw={(ctx: any, sz: { width: number; height: number }) => {
           ctx.save();
           ctx.scale(sz.width, sz.height);
-          traceM3EShapePath(ctx, shape());
           ctx.fillStyle = fillColor();
-          ctx.fill();
+          ctx.fill(materialShapePath(shape()));
           ctx.restore();
         }}
       />

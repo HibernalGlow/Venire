@@ -11,7 +11,8 @@ import { SystemMaterial } from "../../../venire-ui/src/components/chrome/system_
  * `navigation.mobileBubblePlacement`, and `navigation.topBarEditorMode`).
  */
 
-import { Scroll, signal, Text, View } from "nsh";
+import { linkedSignal, Scroll, signal, Text, View } from "nsh";
+import { TopBarBubblePlacement } from "./TopBarBubblePlacement";
 import {
   Badge,
   Button,
@@ -23,10 +24,9 @@ import {
 } from "nsh-m3";
 import { CHECK, AUTO_AWESOME } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../../../venire-ui/src/components/expressive/expressive_theme";
-import { VenireGlyph } from "../../../venire-ui/src/components/icons/VenireGlyph";
+import { VenireGlyph, type VenireGlyphName } from "../../../venire-ui/src/components/icons/VenireGlyph";
 import { tr } from "../../../venire-ui/src/i18n/nsh_i18n";
 import {
-  type ChromeGlyphName,
   type VenireThemeMode,
 } from "../../../venire-ui/src/components/chrome/chrome_tokens";
 import {
@@ -42,7 +42,6 @@ import {
   hasTopBarPageOverride,
   labelOfPtiloTopBarPage,
   normalizeTopBarRules,
-  PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS,
   PTILO_TOP_BAR_ACTION_IDS,
   PTILO_TOP_BAR_PAGE_IDS,
   PTILO_TOP_BAR_TAB_MODE_LABELS,
@@ -79,6 +78,7 @@ export interface PtiloTopBarCustomizerPanelProps {
   readonly onSave: (
     next: PtiloTopBarCustomization,
     nextBubblePlacement: PtiloMobileBubblePlacement,
+    placementChanged: boolean,
   ) => void | Promise<void>;
   readonly onCancel?: () => void;
   /** Optional callback fired on every draft change so host preview stays synced. */
@@ -98,7 +98,7 @@ type EditorSectionId = "layout" | "topBar" | "pageActions";
 const CUSTOMIZE_ACTION_META: PtiloTopBarEditorActionMeta = {
   id: PTILO_TOP_BAR_ACTION_IDS.customize,
   label: "自定义顶部功能区",
-  glyph: "sliders",
+  glyph: "edit",
   defaultPlacement: "overflow",
 };
 
@@ -119,7 +119,7 @@ function toAvailable(
  */
 function CompactToggleTag(props: {
   readonly testID?: string;
-  readonly icon: ChromeGlyphName;
+  readonly icon: VenireGlyphName;
   readonly label: string;
   readonly selected: () => boolean;
   readonly onPress: () => void;
@@ -294,7 +294,10 @@ export function PtiloTopBarShapeToggleStrip(props: {
 export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProps) {
   const material = SystemMaterial();
   const draft = signal<PtiloTopBarCustomization>(props.customization());
-  const draftBubble = signal<PtiloMobileBubblePlacement>(props.bubblePlacement());
+  const initialBubble = props.bubblePlacement();
+  const draftBubble = signal(initialBubble);
+  const previewLayout = linkedSignal(() => props.previewLayout?.() ?? "mobile");
+  const desktop = () => previewLayout() === "desktop";
   const scope = signal<"currentPage" | "globalDefault">(
     props.initialScope ?? "currentPage",
   );
@@ -346,16 +349,19 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
   };
 
   const effectiveTopBarMetas = (): readonly PtiloTopBarEditorActionMeta[] => {
+    const metas = desktop()
+      ? props.topBarActionMetas.filter(m => m.id !== PTILO_TOP_BAR_ACTION_IDS.bubble)
+      : props.topBarActionMetas;
     const hasPage = (props.pageActionMetas?.length ?? 0) > 0;
     if (
       !hasPage &&
-      !props.topBarActionMetas.some(
+      !metas.some(
         (m) => m.id === PTILO_TOP_BAR_ACTION_IDS.customize,
       )
     ) {
-      return [...props.topBarActionMetas, CUSTOMIZE_ACTION_META];
+      return [...metas, CUSTOMIZE_ACTION_META];
     }
-    return props.topBarActionMetas;
+    return metas;
   };
 
   const effectivePageMetas = (): readonly PtiloTopBarEditorActionMeta[] => {
@@ -374,6 +380,29 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
       activeConfig().topBarActions,
       toAvailable(effectiveTopBarMetas()),
     );
+
+  const updateTopRules = (rules: readonly PtiloHeaderItemRule[]) =>
+    updateActiveConfig(config => {
+      // The mobile-only slot is absent from the desktop editor. Preserve its
+      // order and visibility when replacing the other buttons or their shapes.
+      const index = config.topBarActions.findIndex(r => r.id === PTILO_TOP_BAR_ACTION_IDS.bubble);
+      if (!desktop() || index < 0) return { ...config, topBarActions: rules };
+      const topBarActions = [...rules];
+      topBarActions.splice(index, 0, config.topBarActions[index]);
+      return { ...config, topBarActions };
+    });
+
+  // Rule views index their action metadata at mount. Rebuild just that
+  // editor when switching layouts, keeping the drafts and editor mode above it.
+  const renderTopRuleEditor = (metas: readonly PtiloTopBarEditorActionMeta[]) => (
+    <VenireTopWorkspaceActionRuleEditor
+      metas={metas}
+      rules={normalizedTopRules}
+      mode={editorMode}
+      onModeChange={handleEditorModeChange}
+      onChangeRules={updateTopRules}
+    />
+  );
 
   const normalizedPageRules = () =>
     normalizeTopBarRules(
@@ -400,7 +429,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
   };
 
   const handleSave = () => {
-    props.onSave(draft(), draftBubble());
+    props.onSave(draft(), draftBubble(), draftBubble() !== initialBubble);
   };
 
   const tabModes: readonly PtiloTopBarTabMode[] = [
@@ -408,17 +437,11 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
     "compact",
     "selectedOnly",
   ];
-  const bubbleModes: readonly PtiloMobileBubblePlacement[] = [
-    "inTopBar",
-    "inBottomDock",
-    "floatingAboveDock",
-  ];
-
   const hasPageActions = (props.pageActionMetas?.length ?? 0) > 0;
   const availableSections: readonly {
     readonly id: EditorSectionId;
     readonly label: string;
-    readonly glyph: ChromeGlyphName;
+    readonly glyph: VenireGlyphName;
   }[] = [
     { id: "layout", label: "布局", glyph: "sliders" },
     { id: "topBar", label: "顶栏按钮", glyph: "apps" },
@@ -511,6 +534,16 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
           </View>
         ) : null}
 
+        <TopBarBubblePlacement
+          layout={previewLayout}
+          onLayoutChange={(layout) => {
+            previewOverflowOpen.set(false);
+            previewLayout.set(layout);
+          }}
+          placement={draftBubble}
+          onChange={(value) => notifyDraft(draft(), value)}
+        />
+
         {/* Interactive Live Preview Card */}
         {props.liveStage && props.sampleTabs.length === 0 ? null : (
           <Card
@@ -546,7 +579,7 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                 zoneConfig={activeConfig}
                 bubblePlacement={draftBubble}
                 bubbleBadgeText={() => "+1"}
-                layout={props.previewLayout}
+                layout={previewLayout}
                 overflowOpen={previewOverflowOpen}
                 onToggleOverflow={() =>
                   previewOverflowOpen.set(!previewOverflowOpen())
@@ -684,28 +717,6 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
                   />
                 </View>
               ) : null}
-              <View
-                class="flex-row flex-wrap items-center justify-between"
-                style={{ gap: 6 }}
-              >
-                <Text
-                  class="text-[12px] font-bold"
-                  style={{ color: palette().onSurface }}
-                >
-                  气泡摆位
-                </Text>
-                <ButtonGroup variant="connected" size="extraSmall" spacing={2}>
-                  {bubbleModes.map((bm) => (
-                    <ButtonGroupItem
-                      testID={`topcustom-bubble-${bm}`}
-                      label={PTILO_MOBILE_BUBBLE_PLACEMENT_LABELS[bm]}
-                      selected={draftBubble() === bm}
-                      onPress={() => notifyDraft(draft(), bm)}
-                    />
-                  ))}
-                </ButtonGroup>
-              </View>
-
               {props.pageId !== "rossi:discover" ||
               activeConfig().rossiPageStyle === "cover" ? (
                 <View
@@ -747,38 +758,18 @@ export function PtiloTopBarCustomizerPanel(props: PtiloTopBarCustomizerPanelProp
               metas={effectiveTopBarMetas()}
               rules={normalizedTopRules}
               onToggleShape={(id, shaped) =>
-                updateActiveConfig((c) => ({
-                  ...c,
-                  topBarActions: normalizedTopRules().map((r) =>
-                    r.id === id ? { ...r, shaped } : r,
-                  ),
-                }))
+                updateTopRules(normalizedTopRules().map(r => r.id === id ? { ...r, shaped } : r))
               }
               onSetAll={(shaped) => {
                 const slotIds = new Set(
-                  effectiveTopBarMetas()
-                    .filter((m) => m.isSlotPlaceholder)
-                    .map((m) => m.id),
+                  effectiveTopBarMetas().filter(m => m.isSlotPlaceholder).map(m => m.id),
                 );
-                updateActiveConfig((c) => ({
-                  ...c,
-                  topBarActions: normalizedTopRules().map((r) =>
-                    slotIds.has(r.id) ? r : { ...r, shaped },
-                  ),
-                }));
+                updateTopRules(normalizedTopRules().map(r => slotIds.has(r.id) ? r : { ...r, shaped }));
               }}
               isDark={props.isDark}
               themeMode={mode}
             />
-            <VenireTopWorkspaceActionRuleEditor
-              metas={effectiveTopBarMetas()}
-              rules={normalizedTopRules}
-              mode={editorMode}
-              onModeChange={handleEditorModeChange}
-              onChangeRules={(next) =>
-                updateActiveConfig((c) => ({ ...c, topBarActions: next }))
-              }
-            />
+            {renderTopRuleEditor(effectiveTopBarMetas())}
           </View>
         ) : null}
 

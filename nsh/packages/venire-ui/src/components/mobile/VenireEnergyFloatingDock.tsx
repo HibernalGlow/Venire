@@ -19,7 +19,7 @@ import {
   traceRoundedRectClip,
   VenireNavigationHighlightLayer,
 } from "../expressive/VenireNavigationHighlightLayer";
-import { VenireNavigationLayers } from "../chrome/navigation_dock_parity_part2";
+import { useNavigationLayers } from "../chrome/navigation_dock_parity_part2";
 import { VenireShaderSurface } from "../theme/VenireShaderSurface";
 import {
   ENERGY_DOCK_AURA_WGSL,
@@ -31,7 +31,7 @@ import {
   hexToRgba,
   resolveChromePalette,
   VENIRE_ENERGY_FAMILIES,
-  type VenireEnergyFamilyTokens,
+  type VenireEnergyFamilySpec,
 } from "../chrome/chrome_tokens";
 import {
   buildVenireTransitionStyle,
@@ -121,6 +121,7 @@ export interface VenireEnergyFloatingDockProps {
   readonly backgroundShapes?: () => boolean;
   readonly overlapShapes?: () => boolean;
   readonly randomShapes?: () => boolean;
+  readonly activeWorkspaceId?: () => string;
   /** Optional workspace switcher orb shown beside the floating pill dock. */
   readonly bubbleSlot?: () => import("nsh").JSX.Element;
   readonly workspaceShort?: () => string;
@@ -188,15 +189,6 @@ function easeInOutCubic(x: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-function toLayerSpec(raw: VenireNavigationLayers): VenireNavigationLayersSpec {
-  return {
-    back: raw.back,
-    front: raw.front,
-    overlap: raw.overlap,
-    randomOnSelect: raw.randomOnSelect,
-  };
-}
-
 function resolveSlotBounds(
   totalWidth: number,
   count: number,
@@ -217,7 +209,7 @@ function resolveSlotBounds(
   return { left: DOCK_INSET_PX, right: DOCK_INSET_PX + innerW, width: innerW };
 }
 
-function familyTokens(family: MobileDockFamily): VenireEnergyFamilyTokens {
+function familyTokens(family: MobileDockFamily): VenireEnergyFamilySpec {
   return VENIRE_ENERGY_FAMILIES[family] ?? VENIRE_ENERGY_FAMILIES.blue;
 }
 
@@ -243,29 +235,7 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
       props.bottomInset ?? MOBILE_DOCK_DEFAULT_BOTTOM_INSET_PX,
     );
 
-  // 1:1 VenireNavigationLayerBuilder semantics for Energy mobile dock.
-  const drawnLayers = signal<Record<string, VenireNavigationLayersSpec>>({});
-  let prevDrawnId = "";
-  effect(() => {
-    const activeId = props.activeId();
-    const list = props.destinations;
-    if (activeId && activeId !== prevDrawnId) {
-      prevDrawnId = activeId;
-      const item = list.find((d) => d.id === activeId);
-      const lyr = item?.layers ?? toLayerSpec(VenireNavigationLayers.forId(activeId));
-      if (props.randomShapes?.() || lyr.randomOnSelect) {
-        const base = { ...untracked(drawnLayers) };
-        const prev = base[activeId] ?? lyr;
-        const overlap = props.overlapShapes?.() ?? lyr.overlap ?? false;
-        const next = new VenireNavigationLayers(prev.back, prev.front, {
-          overlap,
-          randomOnSelect: true,
-        }).shuffled(activeId);
-        base[activeId] = toLayerSpec(next);
-        drawnLayers.set(base);
-      }
-    }
-  });
+  const resolveDestLayers = useNavigationLayers(props, () => props.activeId());
 
   // Synchronized elastic pill slide animation state (360ms matching Flutter _slideDuration)
   const slideFromIdx = signal(
@@ -317,12 +287,6 @@ export function VenireEnergyFloatingDock(props: VenireEnergyFloatingDockProps) {
 
   const activeDest = () =>
     props.destinations.find((d) => d.id === props.activeId()) ?? props.destinations[0];
-
-  const resolveDestLayers = (dest: VenireMobileDockDestination): VenireNavigationLayersSpec => {
-    const fallback = dest.layers ?? toLayerSpec(VenireNavigationLayers.forId(dest.id));
-    const base = drawnLayers()[dest.id] ?? fallback;
-    return { ...base, overlap: props.overlapShapes?.() ?? base.overlap ?? false };
-  };
 
   const interpolateColors = () => {
     const count = props.destinations.length;

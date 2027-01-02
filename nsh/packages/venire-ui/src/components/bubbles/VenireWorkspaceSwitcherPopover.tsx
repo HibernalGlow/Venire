@@ -81,7 +81,16 @@ export interface VenireWorkspaceSwitcherPopoverClasses {
   readonly popupClass: string;
 }
 
-/** Maps unified `overlayPopover` spec to native NSH `<Popover>` transition classes. */
+/** Maps a duration (ms) to a static Tailwind transition-duration class (avoids dynamic JIT gaps). */
+export function staticPopoverDurationClass(durationMs: number): string {
+  if (durationMs <= 85) return "duration-75";
+  if (durationMs <= 125) return "duration-100";
+  if (durationMs <= 175) return "duration-150";
+  if (durationMs <= 250) return "duration-200";
+  return "duration-300";
+}
+
+/** Maps unified `overlayPopover` spec to native NSH `<Popover>` static transition classes. */
 export function resolveWorkspaceSwitcherPopoverClasses(
   spec: VenireWorkspaceSwitcherMotionSpec,
 ): VenireWorkspaceSwitcherPopoverClasses {
@@ -92,17 +101,18 @@ export function resolveWorkspaceSwitcherPopoverClasses(
       popupClass: "",
     };
   }
+  const durClass = staticPopoverDurationClass(spec.durationMs);
   if (!spec.enableSpatialTransform) {
     return {
       popupStartingClass: "opacity-0",
       popupEndingClass: "opacity-0",
-      popupClass: `transition-opacity duration-[${spec.durationMs}ms]`,
+      popupClass: `transition-opacity ${durClass}`,
     };
   }
   return {
     popupStartingClass: "opacity-0 scale-95",
     popupEndingClass: "opacity-0 scale-95",
-    popupClass: `transition-all duration-[${spec.durationMs}ms]`,
+    popupClass: `transition-all ${durClass}`,
   };
 }
 

@@ -6,7 +6,8 @@
  *   `VenireNavigationLayoutDraft`, `VenireNavigationLayout`, and all layout/mutation helpers)
  */
 
-import { Canvas, effect, signal, untracked, View, type JSX } from "nsh";
+import { Canvas, computed, View, type JSX } from "nsh";
+import type { VenireNavigationLayersSpec } from "../sidebar/VenireNavigationMark";
 import type { MaterialShape } from "nsh-m3";
 import {
   VENIRE_ENERGY_FAMILIES,
@@ -20,7 +21,7 @@ import {
   resolveExpressiveShape,
 } from "../expressive/expressive_shapes";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
-import { traceM3EShapePath, type M3EShapeKind } from "../icons/M3EShapes";
+import { materialShapePath, traceM3EShapePath as traceMaterialShapeUnitPath } from "../icons/M3EShapes";
 
 // ---------------------------------------------------------------------------
 // 1. VenireNavigationLayers (1:1 from `venire_navigation_layers.dart`)
@@ -34,85 +35,7 @@ export function stableLayerSeed(id: string): number {
   return hash;
 }
 
-function isKnownM3EKind(shape: MaterialShape): shape is M3EShapeKind {
-  return (
-    shape === "clover4Leaf" ||
-    shape === "cookie6Sided" ||
-    shape === "softBurst" ||
-    shape === "gem" ||
-    shape === "flower" ||
-    shape === "sunny" ||
-    shape === "clamShell" ||
-    shape === "puffy"
-  );
-}
-
-/** Trace a real normalized [0..1]x[0..1] silhouette for any of the 35 M3E shapes. */
-export function traceMaterialShapeUnitPath(ctx: any, shape: MaterialShape): void {
-  if (isKnownM3EKind(shape)) {
-    traceM3EShapePath(ctx, shape);
-    return;
-  }
-  const cx = 0.5;
-  const cy = 0.5;
-  const r = 0.48;
-  const sides =
-    shape === "triangle" || shape === "pixelTriangle"
-      ? 3
-      : shape === "diamond" || shape === "puffyDiamond"
-        ? 4
-        : shape === "pentagon"
-          ? 5
-          : shape === "cookie4Sided"
-            ? 4
-            : shape === "cookie7Sided"
-              ? 7
-              : shape === "cookie9Sided"
-                ? 9
-                : shape === "cookie12Sided"
-                  ? 12
-                  : shape === "clover8Leaf" || shape === "verySunny"
-                    ? 8
-                    : 24;
-  ctx.beginPath();
-  if (shape === "arch") {
-    ctx.moveTo(0.06, 0.5);
-    ctx.arc(0.5, 0.5, 0.44, Math.PI, 0, false);
-    ctx.lineTo(0.94, 0.86);
-    ctx.quadraticCurveTo(0.94, 0.94, 0.86, 0.94);
-    ctx.lineTo(0.14, 0.94);
-    ctx.quadraticCurveTo(0.06, 0.94, 0.06, 0.86);
-    ctx.closePath();
-  } else if (shape === "circle" || shape === "oval" || shape === "pill" || shape === "pixelCircle") {
-    const rx = shape === "oval" ? 0.44 : 0.48;
-    const ry = shape === "pill" ? 0.36 : 0.48;
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-  } else if (shape === "square" || shape === "bun" || shape === "slanted") {
-    const skew = shape === "slanted" ? 0.08 : 0;
-    ctx.moveTo(0.14 + skew, 0.14);
-    ctx.lineTo(0.92, 0.14);
-    ctx.lineTo(0.86 - skew, 0.86);
-    ctx.lineTo(0.08, 0.86);
-    ctx.closePath();
-  } else {
-    const isStar =
-      shape === "burst" ||
-      shape === "boom" ||
-      shape === "softBoom" ||
-      shape === "verySunny" ||
-      shape === "clover8Leaf";
-    const steps = isStar ? sides * 2 : sides;
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2 - Math.PI / 2;
-      const rad = isStar && i % 2 === 1 ? r * 0.72 : r;
-      const x = cx + Math.cos(a) * rad;
-      const y = cy + Math.sin(a) * rad;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-  }
-}
+export { traceMaterialShapeUnitPath };
 
 export function hexLuminance(hex: string): number {
   const clean = hex.trim().replace(/^#/, "");
@@ -231,41 +154,79 @@ export interface VenireNavigationLayerBuilderProps {
   readonly builder: (resolvedLayers: Record<string, VenireNavigationLayers>) => JSX.Element;
 }
 
-/** One random draw per actual destination change; keeps last draw for inactive items. */
-export function VenireNavigationLayerBuilder(props: VenireNavigationLayerBuilderProps) {
-  const draws = signal<Record<string, VenireNavigationLayers>>({});
-  let prevWorkspace = props.workspaceId;
-  let prevActiveId = "";
+interface NavigationLayerFrame {
+  readonly workspaceId?: string;
+  readonly activeId: string;
+  readonly configured: Readonly<Record<string, VenireNavigationLayers>>;
+  readonly resolved: Record<string, VenireNavigationLayers>;
+}
 
-  effect(() => {
-    const ws = props.workspaceId;
-    const active = props.activeId;
-    const configuredMap = props.layers;
-    const nextDraws: Record<string, VenireNavigationLayers> = ws !== prevWorkspace ? {} : { ...untracked(draws) };
-    if (ws !== prevWorkspace) {
-      prevWorkspace = ws;
-      prevActiveId = "";
-    }
-    for (const key of Object.keys(nextDraws)) {
-      if (!configuredMap[key] || !nextDraws[key]) delete nextDraws[key];
-    }
-    if (active !== prevActiveId) {
-      prevActiveId = active;
-      const cfg = configuredMap[active];
-      if (cfg && cfg.randomOnSelect) {
-        nextDraws[active] = (nextDraws[active] ?? cfg).shuffled(active);
-      }
-    }
-    draws.set(nextDraws);
+// Flutter _NavigationLayerBuilderState. Keep only visible destinations and
+// compare configuration by value, since settings reads rebuild layer objects.
+function navigationLayerFrame(
+  previous: NavigationLayerFrame | undefined,
+  configured: NavigationLayerFrame["configured"],
+  activeId: string,
+  workspaceId?: string,
+): NavigationLayerFrame {
+  const prior = previous?.workspaceId === workspaceId ? previous : undefined;
+  const resolved = { ...configured };
+  for (const [id, layer] of Object.entries(configured)) {
+    if (prior && layer.equals(prior.configured[id])) resolved[id] = prior.resolved[id];
+  }
+  if (configured[activeId]?.randomOnSelect &&
+      (prior?.activeId !== activeId || !prior.configured[activeId])) {
+    resolved[activeId] = resolved[activeId].shuffled(activeId);
+  }
+  return { workspaceId, activeId, configured, resolved };
+}
+
+interface NavigationDestination {
+  readonly id: string;
+  readonly layers?: VenireNavigationLayersSpec;
+}
+
+export function navigationDestinationLayers(dest: NavigationDestination): VenireNavigationLayers {
+  if (!dest.layers) return VenireNavigationLayers.forId(dest.id).copyWith({ randomOnSelect: true });
+  const spec = dest.layers;
+  return new VenireNavigationLayers(spec.back, spec.front, {
+    overlap: spec.overlap,
+    randomOnSelect: spec.randomOnSelect ?? true,
   });
+}
 
-  const merged = () => {
-    const d = draws();
-    if (Object.keys(d).length === 0) return { ...props.layers };
-    return { ...props.layers, ...d };
-  };
+/** Shared visual state for the sidebar and both dock styles. */
+export function useNavigationLayers(
+  props: {
+    readonly destinations: readonly NavigationDestination[];
+    readonly activeWorkspaceId?: () => string;
+    readonly overlapShapes?: () => boolean;
+    readonly randomShapes?: () => boolean;
+  },
+  activeId: () => string | null,
+) {
+  const configured = computed(() => {
+    const layers: Record<string, VenireNavigationLayers> = {};
+    const overlap = props.overlapShapes?.();
+    const randomOnSelect = props.randomShapes?.();
+    for (const dest of props.destinations) {
+      const base = navigationDestinationLayers(dest);
+      layers[dest.id] = overlap === undefined && randomOnSelect === undefined
+        ? base : base.copyWith({ overlap, randomOnSelect });
+    }
+    return layers;
+  });
+  const frame = computed<NavigationLayerFrame>((previous) =>
+    navigationLayerFrame(previous, configured(), activeId() ?? "", props.activeWorkspaceId?.()),
+  );
+  return (dest: NavigationDestination) => frame().resolved[dest.id] ?? navigationDestinationLayers(dest);
+}
 
-  return <>{props.builder(merged())}</>;
+export function VenireNavigationLayerBuilder(props: VenireNavigationLayerBuilderProps) {
+  const frame = computed<NavigationLayerFrame>((previous) =>
+    navigationLayerFrame(previous, props.layers, props.activeId, props.workspaceId),
+  );
+  return <>{props.builder(frame().resolved)}</>;
 }
 
 export interface VenireNavigationMarkProps {
@@ -353,27 +314,23 @@ export function VenireNavigationMark(props: VenireNavigationMarkProps) {
           ctx.scale(size, size);
           ctx.save();
           posBack();
-          traceMaterialShapeUnitPath(ctx, props.layers.back);
           ctx.fillStyle = hexToRgba(backHex, 0.62 + t * 0.38);
-          ctx.fill();
+          ctx.fill(materialShapePath(props.layers.back));
           ctx.restore();
           ctx.save();
           posFront();
-          traceMaterialShapeUnitPath(ctx, props.layers.front);
           ctx.fillStyle = fHex;
-          ctx.fill();
+          ctx.fill(materialShapePath(props.layers.front));
           ctx.restore();
           ctx.save();
           posBack();
-          traceMaterialShapeUnitPath(ctx, props.layers.back);
-          ctx.clip();
+          ctx.clip(materialShapePath(props.layers.back));
           ctx.translate(0.5, 0.5);
           ctx.scale(1 / rearSize, 1 / rearSize);
           ctx.translate(0.2 + pulse * 0.075, 0.18 - pulse * 0.08);
           posFront();
-          traceMaterialShapeUnitPath(ctx, props.layers.front);
           ctx.fillStyle = lerpColorHex(jointHex, fHex, st.isEnergy ? 0.3 : 0.42);
-          ctx.fill();
+          ctx.fill(materialShapePath(props.layers.front));
           ctx.restore();
           ctx.restore();
         }}

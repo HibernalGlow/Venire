@@ -1,4 +1,11 @@
 export const BUBBLES_EN = {
+  "bubble.view.desktop": "Desktop",
+  "bubble.view.mobile": "Mobile",
+  "bubble.placement": "Bubbles",
+  "bubble.sidebarAuto": "Auto · Bottom of sidebar",
+  "bubble.placement.inTopBar": "Top bar",
+  "bubble.placement.inBottomDock": "Bottom bar",
+  "bubble.placement.floatingAboveDock": "Floating",
   "bubble.illusts": "Illustrations",
   "bubble.manga": "Manga",
   "bubble.novels": "Novels",
@@ -30,6 +37,13 @@ export const BUBBLES_EN = {
   "bubble.localRanking": "Local ranking",
 };
 export const BUBBLES_ZH: typeof BUBBLES_EN = {
+  "bubble.view.desktop": "桌面端",
+  "bubble.view.mobile": "移动端",
+  "bubble.placement": "气泡摆位",
+  "bubble.sidebarAuto": "自动停靠在左侧栏底部",
+  "bubble.placement.inTopBar": "顶栏",
+  "bubble.placement.inBottomDock": "底栏",
+  "bubble.placement.floatingAboveDock": "悬浮",
   "bubble.illusts": "插画",
   "bubble.manga": "漫画",
   "bubble.novels": "小说",

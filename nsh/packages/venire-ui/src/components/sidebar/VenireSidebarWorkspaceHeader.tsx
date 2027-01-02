@@ -8,6 +8,7 @@ import { Icon } from "nsh-m3";
 import { STAR } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import type { Glyph } from "../icons/glyph";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import {
   alphaBlendCss,
@@ -21,7 +22,7 @@ export interface VenireSidebarWorkspaceSpec {
   readonly id: string;
   readonly name: string;
   readonly iconText: string;
-  readonly glyph?: VenireGlyphName;
+  readonly glyph?: VenireGlyphName | Glyph;
   readonly subtitle: string;
   readonly accentColor: string;
   readonly pinned?: boolean;
