@@ -29,6 +29,12 @@ import {
   uiModeToThemePack,
   type VenireBuiltinThemePackId,
 } from "../../packages/venire-ui/src/tokens/theme_packs";
+import {
+  SITE_THEMES_STORE_KEY,
+  decodeSiteThemeMap,
+  resolveSiteThemeConfig,
+  type SiteThemeConfig,
+} from "../../packages/venire-ui/src/tokens/site_themes";
 import type { VenireThemeMode } from "../../packages/venire-ui/src/tokens/venire_theme";
 import type {
   WorkspaceDefRecord,
@@ -211,37 +217,82 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   const amoledBlack = (): boolean =>
     boolValue("appearance.blackTheme", FREYA_PTILO_DEFAULTS.appearance.blackTheme);
 
+  const siteThemeOverrides = (): Record<string, SiteThemeConfig> =>
+    decodeSiteThemeMap(
+      readNested(snapshot(), SITE_THEMES_STORE_KEY) ?? kvCache()[SITE_THEMES_STORE_KEY],
+    );
+
+  const siteThemeConfig = (siteKey?: string): SiteThemeConfig | null =>
+    resolveSiteThemeConfig(
+      siteKey ?? canonicalSiteKeyForWorkspace(activeWorkspace()),
+      siteThemeOverrides(),
+    );
+
+  const setSiteThemeConfig = async (
+    siteKey: string,
+    patch: SiteThemeConfig | null,
+  ): Promise<void> => {
+    const key = canonicalSiteKeyForWorkspace({ ...activeWorkspace(), id: siteKey, providers: [] });
+    const next = { ...siteThemeOverrides() };
+    if (!patch) {
+      delete next[key];
+    } else {
+      next[key] = { ...(next[key] ?? {}), ...patch };
+    }
+    await persistence.setSettingValue(SITE_THEMES_STORE_KEY, next);
+  };
+
   /**
    * Resolves dynamic color seed following Venire priority:
-   * `customSeedColor > explicit preset (non-system) > systemAccent > ptiloSage (#5D7A44)`.
+   * `per-site custom override > global customSeedColor > per-site default > explicit preset > systemAccent > pack default`.
    */
   const resolveThemeSeedConfig = (systemAccent?: string | null): FreyaThemeSeedConfig => {
-    const themePack = themePackId();
+    const siteKey = canonicalSiteKeyForWorkspace(activeWorkspace());
+    const overrides = siteThemeOverrides();
+    const siteOverride = overrides[siteKey] ?? null;
+    const siteResolved = resolveSiteThemeConfig(siteKey, overrides);
+
+    const rawPack =
+      siteOverride?.themePackId ??
+      stringValue("appearance.themePackId", "").trim();
+    const themePack = rawPack
+      ? parseVenireThemePackId(rawPack)
+      : themePackId();
     const spec = VENIRE_THEME_PACK_SPECS[themePack];
     const isEnergy = !spec.capabilities.acceptsDynamicColor;
     const prefersSystem = spec.capabilities.usesTintedRooms;
     const rawPreset = themePreset().trim();
     const dynamicEnabled = useDynamicColor();
+    const siteOverrideSeed = normalizeHexSeed(siteOverride?.seed);
+    const globalCustom = spec.capabilities.acceptsCustomSeed ? customSeedColor() : null;
+    const siteDefaultSeed = normalizeHexSeed(siteResolved?.seed);
+    const activeSiteSeed = spec.capabilities.acceptsCustomSeed
+      ? (siteOverrideSeed ?? globalCustom ?? siteDefaultSeed)
+      : null;
+
     const preset = isEnergy
       ? "energy"
-      : dynamicEnabled || rawPreset === "system"
-        ? "system"
-        : rawPreset in THEME_PRESET_SEEDS
-          ? rawPreset
-          : prefersSystem
-            ? "system"
-            : "ptiloSage";
-    const custom = spec.capabilities.acceptsCustomSeed ? customSeedColor() : null;
+      : activeSiteSeed
+        ? (siteResolved?.preset && siteResolved.preset in THEME_PRESET_SEEDS
+            ? siteResolved.preset
+            : "system")
+        : dynamicEnabled || rawPreset === "system"
+          ? "system"
+          : rawPreset in THEME_PRESET_SEEDS
+            ? rawPreset
+            : prefersSystem
+              ? "system"
+              : "ptiloSage";
     const sys = normalizeHexSeed(systemAccent);
     const defaultSeed = spec.capabilities.defaultSeed;
-    const seed = custom
-      ? custom
+    const seed = activeSiteSeed
+      ? activeSiteSeed
       : preset !== "system"
         ? (THEME_PRESET_SEEDS[preset] ?? defaultSeed)
         : sys
           ? sys
           : defaultSeed;
-    const source: FreyaThemeSeedConfig["source"] = custom
+    const source: FreyaThemeSeedConfig["source"] = activeSiteSeed
       ? "customSeedColor"
       : preset !== "system"
         ? "preset"
@@ -255,7 +306,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       preset,
       seed,
       source,
-      customSeedColor: custom,
+      customSeedColor: activeSiteSeed,
       useDynamicColor: dynamicEnabled,
       amoledBlack: amoledBlack(),
       isEnergy,
@@ -474,15 +525,18 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
       orderedIds.push(fallback in TAB_BY_ID ? fallback : "recommend");
     }
 
-    const defaultOrderedIds = TAB_CATALOG.filter(
-      (e) =>
-        (e.id !== "wulfperl" || includeWulfperl) &&
-        !hiddenSet.has(e.id) &&
-        workspaceAllowsTab(ws, e.id, includeWulfperl),
-    ).map((e) => e.id);
-    const hasCustomTabOrder =
-      orderedIds.length !== defaultOrderedIds.length ||
-      orderedIds.some((id, idx) => id !== defaultOrderedIds[idx]);
+    // Without an explicit site-scoped dock order, place the archetype's default
+    // home tab (e.g. "search" for booru/creatorArchive) ahead of legacy "discover".
+    const hasScopedOrder = scoped && decodeStringList(siteLayout?.dockTabOrder).length > 0;
+    if (!hasScopedOrder && siteCtx.archetype !== "pixiv" && !siteCtx.isStandaloneSite) {
+      const homeId = resolveDefaultRouteForSite(siteCtx);
+      const homeIdx = orderedIds.indexOf(homeId);
+      const discoverIdx = orderedIds.indexOf("discover");
+      if (homeIdx > 0 && discoverIdx >= 0 && homeIdx > discoverIdx) {
+        orderedIds.splice(homeIdx, 1);
+        orderedIds.splice(discoverIdx, 0, homeId);
+      }
+    }
 
     const globalLayers = VenireNavigationLayers.decode(
       decodeJsonObject(readNested(snapshot(), "navigation.tabLayers") ?? kvCache()["navigation.tabLayers"]),
@@ -495,19 +549,18 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     return orderedIds.map((id) => {
       const entry = TAB_BY_ID[id];
       const lyr = activeLayers[id] ?? defaultPtiloTabLayers(id);
-      const group = hasCustomTabOrder
-        ? ""
-        : siteCtx.archetype === "pixiv"
-          ? entry.group
-          : (() => {
-              const sec = classifySidebarRoute(siteCtx.archetype, entry.id);
-              if (sec === "browse" || (siteCtx.archetype === "creatorArchive" && entry.id === "discover")) {
-                return "站点浏览";
-              }
-              if (sec === "spine") return "全局资产";
-              if (sec === "standalone") return "";
-              return entry.group;
-            })();
+      // Dock order controls placement within a section, never section membership.
+      let group = entry.group;
+      if (siteCtx.archetype !== "pixiv") {
+        const section = classifySidebarRoute(siteCtx.archetype, entry.id);
+        if (section === "browse" || (siteCtx.archetype === "creatorArchive" && entry.id === "discover")) {
+          group = "站点浏览";
+        } else if (section === "spine") {
+          group = "全局资产";
+        } else if (section === "standalone") {
+          group = "";
+        }
+      }
       return {
         id: entry.id,
         label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
@@ -728,6 +781,8 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
     themePreset,
     customSeedColor,
     amoledBlack,
+    siteThemeConfig,
+    setSiteThemeConfig,
     resolveThemeSeedConfig,
     sidebarExpanded,
     shapeConfig,

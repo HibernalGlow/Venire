@@ -9,7 +9,8 @@
  */
 
 import { expect, test } from "nsh/test";
-import { createFreyaSharedStore } from "./src/freyaSharedStore";
+import { normalizeNavId, toFeedTabKey } from "./src/appNavHelpers";
+import { createFreyaSharedStore, DEFAULT_ADAPTER } from "./src/freyaSharedStore";
 import { workspaceAllowsTab } from "./src/freyaSharedStoreHelpers";
 import { normalizeWorkspaceRecord } from "./src/ptiloBackend";
 
@@ -134,6 +135,7 @@ test("freyaSharedStore groups sidebar by archetype and resolves siteDockLayouts 
   const store = createFreyaSharedStore();
   store.applySnapshot({
     navigation: {
+      dockHiddenTabs: [], // Include library regardless of the offline profile.
       siteDockLayouts: {
         danbooru: {
           dockTabOrder: ["search", "library", "settings"],
@@ -159,4 +161,75 @@ test("freyaSharedStore groups sidebar by archetype and resolves siteDockLayouts 
   const booruNav = store.resolveDesktopDestinations(danbooruWs, false);
   expect(booruNav.slice(0, 3).map((d) => d.id)).toEqual(["search", "library", "settings"]);
   expect(booruNav.some((d) => d.id === "me")).toBe(false);
+  expect(booruNav.slice(0, 3).map((d) => d.group)).toEqual(["站点浏览", "全局资产", "全局资产"]);
+});
+
+test("adding Downloads after Settings keeps all Pixiv groups and the saved order", async () => {
+  const persisted: Record<string, unknown> = {};
+  const store = createFreyaSharedStore({
+    ...DEFAULT_ADAPTER,
+    async saveSetting(key, value) { persisted[key] = value; },
+  });
+  const initial = ["recommend", "discover", "following", "search", "me", "settings"];
+  const hidden = ["ranking", "library", "keep", "watchLater", "quickReview", "stats", "browser"];
+  store.applySnapshot({ navigation: { dockTabOrder: initial, dockHiddenTabs: [...hidden, "downloads"] } });
+  const read = () => store.resolveDesktopDestinations(pixivWs, false);
+  const before = read();
+  const order = [...initial, "downloads"];
+  await store.setSettingValue("navigation.dockTabOrder", order);
+  await store.setSettingValue("navigation.dockHiddenTabs", hidden);
+  const after = read();
+  expect(after.map((item) => item.id)).toEqual(order);
+  expect(after.slice(0, -1)).toEqual(before);
+  expect(after.map((item) => item.group)).toEqual([
+    "探索", "探索", "个人资产", "探索", "个人资产", "工具", "工具",
+  ]);
+  expect(after.every((item) => item.layers?.randomOnSelect)).toBe(true);
+  expect(persisted["navigation.dockTabOrder"]).toEqual(order);
+  await store.setSettingValue("navigation.dockTabOrder", ["downloads", ...initial]);
+  expect(read().filter((item) => item.group === "工具").map((item) => item.id))
+    .toEqual(["downloads", "settings"]);
+});
+
+test("desktop and mobile read the same pinned shape without disabling automatic shapes for siblings", () => {
+  const store = createFreyaSharedStore();
+  const fixed = { back: "heart", front: "circle", randomOnSelect: false, overlap: true };
+  store.applySnapshot({ navigation: {
+    tabLayers: JSON.stringify({ discover: fixed }),
+    dockTabOrder: ["discover", "recommend"],
+    mobileDockTabOrder: ["recommend", "discover"],
+  } });
+  for (const items of [store.resolveDesktopDestinations(pixivWs, false), store.resolveMobileDockTabs(pixivWs, false)]) {
+    expect(items.find(item => item.id === "discover")?.layers).toEqual(fixed);
+    expect(items.find(item => item.id === "recommend")?.layers?.randomOnSelect).toBe(true);
+  }
+});
+
+test("non-Pixiv sites place default home tab before legacy discover without scoped override", () => {
+  const store = createFreyaSharedStore();
+  store.applySnapshot({ navigation: { dockHiddenTabs: [] } });
+
+  const booruNav = store.resolveDesktopDestinations(danbooruWs, false);
+  const booruSearchIdx = booruNav.findIndex((d) => d.id === "search");
+  const booruDiscoverIdx = booruNav.findIndex((d) => d.id === "discover");
+  expect(booruSearchIdx).toBeGreaterThanOrEqual(0);
+  if (booruDiscoverIdx >= 0) {
+    expect(booruSearchIdx).toBeLessThan(booruDiscoverIdx);
+  }
+
+  const archiveNav = store.resolveDesktopDestinations(pawchiveWs, false);
+  const archiveSearchIdx = archiveNav.findIndex((d) => d.id === "search");
+  const archiveDiscoverIdx = archiveNav.findIndex((d) => d.id === "discover");
+  expect(archiveSearchIdx).toBeGreaterThanOrEqual(0);
+  if (archiveDiscoverIdx >= 0) {
+    expect(archiveSearchIdx).toBeLessThan(archiveDiscoverIdx);
+  }
+});
+
+test("normalizeNavId preserves ranking route for Pixiv sidebar linkage", () => {
+  expect(normalizeNavId("ranking", false)).toBe("ranking");
+  expect(toFeedTabKey("ranking")).toBe("ranking");
+  expect(normalizeNavId("recommend", false)).toBe("recommend");
+  expect(normalizeNavId("wulfperl", false)).toBe("recommend");
+  expect(normalizeNavId("wulfperl", true)).toBe("wulfperl");
 });

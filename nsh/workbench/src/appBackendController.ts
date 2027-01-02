@@ -218,11 +218,27 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     }
   };
 
+  const resetFeedForSiteSwitch = () => {
+    feedSeq++;
+    artworks.set([]);
+    searchArtworksCache.set([]);
+    feedError.set(null);
+    feedSourceBadge.set("");
+    feedLoading.set(false);
+    auxiliaryError.set(null);
+  };
+
   const loadFeed = (
     tab: FeedTabKey,
     opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
   ) => {
     if (!backendReady()) return;
+    const siteCtx = deps.sharedStore.activeSiteContext();
+    if (!siteCtx.isPixiv && !siteCtx.isMultiSource) {
+      // Prevent Pixiv-only feed RPCs from leaking stale Pixiv items into Booru/CreatorArchive/standalone sites.
+      resetFeedForSiteSwitch();
+      return;
+    }
     activeFeedTab = tab;
     const isRecommend = tab === "recommend";
     const isFollowing = tab === "following";
@@ -327,6 +343,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
   ) => {
     if (typeof tabId !== "string" || tabId.trim().length === 0) return;
+    const siteCtx = deps.sharedStore.activeSiteContext();
+    if (!siteCtx.isPixiv && !siteCtx.isMultiSource) {
+      resetFeedForSiteSwitch();
+      return;
+    }
     const feedKey = toFeedTabKey(tabId);
     const alreadyLoaded = feedKey ? loadedTabsInSession.has(feedKey) : false;
     if (feedKey) loadFeed(feedKey, opts);
@@ -771,6 +792,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     currentDetailData: inspector.data,
     loadFeed,
     triggerTabFeed,
+    resetFeedForSiteSwitch,
     bootOriginalRustBackend,
     refreshAccount,
     openDetail,

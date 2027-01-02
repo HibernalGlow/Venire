@@ -8,6 +8,7 @@ import type { FeedTabKey } from "./ptiloBackend";
 export type PtiloShellNavId =
   | "recommend"
   | "discover"
+  | "ranking"
   | "following"
   | "library"
   | "me"
@@ -156,9 +157,10 @@ export function normalizeNavId(
       return "quickReview";
     case "wulfperl":
       return allowWulfperl ? "wulfperl" : "recommend";
+    case "ranking":
+      return "ranking";
     case "recommend":
     case "home":
-    case "ranking":
     case "":
     default:
       return "recommend";
