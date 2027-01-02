@@ -197,7 +197,7 @@ impl FreyaStorageFacade {
             Ok(layout) => layout,
             Err(msg) => return err_envelope(&msg),
         };
-        match probe_storage_capabilities(layout.root()) {
+        match probe_storage_capabilities(&layout) {
             Ok(caps) => ok_envelope(caps),
             Err(err) => err_envelope(&err.to_string()),
         }

@@ -195,13 +195,14 @@ impl FreyaPlatformFacade {
     pub fn device_evaluate_download_policy(
         snapshot_json: String,
         allow_metered: bool,
-        low_battery_threshold: u8,
+        low_battery_threshold: u32,
     ) -> String {
         let snap: DeviceRuntimeSnapshot = match serde_json::from_str(&snapshot_json) {
             Ok(s) => s,
             Err(err) => return err_envelope(&format!("invalid snapshot_json: {err}")),
         };
-        let decision = evaluate_download_policy(&snap, allow_metered, low_battery_threshold);
+        let threshold = low_battery_threshold.min(100) as u8;
+        let decision = evaluate_download_policy(&snap, allow_metered, threshold);
         ok_envelope(json!({
             "platform": snap.platform,
             "osVersion": snap.os_version,
