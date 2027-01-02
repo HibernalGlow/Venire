@@ -881,6 +881,96 @@ impl BubbleEngine {
         true
     }
 
+    /// Batch-dismiss matching workspaces while preserving single-dismiss focus fallback semantics.
+    pub fn dismiss_workspaces(
+        &mut self,
+        workspace_ids: &[String],
+        memory_snapshot: Option<WorkspaceMemorySnapshot>,
+    ) -> usize {
+        let mut removed = 0usize;
+        for id in workspace_ids {
+            if self.dismiss_workspace(id, memory_snapshot) {
+                removed += 1;
+            }
+        }
+        removed
+    }
+
+    pub fn dismiss_other_workspaces(
+        &mut self,
+        keep_workspace_id: &str,
+        memory_snapshot: Option<WorkspaceMemorySnapshot>,
+    ) -> usize {
+        let ids: Vec<String> = self
+            .workspaces
+            .iter()
+            .filter(|w| w.workspace_id != keep_workspace_id)
+            .map(|w| w.workspace_id.clone())
+            .collect();
+        self.dismiss_workspaces(&ids, memory_snapshot)
+    }
+
+    pub fn dismiss_workspaces_before(
+        &mut self,
+        workspace_id: &str,
+        memory_snapshot: Option<WorkspaceMemorySnapshot>,
+    ) -> usize {
+        let Some(idx) = self
+            .workspaces
+            .iter()
+            .position(|w| w.workspace_id == workspace_id)
+        else {
+            return 0;
+        };
+        let ids: Vec<String> = self.workspaces[..idx]
+            .iter()
+            .map(|w| w.workspace_id.clone())
+            .collect();
+        self.dismiss_workspaces(&ids, memory_snapshot)
+    }
+
+    pub fn dismiss_workspaces_after(
+        &mut self,
+        workspace_id: &str,
+        memory_snapshot: Option<WorkspaceMemorySnapshot>,
+    ) -> usize {
+        let Some(idx) = self
+            .workspaces
+            .iter()
+            .position(|w| w.workspace_id == workspace_id)
+        else {
+            return 0;
+        };
+        let ids: Vec<String> = self.workspaces[idx + 1..]
+            .iter()
+            .map(|w| w.workspace_id.clone())
+            .collect();
+        self.dismiss_workspaces(&ids, memory_snapshot)
+    }
+
+    pub fn dismiss_dormant_workspaces(
+        &mut self,
+        keep_workspace_id: Option<&str>,
+        memory_snapshot: Option<WorkspaceMemorySnapshot>,
+    ) -> usize {
+        let ids: Vec<String> = self
+            .workspaces
+            .iter()
+            .filter(|w| w.dormant && keep_workspace_id != Some(w.workspace_id.as_str()))
+            .map(|w| w.workspace_id.clone())
+            .collect();
+        self.dismiss_workspaces(&ids, memory_snapshot)
+    }
+
+    pub fn dismiss_all_workspaces(&mut self) -> usize {
+        let ids: Vec<String> = self
+            .workspaces
+            .iter()
+            .map(|w| w.workspace_id.clone())
+            .collect();
+        self.dismiss_workspaces(&ids, None)
+    }
+
     pub fn set_bar_state(&mut self, next: BubbleBarVisualState) {
         if self.bar_state == next {
             return;
@@ -906,6 +996,10 @@ impl BubbleEngine {
         } else {
             self.overflow_open = false;
         }
+    }
+
+    pub fn last_wakeup_message(&self) -> Option<&str> {
+        self.last_wakeup_message.as_deref()
     }
 
     pub fn consume_wakeup_message(&mut self) {
@@ -991,5 +1085,60 @@ impl BubbleEngine {
             }
         }
         newly_recycled
+    }
+}
+
+#[cfg(test)]
+mod batch_dismiss_tests {
+    use super::*;
+
+    #[test]
+    fn batch_dismiss_methods_and_wakeup_getter_work() {
+        let mut engine = BubbleEngine::new(vec![], None, WorkspaceRetentionConfig::default());
+        for (id, name) in [("1", "A"), ("2", "B"), ("3", "C"), ("4", "D")] {
+            engine.open_artist(id.into(), name.into(), String::new(), false, true, None, None);
+        }
+        // Order: [ws-4, ws-3, ws-2, ws-1]
+        assert_eq!(engine.dismiss_workspaces_before("ws-3", None), 1);
+        assert_eq!(engine.workspaces().len(), 3);
+        assert_eq!(engine.dismiss_workspaces_after("ws-2", None), 1);
+        assert_eq!(engine.workspaces().len(), 2);
+        assert_eq!(engine.dismiss_other_workspaces("ws-2", None), 1);
+        assert_eq!(engine.workspaces()[0].workspace_id, "ws-2");
+        assert_eq!(engine.dismiss_all_workspaces(), 1);
+        assert!(engine.workspaces().is_empty());
+        assert_eq!(engine.bar_state, BubbleBarVisualState::Collapsed);
+        assert_eq!(engine.last_wakeup_message(), None);
+    }
+
+    #[test]
+    fn dismiss_dormant_workspaces_respects_keep_id() {
+        let mut engine = BubbleEngine::new(vec![], None, WorkspaceRetentionConfig::default());
+        for id in ["1", "2", "3", "4", "5", "6"] {
+            engine.open_artist(
+                id.into(),
+                format!("Artist {id}"),
+                String::new(),
+                false,
+                true,
+                None,
+                None,
+            );
+        }
+        engine.trim_under_memory_pressure(Some(WorkspaceMemorySnapshot {
+            used_bytes: 95,
+            max_bytes: 100,
+        }));
+        let dormant_ids: Vec<String> = engine
+            .workspaces()
+            .iter()
+            .filter(|w| w.dormant)
+            .map(|w| w.workspace_id.clone())
+            .collect();
+        assert!(!dormant_ids.is_empty());
+        let kept = dormant_ids[0].clone();
+        let removed = engine.dismiss_dormant_workspaces(Some(&kept), None);
+        assert_eq!(removed, dormant_ids.len() - 1);
+        assert!(engine.workspaces().iter().any(|w| w.workspace_id == kept));
     }
 }

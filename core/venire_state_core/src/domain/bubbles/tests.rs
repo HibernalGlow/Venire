@@ -400,3 +400,103 @@ fn cold_start_keeps_chips_in_feed_and_preferences_control_future_writes() {
     send(&rt, configure(true));
     assert_eq!(rt.drain_host_buffer().len(), 1);
 }
+
+#[test]
+fn batch_dismiss_variants_match_flutter_semantics_and_collapse_when_empty() {
+    let rt = VenireStateRuntime::buffered();
+    for (id, name) in [("1", "A"), ("2", "B"), ("3", "C"), ("4", "D")] {
+        send(
+            &rt,
+            json!({"op":"openArtist","artistId":id,"artistName":name}),
+        );
+    }
+    rt.drain_host_buffer();
+    // open_artist inserts at front: [ws-4, ws-3, ws-2, ws-1]
+    let before = rt.view();
+    assert!(
+        rt.dispatch(VenireEvent::Bubbles(BubbleEvent::DismissOtherWorkspaces {
+            keep_workspace_id: "missing".into(),
+        }))
+        .is_err()
+    );
+    assert_eq!(before, rt.view());
+    assert!(
+        rt.dispatch(VenireEvent::Bubbles(BubbleEvent::DismissWorkspaces {
+            workspace_ids: vec![" ".into()],
+        }))
+        .is_err()
+    );
+    assert_eq!(before, rt.view());
+
+    send(
+        &rt,
+        json!({"op":"dismissWorkspacesBefore","workspaceId":"ws-3"}),
+    );
+    let ids = || {
+        rt.view()
+            .data
+            .bubbles
+            .workspaces
+            .iter()
+            .map(|w| w.workspace_id.as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(), vec!["ws-3", "ws-2", "ws-1"]);
+
+    send(
+        &rt,
+        json!({"op":"dismissWorkspacesAfter","workspaceId":"ws-2"}),
+    );
+    assert_eq!(ids(), vec!["ws-3", "ws-2"]);
+
+    send(
+        &rt,
+        json!({"op":"dismissOtherWorkspaces","keepWorkspaceId":"ws-2"}),
+    );
+    assert_eq!(ids(), vec!["ws-2"]);
+
+    send(
+        &rt,
+        json!({"op":"dismissWorkspaces","workspaceIds":["ws-2","nonexistent"]}),
+    );
+    let v = rt.view().data.bubbles;
+    assert!(v.workspaces.is_empty());
+    assert_eq!(v.bar_state, BubbleBarVisualState::Collapsed);
+    assert_eq!(v.window_mode, WorkspaceWindowMode::Collapsed);
+    assert_eq!(rt.drain_host_buffer().len(), 4);
+}
+
+#[test]
+fn wakeup_message_projects_on_dormant_restore_and_consumes_without_persisting() {
+    let rt = VenireStateRuntime::buffered();
+    for id in ["1", "2", "3", "4", "5", "6", "7"] {
+        send(
+            &rt,
+            json!({"op":"openArtist","artistId":id,"artistName":format!("Artist {id}")}),
+        );
+    }
+    send(
+        &rt,
+        json!({"op":"trimUnderMemoryPressure","memorySnapshot":{"usedBytes":95,"maxBytes":100}}),
+    );
+    let dormant_id = rt
+        .view()
+        .data
+        .bubbles
+        .workspaces
+        .iter()
+        .find(|w| w.dormant)
+        .expect("expected at least one dormant workspace")
+        .workspace_id
+        .clone();
+    send(
+        &rt,
+        json!({"op":"selectWorkspace","workspaceId":dormant_id}),
+    );
+    let msg = rt.view().data.bubbles.last_wakeup_message.clone();
+    assert!(msg.as_deref().is_some_and(|s| s.contains("已从后台休眠恢复")));
+    rt.drain_host_buffer();
+    send(&rt, json!({"op":"consumeWakeupMessage"}));
+    assert!(rt.view().data.bubbles.last_wakeup_message.is_none());
+    assert!(rt.drain_host_buffer().is_empty());
+}

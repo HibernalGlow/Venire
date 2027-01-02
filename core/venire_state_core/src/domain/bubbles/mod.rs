@@ -69,6 +69,22 @@ pub enum BubbleEvent {
     DismissWorkspace {
         workspace_id: String,
     },
+    DismissWorkspaces {
+        workspace_ids: Vec<String>,
+    },
+    DismissOtherWorkspaces {
+        keep_workspace_id: String,
+    },
+    DismissWorkspacesBefore {
+        workspace_id: String,
+    },
+    DismissWorkspacesAfter {
+        workspace_id: String,
+    },
+    DismissDormantWorkspaces {
+        keep_workspace_id: Option<String>,
+    },
+    ConsumeWakeupMessage,
     PinWorkspaceAsBubble {
         workspace_id: String,
     },
@@ -151,6 +167,7 @@ pub struct BubbleView {
     pub overflow_open: bool,
     pub detail_id: Option<String>,
     pub detail_page: usize,
+    pub last_wakeup_message: Option<String>,
     pub live_workspace_count: usize,
     pub estimated_retained_cache_bytes: i64,
 }
@@ -257,8 +274,27 @@ impl BubbleState {
                 }
                 workspace_id
             }
+            DismissWorkspaces { workspace_ids } => {
+                if workspace_ids.iter().any(|id| id.trim().is_empty()) {
+                    return Err(invalid("empty identifier"));
+                }
+                return Ok(());
+            }
+            DismissOtherWorkspaces { keep_workspace_id } => {
+                if !self
+                    .engine
+                    .workspaces()
+                    .iter()
+                    .any(|w| w.workspace_id == *keep_workspace_id)
+                {
+                    return Err(invalid("unknown workspace"));
+                }
+                keep_workspace_id
+            }
             SelectWorkspace { workspace_id }
             | DismissWorkspace { workspace_id }
+            | DismissWorkspacesBefore { workspace_id }
+            | DismissWorkspacesAfter { workspace_id }
             | PinWorkspaceAsBubble { workspace_id }
             | ReportWorkspaceUsage { workspace_id, .. }
             | CloseAllLocalDetails { workspace_id } => {
@@ -472,6 +508,27 @@ impl BubbleState {
                 if e.workspaces().is_empty() {
                     e.set_bar_state(BubbleBarVisualState::Collapsed);
                 }
+            }
+            DismissWorkspaces { workspace_ids } => {
+                e.dismiss_workspaces(&workspace_ids, None);
+                if e.workspaces().is_empty() {
+                    e.set_bar_state(BubbleBarVisualState::Collapsed);
+                }
+            }
+            DismissOtherWorkspaces { keep_workspace_id } => {
+                e.dismiss_other_workspaces(&keep_workspace_id, None);
+            }
+            DismissWorkspacesBefore { workspace_id } => {
+                e.dismiss_workspaces_before(&workspace_id, None);
+            }
+            DismissWorkspacesAfter { workspace_id } => {
+                e.dismiss_workspaces_after(&workspace_id, None);
+            }
+            DismissDormantWorkspaces { keep_workspace_id } => {
+                e.dismiss_dormant_workspaces(keep_workspace_id.as_deref(), None);
+            }
+            ConsumeWakeupMessage => {
+                e.consume_wakeup_message();
             }
             PinWorkspaceAsBubble { workspace_id } => e.pin_workspace_as_bubble(&workspace_id, None),
             SwipeCycleWorkspace { step } => {
@@ -692,6 +749,7 @@ impl BubbleState {
             overflow_open: s.overflow_open(),
             detail_id,
             detail_page,
+            last_wakeup_message: s.last_wakeup_message().map(str::to_owned),
             live_workspace_count: s.live_workspace_count(),
             estimated_retained_cache_bytes: s.estimated_retained_cache_bytes(),
         }

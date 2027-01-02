@@ -33,6 +33,7 @@ interface Projection {
   readonly detailId: string | null;
   readonly detailPage:number;
   readonly overflowOpen: boolean;
+  readonly lastWakeupMessage?: string | null;
   readonly liveWorkspaceCount: number;
   readonly estimatedRetainedCacheBytes: number;
 }
@@ -171,6 +172,13 @@ export function createAppBubblesController(deps: AppBubblesControllerDeps) {
     classify: (sample: object) => BubblesFacade.dragFeedback(JSON.stringify(sample)),
     select: (workspaceId: string) => dispatch({ op: "selectWorkspace", workspaceId }) ? activeItem() ?? null : null,
     dismiss: (workspaceId: string) => dispatch({ op: "dismissWorkspace", workspaceId }),
+    dismissWorkspaces: (workspaceIds: string[]) => dispatch({ op: "dismissWorkspaces", workspaceIds }),
+    dismissOther: (keepWorkspaceId: string) => dispatch({ op: "dismissOtherWorkspaces", keepWorkspaceId }),
+    dismissBefore: (workspaceId: string) => dispatch({ op: "dismissWorkspacesBefore", workspaceId }),
+    dismissAfter: (workspaceId: string) => dispatch({ op: "dismissWorkspacesAfter", workspaceId }),
+    dismissDormant: (keepWorkspaceId?: string) => dispatch({ op: "dismissDormantWorkspaces", keepWorkspaceId }),
+    lastWakeupMessage: () => view().lastWakeupMessage ?? null,
+    consumeWakeupMessage: () => dispatch({ op: "consumeWakeupMessage" }),
     openOrFocus: (item: WorkspaceBubbleItem) => dispatch({ op: "openOrFocus", item }),
     openImage: (art:import("./ptiloBackend").LivePtiloArtwork,page:number) => {
       pendingImage=art;
