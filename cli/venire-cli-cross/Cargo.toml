@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 async-trait.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
 venire-cli-core.workspace = true
 venire_source_core = { path = "../../core/venire_source_core" }
 venire-translation-core = { path = "../../core/venire_translation_core" }

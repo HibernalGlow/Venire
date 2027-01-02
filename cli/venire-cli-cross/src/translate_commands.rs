@@ -48,10 +48,11 @@ const TRANSLATE_ARGS: &[ArgSpec] = &[
         "待翻译文本文件路径（JSON 字符串数组或逐行纯文本）",
         ArgKind::Path,
     ),
-    ArgSpec::flag(
+    ArgSpec::option(
         "enable_thinking",
         "enable-thinking",
         "为 Index-Translate 开启思考模式",
+        ArgKind::Boolean,
     ),
 ];
 
@@ -125,8 +126,7 @@ fn load_texts(input: &Value) -> CliResult<Vec<String>> {
         .as_str()
         .filter(|s| !s.trim().is_empty())
     {
-        let content = std::fs::read_to_string(Path::new(file_path))
-            .map_err(|e| CliError::Io(format!("读取 --input-file 失败 ({file_path}): {e}")))?;
+        let content = std::fs::read_to_string(Path::new(file_path)).map_err(CliError::Io)?;
         let trimmed = content.trim();
         if trimmed.starts_with('[') {
             let parsed: Vec<String> = serde_json::from_str(trimmed).map_err(|e| {
@@ -143,6 +143,26 @@ fn load_texts(input: &Value) -> CliResult<Vec<String>> {
 
 fn map_error(err: TranslateError) -> CliError {
     CliError::Internal(format!("翻译失败: {err}"))
+}
+
+fn run_batch_sync(
+    provider: Provider,
+    source: Option<String>,
+    target: String,
+    texts: Vec<String>,
+) -> CliResult<Vec<String>> {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(CliError::Io)?;
+    let translator = Translator::default();
+    let req = Request {
+        provider,
+        source,
+        target,
+        texts,
+    };
+    rt.block_on(translator.translate(&req)).map_err(map_error)
 }
 
 #[async_trait]
@@ -192,7 +212,6 @@ impl CommandHandler for CrossTranslateHandler {
             }));
         }
 
-        let translator = Translator::default();
         let total = texts.len();
         let mut out: Vec<String> = Vec::with_capacity(total);
         for (idx, chunk) in texts.chunks(MAX_BATCH_TEXTS).enumerate() {
@@ -202,13 +221,15 @@ impl CommandHandler for CrossTranslateHandler {
                 format!("正在翻译 {}/{total}...", (done + chunk.len()).min(total)),
                 (done as f32) / (total as f32),
             ));
-            let req = Request {
-                provider: provider.clone(),
-                source: source.clone(),
-                target: target.clone(),
-                texts: chunk.to_vec(),
-            };
-            let translated = translator.translate(&req).await.map_err(map_error)?;
+            let prov = provider.clone();
+            let src = source.clone();
+            let tgt = target.clone();
+            let batch = chunk.to_vec();
+            let translated = tokio::task::spawn_blocking(move || {
+                run_batch_sync(prov, src, tgt, batch)
+            })
+            .await
+            .map_err(|e| CliError::Internal(format!("翻译任务线程异常: {e}")))??;
             out.extend(translated);
         }
 
