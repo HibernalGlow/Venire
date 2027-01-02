@@ -1,3 +1,4 @@
+import { queryRossi, type RossiQuery } from "./rossiQueryClient";
 import type {
   VenireEvent, AccountProfile as VenireAccountProfile, SyncStatus as VenireSyncStatus,
   StateCommand as VenireStateCommand,
@@ -38,6 +39,7 @@ export interface StateFacadePort {
   getDomain?(key: string): string;
   getViewModel(): string;
   execute(commandJson: string): Promise<string>;
+  runRossiCloudSync?(mode: string): Promise<string>;
   rossiQuery?(requestJson: string): string;
 }
 
@@ -301,18 +303,7 @@ export function createStateClient(facade: StateFacadePort, { signal, batch }: Si
       payload: { type: "set_follow", source_id: sourceId, artist_id: artistId, following },
     });
 
-  const rossiQuery = <T = unknown>(request: Record<string, unknown>): T | null => {
-    if (!facade.rossiQuery) return null;
-    try {
-      const parsed = parseJsonSafe<T & { error?: string }>(facade.rossiQuery(JSON.stringify(request)));
-      if (!parsed || (typeof parsed === "object" && "error" in parsed && typeof parsed.error === "string")) {
-        return null;
-      }
-      return parsed as T;
-    } catch {
-      return null;
-    }
-  };
+  const rossiQuery = <Q extends RossiQuery>(request: Q) => queryRossi(facade, request);
 
   const resetForTest = () => execute({ kind: "reset_for_test" });
 

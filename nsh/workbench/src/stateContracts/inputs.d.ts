@@ -22,6 +22,7 @@ export type VenireEvent = ({ readonly domain: "bubbles"; readonly payload: Bubbl
     | { readonly domain: "rossi_plugins"; readonly payload: RossiPluginsEvent; }
     | { readonly domain: "rossi_download"; readonly payload: RossiDownloadEvent; }
     | { readonly domain: "rossi_reader_session"; readonly payload: RossiReaderSessionEvent; }
+    | { readonly domain: "rossi_reader_engine"; readonly payload: RossiReaderEngineEvent; }
     | { readonly domain: "rossi_sync_config"; readonly payload: RossiSyncConfigEvent; }
     | { readonly domain: "request_opaque_surface"; readonly payload: { readonly surface_key: string; }; }
     | { readonly domain: "notify_shell_toast"; readonly payload: { readonly message: string; }; }
@@ -272,8 +273,28 @@ export type RossiReaderSessionEvent = ({ readonly chapter_id: string; readonly o
     | { readonly epoch: number; readonly op: "set_ocr_page_status"; readonly page_index: number; readonly status: PageProcessingStatus; }
     | { readonly epoch: number; readonly op: "set_enhancement_page_status"; readonly page_index: number; readonly status: PageProcessingStatus; }
     | { readonly enabled: boolean; readonly op: "toggle_original_compare"; }
+    | { readonly enabled: boolean; readonly op: "set_force_upscale"; }
     | { readonly op: "update_video_state"; readonly video: VideoPageSessionState; });
 export type PageProcessingStatus = ("idle" | "queued" | "running" | "ready" | "failed");
+export type RossiReaderEngineEvent = ({ readonly book_key: string; readonly cover_alone?: boolean; readonly display_width_px?: number; readonly double_page?: boolean; readonly initial_page: number; readonly op: "open_book"; readonly rtl?: boolean; readonly total_pages: number; }
+    | { readonly op: "reader_ready"; readonly restored_page?: (number | null); }
+    | { readonly delta: number; readonly op: "turn_page"; }
+    | { readonly op: "go_to_page"; readonly page_index: number; }
+    | { readonly op: "jump_back"; }
+    | { readonly op: "jump_forward"; }
+    | { readonly cover_alone: boolean; readonly display_width_px: number; readonly double_page: boolean; readonly op: "set_layout_options"; readonly rtl: boolean; }
+    | { readonly op: "begin_neighbor_prefetch"; readonly page_index: number; readonly target_width_px: number; }
+    | { readonly book_key: string; readonly epoch: number; readonly op: "complete_neighbor_prefetch"; readonly page_index: number; readonly target_width_px: number; }
+    | { readonly op: "update_neighbor_real_width"; readonly page_index: number; readonly required_width_px: number; }
+    | { readonly op: "begin_relayout"; readonly remapped_page: number; }
+    | { readonly op: "end_relayout"; }
+    | { readonly op: "report_viewport_page"; readonly page_index: number; }
+    | { readonly op: "begin_progress_save"; }
+    | { readonly op: "complete_progress_save"; readonly saved_page: number; }
+    | { readonly enabled: boolean; readonly op: "set_local_copy_enabled"; }
+    | { readonly copy_epoch: number; readonly copy_path: string; readonly op: "complete_local_copy"; }
+    | { readonly copy_epoch: number; readonly op: "fail_local_copy"; }
+    | { readonly op: "close_book"; });
 export type RossiSyncConfigEvent = ({ readonly auto_sync_enabled: boolean; readonly endpoint_display: string; readonly op: "configure_redacted_provider"; readonly provider: CloudSyncProviderKind; }
     | { readonly mode: string; readonly op: "trigger_cloud_sync"; }
     | { readonly completed_at_ms: number; readonly merged_records: number; readonly message: string; readonly ok: boolean; readonly op: "finish_cloud_sync"; }
@@ -282,7 +303,8 @@ export type RossiSyncConfigEvent = ({ readonly auto_sync_enabled: boolean; reado
     | { readonly message: string; readonly ok: boolean; readonly op: "finish_backup"; }
     | { readonly op: "record_setting_field_timestamp"; readonly path: string; readonly updated_at_ms: number; });
 export type CloudSyncProviderKind = ("none" | "web_dav" | "s3");
-export type HostAck = ({ readonly status: "ok"; }
+export type HostAck = ({ readonly status: "delegated"; }
+    | { readonly status: "ok"; }
     | { readonly message: string; readonly status: "failed"; });
 export type HostOperation = ({ readonly op: "persist_bubbles"; readonly state?: unknown; }
     | { readonly account_id: string; readonly kept: boolean; readonly key: string; readonly op: "persist_keep_state"; }
@@ -490,11 +512,11 @@ export interface RpcCacheStatsPayload {
     readonly writes?: number;
 }
 export interface ComicCardBadgePolicy {
-    readonly download_badge_enabled: boolean;
-    readonly favorite_tag_badge_enabled: boolean;
-    readonly read_button_enabled: boolean;
-    readonly translation_badge_enabled: boolean;
-    readonly unread_indicator_enabled: boolean;
+    readonly download_badge_enabled?: boolean;
+    readonly favorite_tag_badge_enabled?: boolean;
+    readonly read_button_enabled?: boolean;
+    readonly translation_badge_enabled?: boolean;
+    readonly unread_indicator_enabled?: boolean;
 }
 export interface ShelfFolderSummary {
     readonly folder_type: string;

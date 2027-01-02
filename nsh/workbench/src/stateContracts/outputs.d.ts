@@ -31,6 +31,7 @@ export type PageBadge = ("book" | "ranking" | "recent" | "latest" | "favorite" |
 export type WebLoginStatus = ("idle" | { readonly awaiting_web_view: { readonly login_url: string; readonly plugin_id: string; }; }
     | { readonly completed: { readonly plugin_id: string; }; }
     | { readonly failed: { readonly message: string; readonly plugin_id: string; }; });
+export type LocalCopyPhase = ("idle" | "copying" | "ready" | "fallback_original");
 export type PageProcessingStatus = ("idle" | "queued" | "running" | "ready" | "failed");
 export type BackupPhase = ("idle" | "exporting" | "restoring" | "succeeded" | "failed");
 export type CloudSyncProviderKind = ("none" | "web_dav" | "s3");
@@ -106,6 +107,7 @@ export interface VenireViewModel {
     readonly rossi_pages: PagesView;
     readonly rossi_plugins: RossiPluginsView;
     readonly rossi_policy: RossiPolicyView;
+    readonly rossi_reader_engine: RossiReaderEngineView;
     readonly rossi_reader_session: RossiReaderSessionView;
     readonly rossi_shelf: RossiShelfView;
     readonly rossi_sync_config: RossiSyncConfigView;
@@ -414,6 +416,47 @@ export interface ComicCardBadgePolicy {
     readonly translation_badge_enabled: boolean;
     readonly unread_indicator_enabled: boolean;
 }
+export interface RossiReaderEngineView {
+    readonly bookKey?: (string | null);
+    readonly coverAlone: boolean;
+    readonly currentPage: number;
+    readonly displayWidthPx: number;
+    readonly doublePage: boolean;
+    readonly edgeProgressRatio: number;
+    readonly jumpBackCount: number;
+    readonly jumpForwardCount: number;
+    readonly localCopy: LocalReadCopyState;
+    readonly progress: ProgressContinuityState;
+    readonly progressRatio: number;
+    readonly readyNeighborPages: readonly number[];
+    readonly reusedReadyFrameCount: number;
+    readonly revision: number;
+    readonly rtl: boolean;
+    readonly sessionEpoch: number;
+    readonly showSliderTicks: boolean;
+    readonly spread: SpreadDecision;
+    readonly totalPages: number;
+    readonly trackPositionPercent: number;
+}
+export interface LocalReadCopyState {
+    readonly activeCopyPath?: (string | null);
+    readonly copyEpoch: number;
+    readonly enabled: boolean;
+    readonly phase: LocalCopyPhase;
+}
+export interface ProgressContinuityState {
+    readonly dirtyPage: (number | null);
+    readonly exitFlushPending: boolean;
+    readonly lastSavedPage: (number | null);
+    readonly relayoutSuppressing: boolean;
+    readonly saveInFlight: boolean;
+    readonly userTurned: boolean;
+}
+export interface SpreadDecision {
+    readonly primaryTexturePage: (number | null);
+    readonly secondaryPage?: (number | null);
+    readonly visibleIndices: readonly number[];
+}
 export interface RossiReaderSessionView {
     readonly active_book_key?: (string | null);
     readonly active_chapter_id?: (string | null);
@@ -421,6 +464,7 @@ export interface RossiReaderSessionView {
     readonly current_page_index: number;
     readonly current_page_ocr_status: PageProcessingStatus;
     readonly effective_preference: GlobalReadPreference;
+    readonly force_upscale: boolean;
     readonly next_book_key?: (string | null);
     readonly original_compare: boolean;
     readonly prev_book_key?: (string | null);
@@ -553,6 +597,7 @@ export interface ViewDelta {
     readonly rossi_pages?: PagesView;
     readonly rossi_plugins?: RossiPluginsView;
     readonly rossi_policy?: RossiPolicyView;
+    readonly rossi_reader_engine?: RossiReaderEngineView;
     readonly rossi_reader_session?: RossiReaderSessionView;
     readonly rossi_shelf?: RossiShelfView;
     readonly rossi_sync_config?: RossiSyncConfigView;

@@ -13,7 +13,10 @@
 declare function require(id: "venire-state-nshm"): unknown;
 
 import type { StateFacadePort } from "./venireStateBridge";
-import type { BreezeComicSummary, RossiHighlight, RossiPreferences } from "./rossiBackend";
+import type { BreezeComicSummary, RossiPreferences } from "./rossiBackend";
+import { queryRossi, type RossiQuery } from "./rossiQueryClient";
+import type * as Queries from "./stateContracts/rossiQueries";
+import type * as Results from "./stateContracts/rossiResults";
 import { comicMetadata } from "./rossiDetail";
 
 // ── Facade resolution (supports both NSH runtime & headless Bun test) ────────
@@ -29,7 +32,7 @@ export function setRossiStateFacadeForTest(facade: StateFacadePort | null | unde
   stateFacadeOverride = facade;
 }
 
-function activeFacade(): StateFacadePort | null {
+export function activeFacade(): StateFacadePort | null {
   if (stateFacadeOverride !== undefined) return stateFacadeOverride;
   if (registeredStateFacade) return registeredStateFacade;
   const globalFacade = (globalThis as Record<string, unknown>).__VENIRE_STATE_FACADE__ as
@@ -91,18 +94,8 @@ export function dispatchRossiDomainEvent(
   }
 }
 
-export function runRossiQuery<T>(request: Record<string, unknown>): T | null {
-  const facade = activeFacade();
-  if (!facade?.rossiQuery) return null;
-  try {
-    const parsed = parseJson<T & { error?: string }>(facade.rossiQuery(JSON.stringify(request)));
-    if (!parsed || (typeof parsed === "object" && "error" in parsed && typeof parsed.error === "string")) {
-      return null;
-    }
-    return parsed as T;
-  } catch {
-    return null;
-  }
+export function runRossiQuery<Q extends RossiQuery>(request: Q) {
+  return queryRossi(activeFacade(), request);
 }
 
 function readViewModelSection<T>(key: string): T | null {
@@ -119,29 +112,10 @@ function readViewModelSection<T>(key: string): T | null {
 
 // ── 1. Discover / Feed Card Badges (`project_cards`) ─────────────────────────
 
-export type RossiTranslationKind = "none" | "translated" | "chinese" | "raw";
-
-export interface RossiTranslationMatch {
-  readonly kind: RossiTranslationKind;
-  readonly matched_text?: string | null;
-  readonly matched_in_title: boolean;
-}
-
-export interface RossiCardBadgeProjection {
-  readonly showDownload: boolean;
-  readonly showRead: boolean;
-  readonly showUnread: boolean;
-  readonly translation: RossiTranslationMatch;
-  readonly highlights: RossiHighlight;
-}
-
-export interface RossiCardBadgePolicyInput {
-  readonly download_badge_enabled?: boolean;
-  readonly translation_badge_enabled?: boolean;
-  readonly read_button_enabled?: boolean;
-  readonly favorite_tag_badge_enabled?: boolean;
-  readonly unread_indicator_enabled?: boolean;
-}
+export type RossiTranslationKind = Results.ChineseTranslationKind;
+export type RossiTranslationMatch = Results.ChineseTranslationMatch;
+export type RossiCardBadgeProjection = Results.CardProjection;
+export type RossiCardBadgePolicyInput = Queries.ComicCardBadgePolicy;
 
 export function projectRossiCardBadges(
   items: readonly BreezeComicSummary[],
@@ -167,7 +141,7 @@ export function projectRossiCardBadges(
       unread: Boolean(book.raw.unread ?? book.raw.hasUpdate),
     };
   });
-  const res = runRossiQuery<RossiCardBadgeProjection[]>({
+  const res = runRossiQuery({
     op: "project_cards",
     settings: opts?.settings ?? {},
     ...(opts?.policy ? { policy: opts.policy } : {}),
@@ -181,43 +155,20 @@ export function projectRossiCardBadges(
 
 // ── 2. Bookshelf Context Menu (`resolve_context_menu` + `rossi_shelf`) ───────
 
-export interface RossiContextMenuEntryDef {
-  readonly id: string;
-  readonly available: boolean;
-  readonly persistent: boolean;
-  readonly capabilities?: {
-    readonly can_hide?: boolean;
-    readonly can_collapse?: boolean;
-    readonly can_pin?: boolean;
-    readonly can_icon_only?: boolean;
-  };
-}
-
-export interface RossiContextMenuPlannedEntry {
-  readonly id: string;
-  readonly visibility: "normal" | "collapsed" | "hidden";
-  readonly pin: "none" | "top" | "bottom";
-  readonly icon_only: boolean;
-}
-
-export interface RossiContextMenuPlan {
-  readonly top_strip: readonly RossiContextMenuPlannedEntry[];
-  readonly top_rows: readonly RossiContextMenuPlannedEntry[];
-  readonly list: readonly RossiContextMenuPlannedEntry[];
-  readonly collapsed: readonly RossiContextMenuPlannedEntry[];
-  readonly bottom_rows: readonly RossiContextMenuPlannedEntry[];
-  readonly bottom_strip: readonly RossiContextMenuPlannedEntry[];
-  readonly ephemeral: readonly RossiContextMenuPlannedEntry[];
-}
+export type RossiContextMenuEntryDef = Omit<Queries.ContextMenuEntryDefinition, "capabilities"> & {
+  readonly capabilities?: Partial<Queries.ContextMenuCapabilities>;
+};
+export type RossiContextMenuPlannedEntry = Results.ContextMenuPlannedEntry;
+export type RossiContextMenuPlan = Results.ContextMenuPlan;
 
 export function resolveRossiShelfContextMenu(params: {
   scope: string;
   supportsIconStrip?: boolean;
   entries: readonly RossiContextMenuEntryDef[];
-  layout?: { order?: readonly string[]; overrides?: Record<string, unknown> } | null;
+  layout?: Queries.ContextMenuScopeLayout | null;
   maxStripItems?: number;
 }): RossiContextMenuPlan {
-  const fromCrux = runRossiQuery<RossiContextMenuPlan>({
+  const fromCrux = runRossiQuery({
     op: "resolve_context_menu",
     definition: {
       scope: params.scope,
@@ -295,28 +246,9 @@ export type RossiPageProcessingStatus = StateOutputs.PageProcessingStatus;
 export type RossiVideoPageSessionState = StateInputs.VideoPageSessionState;
 export type RossiComicReadPreferenceOverride = StateInputs.ComicReadPreferenceOverride;
 
-export interface RossiSuperResolutionConditionInput {
-  readonly source_width: number;
-  readonly source_height: number;
-  readonly viewport_width: number;
-  readonly viewport_height: number;
-  readonly scale_factor: number;
-  readonly force_upscale: boolean;
-  readonly is_animated: boolean;
-}
-
-export type RossiSuperResolutionDecision =
-  | "run"
-  | "skip_animated"
-  | "skip_gain_too_small"
-  | "skip_exceeds_output_budget"
-  | "skip_disabled";
-
-export interface RossiQuickReadDecision {
-  readonly chapter_id: string;
-  readonly page_index: number;
-  readonly use_offline: boolean;
-}
+export type RossiSuperResolutionConditionInput = Queries.SuperResolutionConditionInput;
+export type RossiSuperResolutionDecision = Results.SuperResolutionDecision;
+export type RossiQuickReadDecision = Results.QuickReadDecision;
 
 // Older hosts omitted these fields from their snapshots.
 type LegacyOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
@@ -438,7 +370,7 @@ export function evalRossiSuperResolutionCondition(
   enabled: boolean,
   input: RossiSuperResolutionConditionInput,
 ): RossiSuperResolutionDecision | null {
-  return runRossiQuery<RossiSuperResolutionDecision>({
+  return runRossiQuery({
     op: "eval_sr_condition",
     enabled,
     input,
@@ -452,7 +384,7 @@ export function resolveRossiQuickRead(params: {
   readChapterIds: readonly string[];
   downloadedChapterIds: readonly string[];
 }): RossiQuickReadDecision | null {
-  return runRossiQuery<RossiQuickReadDecision>({
+  return runRossiQuery({
     op: "resolve_quick_read",
     last_read_chapter_id: params.lastReadChapterId ?? null,
     last_read_page_index: Math.max(0, Math.floor(params.lastReadPageIndex)),
@@ -517,18 +449,14 @@ export type RossiDownloadStorageSummary = StateOutputs.DownloadStorageSummary;
 export type RossiDownloadQueueView = LegacyOptional<StateOutputs.RossiDownloadView,
   "yielded_count" | "cancelled_count" | "storage_summary">;
 
-export interface RossiDownloadChapterRef {
-  readonly id: string;
-  readonly request_id: string;
-  readonly order: number;
-}
+export type RossiDownloadChapterRef = Results.DownloadChapterRef;
 
 export function findDownloadChapterViaCrux(
   chapters: readonly RossiDownloadChapterRef[],
   target: string,
   fallbackToFirst = false,
 ): RossiDownloadChapterRef | null {
-  const res = runRossiQuery<{ chapter: RossiDownloadChapterRef | null }>({
+  const res = runRossiQuery({
     op: "find_download_chapter",
     chapters,
     target,
@@ -592,7 +520,7 @@ export type RossiPluginsView = Omit<StateOutputs.RossiPluginsView, "plugins"> & 
 };
 
 export function compareRossiPluginVersions(left: string, right: string): -1 | 0 | 1 | null {
-  const res = runRossiQuery<{ ordering?: number }>({
+  const res = runRossiQuery({
     op: "compare_version",
     left,
     right,

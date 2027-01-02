@@ -10,20 +10,6 @@ const siteKey = "detail.rossi.defaults";
 const fallbackSourceKey = (id: string) =>
   "detail.rossi.sources.id_" + encodeURIComponent(id).replaceAll(".", "%2E");
 
-interface CruxDetailSnapshot {
-  readonly pluginId: string;
-  readonly storageKey: string;
-  readonly independent: boolean;
-  readonly layout: RossiDetailLayout;
-  readonly revision: number;
-}
-
-interface CruxDetailWritePlan {
-  readonly key: string;
-  readonly value: Record<string, unknown>;
-  readonly snapshot: CruxDetailSnapshot;
-}
-
 function decodeFallback(raw: string): (RossiDetailLayout & { independent: boolean }) | undefined {
   if (!raw) return;
   try {
@@ -48,15 +34,15 @@ export function createRossiDetailLayouts(
   let revision = 0;
 
   const resolveKey = (id: string) => {
-    const res = runRossiQuery<{ key?: string }>({
+    const res = runRossiQuery({
       op: "detail_layout_source_key",
       plugin_id: id,
     });
     return typeof res?.key === "string" ? res.key : fallbackSourceKey(id);
   };
 
-  const resolveSnapshot = (id: string): CruxDetailSnapshot | null =>
-    runRossiQuery<CruxDetailSnapshot>({
+  const resolveSnapshot = (id: string) =>
+    runRossiQuery({
       op: "detail_layout_resolve",
       plugin_id: id,
       site_raw: store.stringValue(siteKey, ""),
@@ -79,7 +65,7 @@ export function createRossiDetailLayouts(
       return local?.independent ? local : site();
     },
     setIndependent(id, enabled) {
-      const plan = runRossiQuery<CruxDetailWritePlan>({
+      const plan = runRossiQuery({
         op: "detail_layout_set_independent",
         plugin_id: id,
         site_raw: store.stringValue(siteKey, ""),
@@ -98,7 +84,7 @@ export function createRossiDetailLayouts(
       );
     },
     update(id, patch) {
-      const plan = runRossiQuery<CruxDetailWritePlan>({
+      const plan = runRossiQuery({
         op: "detail_layout_update",
         plugin_id: id,
         site_raw: store.stringValue(siteKey, ""),

@@ -23,3 +23,13 @@ bridge.execute({kind:"sync_account"})
 snapshot.data.artist_workspace.active = null
 // @ts-expect-error Nested arrays are also read-only
 snapshot.data.library_guard.kept_keys.push("x")
+const version = bridge.rossiQuery({op:"compare_version", left:"2", right:"1"})
+const order: number | undefined = version?.ordering
+// @ts-expect-error A version result cannot be read as a tag translation
+version?.translations
+// @ts-expect-error Missing right version
+bridge.rossiQuery({op:"compare_version", left:"1"})
+// @ts-expect-error Mismatched request payload
+bridge.rossiQuery({op:"translate_tag", left:"2", right:"1"})
+// @ts-expect-error Read-only generated nested replies
+bridge.rossiQuery({op:"filter_comments", comments:[], masked_keywords:[]})?.[0].replies.push({})

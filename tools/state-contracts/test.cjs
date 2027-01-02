@@ -11,7 +11,7 @@ require.extensions[".ts"] = (mod, file) => {
 const { createStateClient } = require("../../nsh/workbench/src/venireStateClient.ts");
 const { createVenireDomainAdapters } = require("../../nsh/workbench/src/venireStateDomainAdapters.ts");
 
-module.exports = async function verify({ initial, active, input, delta }) {
+module.exports = async function verify({ initial, active, input, delta, query, reply, failure }) {
   let lastRead;
   const signals = {
     signal(value) {
@@ -47,6 +47,17 @@ module.exports = async function verify({ initial, active, input, delta }) {
     execute: async () => JSON.stringify({ ok: true, revision: 0, command: "reset_for_test" }),
   };
   const client = createStateClient(facade, signals);
+  const ask = response => createStateClient({
+    rossiQuery(raw) {
+      assert.deepEqual(JSON.parse(raw), query);
+      return JSON.stringify(response);
+    },
+  }, signals).rossiQuery(query);
+  assert.deepEqual(ask(reply), { ordering: 1 });
+  assert.equal(ask(failure), null);
+  assert.equal(ask({ ...reply, op: "translate_tag" }), null);
+  assert.deepEqual(ask(reply.data), reply.data);
+  assert.equal(ask({ error: "legacy" }), null);
   const adapters = createVenireDomainAdapters(client);
   assert.deepEqual(client.hydrate(), initial);
   const downloads = client.downloads();

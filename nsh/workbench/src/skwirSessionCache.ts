@@ -40,16 +40,8 @@ function toNonNegInt(value: number): number {
   return Math.floor(value);
 }
 
-interface RustPauseCacheDecision {
-  readonly keep_entries: boolean;
-  readonly keep_tag_index: boolean;
-  readonly keep_booted: boolean;
-  readonly next_pending_directory: string | null;
-  readonly next_roots_boot_state: SkwirRootsBootState;
-}
-
 function resolveViaRustCore(input: SkwirPauseCacheInput): SkwirPauseCacheDecision | null {
-  const res = runRossiQuery<RustPauseCacheDecision>({
+  const res = runRossiQuery({
     op: "resolve_skwir_pause_cache",
     input: {
       native_mode: input.nativeMode,

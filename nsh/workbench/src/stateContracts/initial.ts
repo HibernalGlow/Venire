@@ -310,6 +310,41 @@ export const EMPTY_VENIRE_VIEW_MODEL: Revisioned = {
       "search_history_counts": {},
       "show_restricted_sources": false
     },
+    "rossi_reader_engine": {
+      "coverAlone": false,
+      "currentPage": 0,
+      "displayWidthPx": 0,
+      "doublePage": false,
+      "edgeProgressRatio": 0,
+      "jumpBackCount": 0,
+      "jumpForwardCount": 0,
+      "localCopy": {
+        "copyEpoch": 0,
+        "enabled": true,
+        "phase": "idle"
+      },
+      "progress": {
+        "dirtyPage": null,
+        "exitFlushPending": false,
+        "lastSavedPage": null,
+        "relayoutSuppressing": false,
+        "saveInFlight": false,
+        "userTurned": false
+      },
+      "progressRatio": 0,
+      "readyNeighborPages": [],
+      "reusedReadyFrameCount": 0,
+      "revision": 0,
+      "rtl": false,
+      "sessionEpoch": 0,
+      "showSliderTicks": false,
+      "spread": {
+        "primaryTexturePage": null,
+        "visibleIndices": []
+      },
+      "totalPages": 0,
+      "trackPositionPercent": 0
+    },
     "rossi_reader_session": {
       "current_page_enhancement_status": "idle",
       "current_page_index": 0,
@@ -326,6 +361,7 @@ export const EMPTY_VENIRE_VIEW_MODEL: Revisioned = {
         "sr_model": "real_cugan",
         "trim_threshold": 16
       },
+      "force_upscale": false,
       "original_compare": false,
       "session_epoch": 0,
       "video": {

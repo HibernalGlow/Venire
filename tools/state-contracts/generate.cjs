@@ -54,6 +54,17 @@ async function generate() {
   if (keys(ViewDelta) !== keys(VenireViewModel)) throw new Error("Projection and delta keys differ");
   ViewDelta.properties = structuredClone(VenireViewModel.properties);
   const ajv = new Ajv({ strict: false, validateFormats: false });
+  // The TS compiler drops sibling properties of oneOf. Keep the flattened
+  // Serde success flag and reference the tagged result instead of inlining it.
+  const [success, failure] = data.results.definitions.RossiResponse.anyOf;
+  if (JSON.stringify(success.oneOf) !== JSON.stringify(data.results.definitions.RossiResult.oneOf)
+      || data.reply.ok !== true || data.failure.ok !== false) throw Error("Unexpected Rossi envelope");
+  delete success.oneOf;
+  success.properties.ok.const = true;
+  failure.properties.ok.const = false;
+  data.results.definitions.RossiResponse.anyOf[0] = {
+    allOf: [success, { $ref: "#/definitions/RossiResult" }],
+  };
   const validateQuery = ajv.compile(data.queries);
   if (!validateQuery(data.query)) throw new Error(ajv.errorsText(validateQuery.errors));
   const operations = schema => schema.oneOf.map(branch => branch.properties.op.const).sort().join(",");
