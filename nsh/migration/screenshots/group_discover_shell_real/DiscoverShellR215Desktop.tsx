@@ -1,5 +1,6 @@
 import { mount, signal, Text, View } from "nsh";
 import { PtiloDiscoverPage } from "../../../workbench/pages/PtiloDiscoverPage";
+import { VenireSidebar } from "../../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import {
   SAMPLE_ARTICLES,
   SAMPLE_HOT,
@@ -8,6 +9,19 @@ import {
   SAMPLE_SHAFT_ARTISTS,
   SAMPLE_TAGS,
 } from "./DiscoverShellR215Data";
+
+const PTILO_DESKTOP_DESTINATIONS = [
+  { id: "recommend", label: "推荐", glyph: "sparkle" as const, group: "", family: "green" as const },
+  { id: "discover", label: "发现", glyph: "grid" as const, group: "", family: "green" as const },
+  { id: "following", label: "动态", glyph: "feed" as const, group: "", family: "green" as const },
+  { id: "search", label: "搜索", glyph: "search" as const, group: "", family: "green" as const },
+  { id: "me", label: "我的", glyph: "person" as const, group: "", family: "green" as const },
+  { id: "settings", label: "设置", glyph: "settings" as const, group: "", family: "green" as const },
+];
+
+const PTILO_WORKSPACES = [
+  { id: "ptilo", label: "Ptilo", shortLabel: "P", glyph: "sparkle" as const, colorHex: "#87b56b" },
+];
 
 function createDiscoverView(width: number, height: number) {
   return function DiscoverShellR215View() {
@@ -27,7 +41,7 @@ function createDiscoverView(width: number, height: number) {
     };
 
     return (
-      <View style={{ width, height, position: "relative" }}>
+      <View style={{ width, height, flexDirection: "row", position: "relative" }}>
         <View
           style={{
             position: "absolute",
@@ -47,19 +61,35 @@ function createDiscoverView(width: number, height: number) {
           </View>
         </View>
 
-        <PtiloDiscoverPage
+        <VenireSidebar
+          compactWidth={60}
+          destinations={PTILO_DESKTOP_DESTINATIONS}
+          selectedId={() => "discover"}
+          onSelect={() => {}}
+          workspaces={PTILO_WORKSPACES}
+          activeWorkspaceId={() => "ptilo"}
+          onSelectWorkspace={() => {}}
+          expanded={() => false}
+          onToggleExpand={() => {}}
           isDark={isDark}
-          themePreset="ptiloSage"
-          viewportWidth={() => width}
-          hotWorks={() => SAMPLE_HOT}
-          monthlyWorks={() => SAMPLE_MONTHLY}
-          latestWorks={() => SAMPLE_LATEST}
-          trendingTags={() => SAMPLE_TAGS}
-          spotlightArticles={() => SAMPLE_ARTICLES}
-          shaftArtists={() => SAMPLE_SHAFT_ARTISTS}
-          bookmarkedIds={bookmarked}
-          onToggleBookmark={toggleBookmark}
+          themeMode={() => "calm_m3e"}
         />
+
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <PtiloDiscoverPage
+            isDark={isDark}
+            themePreset="ptiloSage"
+            viewportWidth={() => width - 60}
+            hotWorks={() => SAMPLE_HOT}
+            monthlyWorks={() => SAMPLE_MONTHLY}
+            latestWorks={() => SAMPLE_LATEST}
+            trendingTags={() => SAMPLE_TAGS}
+            spotlightArticles={() => SAMPLE_ARTICLES}
+            shaftArtists={() => SAMPLE_SHAFT_ARTISTS}
+            bookmarkedIds={bookmarked}
+            onToggleBookmark={toggleBookmark}
+          />
+        </View>
       </View>
     );
   };

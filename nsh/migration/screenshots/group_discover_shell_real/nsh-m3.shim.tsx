@@ -550,3 +550,43 @@ export function BottomSheet(props: { open?: boolean; title?: string; children?: 
     </View>
   );
 }
+
+export function LoadingIndicator(props: { size?: number; contained?: boolean }) {
+  const s = props.size ?? 24;
+  return (
+    <View
+      style={{
+        width: s,
+        height: s,
+        borderRadius: s / 2,
+        borderWidth: 2,
+        borderColor: resolveRole("primary", DARK_COLORS.primary),
+      }}
+    />
+  );
+}
+
+export function Carousel(props: { children?: JSX.Element; style?: any; itemExtent?: number; spacing?: number; horizontal?: boolean }) {
+  return (
+    <View
+      class="flex-row"
+      style={{
+        gap: props.spacing ?? 8,
+        overflow: "hidden",
+        width: "100%",
+        height: "100%",
+        ...(props.style ?? {}),
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+export function CarouselItem(props: { children?: JSX.Element; style?: any; onPress?: () => void }) {
+  return (
+    <View role={props.onPress ? "button" : undefined} onPress={props.onPress} style={{ flexShrink: 0, ...(props.style ?? {}) }}>
+      {props.children}
+    </View>
+  );
+}

@@ -3,6 +3,15 @@ export const StateFacade = {
     try {
       const cmd = JSON.parse(raw);
       if (cmd?.op === "settings_catalog") return "[]";
+      if (cmd?.op === "discover_feed") {
+        const items = Array.isArray(cmd.items) ? cmd.items : [];
+        const indices = items
+          .map((item: { authorFollowed?: boolean }, idx: number) =>
+            cmd.followedOnly && !item?.authorFollowed ? -1 : idx,
+          )
+          .filter((idx: number) => idx >= 0);
+        return JSON.stringify({ indices });
+      }
       if (cmd?.op === "open") {
         const items = Array.isArray(cmd.defaults) ? cmd.defaults : [];
         return JSON.stringify({

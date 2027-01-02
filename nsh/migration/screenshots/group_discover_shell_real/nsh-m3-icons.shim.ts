@@ -30,4 +30,9 @@ export const VISIBILITY = "eye";
 export const EXPLORE = "compass";
 export const PERSON = "person";
 export const SCHEDULE = "clock";
+export const MOOD = "mood";
+export const ARROW_DOWNWARD = "down";
+export const ARROW_UPWARD = "up";
+export const LOCAL_FIRE_DEPARTMENT = "fire";
+export const CHECK_CIRCLE = "check";
 
