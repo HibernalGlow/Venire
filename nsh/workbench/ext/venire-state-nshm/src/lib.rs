@@ -19,6 +19,7 @@ mod rossi;
 pub use rossi::{RossiQuery, RossiResponse, RossiResult};
 mod rossi_pages;
 mod scroll_chrome;
+mod mobile_adapt;
 mod search_workspace;
 mod settings_core;
 mod titlebar_gesture;

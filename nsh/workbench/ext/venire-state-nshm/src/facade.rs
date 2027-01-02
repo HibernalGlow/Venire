@@ -89,6 +89,35 @@ impl StateFacade {
         scroll_chrome::detail(handle, previous, offset, extent, expansion)
     }
 
+    /// Create an isolated Crux mobile adaptation session (NSH-42).
+    pub fn mobile_adapt_create() -> u64 {
+        mobile_adapt::create()
+    }
+    /// Dispose the mobile adaptation session and ignore late events.
+    pub fn mobile_adapt_dispose(handle: u64) {
+        mobile_adapt::dispose(handle)
+    }
+    /// Dispatch a `MobileAdaptEvent` JSON payload and return revisioned view + step outcome.
+    pub fn mobile_adapt_dispatch(handle: u64, request_json: String) -> String {
+        mobile_adapt::dispatch(handle, &request_json)
+    }
+    /// Read the current `MobileAdaptView` snapshot for a session.
+    pub fn mobile_adapt_view(handle: u64) -> String {
+        mobile_adapt::view(handle)
+    }
+    /// Statelessly filter navigation tabs by platform Skwir capability and slot cap.
+    pub fn mobile_adapt_filter_tabs(request_json: String) -> String {
+        mobile_adapt::filter_tabs(&request_json)
+    }
+    /// Statelessly normalize a navigation tab id with `wulfperl` fallback to `recommend`.
+    pub fn mobile_adapt_normalize_tab(request_json: String) -> String {
+        mobile_adapt::normalize_tab(&request_json)
+    }
+    /// Statelessly resolve the startup tab rejecting `wulfperl` when Skwir is disabled.
+    pub fn mobile_adapt_resolve_startup_tab(request_json: String) -> String {
+        mobile_adapt::resolve_startup_tab_json(&request_json)
+    }
+
     /// Return only the inspector projection, atomically with the event.
     pub fn image_detail(request_json: String) -> String {
         state::image_detail(&request_json)

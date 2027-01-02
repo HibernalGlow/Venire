@@ -50,29 +50,6 @@ struct AndroidFreyaEnvPlan {
     storage_mode: &'static str,
 }
 
-fn validate_android_abs_dir(raw: &str) -> Result<String, String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err("Android directory path must not be empty".to_owned());
-    }
-    if trimmed.contains('\0') {
-        return Err("Android directory path must not contain NUL byte".to_owned());
-    }
-    if !trimmed.starts_with('/') {
-        return Err("Android directory path must be absolute".to_owned());
-    }
-    let cleaned = if trimmed.len() > 1 {
-        trimmed.trim_end_matches('/')
-    } else {
-        trimmed
-    };
-    if cleaned.is_empty() {
-        Ok("/".to_owned())
-    } else {
-        Ok(cleaned.to_owned())
-    }
-}
-
 #[cfg(any(target_os = "android", test))]
 fn resolve_android_shared_ptilo_db_path(shared_root: &str) -> PathBuf {
     PathBuf::from(shared_root)
@@ -130,48 +107,42 @@ fn build_android_freya_env_plan(
     shared_root: &str,
     has_storage_permission: bool,
 ) -> Result<AndroidFreyaEnvPlan, String> {
-    let clean_files = validate_android_abs_dir(files_dir)?;
-    let fallback_db_path = format!("{clean_files}/ptilo_rust.db");
-    let xdg_config_home = format!("{clean_files}/.config");
-    let xdg_data_home = format!("{clean_files}/.local/share");
-
-    let effective_shared = if has_storage_permission && !shared_root.trim().is_empty() {
-        Some(validate_android_abs_dir(shared_root)?)
-    } else {
-        None
-    };
-    let effective_permission = effective_shared.is_some();
+    let core_plan = venire_state_core::domain::mobile_adapt::build_android_freya_env_plan(
+        files_dir,
+        shared_root,
+        has_storage_permission,
+    )?;
+    let effective_permission = matches!(
+        core_plan.storage_mode,
+        venire_state_core::domain::mobile_adapt::AndroidStorageMode::SharedAuthorized
+    );
     let storage_mode = if effective_permission {
         "shared_authorized"
     } else {
         "private_sandbox"
     };
-    let freya_home = effective_shared
-        .as_ref()
-        .cloned()
-        .unwrap_or_else(|| clean_files.clone());
 
-    let freya_init_spec = match &effective_shared {
+    let freya_init_spec = match &core_plan.platform_override_root {
         Some(override_root) => format!(
             "{{\"platformOverrideRoot\":{},\"appPrivateRoot\":{},\"fallbackDbPath\":{},\"hasStoragePermission\":true,\"registerVenire\":true}}",
             json_escape(override_root),
-            json_escape(&clean_files),
-            json_escape(&fallback_db_path)
+            json_escape(&core_plan.home),
+            json_escape(&core_plan.fallback_db_path)
         ),
         None => format!(
             "{{\"appPrivateRoot\":{},\"fallbackDbPath\":{},\"hasStoragePermission\":false,\"registerVenire\":true}}",
-            json_escape(&clean_files),
-            json_escape(&fallback_db_path)
+            json_escape(&core_plan.home),
+            json_escape(&core_plan.fallback_db_path)
         ),
     };
 
     Ok(AndroidFreyaEnvPlan {
-        files_dir: clean_files.clone(),
-        freya_home,
-        home: clean_files,
-        xdg_config_home,
-        xdg_data_home,
-        fallback_db_path,
+        files_dir: core_plan.home.clone(),
+        freya_home: core_plan.freya_home,
+        home: core_plan.home,
+        xdg_config_home: core_plan.xdg_config_home,
+        xdg_data_home: core_plan.xdg_data_home,
+        fallback_db_path: core_plan.fallback_db_path,
         freya_init_spec,
         has_storage_permission: effective_permission,
         storage_mode,

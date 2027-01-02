@@ -187,6 +187,7 @@ pub struct AndroidFreyaEnvPlan {
     pub freya_home: String,
     pub xdg_config_home: String,
     pub xdg_data_home: String,
+    pub fallback_db_path: String,
     pub storage_mode: AndroidStorageMode,
     pub platform_override_root: Option<String>,
 }
@@ -211,24 +212,33 @@ pub fn validate_android_abs_dir(raw: &str) -> Result<String, String> {
 }
 
 /// Builds the single-source Android Freya environment plan.
-/// Always roots `HOME` / `FREYA_HOME` / `XDG_*` in the app's private `files_dir`;
-/// only exposes `platform_override_root` when storage permission is explicitly granted.
+/// Roots `HOME` / `XDG_*` in the app's private `files_dir`; uses the authorized
+/// `shared_root` as `freya_home` and `platform_override_root` only when storage
+/// permission is explicitly granted (aligned with `shared-data.md` doc-12).
 pub fn build_android_freya_env_plan(
     files_dir: &str,
     shared_root: &str,
     has_storage_permission: bool,
 ) -> Result<AndroidFreyaEnvPlan, String> {
     let private_dir = validate_android_abs_dir(files_dir)?;
-    let freya_home = format!("{private_dir}/.freya");
+    let fallback_db_path = format!("{private_dir}/ptilo_rust.db");
     let xdg_config_home = format!("{private_dir}/.config");
     let xdg_data_home = format!("{private_dir}/.local/share");
 
-    let (storage_mode, platform_override_root) =
+    let (storage_mode, freya_home, platform_override_root) =
         if has_storage_permission && !shared_root.trim().is_empty() {
             let valid_shared = validate_android_abs_dir(shared_root)?;
-            (AndroidStorageMode::SharedAuthorized, Some(valid_shared))
+            (
+                AndroidStorageMode::SharedAuthorized,
+                valid_shared.clone(),
+                Some(valid_shared),
+            )
         } else {
-            (AndroidStorageMode::PrivateSandbox, None)
+            (
+                AndroidStorageMode::PrivateSandbox,
+                private_dir.clone(),
+                None,
+            )
         };
 
     Ok(AndroidFreyaEnvPlan {
@@ -236,6 +246,7 @@ pub fn build_android_freya_env_plan(
         freya_home,
         xdg_config_home,
         xdg_data_home,
+        fallback_db_path,
         storage_mode,
         platform_override_root,
     })
@@ -781,7 +792,11 @@ mod tests {
         assert_eq!(private.platform_override_root, None);
         assert_eq!(
             private.freya_home,
-            "/data/user/0/io.github.hibernalglow.venire/files/.freya"
+            "/data/user/0/io.github.hibernalglow.venire/files"
+        );
+        assert_eq!(
+            private.fallback_db_path,
+            "/data/user/0/io.github.hibernalglow.venire/files/ptilo_rust.db"
         );
 
         let shared = build_android_freya_env_plan(
@@ -791,6 +806,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(shared.storage_mode, AndroidStorageMode::SharedAuthorized);
+        assert_eq!(shared.freya_home, "/storage/emulated/0/Freya");
         assert_eq!(
             shared.platform_override_root.as_deref(),
             Some("/storage/emulated/0/Freya")
