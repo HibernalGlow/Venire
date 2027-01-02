@@ -1,4 +1,5 @@
 pub mod account_sync;
+pub mod ai_compare;
 pub mod anime_pictures_site;
 pub mod artist_workspace;
 pub mod booruflow_site;
