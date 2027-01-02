@@ -60,6 +60,19 @@ pub fn classify_thumb_job(path: &str, byte_size: u64) -> ThumbJobClass {
     }
 }
 
+/// Counts `(light, heavy)` thumbnail jobs across a batch of `(path, byte_size)` entries.
+pub fn summarize_job_classes(entries: &[(&str, u64)]) -> (u32, u32) {
+    let mut light = 0u32;
+    let mut heavy = 0u32;
+    for &(path, byte_size) in entries {
+        match classify_thumb_job(path, byte_size) {
+            ThumbJobClass::Light => light = light.saturating_add(1),
+            ThumbJobClass::Heavy => heavy = heavy.saturating_add(1),
+        }
+    }
+    (light, heavy)
+}
+
 /// Scroll direction reported by virtualized `<List>` / grid viewports.
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
