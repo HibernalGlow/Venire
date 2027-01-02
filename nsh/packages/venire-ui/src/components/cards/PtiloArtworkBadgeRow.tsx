@@ -169,7 +169,7 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
           <CornerBadge
             label={`#${props.rankBadge}`}
             background={() => parseHexRgba(colors().scrim, 0.68)}
-            foreground={() => colors().inverseOnSurface}
+            foreground={() => "#FFFFFF"}
           />
         )
       ) : null}
@@ -179,7 +179,7 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
           label="GIF"
           showPlayIcon
           background={() => parseHexRgba(colors().scrim, 0.72)}
-          foreground={() => colors().inverseOnSurface}
+          foreground={() => "#FFFFFF"}
         />
       ) : null}
 
@@ -187,7 +187,7 @@ export function PtiloArtworkBadgeRow(props: PtiloArtworkBadgeRowProps) {
         <CornerBadge
           label={pageLabel()}
           background={() => parseHexRgba(colors().scrim, 0.62)}
-          foreground={() => colors().inverseOnSurface}
+          foreground={() => "#FFFFFF"}
         />
       ) : null}
 

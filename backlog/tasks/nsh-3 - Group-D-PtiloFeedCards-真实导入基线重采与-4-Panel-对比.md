@@ -95,3 +95,18 @@ workflow_history:
   - `PtiloTrendingTagCard.tsx`：`178` 行（`braces=52/52, parens=58/58`）；修正 L7 JSDoc 注释 `6px gap` → `5px gap`；保留四族 EnergyUI 渐变兜底色。
 - **`FeedCardsShowcase.test.tsx` 扩展**：新增暗/亮/Energy 三主题动态语义色断言与多页角标（`1/3P`、`2/3P`、`4P`、`8P`）/空预览兜底回归断言（连同 R22 移动 2 列 / 桌面 5 列 / 宽高比钳制 / `minHeight=144`）。
 - **验证**：Zeron CLI（`glow-air`）`cd nsh/workbench && nsh check --offline` → **`exit 0`**（`26329 ms`，`✓ Built 4 Rust crates (8.3s)`，`✓ No type errors in .`）。
+
+### 2027-01-01 `[V29-R241I-HEL-FEAT-NSH3]` Paseo 真实截图重采、暗色角标对比度修复与 4-Panel 对比（保持 `In Progress` / `PARTIAL`）
+- 见交接：`nsh/migration/handoffs/20270101-1458_group-d-to-coordinator_v29-r241i-hel-nsh3.md`
+- 独立目录：`nsh/migration/screenshots/r241i_hel_nsh3_feed_cards/`
+- **环境通道**：`zeron tool call run_command` 返回 `HTTP 403: bearer token belongs to a different agent process`；改用专属 Paseo 终端（`V29-R241I NSH-3 PtiloFeedCards`）实测通过。磁盘 `/dev/disk3s5` 可用 `9.0Gi`。
+- **修复 1 处生产组件真实 bug**：`PtiloArtworkBadgeRow.tsx` 中暗色 scrim 角标（`rankBadge > 3`、`GIF`、`pageCount`）原使用 `colors().inverseOnSurface`（暗色模式下为 `#2E312A`，压黑底不可读）；改为 `"#FFFFFF"` 对齐 Flutter `ptilo_feed_card_metadata.dart`。保留 `TopRankCookieBadge`（M3E 排名 1..3 星形徽章）。
+- **测试实测（v2 修复后）**：
+  - `FeedCardsRealParity.test.tsx` → **`1 passed, 0 failed (6.4s)`**（`840×840` Dark/Light + `t0..t240ms` 共 9 张 PNG）
+  - `FeedCardsMobileParity.test.tsx` → **`1 passed, 0 failed (668ms)`**（`1170×1952`，4 张作品卡 + 3 张热度标签卡完整可见）
+- **4-Panel 实测指标（`compare_parity.py`, `rc=0`）**：
+  - `r241i_v2_feed_cards_dark_4panel.png`：`MAE=8.77`, `Match(<=12)=91.1%`（差异来自 `ptiloSage` 绿主题与 `TopRankCookieBadge` 保留功能）
+  - `r241i_v2_feed_cards_light_4panel.png`：`MAE=11.89`, `Match(<=12)=64.2%`（差异主要来自 `ptiloSage` `#F8FAF0` 底色 vs 历史基线 `#FFFFFF`）
+  - `r241i_v2_feed_cards_mobile_dark_4panel.png`：`MAE=82.47`, `Match(<=12)=19.7%`（孤立卡 harness vs 整页推荐截图）
+  - 动效胶片：`compare/r241i_v2_feed_cards_motion_filmstrip.png`（`1680×240`）
+- **剩余阻塞**：`nsh/workbench` 执行 `nsh check --offline` 报 `nsh-core requires nsh 0.12.0; this is nsh 0.11.1: update nsh`；历史 `flutter_latest/ptilo_feed_cards_*.png` 仍为旧 Google Blue 配色且 `zephyr` hook 阻塞重采。
