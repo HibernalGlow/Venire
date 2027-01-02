@@ -355,4 +355,25 @@ mod tests {
         let bad = evaluate_query_impl("{not valid json");
         assert!(bad.contains("\"ok\":false") && bad.contains("INVALID_ARGUMENT"));
     }
+
+    #[test]
+    fn group_search_timeline_round_trips_rolling_buckets() {
+        let items = r#"[
+            {"id": "t1", "timestampMs": 1797768000000},
+            {"id": "y1", "timestampMs": 1797681600000},
+            {"id": "w1", "timestampMs": 1797336000000},
+            {"id": "m1", "timestampMs": 1796472000000},
+            {"id": "e1", "timestampMs": 1795996800000},
+            {"id": "u1", "timestampMs": 0}
+        ]"#;
+        // 2026-12-20T15:00:00Z = 1797778800000
+        let out = group_search_timeline_impl(items, 1797778800000.0, 0.0);
+        assert!(out.contains("\"ok\":true"), "unexpected output: {out}");
+        assert!(out.contains("\"key\":\"today\""), "missing today: {out}");
+        assert!(out.contains("\"key\":\"yesterday\""), "missing yesterday: {out}");
+        assert!(out.contains("\"key\":\"last_7_days\""), "missing last_7_days: {out}");
+        assert!(out.contains("\"key\":\"this_month\""), "missing this_month: {out}");
+        assert!(out.contains("\"key\":\"earlier\""), "missing earlier: {out}");
+        assert!(out.contains("\"key\":\"unknown\""), "missing unknown: {out}");
+    }
 }
