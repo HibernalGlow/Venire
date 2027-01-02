@@ -28,3 +28,20 @@ fn system_material_facade_round_trip() {
     assert_eq!(reply["effective"]["canvas"], 88);
     assert_eq!(reply["profile"]["preset"], "custom");
 }
+
+#[test]
+fn sidebar_groups_facade_round_trip() {
+    use serde_json::{Value, json};
+    let call = |request: Value| -> Value {
+        serde_json::from_str(&StateFacade::sidebar_groups(request.to_string())).unwrap()
+    };
+    assert!(call(json!({}))["error"].is_string());
+    let defaults = json!({"settings":"工具","downloads":"工具"});
+    let added = call(json!({"defaults":defaults,"saved":"","edit":{"op":"create","name":"本地"}}));
+    let moved = call(json!({"defaults":defaults,"saved":added["saved"],
+        "edit":{"op":"assign","entry":"downloads","group":added["created"]}}));
+    let restored = call(json!({"defaults":defaults,"saved":moved["saved"]}));
+    assert!(added["created"].is_string());
+    assert_eq!(restored["members"]["downloads"], added["created"]);
+    assert_ne!(restored["members"]["settings"], added["created"]);
+}
