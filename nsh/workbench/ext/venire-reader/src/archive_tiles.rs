@@ -39,8 +39,9 @@ pub(super) fn split(pixels: PagePixels) -> Option<Vec<Tile>> {
     }
     if pixels.rgba.len() <= super::AHEAD_BYTES && w.max(h) <= 8192 {
         let mut data = pixels.rgba;
-        for p in data.chunks_exact_mut(4) {
-            p.swap(0, 2);
+        for p in data.as_chunks_mut::<4>().0 {
+            let [r, g, b, a] = *p;
+            *p = [b, g, r, a];
         }
         return Some(vec![Tile {
             bgra: RgbaImage::from_raw(w, h, data)?,
@@ -127,5 +128,28 @@ fn archive_tiles_reassemble_odd_edges_after_each_turn() {
             };
             assert_eq!(p.0, [77, sy as u8, sx as u8, 255]);
         }
+    }
+}
+
+#[test]
+fn archive_tiles_split_swaps_rb_for_contiguous_frames() {
+    let w = 4u32;
+    let h = 2u32;
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    for i in 0..(w * h) {
+        rgba.extend_from_slice(&[i as u8, 100, 200 + i as u8, 255]);
+    }
+    let tiles = split(PagePixels {
+        width: w,
+        height: h,
+        rgba,
+    })
+    .unwrap();
+    assert_eq!(tiles.len(), 1);
+    assert_eq!(tiles[0].rect, [0., 0., 1., 1.]);
+    let raw = tiles[0].bgra.as_raw();
+    for i in 0..(w * h) as usize {
+        let base = i * 4;
+        assert_eq!(&raw[base..base + 4], &[200 + i as u8, 100, i as u8, 255]);
     }
 }
