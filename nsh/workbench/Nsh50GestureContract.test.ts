@@ -9,6 +9,10 @@ import {
   type PtiloGestureArtworkRef,
   type PtiloGestureDispatchHandlers,
 } from "../packages/venire-ui/src/components/gesture/PtiloGestureCommandsAdapter";
+import {
+  serializeGestureSamplePoints,
+  shouldAppendGestureSample,
+} from "../packages/venire-ui/src/components/gesture/VenireGestureRecorderPad";
 
 /**
  * Canonical 14 built-in template IDs from
@@ -292,4 +296,20 @@ test("NSH-50: venire_plugin_host contract constants and name validator mirror Ru
   expect(PLUGIN_HOST_VALID_NAME_RE.test("_leading_underscore")).toBe(false);
   expect(PLUGIN_HOST_VALID_NAME_RE.test("has space")).toBe(false);
   expect(PLUGIN_HOST_VALID_NAME_RE.test("gesture/invalid")).toBe(false);
+});
+
+test("NSH-50: VenireGestureRecorderPad sampling helpers suppress jitter and serialize Rust payload", () => {
+  const first = { x: 10, y: 20, timestampMs: 100.4 };
+  expect(shouldAppendGestureSample(undefined, first, 3)).toBe(true);
+  // Within 3px floor -> ignored.
+  expect(shouldAppendGestureSample(first, { x: 11.5, y: 21.5, timestampMs: 112 }, 3)).toBe(false);
+  // At/above 3px floor -> accepted.
+  const second = { x: 13.004, y: 20, timestampMs: 130.6 };
+  expect(shouldAppendGestureSample(first, second, 3)).toBe(true);
+
+  const json = serializeGestureSamplePoints([first, second]);
+  expect(JSON.parse(json)).toEqual([
+    { x: 10, y: 20, timestampMs: 100 },
+    { x: 13, y: 20, timestampMs: 131 },
+  ]);
 });

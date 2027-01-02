@@ -13,6 +13,7 @@ use nsh_core::prelude::*;
 #[cfg(target_os = "macos")]
 mod artwork_drag;
 mod facades;
+mod gesture_facade;
 mod download_center;
 mod prisma_facade;
 mod rpc_cache;
@@ -249,6 +250,7 @@ fn native(registry: &mut Registry) {
     registry.module::<facades::PtiloDownloadFacade>();
     registry.module::<facades::PtiloSyncFacade>();
     registry.module::<facades::PtiloSystemFacade>();
+    registry.module::<gesture_facade::PtiloGestureFacade>();
     registry.module::<prisma_facade::PtiloPrismaFacade>();
     registry.module::<timeline_facade::PtiloTimelineFacade>();
 }
