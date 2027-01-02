@@ -385,3 +385,174 @@ export function planThumbViewportEntries(
     return fallback;
   }
 }
+
+export function planThumbViewportFrame(
+  side: number,
+  first: number,
+  last: number,
+  total: number,
+  cols: number,
+  pageRows: number,
+  dir: ThumbScrollDir = "idle",
+): ThumbViewportPlanSnapshot {
+  const safeSide = toNonNegInt(side);
+  const fallback: ThumbViewportPlanSnapshot = {
+    tiles: [],
+    side: safeSide,
+    epoch: 0,
+    results: 0,
+    capacity: 0,
+    usedBytes: 0,
+    budgetBytes: 0,
+    staleCount: 0,
+    dir,
+    dropped: [],
+  };
+  if (typeof bridge.thumbCachePlanViewport !== "function") {
+    return fallback;
+  }
+  try {
+    const raw = bridge.thumbCachePlanViewport(
+      safeSide,
+      toNonNegInt(first),
+      toNonNegInt(last),
+      toNonNegInt(total),
+      Math.max(1, toNonNegInt(cols)),
+      Math.max(1, toNonNegInt(pageRows)),
+      dir,
+    );
+    const parsed = safeParseRecord(raw);
+    if (!parsed) return fallback;
+    return {
+      tiles: toNumberArray(parsed.tiles),
+      side:
+        typeof parsed.side === "number" && Number.isFinite(parsed.side)
+          ? parsed.side
+          : safeSide,
+      epoch:
+        typeof parsed.epoch === "number" && Number.isFinite(parsed.epoch)
+          ? parsed.epoch
+          : 0,
+      results:
+        typeof parsed.results === "number" && Number.isFinite(parsed.results)
+          ? parsed.results
+          : 0,
+      capacity:
+        typeof parsed.capacity === "number" && Number.isFinite(parsed.capacity)
+          ? parsed.capacity
+          : 0,
+      usedBytes:
+        typeof parsed.usedBytes === "number" && Number.isFinite(parsed.usedBytes)
+          ? parsed.usedBytes
+          : 0,
+      budgetBytes:
+        typeof parsed.budgetBytes === "number" && Number.isFinite(parsed.budgetBytes)
+          ? parsed.budgetBytes
+          : 0,
+      staleCount:
+        typeof parsed.staleCount === "number" && Number.isFinite(parsed.staleCount)
+          ? parsed.staleCount
+          : 0,
+      dir:
+        parsed.dir === "down" || parsed.dir === "up" || parsed.dir === "idle"
+          ? parsed.dir
+          : dir,
+      dropped: toStringArray(parsed.dropped),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function remapThumbCacheShift(
+  removedIndices: readonly number[],
+  insertedBefore = 0,
+  insertedCount = 0,
+): ThumbCacheRemapResult {
+  const fallback: ThumbCacheRemapResult = {
+    epoch: 0,
+    dropped: [],
+    len: 0,
+    capacity: 0,
+  };
+  if (typeof bridge.thumbCacheRemapShift !== "function") {
+    return fallback;
+  }
+  try {
+    const raw = bridge.thumbCacheRemapShift(
+      removedIndices.map(toNonNegInt),
+      toNonNegInt(insertedBefore),
+      toNonNegInt(insertedCount),
+    );
+    const parsed = safeParseRecord(raw);
+    if (!parsed) return fallback;
+    return {
+      epoch:
+        typeof parsed.epoch === "number" && Number.isFinite(parsed.epoch)
+          ? parsed.epoch
+          : 0,
+      dropped: toStringArray(parsed.dropped),
+      len:
+        typeof parsed.len === "number" && Number.isFinite(parsed.len)
+          ? parsed.len
+          : 0,
+      capacity:
+        typeof parsed.capacity === "number" && Number.isFinite(parsed.capacity)
+          ? parsed.capacity
+          : 0,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function getThumbSchedulerStats(): ThumbSchedulerStatsSnapshot {
+  const fallback: ThumbSchedulerStatsSnapshot = {
+    len: 0,
+    staleCount: 0,
+    capacity: 0,
+    usedBytes: 0,
+    budgetBytes: 0,
+    side: 0,
+    epoch: 0,
+    small: false,
+    lightQueued: 0,
+    heavyQueued: 0,
+    running: 0,
+    wanted: 0,
+    cancelledBeforeIo: 0,
+    handedToHeavy: 0,
+    lowMemory: false,
+  };
+  if (typeof bridge.thumbSchedulerStats !== "function") {
+    return fallback;
+  }
+  try {
+    const raw = bridge.thumbSchedulerStats();
+    const parsed = safeParseRecord(raw);
+    if (!parsed) return fallback;
+    const num = (key: string, def = 0): number =>
+      typeof parsed[key] === "number" && Number.isFinite(parsed[key])
+        ? (parsed[key] as number)
+        : def;
+    return {
+      len: num("len"),
+      staleCount: num("staleCount"),
+      capacity: num("capacity"),
+      usedBytes: num("usedBytes"),
+      budgetBytes: num("budgetBytes"),
+      side: num("side"),
+      epoch: num("epoch"),
+      small: Boolean(parsed.small),
+      lightQueued: num("lightQueued"),
+      heavyQueued: num("heavyQueued"),
+      running: num("running"),
+      wanted: num("wanted"),
+      cancelledBeforeIo: num("cancelledBeforeIo"),
+      handedToHeavy: num("handedToHeavy"),
+      lowMemory: Boolean(parsed.lowMemory),
+    };
+  } catch {
+    return fallback;
+  }
+}
