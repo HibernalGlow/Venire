@@ -11,6 +11,8 @@
  */
 
 import { Text, View } from "nsh";
+import { Icon } from "nsh-m3";
+import { MORE_VERT } from "nsh-m3/icons/rounded";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { DetailGlyph } from "../detail/DetailGlyph";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
@@ -67,12 +69,14 @@ export function PtiloRealDetailTopToolbar(
         {/* Left: 作者·推荐 > */}
         <View
           role="button"
+          accessibilityLabel="作者与推荐"
           onPress={() => props.onOpenArtistRecommend?.()}
           class="h-[34px] px-[12px] rounded-full flex-row items-center gap-[5px]"
           style={{
             backgroundColor: detailHexAlpha(scheme().primaryContainer, 0.52),
             borderWidth: 1,
             borderColor: detailHexAlpha(scheme().primary, 0.22),
+            borderCurve: "continuous",
           }}
         >
           <View
@@ -88,7 +92,11 @@ export function PtiloRealDetailTopToolbar(
           </View>
           <Text
             class="text-[12px] leading-[16px] font-bold"
-            style={{ color: scheme().onPrimaryContainer }}
+            style={{
+              color: scheme().onPrimaryContainer,
+              numberOfLines: 1,
+              textOverflow: "ellipsis",
+            }}
           >
             作者·推荐
           </Text>
@@ -204,16 +212,19 @@ export function PtiloRealDetailTopToolbar(
           {/* Standalone circular more button (⋮) */}
           <View
             role="button"
+            accessibilityLabel="更多操作"
             onPress={() => props.onOpenMoreMenu?.()}
             class="w-[34px] h-[34px] rounded-full items-center justify-center"
-            style={{ backgroundColor: scheme().surfaceContainerHigh }}
+            style={{
+              backgroundColor: scheme().surfaceContainerHigh,
+              borderCurve: "continuous",
+            }}
           >
-            <Text
-              class="text-[15px] leading-[16px] font-bold"
-              style={{ color: scheme().onSurfaceVariant }}
-            >
-              ⋮
-            </Text>
+            <Icon
+              source={MORE_VERT}
+              size={18}
+              color={scheme().onSurfaceVariant}
+            />
           </View>
         </View>
       </View>

@@ -90,11 +90,11 @@ export function createBubbleDrag(port: BubbleDragPort) {
 }
 export const BubbleDragScope = context<ReturnType<typeof createBubbleDrag> | null>(null);
 
-export function BubbleDragTarget(props: { item: WorkspaceBubbleItem; edge: Edge; actions?: DragActions; children?: JSX.Element }) {
+export function BubbleDragTarget(props: { item: WorkspaceBubbleItem; edge: Edge; actions?: DragActions; style?: Record<string, unknown>; children?: JSX.Element }) {
   const drag = BubbleDragScope();
-  if (!drag) return props.children;
+  if (!drag) return <View style={{ flexShrink: 0, ...props.style }}>{props.children}</View>;
   return <View testID={"bubble-drag-" + props.item.workspaceId}
-    style={{ opacity: drag.dragging() === props.item.workspaceId ? 0.24 : 1 }}
+    style={{ flexShrink: 0, ...props.style, opacity: drag.dragging() === props.item.workspaceId ? 0.24 : 1 }}
     onTouchStartCapture={e => drag.start(props.item, props.edge, e, props.actions)}
     onMoveShouldSetResponderCapture={drag.claimed}
     onResponderGrant={() => true}

@@ -58,9 +58,29 @@ export function RossiDetailSettings(props: {
         <ButtonGroupItem testID="rossi-tags-first" label={tr("rossi.tags_first")}
           selected={layout().tagsFirst} onPress={() => update({tagsFirst: true})} />
       </ButtonGroup>
+      <View testID="rossi-detail-actions-visibility" class="gap-2">
+        <Text class="text-xs font-semibold" style={{color: props.scheme().onSurfaceVariant}}>
+          详情操作显隐
+        </Text>
+        <Switch testID="rossi-action-like" label="显示点赞" checked={layout().showLikeAction !== false}
+          onChange={e => update({showLikeAction: e.checked})} />
+        <Switch testID="rossi-action-comment" label="显示评论" checked={layout().showCommentAction !== false}
+          onChange={e => update({showCommentAction: e.checked})} />
+        <Switch testID="rossi-action-local-collect" label="显示本地收藏" checked={layout().showLocalCollectAction !== false}
+          onChange={e => update({showLocalCollectAction: e.checked})} />
+        <Switch testID="rossi-action-cloud-collect" label="显示云端收藏" checked={layout().showCloudCollectAction !== false}
+          onChange={e => update({showCloudCollectAction: e.checked})} />
+      </View>
       <Button testID="rossi-reset-layout" size="small" variant="text" label={tr("detail.reset_default")}
         onPress={() => update(props.detached
-          ? {tagsFirst: ROSSI_DETAIL_DEFAULTS.tagsFirst, previewPercent: ROSSI_DETAIL_DEFAULTS.previewPercent}
+          ? {
+            tagsFirst: ROSSI_DETAIL_DEFAULTS.tagsFirst,
+            previewPercent: ROSSI_DETAIL_DEFAULTS.previewPercent,
+            showLikeAction: ROSSI_DETAIL_DEFAULTS.showLikeAction,
+            showCommentAction: ROSSI_DETAIL_DEFAULTS.showCommentAction,
+            showLocalCollectAction: ROSSI_DETAIL_DEFAULTS.showLocalCollectAction,
+            showCloudCollectAction: ROSSI_DETAIL_DEFAULTS.showCloudCollectAction,
+          }
           : ROSSI_DETAIL_DEFAULTS)} />
       {failed() ? <Text role="alert" style={{color: props.scheme().error}}>{tr("rossi.layout_failed")}</Text> : null}
     </View>

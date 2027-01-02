@@ -3,10 +3,20 @@ export interface RossiDetailLayout {
   readonly fullscreen: boolean;
   readonly previewPercent: number;
   readonly tagsFirst: boolean;
+  readonly showLikeAction?: boolean;
+  readonly showCommentAction?: boolean;
+  readonly showLocalCollectAction?: boolean;
+  readonly showCloudCollectAction?: boolean;
 }
 
 export const ROSSI_DETAIL_DEFAULTS: RossiDetailLayout = {
-  fullscreen: false, previewPercent: 28, tagsFirst: false,
+  fullscreen: false,
+  previewPercent: 28,
+  tagsFirst: false,
+  showLikeAction: true,
+  showCommentAction: true,
+  showLocalCollectAction: true,
+  showCloudCollectAction: true,
 };
 export const ROSSI_PREVIEW_MIN = 15;
 export const ROSSI_PREVIEW_MAX = 60;

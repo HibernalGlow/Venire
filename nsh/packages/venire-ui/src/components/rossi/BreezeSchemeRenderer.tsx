@@ -185,6 +185,9 @@ export function BreezeSchemeRenderer(props: BreezeSchemeRendererProps) {
                       color: c().onSurface,
                       textAlign: "center",
                       numberOfLines: 2,
+                      textOverflow: "ellipsis",
+                      flexShrink: 1,
+                      minWidth: 0,
                     }}
                   >
                     {title}
