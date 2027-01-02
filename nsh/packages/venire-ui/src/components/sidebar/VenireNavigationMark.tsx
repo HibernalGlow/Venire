@@ -122,9 +122,13 @@ export function VenireNavigationMark(props: {
   const glyphSize = () => Math.round(size * (0.68 + 0.035 * selection()));
 
   return (
-    <View class={`relative w-[${size}px] h-[${size}px] items-center justify-center`}>
+    <View
+      class="relative items-center justify-center"
+      style={{ width: size, height: size }}
+    >
       <Canvas
-        class={`absolute -left-[${bleed}px] -top-[${bleed}px] w-[${canvasDim}px] h-[${canvasDim}px]`}
+        class="absolute"
+        style={{ left: -bleed, top: -bleed, width: canvasDim, height: canvasDim }}
         draw={(ctx: any, sz: { width: number; height: number }) => {
           const t = selection();
           const p = pulse();
