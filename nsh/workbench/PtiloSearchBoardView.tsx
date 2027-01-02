@@ -92,6 +92,7 @@ export interface PtiloSearchBoardViewProps {
   onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
   onOpenNovel?: (workspaceId: string, title: string) => void;
   onOpenDetail: (id: string, item?:LivePtiloArtwork, page?: number) => void;
+  onOpenReader?: (art: LivePtiloArtwork, page?: number) => void;
   onSearchRemote?: (opts: {
     query: string;
     source: string;
@@ -560,6 +561,16 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     props.onOpenDetail(id, live, page);
   };
 
+  const openReader = (id: string, page?: number) => {
+    const match = workResults().find(item => item.id === id);
+    const live = match && "pageUrls" in match && "sourceLabel" in match ? match as LivePtiloArtwork : undefined;
+    if (live && props.onOpenReader) {
+      props.onOpenReader(live, page);
+      return;
+    }
+    props.onOpenDetail(id, live, page);
+  };
+
   const selectSource = (nextIdx: number) => {
     sourceIdx.set(nextIdx);
     const src = SOURCE_OPTIONS[nextIdx];
@@ -804,6 +815,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 onLoadMore={() => runSearch(activeQuery(), true)}
                 onOpenArtist={props.onOpenArtist}
                 onOpenDetail={openResult}
+                onOpenReader={openReader}
                 onPreview={openResult}
                 onToggleBookmark={props.onToggleBookmark}
                 onQuickDownload={(art) => {
@@ -864,6 +876,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                 onResetFilters={resetFilters}
                 onOpenArtist={props.onOpenArtist} onOpenNovel={props.onOpenNovel}
                 onOpenDetail={openResult}
+                onOpenReader={openReader}
                 onPreview={openResult}
                 onToggleBookmark={props.onToggleBookmark}
                 resolvePreview={resolveCachedImageUrl}

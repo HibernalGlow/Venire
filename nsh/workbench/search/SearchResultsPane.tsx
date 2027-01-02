@@ -81,6 +81,7 @@ export interface SearchResultsPaneProps {
   onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
   onOpenNovel?: (workspaceId: string, title: string) => void;
   onOpenDetail: (id: string, page?: number) => void;
+  onOpenReader?: (id: string, page?: number) => void;
   onPreview: (id: string, page: number) => void;
   onToggleBookmark: (id: string) => void;
   resolvePreview?: PreviewResolver;
@@ -488,6 +489,7 @@ export function SearchResultsPane(props: SearchResultsPaneProps) {
                 if (props.compact) props.onOpenDetail(art().id, page);
                 else props.onPreview(art().id, page);
               }}
+              onOpenReader={props.onOpenReader ? (page = 0) => props.onOpenReader?.(art().id, page) : undefined}
             />
           )}
         </List>

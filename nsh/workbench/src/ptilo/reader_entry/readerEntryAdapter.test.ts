@@ -39,8 +39,8 @@ const fullPixivDetail = {
 test("inventory audits all 12 Ptilo NSH point-image surfaces accurately", () => {
   const summary = summarizeReaderEntryInventory();
   expect(summary.total).toBe(12);
-  expect(summary.wired).toBe(7);
-  expect(summary.adapterReady).toBe(5);
+  expect(summary.wired).toBe(12);
+  expect(summary.adapterReady).toBe(0);
   const surfaces = new Set(PTILO_READER_ENTRY_INVENTORY.map((item) => item.surface));
   expect(surfaces.size).toBe(12);
   expect(surfaces.has("detail")).toBe(true);

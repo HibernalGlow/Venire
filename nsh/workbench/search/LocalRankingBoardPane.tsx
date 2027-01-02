@@ -194,6 +194,7 @@ export interface LocalRankingBoardPaneProps {
   readonly onLoadMore: () => void;
   readonly onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
   readonly onOpenDetail: (id: string, page?: number) => void;
+  readonly onOpenReader?: (id: string, page?: number) => void;
   readonly onPreview: (id: string, page: number) => void;
   readonly onToggleBookmark: (id: string) => void;
   readonly onQuickDownload?: (art: PtiloOverlayArtworkData) => void;
@@ -1234,6 +1235,7 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
                   if (props.compact) props.onOpenDetail(art().id, page);
                   else props.onPreview(art().id, page);
                 }}
+                onOpenReader={props.onOpenReader ? (page = 0) => props.onOpenReader?.(art().id, page) : undefined}
               />
             )}
           </List>

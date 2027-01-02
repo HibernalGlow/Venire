@@ -301,6 +301,7 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
       ) : props.selectedNav() === "search" ? (
         <PtiloSearchBoardView
           onOpenArtist={props.onBubbleArtist} onOpenNovel={props.onBubbleNovel}
+          onOpenReader={openImage}
           initialQuery={searchTerm} onInitialQueryUsed={() => { searchTerm = ""; }}
           compact={compact}
           isDark={props.isDark}
