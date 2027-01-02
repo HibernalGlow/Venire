@@ -96,11 +96,13 @@ test("NSH-79 #1: following bar components export cleanly with unified 34/32px he
   }
 });
 
-test("NSH-79 #2: FollowingHeaderBar replaces connected ButtonGroup with compact tonal lens pills", () => {
+test("NSH-79 #2: FollowingHeaderBar uses connected tonal ButtonGroup for media lenses", () => {
   const src = FollowingHeaderBar.toString();
 
-  // No connected ButtonGroup, no outlined variant, no raw Chip or duplicate filter sheet button
-  expect(src).not.toContain("ButtonGroup");
+  // Connected ButtonGroup with zero outlined variant and zero duplicate filter sheet button
+  expect(src).toContain("ButtonGroup");
+  expect(src).toContain("following-lens-group");
+  expect(src).toMatch(/variant["']?\s*[:=]\s*["']connected["']/);
   expect(src).not.toMatch(/["']outlined["']/);
   expect(src).not.toContain("following-filter-sheet-btn");
 
