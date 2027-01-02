@@ -114,6 +114,26 @@ export interface OperationBindingBridge {
   validateAndMigrateBundle(bundleJson: string): string;
   radialLayout(configJson: string): string;
   radialHitTest(configJson: string, dx: number, dy: number): string;
+  editorDispatch?(eventJson: string): string;
+  editorViewModel?(): string;
+  editorExportBundle?(): string;
+}
+
+export interface CruxEditorViewSnapshot {
+  readonly revision: number;
+  readonly data: {
+    readonly bindingsRuntime: boolean;
+    readonly invertWheelDirection: boolean;
+    readonly wheelPaging: WheelPaging;
+    readonly dirty: boolean;
+    readonly canSave: boolean;
+    readonly conflictCount: number;
+    readonly conflicts: readonly BindingConflict[];
+    readonly nineGridMap: Readonly<Record<string, string | null>>;
+    readonly secondaryClickAction?: string | null;
+    readonly totalBindingCount: number;
+    readonly statusMessage?: string | null;
+  };
 }
 
 export interface ResolvedBindingMatch {
@@ -204,6 +224,15 @@ export function resolveOperationBindingBridge(
       validateAndMigrateBundle: (j) => m.validate_and_migrate_bundle(j),
       radialLayout: (c) => m.radial_layout(c),
       radialHitTest: (c, dx, dy) => m.radial_hit_test(c, dx, dy),
+      ...(typeof mod.editor_dispatch === "function"
+        ? { editorDispatch: (e: string) => m.editor_dispatch(e) }
+        : {}),
+      ...(typeof mod.editor_view_model === "function"
+        ? { editorViewModel: () => m.editor_view_model() }
+        : {}),
+      ...(typeof mod.editor_export_bundle === "function"
+        ? { editorExportBundle: () => m.editor_export_bundle() }
+        : {}),
     };
   }
   return null;
