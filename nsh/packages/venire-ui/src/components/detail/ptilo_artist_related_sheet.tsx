@@ -1,6 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_related_sheet.dart
 
-import { Image, Scroll, Text, View } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
+import { VenireRecommendedArtistCard } from "../cards/VenireRecommendedArtistCard";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
 import { detailHexAlpha } from "./detail_tokens";
@@ -118,13 +119,15 @@ export interface RelatedArtistSummary {
 
 export interface RelatedArtistCardProps {
   readonly user: RelatedArtistSummary;
+  readonly width?: number;
+  readonly compact?: boolean;
+  readonly previewCount?: number;
+  readonly previewGridHeight?: number;
   readonly onOpenArtist?: (artistId: string, name: string) => void;
   readonly onToggleFollow?: (artistId: string, name: string) => void;
 }
 
 export function RelatedArtistCard(props: RelatedArtistCardProps) {
-  const theme = useVenireExpressiveTheme();
-  const c = () => theme().colors;
   const subtitle = () => {
     if (props.user.account && props.user.account.length > 0) {
       return `@${props.user.account}`;
@@ -135,196 +138,27 @@ export function RelatedArtistCard(props: RelatedArtistCardProps) {
         .map((t) => `#${t}`)
         .join(" · ");
     }
-    return "";
+    return undefined;
   };
-  const previews = () => (props.user.sampleUrls ?? []).slice(0, 3);
 
   return (
-    <View
-      style={{
-        borderRadius: 16,
-        borderCurve: "continuous",
-        backgroundColor: c().surfaceContainerLow,
-        borderWidth: 1,
-        borderColor: detailHexAlpha(c().outlineVariant, 0.35),
-        padding: 12,
-        gap: 10,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <View
-          accessibilityLabel={`打开画师 ${props.user.name}`}
-          onPress={() =>
-            props.onOpenArtist?.(props.user.artistId, props.user.name)
-          }
-          style={{
-            flex: 1,
-            minWidth: 0,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-          }}
-        >
-          {props.user.avatarUrl ? (
-            <Image
-              src={props.user.avatarUrl}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 999,
-                flexShrink: 0,
-                objectFit: "cover",
-              }}
-            />
-          ) : (
-            <View
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 999,
-                flexShrink: 0,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: c().secondaryContainer,
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: "800",
-                  color: c().onSecondaryContainer,
-                }}
-              >
-                {(props.user.name || "?").slice(0, 1).toUpperCase()}
-              </Text>
-            </View>
-          )}
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text
-              style={{
-                fontSize: 14,
-                fontWeight: "700",
-                numberOfLines: 1,
-                textOverflow: "ellipsis",
-                color: c().onSurface,
-              }}
-            >
-              {props.user.name}
-            </Text>
-            {subtitle().length > 0 ? (
-              <Text
-                style={{
-                  fontSize: 11,
-                  numberOfLines: 1,
-                  textOverflow: "ellipsis",
-                  color: c().onSurfaceVariant,
-                }}
-              >
-                {subtitle()}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-
-        <View
-          accessibilityLabel={
-            props.user.isFollowed
-              ? `已关注 ${props.user.name}`
-              : `关注 ${props.user.name}`
-          }
-          accessibilityState={{ selected: Boolean(props.user.isFollowed) }}
-          onPress={() =>
-            props.onToggleFollow?.(props.user.artistId, props.user.name)
-          }
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 4,
-            flexShrink: 0,
-            paddingHorizontal: 10,
-            paddingVertical: 5,
-            borderRadius: 999,
-            backgroundColor: props.user.isFollowed
-              ? c().primaryContainer
-              : c().secondaryContainer,
-          }}
-        >
-          <DetailGlyph
-            name={props.user.isFollowed ? "check" : "heart"}
-            size={13}
-            color={() =>
-              props.user.isFollowed
-                ? c().onPrimaryContainer
-                : c().onSecondaryContainer
-            }
-          />
-          <Text
-            style={{
-              fontSize: 12,
-              fontWeight: "700",
-              color: props.user.isFollowed
-                ? c().onPrimaryContainer
-                : c().onSecondaryContainer,
-            }}
-          >
-            {props.user.isFollowed ? "已关注" : "关注"}
-          </Text>
-        </View>
-      </View>
-
-      {previews().length > 0 ? (
-        <View style={{ flexDirection: "row", gap: 6 }}>
-          {previews().map((url) => (
-            <View
-              accessibilityLabel={`预览 ${props.user.name} 的作品并进入主页`}
-              onPress={() =>
-                props.onOpenArtist?.(props.user.artistId, props.user.name)
-              }
-              style={{
-                flex: 1,
-                minWidth: 0,
-                borderRadius: 10,
-                borderCurve: "continuous",
-                overflow: "hidden",
-              }}
-            >
-              <Image
-                src={url}
-                style={{
-                  width: "100%",
-                  height: 96,
-                  objectFit: "cover",
-                }}
-              />
-            </View>
-          ))}
-        </View>
-      ) : (
-        <View
-          accessibilityLabel={`浏览画师 ${props.user.name} 的作品`}
-          onPress={() =>
-            props.onOpenArtist?.(props.user.artistId, props.user.name)
-          }
-          style={{
-            height: 76,
-            borderRadius: 12,
-            borderCurve: "continuous",
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: c().surfaceContainerHigh,
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 12,
-              color: c().onSurfaceVariant,
-            }}
-          >
-            点击进入画师主页浏览作品
-          </Text>
-        </View>
-      )}
-    </View>
+    <VenireRecommendedArtistCard
+      id={props.user.artistId}
+      name={props.user.name}
+      subtitle={subtitle()}
+      avatarUrl={props.user.avatarUrl}
+      followed={props.user.isFollowed}
+      previews={props.user.sampleUrls ?? []}
+      previewCount={props.previewCount}
+      width={props.width ?? 320}
+      compact={props.compact}
+      previewGridHeight={props.previewGridHeight ?? 108}
+      surfaceTone="surfaceContainerLow"
+      emptyPreviewLabel="点击进入画师主页浏览作品"
+      testIDPrefix="related"
+      onOpenArtist={props.onOpenArtist}
+      onToggleFollow={props.onToggleFollow}
+    />
   );
 }
 
@@ -332,6 +166,7 @@ export interface PtiloRelatedArtistsSheetProps {
   readonly artistName?: string;
   readonly items?: readonly RelatedArtistSummary[];
   readonly loading?: boolean;
+  readonly previewCount?: number;
   readonly onRefresh?: () => void;
   readonly onClose?: () => void;
   readonly onOpenArtist?: (artistId: string, name: string) => void;
@@ -342,6 +177,55 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
   const theme = useVenireExpressiveTheme();
   const c = () => theme().colors;
   const list = () => props.items ?? [];
+  const contentWidth = signal(680);
+
+  const renderCards = () => {
+    const users = list();
+    const width = contentWidth();
+    if (width >= 540) {
+      const cardWidth = Math.max(220, Math.floor((width - 10) / 2));
+      const rows: (readonly RelatedArtistSummary[])[] = [];
+      for (let i = 0; i < users.length; i += 2) {
+        rows.push(users.slice(i, i + 2));
+      }
+      return (
+        <View style={{ gap: 10 }}>
+          {rows.map((row) => (
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+              {row.map((user) => (
+                <RelatedArtistCard
+                  user={user}
+                  width={cardWidth}
+                  compact={false}
+                  previewCount={props.previewCount}
+                  previewGridHeight={108}
+                  onOpenArtist={props.onOpenArtist}
+                  onToggleFollow={props.onToggleFollow}
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+      );
+    }
+    const cardWidth = Math.max(200, width);
+    const compact = width < 380;
+    return (
+      <View style={{ gap: 10 }}>
+        {users.map((user) => (
+          <RelatedArtistCard
+            user={user}
+            width={cardWidth}
+            compact={compact}
+            previewCount={props.previewCount}
+            previewGridHeight={108}
+            onOpenArtist={props.onOpenArtist}
+            onToggleFollow={props.onToggleFollow}
+          />
+        ))}
+      </View>
+    );
+  };
 
   return (
     <View
@@ -476,17 +360,16 @@ export function PtiloRelatedArtistsSheet(props: PtiloRelatedArtistsSheetProps) {
           </Text>
         </View>
       ) : list().length > 0 ? (
-        <Scroll style={{ maxHeight: 500 }}>
-          <View style={{ gap: 10 }}>
-            {list().map((user) => (
-              <RelatedArtistCard
-                user={user}
-                onOpenArtist={props.onOpenArtist}
-                onToggleFollow={props.onToggleFollow}
-              />
-            ))}
-          </View>
-        </Scroll>
+        <View
+          onLayout={(e) => {
+            if (e.bounds.size.width > 0) contentWidth.set(e.bounds.size.width);
+          }}
+          style={{ width: "100%" }}
+        >
+          <Scroll style={{ maxHeight: 500 }}>
+            {renderCards()}
+          </Scroll>
+        </View>
       ) : (
         <View style={{ paddingVertical: 28, alignItems: "center" }}>
           <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>

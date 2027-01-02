@@ -11,7 +11,12 @@ import type {
   PtiloArtistProfileData,
   RelatedArtistSummary,
 } from "../../packages/venire-ui/src/components/detail";
-import { dispatchRpc, getImageUrlCache, type LivePtiloArtwork } from "./ptiloBackend";
+import {
+  dispatchRpc,
+  getCachedImageUrl,
+  getImageUrlCache,
+  type LivePtiloArtwork,
+} from "./ptiloBackend";
 import { mapIllustSummary, type RawIllustSummary } from "./ptiloBackendCodec";
 
 export interface ArtistBundleResult {
@@ -64,6 +69,13 @@ interface RawNovelItem {
   seriesId?: number | null;
   seriesTitle?: string | null;
   tags?: readonly (string | { name?: string })[];
+  totalBookmarks?: number;
+  totalViews?: number;
+  isBookmarked?: boolean;
+  isR18?: boolean;
+  isAi?: boolean;
+  createDate?: string;
+  textLength?: number;
 }
 
 interface RawRelatedArtist {
@@ -75,7 +87,9 @@ interface RawRelatedArtist {
   profileImageUrl?: string;
   isFollowed?: boolean;
   sharedTags?: readonly string[];
+  sampleIllustUrls?: readonly string[];
   sampleUrls?: readonly string[];
+  works?: readonly { previewUrl?: string; imageUrl?: string }[];
   illusts?: readonly { previewUrl?: string; imageUrl?: string }[];
 }
 
@@ -158,7 +172,7 @@ export async function fetchArtistManga(
     nextCursor?: string | null;
   }>("user.manga", { userId, limit: 30 });
   return {
-    items: (res?.items ?? []).map(mapRawWork),
+    items: (res?.items ?? []).map(raw => mapRawWork({...raw, type: raw.type || "manga"})),
     nextCursor: res?.nextCursor ?? null,
   };
 }
@@ -192,6 +206,13 @@ export async function fetchArtistNovels(
     tags: (n.tags ?? [])
       .map((t) => (typeof t === "string" ? t : (t.name ?? "")))
       .filter((t) => t.length > 0),
+    totalBookmarks: typeof n.totalBookmarks === "number" ? n.totalBookmarks : undefined,
+    totalViews: typeof n.totalViews === "number" ? n.totalViews : undefined,
+    isBookmarked: Boolean(n.isBookmarked),
+    isR18: Boolean(n.isR18),
+    isAi: Boolean(n.isAi),
+    createDate: n.createDate,
+    textLength: typeof n.textLength === "number" ? n.textLength : undefined,
   }));
 
   const seriesMap = new Map<string, ArtistNovelSeriesGroup>();
@@ -218,25 +239,36 @@ export async function fetchArtistNovels(
 
 export async function fetchRelatedArtists(
   userId: number,
+  forceRefresh = false,
 ): Promise<readonly RelatedArtistSummary[]> {
   const res = await dispatchRpc<{ items?: RawRelatedArtist[] }>(
     "user.related",
-    { userId },
+    { userId, ...(forceRefresh ? { forceRefresh: true } : {}) },
   );
   return (res?.items ?? []).map((u) => {
     const id = String(u.id ?? u.userId ?? "");
-    const sampleUrls =
-      u.sampleUrls && u.sampleUrls.length > 0
-        ? u.sampleUrls
-        : (u.illusts ?? [])
-            .map((i) => i.previewUrl ?? i.imageUrl ?? "")
-            .filter((s) => s.length > 0)
-            .slice(0, 3);
+    const rawAvatar = (u.avatarUrl ?? u.profileImageUrl ?? "").trim();
+    const avatarUrl = rawAvatar ? (getCachedImageUrl(rawAvatar) ?? rawAvatar) : undefined;
+    const candidates = [
+      ...(u.sampleIllustUrls ?? []),
+      ...(u.sampleUrls ?? []),
+      ...(u.works ?? []).map((w) => w.previewUrl ?? w.imageUrl ?? ""),
+      ...(u.illusts ?? []).map((i) => i.previewUrl ?? i.imageUrl ?? ""),
+    ];
+    const seen = new Set<string>();
+    const sampleUrls: string[] = [];
+    for (const rawUrl of candidates) {
+      const clean = rawUrl.trim();
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      sampleUrls.push(getCachedImageUrl(clean) ?? clean);
+      if (sampleUrls.length >= 6) break;
+    }
     return {
       artistId: id,
       name: u.name?.trim() || `画师 ${id}`,
       account: u.account,
-      avatarUrl: u.avatarUrl ?? u.profileImageUrl,
+      avatarUrl,
       isFollowed: u.isFollowed,
       sharedTags: u.sharedTags,
       sampleUrls,
@@ -290,17 +322,44 @@ export function deriveMangaSeriesGroups(
 
 export function deriveArtistTagFacets(
   works: readonly LivePtiloArtwork[],
+  novels?: readonly ArtistNovelItem[],
 ): readonly PtiloArtistTagFacet[] {
-  const counts = new Map<string, number>();
+  const counts = new Map<string, { count: number; translatedName?: string }>();
+  const bump = (rawName: string, translated?: string) => {
+    const clean = rawName.trim();
+    if (!clean) return;
+    const prev = counts.get(clean);
+    const cleanTranslated = translated?.trim() || undefined;
+    if (prev) {
+      prev.count += 1;
+      if (!prev.translatedName && cleanTranslated && cleanTranslated !== clean) {
+        prev.translatedName = cleanTranslated;
+      }
+    } else {
+      counts.set(clean, {
+        count: 1,
+        translatedName: cleanTranslated && cleanTranslated !== clean ? cleanTranslated : undefined,
+      });
+    }
+  };
   for (const w of works) {
     for (const tag of w.tags ?? []) {
-      const clean = tag.name.trim();
-      if (!clean) continue;
-      counts.set(clean, (counts.get(clean) ?? 0) + 1);
+      bump(tag.name, tag.label);
+    }
+  }
+  if (novels) {
+    for (const n of novels) {
+      for (const tag of n.tags ?? []) {
+        bump(tag);
+      }
     }
   }
   return Array.from(counts.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 18)
-    .map(([name, count]) => ({ name, count }));
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, 24)
+    .map(([name, meta]) => ({
+      name,
+      ...(meta.translatedName ? { translatedName: meta.translatedName } : {}),
+      count: meta.count,
+    }));
 }

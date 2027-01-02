@@ -1,7 +1,6 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_artist_workspace_header.dart
 
-import { Image, Scroll, Text, View, type ImageAsset } from "nsh";
-import { ButtonGroup, ButtonGroupItem } from "nsh-m3";
+import { Image, Scroll, Text, View, type ImageAsset, type JSX } from "nsh";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import {
   VenireSuperellipseConnectedGroup,
@@ -29,14 +28,20 @@ export interface PtiloArtistWorkspaceHeaderProps {
   readonly tabs?: readonly ArtistWorkspaceTabOption[];
   readonly activeTabId?: string;
   readonly wide?: boolean;
+  readonly mergeHeaderRows?: boolean;
+  readonly tabDisplayMode?: "expanded" | "compact" | "selectedOnly";
+  readonly onCustomize?: () => void;
   readonly isFollowing?: boolean;
   readonly showBack?: boolean;
   readonly layoutMode?: ArtistLayoutMode;
   readonly filterActive?: boolean;
+  readonly filterActiveCount?: number;
+  readonly scopedSearchActive?: boolean;
   readonly selecting?: boolean;
   readonly hasWorks?: boolean;
   readonly showScopedSearch?: boolean;
   readonly scheme?: VenireDetailScheme;
+  readonly actionsSlot?: () => JSX.Element;
   readonly onBack?: () => void;
   readonly onSelectTab?: (tabId: string) => void;
   readonly onToggleFollow?: () => void;
@@ -162,12 +167,8 @@ export function PtiloArtistWorkspaceHeader(
   const renderTabs = () =>
     tabs().length > 0 ? (
       <Scroll horizontal scrollbar={false}>
-        <ButtonGroup
-          variant="connected"
-          size={wide() ? "small" : "extraSmall"}
-          spacing={2}
-        >
-          {tabs().map((tab: ArtistWorkspaceTabOption) => {
+        <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
+          {tabs().map((tab: ArtistWorkspaceTabOption, index, all) => {
             const selected = props.activeTabId === tab.id;
             const iconName = tab.icon ?? DEFAULT_TAB_ICONS[tab.id] ?? "gridView";
             const labelText =
@@ -175,9 +176,13 @@ export function PtiloArtistWorkspaceHeader(
                 ? `${tab.label} ${tab.count}`
                 : tab.label;
             return (
-              <ButtonGroupItem
+              <VenireSuperellipseConnectedItem
+                index={index}
+                count={all.length}
+                size={wide() ? 40 : 34}
                 testID={`ptilo_artist_tab_${tab.id}`}
-                label={labelText}
+                label={props.tabDisplayMode === "compact" || (props.tabDisplayMode === "selectedOnly" && !selected)
+                  ? undefined : labelText}
                 leadingIcon={
                   <VenireGlyph
                     name={iconName}
@@ -189,18 +194,18 @@ export function PtiloArtistWorkspaceHeader(
                 }
                 selected={selected}
                 accessibilityLabel={labelText}
-                accessibilityState={{ selected }}
                 onPress={() => props.onSelectTab?.(tab.id)}
               />
             );
           })}
-        </ButtonGroup>
+        </VenireSuperellipseConnectedGroup>
       </Scroll>
     ) : null;
 
   const actionItems = () => {
     const list: Array<{
       id: string;
+      testID?: string;
       icon: VenireGlyphName;
       label: string;
       selected?: boolean;
@@ -215,11 +220,13 @@ export function PtiloArtistWorkspaceHeader(
       });
     }
     if (props.onToggleFilter) {
+      const count = props.filterActiveCount ?? 0;
       list.push({
         id: "filter",
+        testID: "ptilo_artist_collection_filter_btn",
         icon: "filter",
-        label: "筛选作品",
-        selected: Boolean(props.filterActive),
+        label: count > 0 ? `筛选作品 (${count})` : "筛选作品",
+        selected: Boolean(props.filterActive) || count > 0,
         onPress: props.onToggleFilter,
       });
     }
@@ -243,14 +250,17 @@ export function PtiloArtistWorkspaceHeader(
     if (props.showScopedSearch && props.onScopedSearch) {
       list.push({
         id: "search",
+        testID: "ptilo_artist_scoped_search_btn",
         icon: "search",
-        label: "画师内搜索",
+        label: "画师内搜索与筛选",
+        selected: Boolean(props.scopedSearchActive),
         onPress: props.onScopedSearch,
       });
     }
     if (props.onOpenRelated) {
       list.push({
         id: "related",
+        testID: "ptilo_artist_related_btn",
         icon: "sparkle",
         label: "相关画师",
         onPress: props.onOpenRelated,
@@ -277,6 +287,11 @@ export function PtiloArtistWorkspaceHeader(
   };
 
   const renderActions = () => {
+    if (props.actionsSlot) {
+      return <View style={{ minWidth: 0, flexShrink: 1, maxWidth: "100%" }}>
+        <Scroll horizontal scrollbar={false}>{props.actionsSlot()}</Scroll>
+      </View>;
+    }
     const items = actionItems();
     if (items.length === 0) return null;
     return (
@@ -284,6 +299,7 @@ export function PtiloArtistWorkspaceHeader(
         <VenireSuperellipseConnectedGroup perItemContours spacing={2}>
           {items.map((item, idx) => (
             <VenireSuperellipseConnectedItem
+              testID={item.testID}
               index={idx}
               count={items.length}
               size={32}
@@ -310,10 +326,12 @@ export function PtiloArtistWorkspaceHeader(
     );
   };
 
-  // Adaptive merge bar: single-row on wide (>= 920), 2-row compact layout on narrow
+  // A page override takes precedence over the automatic standalone layout.
   return (
     <View
       testID="ptilo_artist_workspace_header"
+      onContextMenu={props.onCustomize}
+      onLongPress={props.onCustomize}
       style={{
         width: "100%",
         paddingLeft: 12,
@@ -323,7 +341,7 @@ export function PtiloArtistWorkspaceHeader(
         backgroundColor: s().surface,
       }}
     >
-      {wide() ? (
+      {(props.mergeHeaderRows ?? wide()) ? (
         <View
           style={{
             flexDirection: "row",
@@ -334,7 +352,7 @@ export function PtiloArtistWorkspaceHeader(
           }}
         >
           {renderLeading()}
-          <View style={{ flex: 1, minWidth: 0 }}>{renderTabs()}</View>
+          <View style={{ flex: 1, minWidth: 48 }}>{renderTabs()}</View>
           {renderActions()}
         </View>
       ) : (

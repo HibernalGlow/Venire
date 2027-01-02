@@ -18,6 +18,13 @@ export interface ArtistNovelItem {
   readonly seriesId?: number | null;
   readonly seriesTitle?: string | null;
   readonly tags?: readonly string[];
+  readonly totalBookmarks?: number;
+  readonly totalViews?: number;
+  readonly isBookmarked?: boolean;
+  readonly isR18?: boolean;
+  readonly isAi?: boolean;
+  readonly createDate?: string;
+  readonly textLength?: number;
 }
 
 export interface PtiloArtistNovelSeriesSectionProps {

@@ -2,6 +2,7 @@
 // + flutter/packages/venire_design_system/lib/src/ui/venire_profile_hero_banner.dart
 
 import { Canvas, Image, Scroll, Text, View, type ImageAsset, type JSX } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { DetailGlyph } from "./DetailGlyph";
@@ -30,6 +31,7 @@ export interface PtiloArtistHeroBannerProps {
   readonly metrics?: readonly ArtistHeroMetric[];
   readonly wide?: boolean;
   readonly embedded?: boolean;
+  readonly reactionSlot?: () => JSX.Element;
   readonly badge?: JSX.Element;
   readonly actions?: JSX.Element;
   readonly scheme?: VenireDetailScheme;
@@ -169,44 +171,6 @@ export function PtiloArtistHeroBanner(props: PtiloArtistHeroBannerProps) {
             }}
           />
         </View>
-
-        {/* Top-right "查看背景图" pill when real backdrop is present */}
-        {hasBg() && props.onPressBackground ? (
-          <View
-            accessibilityLabel="查看背景图"
-            onPress={() => props.onPressBackground?.()}
-            style={{
-              position: "absolute",
-              top: 10,
-              right: 10,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 4,
-              paddingHorizontal: wide() ? 11 : 9,
-              paddingVertical: 6,
-              borderRadius: 999,
-              backgroundColor: detailHexAlpha(
-                expressiveTheme().colors.scrim,
-                0.48,
-              ),
-            }}
-          >
-            <DetailGlyph
-              name="maximize"
-              size={14}
-              color={() => s().onPrimary}
-            />
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: "600",
-                color: s().onPrimary,
-              }}
-            >
-              查看背景图
-            </Text>
-          </View>
-        ) : null}
 
         {/* Foreground hero content */}
         <View
@@ -471,7 +435,48 @@ export function PtiloArtistHeroBanner(props: PtiloArtistHeroBannerProps) {
               </View>
             </Scroll>
           ) : null}
+          {props.reactionSlot?.()}
         </View>
+        {/* Top-right "查看背景图" pill when real backdrop is present */}
+        {hasBg() && props.onPressBackground ? (
+          <View
+            testID="ptilo_artist_view_background"
+            role="button"
+            accessibilityLabel={tr("artist.background")}
+            onPress={() => props.onPressBackground?.()}
+            style={{
+              position: "absolute",
+              zIndex: 1,
+              pointerEvents: "box-only",
+              minHeight: 36,
+              top: 10,
+              right: 10,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              paddingHorizontal: wide() ? 11 : 9,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor: s().surfaceContainerHigh,
+            }}
+          >
+            <DetailGlyph
+              name="maximize"
+              size={14}
+              color={() => s().onSurface}
+            />
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: "600",
+                color: s().onSurface,
+              }}
+            >
+              {tr("artist.background")}
+            </Text>
+          </View>
+        ) : null}
+
       </View>
     </View>
   );
@@ -508,7 +513,7 @@ export function Tree__PtiloArtistImageViewerDialogState_build(
     <View
       testID="ptilo_artist_image_viewer_dialog"
       class="absolute top-0 left-0 right-0 bottom-0"
-      style={{ backgroundColor: backdropBg() }}
+      style={{ zIndex: 4, backgroundColor: backdropBg() }}
     >
       <View
         accessibilityLabel="点击关闭大图预览"

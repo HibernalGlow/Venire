@@ -14,6 +14,7 @@ import type { PtiloArtworkDetailData } from "../../packages/venire-ui/src/compon
 
 export interface LivePtiloArtwork extends PtiloOverlayArtworkData {
   readonly illustId: number;
+  readonly isManga?: boolean;
   readonly novelId?: number;
   readonly authorId: number;
   readonly previewUrl: string;
@@ -385,6 +386,7 @@ export function mapIllustSummary(
         ? [previewUrl]
         : [],
     pageCount: Math.max(1, Number(raw.pageCount ?? raw.pageUrls?.length ?? 1)),
+    ...(raw.type === "manga" ? {isManga: true} : {}),
     isAnimatedGif: isUgoira,
     primaryFileType: isUgoira ? "ugoira" : undefined,
     mediaKind: isUgoira ? "ugoira" : "image",
