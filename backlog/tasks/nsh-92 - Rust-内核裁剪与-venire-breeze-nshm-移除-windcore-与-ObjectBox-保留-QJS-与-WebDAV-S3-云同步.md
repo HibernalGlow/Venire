@@ -65,3 +65,9 @@ workflow_history:
 ## 2026-12-31 联调记录
 
 Breeze FFI 测试配置编译通过。复用本次构建的依赖，以 rustc --test 运行 16 项测试，覆盖共享设备身份、跨进程同步锁、原库配置与下载。未重新验收上游 QJS 全套测试。
+
+## 2027-01-02 (R244BB) TS 校验桥接补齐
+
+- 新增 `nsh/workbench/src/rossiCloudSync.ts`（`153` 行）与 `nsh/workbench/src/rossiCloudSync.test.ts`（`125` 行），对接 `venire-breeze-nshm::validate_cloud_sync` 与 `venire_state_core::domain::rossi_sync_config`，提供脱敏报告归一化、`breeze-server` 显式拒绝、预检与零凭据泄露校验（未向已超 1000 行的 `rossiBackend.ts` 继续堆叠）。
+- `/opt/homebrew/bin/bun test nsh/workbench/src/rossiCloudSync.test.ts nsh/workbench/src/rossiQueryClient.test.ts` — `8 pass, 0 fail, 40 expect() calls`（exit `0`）。
+- 磁盘 `/System/Volumes/Data` 仅剩 `2.1Gi`（100%），本轮未执行 Cargo/NSH 构建，任务保持 `In Progress`（未标 `VERIFIED`）。交接见 `nsh/migration/handoffs/20270102-r244bb_hel-to-coordinator_nsh92-sync-validation-ts-bridge.md`。
