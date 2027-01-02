@@ -230,9 +230,9 @@ export function Tree__PtiloSpringStackReviewStageState_build(
   const scheme = () => theme().colors;
   const phase = signal<StackReviewPhase>("collapsed");
   const history = signal<readonly number[]>([]);
-  const items = props.artworks ?? [];
+  const items = () => props.artworks ?? [];
 
-  if (items.length === 0) {
+  if (items().length === 0) {
     return (
       <Card
         testID="ptilo_stack_empty"
@@ -249,13 +249,13 @@ export function Tree__PtiloSpringStackReviewStageState_build(
     );
   }
 
-  const safeIdx = Math.max(0, (props.currentIndex ?? 0) % items.length);
-  const currentArt = items[safeIdx];
-  const progress = Math.max(0, Math.min(1, (history().length + 1) / items.length));
+  const safeIdx = () => Math.max(0, (props.currentIndex ?? 0) % Math.max(1, items().length));
+  const currentArt = () => items()[safeIdx()];
+  const progress = () => Math.max(0, Math.min(1, (history().length + 1) / items().length));
 
   const advanceTo = (nextIdx: number) => {
-    history.set([...history(), safeIdx]);
-    props.onAdvanceIndex?.(nextIdx % items.length);
+    history.set([...history(), safeIdx()]);
+    props.onAdvanceIndex?.(nextIdx % items().length);
   };
 
   const undoLast = () => {
@@ -267,7 +267,7 @@ export function Tree__PtiloSpringStackReviewStageState_build(
     props.onAdvanceIndex?.(prev);
   };
 
-  const phaseLabel =
+  const phaseLabel = () =>
     phase() === "dragging"
       ? "拖拽中"
       : phase() === "expanded"
@@ -294,7 +294,7 @@ export function Tree__PtiloSpringStackReviewStageState_build(
               color: scheme().onSurface,
             }}
           >
-            {`快速回顾 ${safeIdx + 1} / ${items.length}`}
+            {`快速回顾 ${safeIdx() + 1} / ${items().length}`}
           </Text>
           <Badge
             inline
@@ -305,8 +305,8 @@ export function Tree__PtiloSpringStackReviewStageState_build(
           />
           <Badge
             inline
-            accessibilityLabel={`当前状态 ${phaseLabel}`}
-            label={phaseLabel}
+            accessibilityLabel={`当前状态 ${phaseLabel()}`}
+            label={phaseLabel()}
             containerColor="surfaceContainerHigh"
             contentColor="onSurfaceVariant"
           />
@@ -322,7 +322,7 @@ export function Tree__PtiloSpringStackReviewStageState_build(
         >
           <View
             style={{
-              width: `${Math.round(progress * 100)}%`,
+              width: `${Math.round(progress() * 100)}%`,
               height: "100%",
               borderRadius: 999,
               backgroundColor: scheme().primary,
@@ -333,8 +333,8 @@ export function Tree__PtiloSpringStackReviewStageState_build(
 
       {phase() === "expanded" ? (
         <Tree__PtiloSpringStackReviewStageState__buildExpandedCardsSpace
-          artworks={items}
-          currentIndex={safeIdx}
+          artworks={items()}
+          currentIndex={safeIdx()}
           onCollapse={() => phase.set("collapsed")}
           onSelectIndex={(idx) => {
             advanceTo(idx);
@@ -343,11 +343,11 @@ export function Tree__PtiloSpringStackReviewStageState_build(
         />
       ) : (
         <Card
-          testID={`ptilo_stack_card_${currentArt.id}`}
+          testID={`ptilo_stack_card_${currentArt().id}`}
           variant="filled"
           shape="extraLarge"
           containerColor="surfaceContainer"
-          accessibilityLabel={`当前卡片 ${currentArt.title}，画师 ${currentArt.artistName}`}
+          accessibilityLabel={`当前卡片 ${currentArt().title}，画师 ${currentArt().artistName}`}
           style={{
             flex: 1,
             position: "relative",
@@ -355,10 +355,10 @@ export function Tree__PtiloSpringStackReviewStageState_build(
             justifyContent: "flex-end",
           }}
         >
-          {currentArt.previewUrl ? (
+          {currentArt().previewUrl ? (
             <Image
-              src={currentArt.previewUrl}
-              accessibilityLabel={`${currentArt.title} 作品大图`}
+              src={currentArt().previewUrl}
+              accessibilityLabel={`${currentArt().title} 作品大图`}
               style={{
                 position: "absolute",
                 top: 0,
@@ -372,7 +372,7 @@ export function Tree__PtiloSpringStackReviewStageState_build(
               }}
             />
           ) : null}
-          {currentArt.pageCount && currentArt.pageCount > 1 ? (
+          {(currentArt().pageCount ?? 1) > 1 ? (
             <View
               style={{
                 position: "absolute",
@@ -385,14 +385,14 @@ export function Tree__PtiloSpringStackReviewStageState_build(
               }}
             >
               <Text style={{ fontSize: 11, fontWeight: "700", color: "#FFFFFF" }}>
-                {`P${currentArt.pageCount}`}
+                {`P${currentArt().pageCount}`}
               </Text>
             </View>
           ) : null}
           <View
             role="button"
-            accessibilityLabel={`查看 ${currentArt.title} 详情`}
-            onPress={() => props.onOpenDetail?.(currentArt)}
+            accessibilityLabel={`查看 ${currentArt().title} 详情`}
+            onPress={() => props.onOpenDetail?.(currentArt())}
             style={{
               paddingHorizontal: 20,
               paddingVertical: 14,
@@ -401,10 +401,10 @@ export function Tree__PtiloSpringStackReviewStageState_build(
             }}
           >
             <Text style={{ fontSize: 18, fontWeight: "800", color: "#FFFFFF" }}>
-              {currentArt.title}
+              {currentArt().title}
             </Text>
             <Text style={{ fontSize: 12.5, color: "rgba(255,255,255,0.82)" }}>
-              {currentArt.artistName}
+              {currentArt().artistName}
             </Text>
           </View>
         </Card>
@@ -438,19 +438,19 @@ export function Tree__PtiloSpringStackReviewStageState_build(
         />
         <Button
           testID="ptilo_quick_review_bookmark_btn"
-          variant={currentArt.bookmarked ? "filled" : "tonal"}
+          variant={currentArt().bookmarked ? "filled" : "tonal"}
           size="extraSmall"
-          label={currentArt.bookmarked ? "已收藏" : "收藏"}
-          accessibilityLabel={currentArt.bookmarked ? "取消收藏当前作品" : "收藏当前作品"}
-          onPress={() => props.onToggleBookmark?.(currentArt)}
+          label={currentArt().bookmarked ? "已收藏" : "收藏"}
+          accessibilityLabel={currentArt().bookmarked ? "取消收藏当前作品" : "收藏当前作品"}
+          onPress={() => props.onToggleBookmark?.(currentArt())}
         />
         <Button
           testID="ptilo_quick_review_keep_btn"
-          variant={currentArt.kept ? "filled" : "tonal"}
+          variant={currentArt().kept ? "filled" : "tonal"}
           size="extraSmall"
-          label={currentArt.kept ? "已保留" : "保留"}
-          accessibilityLabel={currentArt.kept ? "取消本地保留" : "本地保留当前作品"}
-          onPress={() => props.onToggleKeep?.(currentArt)}
+          label={currentArt().kept ? "已保留" : "保留"}
+          accessibilityLabel={currentArt().kept ? "取消本地保留" : "本地保留当前作品"}
+          onPress={() => props.onToggleKeep?.(currentArt())}
         />
         <Button
           testID="ptilo_quick_review_expand_btn"
@@ -466,7 +466,7 @@ export function Tree__PtiloSpringStackReviewStageState_build(
           size="extraSmall"
           label="详情"
           accessibilityLabel="查看作品详情"
-          onPress={() => props.onOpenDetail?.(currentArt)}
+          onPress={() => props.onOpenDetail?.(currentArt())}
         />
         <Button
           testID="ptilo_quick_review_next_btn"
@@ -474,7 +474,7 @@ export function Tree__PtiloSpringStackReviewStageState_build(
           size="extraSmall"
           label="下一张"
           accessibilityLabel="切换到下一张卡片"
-          onPress={() => advanceTo(safeIdx + 1)}
+          onPress={() => advanceTo(safeIdx() + 1)}
         />
       </Card>
     </View>

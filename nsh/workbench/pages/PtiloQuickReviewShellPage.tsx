@@ -81,6 +81,8 @@ import {
   QuickReviewPersistErrorBanner,
   type QuickReviewPersistError,
 } from "./ptilo_quick_review_shell_parts";
+import { TopBarConfiguredActions } from "../src/topBarZoneAdapter";
+import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 
 export {
   formatQuickReviewPersistError,
@@ -721,6 +723,72 @@ export function PtiloQuickReviewShellPage(
         showBackButton={props.isCompact && Boolean(props.onBack)}
         onBack={props.onBack}
         actions={headerActions()}
+        actionsSlot={() => {
+          const s = snapshot();
+          const mode = localPresentation();
+          const bubbleCount = props.bubbleCount ?? 0;
+          return (
+            <TopBarConfiguredActions
+              testID="quick-review-topbar-actions"
+              zoneConfig={() => store.resolveTopBarConfigForPage("quickReview")}
+              ruleSource="topBarActions"
+              size={() => 32}
+              spacing={2}
+              showCustomizeInOverflow={Boolean(props.onOpenTopBarCustomizer)}
+              onOpenCustomize={props.onOpenTopBarCustomizer}
+              actions={[
+                {
+                  id: "undo",
+                  testID: "quick-review-action-undo",
+                  label: "撤销",
+                  defaultPlacement: "visible",
+                  onPress: s.canUndo && !s.busy ? handleUndo : undefined,
+                  renderIcon: () => <VenireGlyph name="undo" size={15} />,
+                },
+                {
+                  id: "layout",
+                  testID: "quick-review-action-layout",
+                  label: PRESENTATION_LABELS[mode],
+                  defaultPlacement: "visible",
+                  onPress: !s.busy ? cyclePresentation : undefined,
+                  renderIcon: () => <VenireGlyph name="dashboard" size={15} />,
+                },
+                ...(mode !== "stack"
+                  ? [
+                      {
+                        id: "density",
+                        testID: "quick-review-action-density",
+                        label: "密度",
+                        defaultPlacement: "visible" as const,
+                        onPress: !s.busy ? () => showDensityPopover.update((v) => !v) : undefined,
+                        renderIcon: () => <VenireGlyph name="sliders" size={15} />,
+                      },
+                    ]
+                  : []),
+                {
+                  id: "settings",
+                  testID: "quick-review-action-settings",
+                  label: "设置",
+                  defaultPlacement: "visible",
+                  onPress: !s.busy ? () => showOptionsPanel.set(true) : undefined,
+                  renderIcon: () => <VenireGlyph name="settings" size={15} />,
+                },
+                ...(props.onOpenBubbles
+                  ? [
+                      {
+                        id: "bubbles",
+                        testID: "quick-review-action-bubbles",
+                        label: bubbleCount > 0 ? `气泡(${bubbleCount})` : "气泡",
+                        defaultPlacement: "visible" as const,
+                        onPress: props.onOpenBubbles,
+                        renderIcon: () => <VenireGlyph name="workspaces" size={15} />,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          );
+        }}
         onOpenCustomize={props.onOpenTopBarCustomizer}
       />
     );

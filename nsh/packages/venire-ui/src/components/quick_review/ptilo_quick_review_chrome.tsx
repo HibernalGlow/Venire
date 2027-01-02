@@ -25,6 +25,7 @@ export interface QuickReviewExpressiveHeaderProps {
   readonly showBackButton?: boolean;
   readonly onBack?: () => void;
   readonly actions?: readonly QuickReviewHeaderActionSpec[];
+  readonly actionsSlot?: () => JSX.Element;
   readonly onOpenCustomize?: () => void;
 }
 
@@ -125,7 +126,9 @@ export function Tree__QuickReviewExpressiveHeader_build(
       : `${props.mediaLabel ?? "插画"} · ${props.hasAccount === false ? "本地历史" : "推荐"}`);
   const actions = props.actions ?? [];
 
-  const renderActionButtons = () => (
+  const renderActionButtons = () => {
+    if (props.actionsSlot) return props.actionsSlot();
+    return (
     <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="快速回顾操作">
       {actions.map((action) => (
         <ButtonGroupItem
@@ -145,7 +148,8 @@ export function Tree__QuickReviewExpressiveHeader_build(
         />
       ) : null}
     </ButtonGroup>
-  );
+    );
+  };
 
   const renderIdentity = () => (
     <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flex: 1, minWidth: 0 }}>
@@ -250,7 +254,7 @@ export function Tree__QuickReviewExpressiveHeader_build(
           >
             {renderIdentity()}
           </View>
-          {actions.length > 0 || props.onOpenCustomize ? (
+          {actions.length > 0 || props.onOpenCustomize || props.actionsSlot ? (
             <Scroll
               horizontal={true}
               style={{ width: "100%" }}
@@ -270,7 +274,7 @@ export function Tree__QuickReviewExpressiveHeader_build(
           }}
         >
           {renderIdentity()}
-          {actions.length > 0 || props.onOpenCustomize ? renderActionButtons() : null}
+          {actions.length > 0 || props.onOpenCustomize || props.actionsSlot ? renderActionButtons() : null}
         </View>
       )}
 
