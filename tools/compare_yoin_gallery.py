@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
-"""1:1 Unclipped 2-page Gallery stitcher & comparison: Original Yoin Compose vs NSH VenireThemeGallery."""
+"""Stitch 4-page Original Yoin & NSH multi-theme galleries into side-by-side comparisons."""
 
 from __future__ import annotations
 
 import json
 import pathlib
-import sys
+from PIL import Image, ImageDraw
 
-try:
-    from PIL import Image, ImageDraw
-except ImportError as exc:
-    sys.stderr.write(f"Pillow is required: {exc}\n")
-    sys.exit(2)
-
-REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-DIR = REPO_ROOT / "nsh/migration/screenshots/yoin_gallery"
+DIR = pathlib.Path("/Users/glow/Base/Code/Freya/Venire/nsh/migration/screenshots/yoin_gallery")
+PAGES = (1, 2, 3, 4)
 
 KEY_ROLES = [
     "primary",
@@ -39,21 +33,24 @@ KEY_ROLES = [
 
 
 def stitch_vertical(prefix: str) -> pathlib.Path | None:
-    p1 = DIR / f"{prefix}_p1.png"
-    p2 = DIR / f"{prefix}_p2.png"
-    if not p1.exists() or not p2.exists():
-        print(f"[SKIP] missing pages for {prefix}")
+    paths = [DIR / f"{prefix}_p{i}.png" for i in PAGES]
+    if not all(p.exists() for p in paths):
+        missing = [p.name for p in paths if not p.exists()]
+        print(f"[SKIP] missing pages for {prefix}: {missing}")
         return None
-    im1 = Image.open(p1).convert("RGB")
-    im2 = Image.open(p2).convert("RGB")
     target_w = 1280
-    h1 = round(im1.height * target_w / im1.width)
-    h2 = round(im2.height * target_w / im2.width)
-    r1 = im1.resize((target_w, h1))
-    r2 = im2.resize((target_w, h2))
-    out = Image.new("RGB", (target_w, h1 + h2 + 6), (18, 18, 24))
-    out.paste(r1, (0, 0))
-    out.paste(r2, (0, h1 + 6))
+    resized = []
+    for p in paths:
+        im = Image.open(p).convert("RGB")
+        h = round(im.height * target_w / im.width)
+        resized.append(im.resize((target_w, h)))
+    gap = 6
+    total_h = sum(im.height for im in resized) + gap * (len(resized) - 1)
+    out = Image.new("RGB", (target_w, total_h), (18, 18, 24))
+    y = 0
+    for im in resized:
+        out.paste(im, (0, y))
+        y += im.height + gap
     out_path = DIR / f"{prefix}_full.png"
     out.save(out_path)
     print(f"[OK] {out_path} ({out.width}x{out.height})")
@@ -66,13 +63,13 @@ def stitch_pair(
     out_path: pathlib.Path,
     left_label: str,
     right_label: str,
+    target_h: int = 2400,
 ) -> bool:
     if not left_path or not right_path or not left_path.exists() or not right_path.exists():
         print(f"[SKIP] missing pair for {out_path.name}")
         return False
     left = Image.open(left_path).convert("RGB")
     right = Image.open(right_path).convert("RGB")
-    target_h = 1600
     lw = round(left.width * target_h / left.height)
     rw = round(right.width * target_h / right.height)
     canvas = Image.new("RGB", (lw + rw + 20, target_h + 44), (16, 16, 20))
@@ -93,7 +90,7 @@ def stitch_three(items: list[tuple[str, pathlib.Path | None]], out_path: pathlib
             print(f"[SKIP] missing strip image for {label}")
             return False
         loaded.append((label, Image.open(p).convert("RGB")))
-    target_h = 1200
+    target_h = 2000
     resized = [(label, im.resize((round(im.width * target_h / im.height), target_h))) for label, im in loaded]
     total_w = sum(im.width for _, im in resized) + 16 * (len(resized) - 1)
     canvas = Image.new("RGB", (total_w, target_h + 44), (16, 16, 20))
@@ -113,14 +110,9 @@ def print_roles(name: str) -> None:
     if not p.exists():
         return
     data = json.loads(p.read_text())
-    nsh_p = DIR / f"nsh_yoin_roles_{name}.json"
-    nsh = json.loads(nsh_p.read_text()) if nsh_p.exists() else {}
-    print(f"\n=== Color Role Comparison ({name}, seed=#6750A4) ===")
+    print(f"\n=== Original Yoin Color Roles ({name}, seed=#6750A4) ===")
     for role in KEY_ROLES:
-        ov = data.get(role, "-")
-        nv = nsh.get(role, "")
-        suffix = f"   | NSH: {nv}" if nv else ""
-        print(f"  {role:24s}: Orig={ov}{suffix}")
+        print(f"  {role:24s}: {data.get(role, '-')}")
 
 
 def main() -> int:
@@ -132,19 +124,31 @@ def main() -> int:
     nsh_md = stitch_vertical("nsh_m3e_gallery_dark")
     nsh_ed = stitch_vertical("nsh_energy_gallery_dark")
 
+    # Per-page 1:1 native-resolution side-by-side comparisons
+    for mode, m_label in (("dark", "Dark"), ("light", "Light")):
+        for page in PAGES:
+            stitch_pair(
+                DIR / f"orig_yoin_gallery_{mode}_p{page}.png",
+                DIR / f"nsh_yoin_gallery_{mode}_p{page}.png",
+                DIR / f"compare_gallery_yoin_{mode}_p{page}.png",
+                f"Original Yoin ({m_label}) · Page {page}/4",
+                f"NSH VenireThemeGallery Yoin ({m_label}) · Page {page}/4",
+                target_h=800,
+            )
+
     ok_d = stitch_pair(
         orig_d,
         nsh_yd,
         DIR / "compare_gallery_yoin_dark.png",
-        "Original Yoin Compose Desktop (Dark, #6750A4)",
-        "Venire NSH VenireThemeGallery — Yoin (Dark, #6750A4)",
+        "Original Yoin Compose Desktop (Dark, #6750A4, 4 Pages)",
+        "Venire NSH VenireThemeGallery — Yoin (Dark, #6750A4, 4 Pages)",
     )
     ok_l = stitch_pair(
         orig_l,
         nsh_yl,
         DIR / "compare_gallery_yoin_light.png",
-        "Original Yoin Compose Desktop (Light, #6750A4)",
-        "Venire NSH VenireThemeGallery — Yoin (Light, #6750A4)",
+        "Original Yoin Compose Desktop (Light, #6750A4, 4 Pages)",
+        "Venire NSH VenireThemeGallery — Yoin (Light, #6750A4, 4 Pages)",
     )
     ok_3 = stitch_three(
         [

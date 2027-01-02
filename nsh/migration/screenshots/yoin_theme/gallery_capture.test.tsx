@@ -1,41 +1,61 @@
-import { expect, open, test } from "nsh/test";
+import { open, test } from "nsh/test";
 
-test("captures unclipped 2-page multi-theme NSH VenireThemeGallery", async () => {
+async function waitForSnippet(
+  app: Awaited<ReturnType<typeof open>>,
+  snippet: string,
+) {
+  await app.waitUntil(() => app.texts().some((t) => t.includes(snippet)));
+}
+
+async function captureFourPages(
+  app: Awaited<ReturnType<typeof open>>,
+  prefix: string,
+) {
+  await waitForSnippet(app, "1. Color Roles & 7-Step Surface Ladder");
+  await app.screenshot(`../yoin_gallery/${prefix}_p1.png`);
+
+  await app.press("id:gallery-toggle-page");
+  await waitForSnippet(app, "4. Entity BackdropArtwork");
+  await app.screenshot(`../yoin_gallery/${prefix}_p2.png`);
+
+  await app.press("id:gallery-toggle-page");
+  await waitForSnippet(app, "7. Desktop Player BottomBar");
+  await app.screenshot(`../yoin_gallery/${prefix}_p3.png`);
+
+  await app.press("id:gallery-toggle-page");
+  await waitForSnippet(app, "10. Album Scrapbook");
+  await app.screenshot(`../yoin_gallery/${prefix}_p4.png`);
+
+  await app.press("id:gallery-toggle-page");
+  await waitForSnippet(app, "1. Color Roles & 7-Step Surface Ladder");
+}
+
+test("captures Yoin Dark and Light 4-page galleries", async () => {
   const app = await open("./GalleryApp.tsx", {
     platform: "macos",
     width: 1280,
     height: 800,
   });
 
-  // Yoin Dark (P1 + P2)
-  expect(app.texts().some((t) => t.includes("1. Color Roles & 7-Step Surface Ladder"))).toBe(true);
-  await app.screenshot("../yoin_gallery/nsh_yoin_gallery_dark_p1.png");
-  await app.press("gallery-toggle-page");
-  expect(app.texts().some((t) => t.includes("4. Expressive Entity Shapes"))).toBe(true);
-  await app.screenshot("../yoin_gallery/nsh_yoin_gallery_dark_p2.png");
+  await captureFourPages(app, "nsh_yoin_gallery_dark");
 
-  // Yoin Light (P2 + P1)
   await app.press("gallery-toggle-mode");
-  expect(app.texts().some((t) => t.includes("Light"))).toBe(true);
-  await app.screenshot("../yoin_gallery/nsh_yoin_gallery_light_p2.png");
-  await app.press("gallery-toggle-page");
-  expect(app.texts().some((t) => t.includes("1. Color Roles"))).toBe(true);
-  await app.screenshot("../yoin_gallery/nsh_yoin_gallery_light_p1.png");
+  await waitForSnippet(app, "Light");
+  await captureFourPages(app, "nsh_yoin_gallery_light");
+});
 
-  // M3E Dark (P1 + P2)
-  await app.press("gallery-toggle-mode");
-  await app.press("gallery-next-pack");
-  expect(app.texts().some((t) => t.includes("material_3_expressive"))).toBe(true);
-  await app.screenshot("../yoin_gallery/nsh_m3e_gallery_dark_p1.png");
-  await app.press("gallery-toggle-page");
-  expect(app.texts().some((t) => t.includes("4. Expressive Entity Shapes"))).toBe(true);
-  await app.screenshot("../yoin_gallery/nsh_m3e_gallery_dark_p2.png");
+test("captures M3E and EnergyUI Dark 4-page galleries", async () => {
+  const app = await open("./GalleryApp.tsx", {
+    platform: "macos",
+    width: 1280,
+    height: 800,
+  });
 
-  // EnergyUI Dark (P2 + P1)
   await app.press("gallery-next-pack");
-  expect(app.texts().some((t) => t.includes("venire_energy"))).toBe(true);
-  await app.screenshot("../yoin_gallery/nsh_energy_gallery_dark_p2.png");
-  await app.press("gallery-toggle-page");
-  expect(app.texts().some((t) => t.includes("1. Color Roles"))).toBe(true);
-  await app.screenshot("../yoin_gallery/nsh_energy_gallery_dark_p1.png");
+  await waitForSnippet(app, "material_3_expressive");
+  await captureFourPages(app, "nsh_m3e_gallery_dark");
+
+  await app.press("gallery-next-pack");
+  await waitForSnippet(app, "venire_energy");
+  await captureFourPages(app, "nsh_energy_gallery_dark");
 });

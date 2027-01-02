@@ -15,7 +15,7 @@ const PACK_CYCLE = [
 export function GalleryApp() {
   const packIdx = signal(0);
   const dark = signal(true);
-  const page = signal<1 | 2>(1);
+  const page = signal<1 | 2 | 3 | 4>(1);
   const active = () => PACK_CYCLE[packIdx()];
 
   return (
@@ -32,16 +32,17 @@ export function GalleryApp() {
       <View
         style={{
           position: "absolute",
-          top: 23,
-          right: 170,
+          top: 19,
+          right: 185,
           flexDirection: "row",
           columnGap: 6,
         }}
       >
         <View
           role="button"
+          testID="gallery-toggle-page"
           accessibilityLabel="gallery-toggle-page"
-          onPress={() => page.update((p) => (p === 1 ? 2 : 1))}
+          onPress={() => page.set(page() === 4 ? 1 : ((page() + 1) as 1 | 2 | 3 | 4))}
           style={{
             height: 28,
             paddingHorizontal: 11,
