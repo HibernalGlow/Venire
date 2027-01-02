@@ -50,6 +50,8 @@ pub const ROOM_ENOUGH: u32 = 512;
 pub const THUMB_OVERSCAN_PX: f64 = 2.0;
 /// Crisp upscale trigger ratio (`1.05x`).
 pub const CRISP_FROM: f64 = 1.05;
+/// Empirical outer decode concurrency cap for ultra-HD AVIF (R227/R244AK: 2w/4w give 0.56x-1.03x speedup with high RSS spike).
+pub const OUTER_DECODE_CONCURRENCY_CAP: u8 = 1;
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -224,6 +226,8 @@ pub struct ReaderTileBudgetState {
     pub evicted_total: u64,
     pub coalesced_total: u64,
     pub rejected_stale_total: u64,
+    pub cache_hits: u64,
+    pub cache_misses: u64,
 }
 
 impl Default for ReaderTileBudgetState {
@@ -246,6 +250,8 @@ impl Default for ReaderTileBudgetState {
             evicted_total: 0,
             coalesced_total: 0,
             rejected_stale_total: 0,
+            cache_hits: 0,
+            cache_misses: 0,
         }
     }
 }
@@ -271,6 +277,10 @@ pub struct ReaderTileBudgetView {
     pub evicted_total: u64,
     pub coalesced_total: u64,
     pub rejected_stale_total: u64,
+    pub cache_hits: u64,
+    pub cache_misses: u64,
+    pub cache_hit_rate_bps: u16,
+    pub outer_decode_concurrency_cap: u8,
 }
 
 // ── Pure Rosier v0.23.0 Math Functions ─────────────────────────────────────
@@ -651,6 +661,11 @@ impl ReaderTileBudgetState {
             ReaderTileBudgetEvent::RegisterTexture { key, bytes, pinned } => {
                 let tick = self.bump_tick();
                 let k = key.trim().to_string();
+                if self.textures.contains_key(&k) {
+                    self.cache_hits = self.cache_hits.saturating_add(1);
+                } else {
+                    self.cache_misses = self.cache_misses.saturating_add(1);
+                }
                 self.textures.insert(
                     k.clone(),
                     TextureCacheEntry {
@@ -669,12 +684,14 @@ impl ReaderTileBudgetState {
             ReaderTileBudgetEvent::TouchTexture { key } => {
                 let k = key.trim();
                 if self.textures.contains_key(k) {
+                    self.cache_hits = self.cache_hits.saturating_add(1);
                     let tick = self.bump_tick();
                     if let Some(entry) = self.textures.get_mut(k) {
                         entry.last_used_tick = tick;
                     }
                     true
                 } else {
+                    self.cache_misses = self.cache_misses.saturating_add(1);
                     false
                 }
             }
@@ -704,6 +721,8 @@ impl ReaderTileBudgetState {
                 self.active_detail = None;
                 let keys: Vec<String> = self.textures.keys().cloned().collect();
                 self.textures.clear();
+                self.cache_hits = 0;
+                self.cache_misses = 0;
                 if !keys.is_empty() {
                     effects.push(ReaderTileBudgetEffect::EvictTextures { keys });
                 }
@@ -746,6 +765,19 @@ impl ReaderTileBudgetState {
             evicted_total: self.evicted_total,
             coalesced_total: self.coalesced_total,
             rejected_stale_total: self.rejected_stale_total,
+            cache_hits: self.cache_hits,
+            cache_misses: self.cache_misses,
+            cache_hit_rate_bps: {
+                let total_lookups = self.cache_hits.saturating_add(self.cache_misses);
+                if total_lookups == 0 {
+                    0
+                } else {
+                    ((u128::from(self.cache_hits).saturating_mul(10_000))
+                        / u128::from(total_lookups))
+                    .min(10_000) as u16
+                }
+            },
+            outer_decode_concurrency_cap: OUTER_DECODE_CONCURRENCY_CAP,
         }
     }
 }
@@ -966,5 +998,38 @@ mod tests {
         assert!((crop.normalized[1] - 0.20).abs() < 1e-6);
         assert!((crop.normalized[2] - 0.75).abs() < 1e-6);
         assert!((crop.normalized[3] - 0.7333333).abs() < 1e-5);
+    }
+
+    #[test]
+    fn cache_hit_rate_and_outer_concurrency_cap_are_tracked() {
+        let mut state = ReaderTileBudgetState::default();
+        assert_eq!(state.view().outer_decode_concurrency_cap, 1);
+        assert_eq!(state.view().cache_hit_rate_bps, 0);
+
+        state
+            .apply(ReaderTileBudgetEvent::RegisterTexture {
+                key: "page-0".into(),
+                bytes: 1024,
+                pinned: false,
+            })
+            .unwrap();
+        state
+            .apply(ReaderTileBudgetEvent::TouchTexture {
+                key: "page-0".into(),
+            })
+            .unwrap();
+        state
+            .apply(ReaderTileBudgetEvent::TouchTexture {
+                key: "missing".into(),
+            })
+            .unwrap();
+        let view = state.view();
+        assert_eq!(view.cache_hits, 1);
+        assert_eq!(view.cache_misses, 2);
+        assert_eq!(view.cache_hit_rate_bps, 3333);
+
+        state.apply(ReaderTileBudgetEvent::Clear).unwrap();
+        assert_eq!(state.view().cache_hits, 0);
+        assert_eq!(state.view().cache_misses, 0);
     }
 }
