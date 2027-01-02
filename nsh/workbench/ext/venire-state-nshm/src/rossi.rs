@@ -2,8 +2,8 @@
 //! so NSH TSX stays a pure rendering shell without duplicating Dart rules
 //! or bloating `VenireViewModel` with large lists.
 
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize,Serialize};
+use serde_json::Value;
 use venire_state_core::domain::{
     rossi_detail_layout::{
         RossiDetailLayoutPatch, clamp_preview_percent, plan_reset_layout, plan_set_independent,
@@ -33,9 +33,20 @@ use venire_state_core::domain::{
     rossi_sync_config::{PluginSyncItem, merge_plugin_sync_lists, merge_settings_lww},
 };
 
+use venire_state_core::domain::{
+    rossi_detail_layout::{RossiDetailLayoutSnapshot,RossiDetailWritePlan},
+    rossi_reader_engine::{SpreadDecision,PrefetchTask,VirtualizedViewportResult},
+    rossi_reader_session::{SuperResolutionDecision, QuickReadDecision},
+    rossi_shelf::{ContextMenuPlan, HistoryInsightsBundle, PortableImportReport},
+    rossi_policy::ChineseTranslationMatch,
+    skwir_session::{SkwirPauseCacheInput,SkwirPauseCacheDecision,resolve_skwir_pause_cache_action},
+};
+
+#[cfg_attr(feature="schema",derive(schemars::JsonSchema))]
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
-enum RossiQuery {
+pub enum RossiQuery {
+    ResolveSkwirPauseCache {input:SkwirPauseCacheInput},
     ProjectCards {
         settings: Value,
         #[serde(default)]
@@ -212,9 +223,67 @@ fn default_true() -> bool {
     true
 }
 
-pub fn query(request_json: &str) -> Result<Value, String> {
-    let req: RossiQuery = serde_json::from_str(request_json).map_err(|e| e.to_string())?;
-    match req {
+#[cfg_attr(feature="schema",derive(schemars::JsonSchema))]
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct CardProjection {
+    show_download:bool,show_read:bool,show_unread:bool,
+    translation:ChineseTranslationMatch, highlights:CardHighlights,
+}
+
+#[cfg_attr(feature="schema",derive(schemars::JsonSchema))]
+#[derive(Serialize,Deserialize)]
+pub struct CardHighlights {
+    tags: Vec<String>, artist: Option<String>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    labels: Option<std::collections::BTreeMap<String,String>>,
+}
+
+#[cfg_attr(feature="schema",derive(schemars::JsonSchema))]
+#[derive(Serialize)]
+#[serde(tag="op",content="data",rename_all="snake_case")]
+pub enum RossiResult {
+    ResolveSkwirPauseCache(SkwirPauseCacheDecision),
+    ProjectCards(Vec<CardProjection>),
+    FilterComments(Vec<RossiCommentNode>),
+    FilterSearchHistory(Vec<String>),
+    IsRestrictedSource{restricted:bool},
+    TranslateTag{translations:Vec<String>},
+    ResolveContextMenu(ContextMenuPlan),
+    HistoryInsights(HistoryInsightsBundle),
+    PortableExport{format:String,version:u32,entries:Vec<PortableComicRecord>},
+    PortableImport(PortableImportReport),
+    CompareVersion{ordering:i8},
+    EvalSrCondition(SuperResolutionDecision),
+    ResolveQuickRead(Option<QuickReadDecision>),
+    FindDownloadChapter{chapter:Option<DownloadChapterRef>},
+    MergeSettingsLww{merged:serde_json::Map<String,Value>,timestamps:std::collections::BTreeMap<String,i64>,#[serde(rename="remoteWins")] remote_wins:usize},
+    MergePluginSync(Vec<PluginSyncItem>),
+    DetailLayoutResolve(RossiDetailLayoutSnapshot),
+    DetailLayoutClampPercent{#[serde(rename="previewPercent")] preview_percent:u32},
+    DetailLayoutPreviewHeight{height:i64},
+    DetailLayoutSourceKey{key:String},
+    DetailLayoutSetIndependent(RossiDetailWritePlan),
+    DetailLayoutUpdate(RossiDetailWritePlan),
+    DetailLayoutReset(RossiDetailWritePlan),
+    ReaderResolveSpread(SpreadDecision),
+    ReaderStepPageTurn{#[serde(rename="nextPage")] next_page:usize},
+    ReaderComputePrefetchWindow(Vec<PrefetchTask>),
+    ReaderComputeVirtualizedViewport(VirtualizedViewportResult),
+    #[serde(rename_all="camelCase")]
+    ReaderProgressMetrics{progress_ratio:f64,edge_progress_ratio:f64,track_position_percent:f64,show_slider_ticks:bool},
+}
+
+pub fn response(raw:&str)->String {
+    #[derive(Serialize)]
+    struct Success {ok:bool, #[serde(flatten)] result:RossiResult}
+    crate::wire::response(crate::wire::decode(raw).and_then(query).map(|result|Success{ok:true,result}))
+}
+
+fn query(req:RossiQuery) -> Result<RossiResult,String> {
+    use RossiResult as R;
+    Ok(match req {
+        RossiQuery::ResolveSkwirPauseCache{input}=>R::ResolveSkwirPauseCache(resolve_skwir_pause_cache_action(&input)),
         RossiQuery::ProjectCards {
             settings,
             policy,
@@ -224,7 +293,7 @@ pub fn query(request_json: &str) -> Result<Value, String> {
             selection_mode,
         } => {
             let hl = Highlights::new(&settings);
-            let out: Vec<Value> = items
+            let out: Result<Vec<_>,String> = items
                 .iter()
                 .map(|item| {
                     let plugin_id = item["pluginId"].as_str().unwrap_or_default();
@@ -243,27 +312,25 @@ pub fn query(request_json: &str) -> Result<Value, String> {
                     } else {
                         Default::default()
                     };
-                    let highlights = hl.project(item);
-                    json!({
-                        "showDownload": policy.show_download_badge(plugin_id, comic_id, card_enabled, selection_mode),
-                        "showRead": policy.show_read_button(plugin_id, comic_id, card_enabled, selection_mode),
-                        "showUnread": policy.show_unread_indicator(unread, selection_mode),
-                        "translation": translation,
-                        "highlights": highlights,
+                    let highlights = serde_json::from_value(hl.project(item)).map_err(|e|e.to_string())?;
+                    Ok(CardProjection{
+                        show_download:policy.show_download_badge(plugin_id, comic_id, card_enabled, selection_mode),
+                        show_read:policy.show_read_button(plugin_id, comic_id, card_enabled, selection_mode),
+                        show_unread:policy.show_unread_indicator(unread, selection_mode),
+                        translation,highlights,
                     })
-                })
-                .collect();
-            Ok(Value::Array(out))
+                }).collect();
+            R::ProjectCards(out?)
         }
         RossiQuery::FilterComments {
             comments,
             masked_keywords,
         } => {
             let kws = normalize_masked_keywords(&masked_keywords);
-            serde_json::to_value(filter_masked_comments(&comments, &kws)).map_err(|e| e.to_string())
+            R::FilterComments(filter_masked_comments(&comments, &kws))
         }
         RossiQuery::FilterSearchHistory { history, query } => {
-            Ok(json!(filter_search_history(&history, &query)))
+            R::FilterSearchHistory(filter_search_history(&history, &query))
         }
         RossiQuery::IsRestrictedSource {
             uuid,
@@ -271,42 +338,36 @@ pub fn query(request_json: &str) -> Result<Value, String> {
             describe,
             repo,
             declared_restricted,
-        } => Ok(json!({
-            "restricted": is_restricted_source(&uuid, &name, &describe, &repo, declared_restricted)
-        })),
-        RossiQuery::TranslateTag { tag } => Ok(json!({
-            "translations": lookup_tag_translations(&tag)
-        })),
+        } => R::IsRestrictedSource{restricted:is_restricted_source(&uuid,&name,&describe,&repo,declared_restricted)},
+        RossiQuery::TranslateTag{tag}=>R::TranslateTag{translations:lookup_tag_translations(&tag)},
         RossiQuery::ResolveContextMenu {
             definition,
             layout,
             max_strip_items,
-        } => serde_json::to_value(resolve_context_menu(
+        } => R::ResolveContextMenu(resolve_context_menu(
             &definition,
             layout.as_ref(),
             max_strip_items.unwrap_or(MAX_CONTEXT_MENU_STRIP_ITEMS),
-        ))
-        .map_err(|e| e.to_string()),
+        )),
         RossiQuery::HistoryInsights {
             events,
             today_day_number,
-        } => serde_json::to_value(build_history_insights(&events, today_day_number))
-            .map_err(|e| e.to_string()),
-        RossiQuery::PortableExport { kind, records } => Ok(export_portable_library(&kind, &records)),
-        RossiQuery::PortableImport { payload } => {
-            serde_json::to_value(import_portable_library(&payload)).map_err(|e| e.to_string())
+        } => R::HistoryInsights(build_history_insights(&events, today_day_number)),
+        RossiQuery::PortableExport { kind, records } => {
+            let data=export_portable_library(&kind,&records);
+            R::PortableExport{format:data["format"].as_str().ok_or("invalid format")?.into(), version:data["version"].as_u64().ok_or("invalid version")? as u32,entries:records}
         }
+        RossiQuery::PortableImport{payload}=>R::PortableImport(import_portable_library(&payload)),
         RossiQuery::CompareVersion { left, right } => {
             let cmp = match compare_version(&left, &right) {
                 std::cmp::Ordering::Less => -1,
                 std::cmp::Ordering::Equal => 0,
                 std::cmp::Ordering::Greater => 1,
             };
-            Ok(json!({ "ordering": cmp }))
+            R::CompareVersion{ordering:cmp}
         }
         RossiQuery::EvalSrCondition { enabled, input } => {
-            serde_json::to_value(evaluate_super_resolution_condition(enabled, &input))
-                .map_err(|e| e.to_string())
+            R::EvalSrCondition(evaluate_super_resolution_condition(enabled, &input))
         }
         RossiQuery::ResolveQuickRead {
             last_read_chapter_id,
@@ -314,21 +375,18 @@ pub fn query(request_json: &str) -> Result<Value, String> {
             ordered_chapter_ids,
             read_chapter_ids,
             downloaded_chapter_ids,
-        } => serde_json::to_value(resolve_quick_read(
+        } => R::ResolveQuickRead(resolve_quick_read(
             last_read_chapter_id.as_deref(),
             last_read_page_index,
             &ordered_chapter_ids,
             &read_chapter_ids,
             &downloaded_chapter_ids,
-        ))
-        .map_err(|e| e.to_string()),
+        )),
         RossiQuery::FindDownloadChapter {
             chapters,
             target,
             fallback_to_first,
-        } => Ok(json!({
-            "chapter": find_download_chapter(&chapters, &target, fallback_to_first)
-        })),
+        } => R::FindDownloadChapter{chapter:find_download_chapter(&chapters,&target,fallback_to_first).cloned()},
         RossiQuery::MergeSettingsLww {
             local,
             local_ts,
@@ -337,38 +395,32 @@ pub fn query(request_json: &str) -> Result<Value, String> {
         } => {
             let (merged, merged_ts, remote_wins) =
                 merge_settings_lww(&local, &local_ts, &remote, &remote_ts);
-            Ok(json!({
-                "merged": merged,
-                "timestamps": merged_ts,
-                "remoteWins": remote_wins,
-            }))
+            R::MergeSettingsLww{merged,timestamps:merged_ts,remote_wins}
         }
         RossiQuery::MergePluginSync { local, remote } => {
-            serde_json::to_value(merge_plugin_sync_lists(&local, &remote))
-                .map_err(|e| e.to_string())
+            R::MergePluginSync(merge_plugin_sync_lists(&local, &remote))
         }
         RossiQuery::DetailLayoutResolve {
             plugin_id,
             site_raw,
             source_raw,
             revision,
-        } => serde_json::to_value(resolve_detail_layout_from_raw(
+        } => R::DetailLayoutResolve(resolve_detail_layout_from_raw(
             &plugin_id,
             site_raw.as_deref(),
             source_raw.as_deref(),
             revision,
-        ))
-        .map_err(|e| e.to_string()),
+        )),
         RossiQuery::DetailLayoutClampPercent { value } => {
-            Ok(json!({ "previewPercent": clamp_preview_percent(value) }))
+            R::DetailLayoutClampPercent{preview_percent:clamp_preview_percent(value)}
         }
         RossiQuery::DetailLayoutPreviewHeight {
             height,
             strip,
             percent,
-        } => Ok(json!({ "height": rossi_preview_height(height, strip, percent) })),
+        } => R::DetailLayoutPreviewHeight{height:rossi_preview_height(height,strip,percent)},
         RossiQuery::DetailLayoutSourceKey { plugin_id } => {
-            Ok(json!({ "key": rossi_source_key(&plugin_id) }))
+            R::DetailLayoutSourceKey{key:rossi_source_key(&plugin_id)}
         }
         RossiQuery::DetailLayoutSetIndependent {
             plugin_id,
@@ -376,92 +428,84 @@ pub fn query(request_json: &str) -> Result<Value, String> {
             source_raw,
             enabled,
             revision,
-        } => serde_json::to_value(plan_set_independent(
+        } => R::DetailLayoutSetIndependent(plan_set_independent(
             &plugin_id,
             site_raw.as_deref(),
             source_raw.as_deref(),
             enabled,
             revision,
-        ))
-        .map_err(|e| e.to_string()),
+        )),
         RossiQuery::DetailLayoutUpdate {
             plugin_id,
             site_raw,
             source_raw,
             patch,
             revision,
-        } => serde_json::to_value(plan_update_layout(
+        } => R::DetailLayoutUpdate(plan_update_layout(
             &plugin_id,
             site_raw.as_deref(),
             source_raw.as_deref(),
             patch,
             revision,
-        ))
-        .map_err(|e| e.to_string()),
+        )),
         RossiQuery::DetailLayoutReset {
             plugin_id,
             site_raw,
             source_raw,
             detached,
             revision,
-        } => serde_json::to_value(plan_reset_layout(
+        } => R::DetailLayoutReset(plan_reset_layout(
             &plugin_id,
             site_raw.as_deref(),
             source_raw.as_deref(),
             detached,
             revision,
-        ))
-        .map_err(|e| e.to_string()),
+        )),
         RossiQuery::ReaderResolveSpread {
             current_index,
             total_pages,
             double_page,
             cover_alone,
             rtl,
-        } => serde_json::to_value(resolve_visible_spread(
+        } => R::ReaderResolveSpread(resolve_visible_spread(
             current_index,
             total_pages,
             double_page,
             cover_alone,
             rtl,
-        ))
-        .map_err(|e| e.to_string()),
+        )),
         RossiQuery::ReaderStepPageTurn {
             current_index,
             total_pages,
             double_page,
             cover_alone,
             delta,
-        } => Ok(json!({
-            "nextPage": step_page_turn(current_index, total_pages, double_page, cover_alone, delta)
-        })),
+        }=>R::ReaderStepPageTurn{next_page:step_page_turn(current_index,total_pages,double_page,cover_alone,delta)},
         RossiQuery::ReaderComputePrefetchWindow {
             current_index,
             total_pages,
             options,
-        } => serde_json::to_value(compute_prefetch_window(current_index, total_pages, options))
-            .map_err(|e| e.to_string()),
+        } => R::ReaderComputePrefetchWindow(compute_prefetch_window(current_index, total_pages, options)),
         RossiQuery::ReaderComputeVirtualizedViewport {
             pages,
             scroll_y,
             viewport_height,
             options,
-        } => serde_json::to_value(compute_virtualized_viewport(
+        } => R::ReaderComputeVirtualizedViewport(compute_virtualized_viewport(
             &pages,
             scroll_y,
             viewport_height,
             &options,
-        ))
-        .map_err(|e| e.to_string()),
+        )),
         RossiQuery::ReaderProgressMetrics {
             page_index,
             total_pages,
             rtl,
-        } => Ok(json!({
-            "progressRatio": compute_progress_ratio(page_index, total_pages),
-            "edgeProgressRatio": compute_edge_progress_ratio(page_index, total_pages),
-            "trackPositionPercent": compute_track_position_percent(page_index, total_pages, rtl),
-            "showSliderTicks": should_show_slider_ticks(total_pages),
-        })),
-    }
+        } => R::ReaderProgressMetrics{
+            progress_ratio:compute_progress_ratio(page_index,total_pages),
+            edge_progress_ratio:compute_edge_progress_ratio(page_index,total_pages),
+            track_position_percent:compute_track_position_percent(page_index,total_pages,rtl),
+            show_slider_ticks:should_show_slider_ticks(total_pages),
+        },
+    })
 }

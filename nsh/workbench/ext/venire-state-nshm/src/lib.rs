@@ -16,6 +16,7 @@ mod detail_panel;
 mod dev_launcher;
 mod reactions;
 mod rossi;
+pub use rossi::{RossiQuery, RossiResult};
 mod rossi_pages;
 mod scroll_chrome;
 mod search_workspace;
