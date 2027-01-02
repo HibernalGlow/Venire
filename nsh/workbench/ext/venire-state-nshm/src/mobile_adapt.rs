@@ -68,32 +68,38 @@ pub fn dispatch(id: u64, request_json: &str) -> String {
             .to_string();
         }
     };
-    SESSIONS.dispatch(id, |state| match state.apply(event) {
-        Ok(step) => {
-            let env = DispatchEnvelope {
-                ok: true,
-                revision: state.revision,
-                result: step,
-                view: state.view(),
-                error: None,
-            };
-            serde_json::to_string(&env).unwrap_or_default()
-        }
-        Err(err) => {
-            let env = DispatchEnvelope::<serde_json::Value> {
-                ok: false,
-                revision: state.revision,
-                result: None,
-                view: state.view(),
-                error: Some(err),
-            };
-            serde_json::to_string(&env).unwrap_or_default()
-        }
-    })
+    SESSIONS
+        .dispatch(id, |state| match state.apply(event) {
+            Ok(step) => {
+                let env = DispatchEnvelope {
+                    ok: true,
+                    revision: state.revision,
+                    result: step,
+                    view: state.view(),
+                    error: None,
+                };
+                Some(serde_json::to_string(&env).unwrap_or_default())
+            }
+            Err(err) => {
+                let env = DispatchEnvelope::<serde_json::Value> {
+                    ok: false,
+                    revision: state.revision,
+                    result: None,
+                    view: state.view(),
+                    error: Some(err),
+                };
+                Some(serde_json::to_string(&env).unwrap_or_default())
+            }
+        })
+        .unwrap_or_default()
 }
 
 pub fn view(id: u64) -> String {
-    SESSIONS.dispatch(id, |state| serde_json::to_string(&state.view()).unwrap_or_default())
+    SESSIONS
+        .dispatch(id, |state| {
+            Some(serde_json::to_string(&state.view()).unwrap_or_default())
+        })
+        .unwrap_or_default()
 }
 
 pub fn filter_tabs(request_json: &str) -> String {
