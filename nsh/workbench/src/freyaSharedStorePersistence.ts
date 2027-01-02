@@ -329,18 +329,24 @@ export function createFreyaStorePersistence(
   // Optimistic reads stay synchronous. Order overlapping writes to the same
   // key so a slower previous drag sample cannot replace the released value.
   const writing = new Map<string, Promise<void>>();
-  const setSettingValue = async (key: string, value: unknown): Promise<void> => {
+  const publishSetting = (key: string, value: unknown) => {
     snapshot.update((prev) => writeNested(prev, key, value));
     kvCache.update((prev) => ({ ...prev, [key]: encodeSettingValue(value) }));
     if (isFreyaLanguageKey(key)) {
       setVenireLocale(typeof value === "string" ? value : value == null ? null : String(value));
     }
+  };
+  const setSettingValue = async (key: string, value: unknown): Promise<void> => {
+    // Dialog drafts must remain cancellable after a failed disk write.
+    const confirmFirst = key.startsWith("navigation.sidebarGroups.");
+    if (!confirmFirst) publishSetting(key, value);
     const previous = writing.get(key);
     const save = () => adapter.saveSetting(key, value);
     const request = previous ? previous.then(save, save) : save();
     writing.set(key, request);
     try {
       await request;
+      if (confirmFirst) publishSetting(key, value);
     } finally {
       if (writing.get(key) === request) writing.delete(key);
     }

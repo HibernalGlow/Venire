@@ -459,4 +459,49 @@ describe("createWulfperlThumbCacheController", () => {
     expect(outcome.snapshot.epoch).toBe(3);
     expect(mock.getPlanCalls().length).toBe(0);
   });
+
+  test("delegates dual-queue scheduler steps and guards stale confirmBeforeIo", () => {
+    const mock = createMockAdapter();
+    const calls: string[] = [];
+    const controller = createWulfperlThumbCacheController({
+      ...mock.adapter,
+      nextLightJob: (workerIdx) => {
+        calls.push(`nextLight:${workerIdx}`);
+        return { index: 2, side: 320, epoch: 1, class: "heavy", byteSize: 4096 };
+      },
+      nextHeavyJob: (workerIdx) => {
+        calls.push(`nextHeavy:${workerIdx}`);
+        return { index: 2, side: 320, epoch: 1, class: "heavy", byteSize: 4096 };
+      },
+      handoffToHeavy: (index, side, epoch, byteSize) => {
+        calls.push(`handoff:${index}:${side}:${epoch}:${byteSize}`);
+        return true;
+      },
+      confirmBeforeIo: (index, side, epoch) => {
+        calls.push(`confirm:${index}:${side}:${epoch}`);
+        return true;
+      },
+      finishJob: (index, side, epoch) => {
+        calls.push(`finish:${index}:${side}:${epoch}`);
+      },
+    });
+
+    controller.planFrame({ sourceKey: "dir:/dual", side: 320, visible: [0, 1, 2] });
+    const light = controller.nextLightJob(0);
+    expect(light?.class).toBe("heavy");
+    expect(controller.handoffToHeavy(2, 320, 1, 4096)).toBe(true);
+    const heavy = controller.nextHeavyJob(0);
+    expect(heavy?.index).toBe(2);
+    expect(controller.confirmBeforeIo(2, 320, 1)).toBe(true);
+    expect(controller.confirmBeforeIo(2, 320, 999)).toBe(false);
+    controller.finishJob(2, 320, 1);
+
+    expect(calls).toEqual([
+      "nextLight:0",
+      "handoff:2:320:1:4096",
+      "nextHeavy:0",
+      "confirm:2:320:1",
+      "finish:2:320:1",
+    ]);
+  });
 });

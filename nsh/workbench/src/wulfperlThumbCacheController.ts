@@ -10,9 +10,14 @@
 
 import {
   clearThumbCache,
+  confirmThumbJobBeforeIo,
   finishThumbCacheEntry,
+  finishThumbJob,
   getThumbSchedulerStats,
+  handoffThumbJobToHeavy,
   isThumbCacheBridgeAvailable,
+  nextHeavyThumbJob,
+  nextLightThumbJob,
   planThumbCacheFrame,
   planThumbViewportEntries,
   planThumbViewportFrame,
@@ -23,6 +28,7 @@ import {
   type ThumbCacheFinishResult,
   type ThumbCachePlanSnapshot,
   type ThumbCacheRemapResult,
+  type ThumbJobSnapshot,
   type ThumbSchedulerStatsSnapshot,
   type ThumbScrollDir,
   type ThumbViewportPlanSnapshot,
@@ -69,6 +75,20 @@ export interface WulfperlThumbCacheAdapter {
     insertedCount: number,
   ) => ThumbCacheRemapResult;
   readonly getStats?: () => ThumbSchedulerStatsSnapshot;
+  readonly nextLightJob?: (workerIdx: number) => ThumbJobSnapshot | null;
+  readonly nextHeavyJob?: (workerIdx: number) => ThumbJobSnapshot | null;
+  readonly handoffToHeavy?: (
+    index: number,
+    side: number,
+    epoch: number,
+    byteSize: number,
+  ) => boolean;
+  readonly confirmBeforeIo?: (
+    index: number,
+    side: number,
+    epoch: number,
+  ) => boolean;
+  readonly finishJob?: (index: number, side: number, epoch: number) => void;
 }
 
 export interface WulfperlThumbCacheFrameInput {
@@ -130,6 +150,20 @@ export interface WulfperlThumbCacheController {
     insertedCount?: number,
   ) => ThumbCacheRemapResult | null;
   readonly getStats: () => ThumbSchedulerStatsSnapshot | null;
+  readonly nextLightJob: (workerIdx?: number) => ThumbJobSnapshot | null;
+  readonly nextHeavyJob: (workerIdx?: number) => ThumbJobSnapshot | null;
+  readonly handoffToHeavy: (
+    index: number,
+    side: number,
+    epoch: number,
+    byteSize?: number,
+  ) => boolean;
+  readonly confirmBeforeIo: (
+    index: number,
+    side: number,
+    epoch: number,
+  ) => boolean;
+  readonly finishJob: (index: number, side: number, epoch: number) => void;
   readonly reset: () => ThumbCacheClearResult;
   readonly getState: () => WulfperlThumbCacheControllerState;
   readonly isAvailable: () => boolean;
@@ -145,6 +179,11 @@ const DEFAULT_ADAPTER: WulfperlThumbCacheAdapter = {
   clear: clearThumbCache,
   remapShift: remapThumbCacheShift,
   getStats: getThumbSchedulerStats,
+  nextLightJob: nextLightThumbJob,
+  nextHeavyJob: nextHeavyThumbJob,
+  handoffToHeavy: handoffThumbJobToHeavy,
+  confirmBeforeIo: confirmThumbJobBeforeIo,
+  finishJob: finishThumbJob,
 };
 
 function toNonNegInt(value: number): number {

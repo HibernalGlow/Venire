@@ -13,6 +13,8 @@ import { setBreezeFacadeForRuntime } from "./src/rossiBackend";
 import {
   VenireAmbientAurora,
   VenireThemeProvider,
+  YOIN_SHELL_LAYOUT,
+  clampYoinSidebarWidth,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/theme";
 import { createShellRooms } from "./src/appShellRooms";
@@ -97,6 +99,13 @@ export function App() {
   const sharedStore = createFreyaSharedStore();
   const isDark = computed(() => sharedStore.isDark());
   const sidebarExpanded = () => sharedStore.sidebarExpanded();
+  const sidebarCustomWidth = signal<number | null>(null);
+  const sidebarDragWidth = signal<number | null>(null);
+  const gutterHovered = signal(false);
+  const gutterDragging = signal(false);
+  let gutterDragStartX = 0;
+  let gutterDragStartWidth: number = YOIN_SHELL_LAYOUT.libraryDefault;
+  let gutterLastTapMs = 0;
   const activeWorkspaceId = () => sharedStore.activeWorkspaceId();
   const activeWorkspace = () => sharedStore.activeWorkspace();
   const skwirEnabled = computed(() =>
@@ -577,12 +586,55 @@ export function App() {
                 }}
               />
             ) : null}
-            <View class="flex-1 flex-row">
+            <View
+              class="flex-1 flex-row"
+              onMouseMove={(e) => {
+                if (!gutterDragging()) return;
+                if (e.pointerType === "mouse" && e.pressedButton === null) {
+                  gutterDragging.set(false);
+                  const w = sidebarDragWidth();
+                  sidebarDragWidth.set(null);
+                  if (w !== null) {
+                    const next = clampYoinSidebarWidth(w, viewportWidth());
+                    if (next.collapsed) {
+                      if (sidebarExpanded()) handleToggleSidebarExpanded();
+                    } else {
+                      sidebarCustomWidth.set(next.width);
+                      if (!sidebarExpanded()) handleToggleSidebarExpanded();
+                    }
+                  }
+                  return;
+                }
+                const nextW = clampYoinSidebarWidth(
+                  gutterDragStartWidth + (e.pagePosition.x - gutterDragStartX),
+                  viewportWidth(),
+                );
+                sidebarDragWidth.set(nextW.width);
+              }}
+              onMouseUp={() => {
+                if (!gutterDragging()) return;
+                gutterDragging.set(false);
+                const w = sidebarDragWidth();
+                sidebarDragWidth.set(null);
+                if (w !== null) {
+                  const next = clampYoinSidebarWidth(w, viewportWidth());
+                  if (next.collapsed) {
+                    if (sidebarExpanded()) handleToggleSidebarExpanded();
+                  } else {
+                    sidebarCustomWidth.set(next.width);
+                    if (!sidebarExpanded()) handleToggleSidebarExpanded();
+                  }
+                }
+              }}
+            >
             <View
               class="flex-col h-full"
               style={{
                 display: rossiFull() ? "none" : undefined,
-                padding: rooms().enabled ? rooms().roomGap : 0,
+                paddingTop: rooms().enabled ? rooms().roomGap : 0,
+                paddingLeft: rooms().enabled ? rooms().roomGap : 0,
+                paddingBottom: rooms().enabled ? rooms().roomGap : 0,
+                paddingRight: 0,
               }}
               accessibilityElementsHidden={rossiFull()}
             >
@@ -595,6 +647,8 @@ export function App() {
                 }
               >
                 <VenireSidebar
+                  compactWidth={rooms().enabled ? YOIN_SHELL_LAYOUT.railCollapsed : undefined}
+                  expandedWidth={rooms().enabled ? (sidebarDragWidth() ?? sidebarCustomWidth() ?? YOIN_SHELL_LAYOUT.libraryDefault) : undefined}
                   destinations={desktopDestinations()} selectedId={selectedNav} onSelect={handleSelectNav}
                   workspaces={sidebarWorkspaces()} activeWorkspaceId={activeWorkspaceId}
                   onSelectWorkspace={handleSwitchWorkspace} onManageWorkspaces={openWorkspaceSwitcher}
@@ -611,6 +665,51 @@ export function App() {
                 />
               </View>
             </View>
+
+            {rooms().enabled && !rossiFull() ? (
+              <View
+                testID="desktop-sidebar-gutter"
+                accessibilityLabel="拖拽调整侧边栏宽度，双击折叠或展开"
+                onMouseEnter={() => gutterHovered.set(true)}
+                onMouseLeave={() => gutterHovered.set(false)}
+                onMouseDown={(e) => {
+                  const now = Date.now();
+                  if (now - gutterLastTapMs < 320) {
+                    gutterLastTapMs = 0;
+                    handleToggleSidebarExpanded();
+                    return;
+                  }
+                  gutterLastTapMs = now;
+                  gutterDragStartX = e.pagePosition.x;
+                  gutterDragStartWidth = sidebarExpanded()
+                    ? (sidebarCustomWidth() ?? YOIN_SHELL_LAYOUT.libraryDefault)
+                    : YOIN_SHELL_LAYOUT.railCollapsed;
+                  gutterDragging.set(true);
+                }}
+                style={{
+                  width: YOIN_SHELL_LAYOUT.gap,
+                  height: "100%",
+                  flexShrink: 0,
+                  cursor: "col-resize",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingVertical: YOIN_SHELL_LAYOUT.gutterPillVerticalPadding,
+                }}
+              >
+                <View
+                  style={{
+                    width: YOIN_SHELL_LAYOUT.gutterPillWidth,
+                    flex: 1,
+                    borderRadius: 999,
+                    backgroundColor: gutterDragging()
+                      ? "#6750A4"
+                      : gutterHovered()
+                        ? (isDark() ? "rgba(255,255,255,0.32)" : "rgba(0,0,0,0.28)")
+                        : "transparent",
+                  }}
+                />
+              </View>
+            ) : null}
 
             {(!isTelegramWorkspace() || backend.activeDetailArtwork()?.sourceLabel === "Telegram") && detailSidebarMode() === "dockedLeft" ? (
               <DesktopDetailSidebarHost

@@ -69,6 +69,18 @@ export interface ThumbSchedulerStatsSnapshot {
   readonly cancelledBeforeIo: number;
   readonly handedToHeavy: number;
   readonly lowMemory: boolean;
+  readonly readBudgetHeldBytes?: number;
+  readonly readBudgetLimitBytes?: number;
+}
+
+export type ThumbJobClass = "light" | "heavy";
+
+export interface ThumbJobSnapshot {
+  readonly index: number;
+  readonly side: number;
+  readonly epoch: number;
+  readonly class: ThumbJobClass;
+  readonly byteSize: number;
 }
 
 interface ThumbCacheBridgeLike {
@@ -111,6 +123,24 @@ interface ThumbCacheBridgeLike {
     insertedCount: number,
   ) => string;
   readonly thumbSchedulerStats?: () => string;
+  readonly thumbSchedulerNextLight?: (workerIdx: number) => string;
+  readonly thumbSchedulerNextHeavy?: (workerIdx: number) => string;
+  readonly thumbSchedulerHandoffHeavy?: (
+    index: number,
+    side: number,
+    epoch: number,
+    byteSize: number,
+  ) => string;
+  readonly thumbSchedulerConfirmIo?: (
+    index: number,
+    side: number,
+    epoch: number,
+  ) => string;
+  readonly thumbSchedulerFinishJob?: (
+    index: number,
+    side: number,
+    epoch: number,
+  ) => string;
 }
 
 const bridge = WulfperlBridge as unknown as ThumbCacheBridgeLike;
@@ -551,8 +581,115 @@ export function getThumbSchedulerStats(): ThumbSchedulerStatsSnapshot {
       cancelledBeforeIo: num("cancelledBeforeIo"),
       handedToHeavy: num("handedToHeavy"),
       lowMemory: Boolean(parsed.lowMemory),
+      readBudgetHeldBytes:
+        typeof parsed.readBudgetHeldBytes === "number" &&
+        Number.isFinite(parsed.readBudgetHeldBytes)
+          ? parsed.readBudgetHeldBytes
+          : undefined,
+      readBudgetLimitBytes:
+        typeof parsed.readBudgetLimitBytes === "number" &&
+        Number.isFinite(parsed.readBudgetLimitBytes)
+          ? parsed.readBudgetLimitBytes
+          : undefined,
     };
   } catch {
     return fallback;
+  }
+}
+
+function parseJobSnapshot(raw: string): ThumbJobSnapshot | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "null") return null;
+  const parsed = safeParseRecord(trimmed);
+  if (!parsed) return null;
+  const index = typeof parsed.index === "number" && Number.isFinite(parsed.index) ? parsed.index : -1;
+  const side = typeof parsed.side === "number" && Number.isFinite(parsed.side) ? parsed.side : 0;
+  const epoch = typeof parsed.epoch === "number" && Number.isFinite(parsed.epoch) ? parsed.epoch : 0;
+  const byteSize =
+    typeof parsed.byteSize === "number" && Number.isFinite(parsed.byteSize) ? parsed.byteSize : 0;
+  if (index < 0 || side <= 0) return null;
+  return {
+    index,
+    side,
+    epoch,
+    class: parsed.class === "heavy" ? "heavy" : "light",
+    byteSize,
+  };
+}
+
+export function nextLightThumbJob(workerIdx = 0): ThumbJobSnapshot | null {
+  if (typeof bridge.thumbSchedulerNextLight !== "function") return null;
+  try {
+    return parseJobSnapshot(bridge.thumbSchedulerNextLight(toNonNegInt(workerIdx)));
+  } catch {
+    return null;
+  }
+}
+
+export function nextHeavyThumbJob(workerIdx = 0): ThumbJobSnapshot | null {
+  if (typeof bridge.thumbSchedulerNextHeavy !== "function") return null;
+  try {
+    return parseJobSnapshot(bridge.thumbSchedulerNextHeavy(toNonNegInt(workerIdx)));
+  } catch {
+    return null;
+  }
+}
+
+export function handoffThumbJobToHeavy(
+  index: number,
+  side: number,
+  epoch: number,
+  byteSize = 0,
+): boolean {
+  if (typeof bridge.thumbSchedulerHandoffHeavy !== "function") return false;
+  try {
+    const parsed = safeParseRecord(
+      bridge.thumbSchedulerHandoffHeavy(
+        toNonNegInt(index),
+        toNonNegInt(side),
+        toNonNegInt(epoch),
+        toNonNegInt(byteSize),
+      ),
+    );
+    return Boolean(parsed?.queued);
+  } catch {
+    return false;
+  }
+}
+
+export function confirmThumbJobBeforeIo(
+  index: number,
+  side: number,
+  epoch: number,
+): boolean {
+  if (typeof bridge.thumbSchedulerConfirmIo !== "function") return true;
+  try {
+    const parsed = safeParseRecord(
+      bridge.thumbSchedulerConfirmIo(
+        toNonNegInt(index),
+        toNonNegInt(side),
+        toNonNegInt(epoch),
+      ),
+    );
+    return Boolean(parsed?.wanted);
+  } catch {
+    return false;
+  }
+}
+
+export function finishThumbJob(
+  index: number,
+  side: number,
+  epoch: number,
+): void {
+  if (typeof bridge.thumbSchedulerFinishJob !== "function") return;
+  try {
+    bridge.thumbSchedulerFinishJob(
+      toNonNegInt(index),
+      toNonNegInt(side),
+      toNonNegInt(epoch),
+    );
+  } catch {
+    // No-op when native bridge is unavailable.
   }
 }

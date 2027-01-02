@@ -26,13 +26,14 @@ import { FREYA_PTILO_DEFAULTS } from "../../packages/venire-ui/src/tokens/freya_
 import type { FreyaSharedStore } from "./freyaSharedStore";
 import {
   DEFAULT_HIDDEN_TAB_IDS,
-  TAB_CATALOG,
   decodeJsonObject,
   decodeStringList,
   defaultPtiloTabLayers,
   readNested,
-  workspaceAllowsTab,
 } from "./freyaSharedStoreHelpers";
+import { canonicalSiteKeyForWorkspace } from "./directSiteCatalog";
+import { createSidebarGroupEditor, SidebarGroupEditor } from "./SidebarGroupEditor";
+import { sidebarGroupsKey } from "./sidebarGroups";
 import { resolveSidebarRouteLabel } from "./siteSwitchCoordinator";
 import { buildQuillSidebarDestinations } from "./quillContract";
 import { buildRossiSidebarDestinations } from "./rossiContract";
@@ -201,54 +202,29 @@ function AppNavCustomizationModalContent(props: {
           ? family
           : ("blue" as const);
 
-  // Build available entries for the active workspace
-  const pageEntries: VenireNavigationEntrySpec[] = props.isTelegramWorkspace
-    ? buildQuillSidebarDestinations().map(
-        (d) =>
-          new VenireNavigationEntrySpec({
-            id: d.id,
-            label: d.label,
-            icon: makeGlyphIcon(d.glyph),
-            defaultLayers: navigationDestinationLayers(d),
-            energyFamily: toEnergyFamily(d.family),
-            kind: VenireNavigationEntryKind.page,
-          }),
-      )
+  const specialPages = props.isTelegramWorkspace
+    ? buildQuillSidebarDestinations()
     : props.isXWorkspace
-      ? buildXSidebarDestinations().map(
-          (d) =>
-            new VenireNavigationEntrySpec({
-              id: d.id,
-              label: d.label,
-              icon: makeGlyphIcon(d.glyph),
-              defaultLayers: navigationDestinationLayers(d),
-              energyFamily: toEnergyFamily(d.family),
-              kind: VenireNavigationEntryKind.page,
-            }),
-        )
-    : props.isRossiWorkspace
-      ? buildRossiSidebarDestinations(props.skwirEnabled).map(
-          (d) =>
-            new VenireNavigationEntrySpec({
-              id: d.id,
-              label: d.label,
-              icon: makeGlyphIcon(d.glyph),
-              defaultLayers: navigationDestinationLayers(d),
-              energyFamily: toEnergyFamily(d.family),
-              kind: VenireNavigationEntryKind.page,
-            }),
-        )
-      : TAB_CATALOG.filter((entry) => entry.id !== "wulfperl" && workspaceAllowsTab(ws, entry.id)).map(
-          (entry) =>
-            new VenireNavigationEntrySpec({
-              id: entry.id,
-              label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
-              icon: makeGlyphIcon(entry.glyph),
-              defaultLayers: defaultPtiloTabLayers(entry.id),
-              energyFamily: entry.family,
-              kind: VenireNavigationEntryKind.page,
-            }),
-        );
+      ? buildXSidebarDestinations()
+      : props.isRossiWorkspace
+        ? buildRossiSidebarDestinations(props.skwirEnabled)
+        : null;
+  const pages = specialPages ?? props.store.sidebarCatalog(ws).map(entry => ({
+    ...entry, label: resolveSidebarRouteLabel(siteCtx, entry.id, entry.label),
+    layers: defaultPtiloTabLayers(entry.id),
+  }));
+  const pageEntries = pages.map(entry => new VenireNavigationEntrySpec({
+    id: entry.id,
+    label: entry.label,
+    icon: makeGlyphIcon(entry.glyph),
+    group: entry.group,
+    defaultLayers: specialPages ? navigationDestinationLayers(entry) : defaultPtiloTabLayers(entry.id),
+    energyFamily: toEnergyFamily(entry.family),
+    kind: VenireNavigationEntryKind.page,
+  }));
+  const groupsKey = sidebarGroupsKey(ws);
+  const savedGroups = props.store.stringValue(groupsKey, "");
+  const groups = createSidebarGroupEditor(pages, savedGroups);
 
   const actionEntries: VenireNavigationEntrySpec[] = isSpecialWorkspace
     ? []
@@ -281,7 +257,7 @@ function AppNavCustomizationModalContent(props: {
 
   const availableEntries: VenireNavigationEntrySpec[] = [...pageEntries, ...actionEntries];
   const allowedPageIds = pageEntries.map((e) => e.id);
-  const defaultDesktopMain = allowedPageIds.filter((id) => !DEFAULT_HIDDEN_TAB_IDS.has(id));
+  const defaultDesktopMain = specialPages ? allowedPageIds : allowedPageIds.filter((id) => !DEFAULT_HIDDEN_TAB_IDS.has(id));
   const defaultMobileMain = FREYA_PTILO_DEFAULTS.navigation.mobileDockTabOrder.filter((id) =>
     allowedPageIds.includes(id),
   );
@@ -291,7 +267,9 @@ function AppNavCustomizationModalContent(props: {
     readNested(props.store.snapshot(), key) ?? props.store.kvCache()[key];
 
   const allSiteLayouts = decodeJsonObject(readKey("navigation.siteDockLayouts")) ?? {};
-  const siteLayout = usesSiteScoped ? decodeJsonObject(allSiteLayouts[ws.id]) : null;
+  const canonical = canonicalSiteKeyForWorkspace(ws);
+  const layoutKey = allSiteLayouts[canonical] != null ? canonical : ws.id;
+  const siteLayout = usesSiteScoped ? decodeJsonObject(allSiteLayouts[layoutKey]) : null;
 
   const layeredIcons = props.store.boolValue("navigation.layeredIcons", false);
   const globalLayers = VenireNavigationLayers.decode(decodeJsonObject(readKey("navigation.tabLayers")));
@@ -336,7 +314,7 @@ function AppNavCustomizationModalContent(props: {
 
   const desktopBase = dedupeVenireNavigationDraft({
     main: resolveVenireMainEntryIds({
-      stored: storedDesktopOrder.filter((id) => !storedDesktopHidden.has(id)),
+      stored: specialPages ? allowedPageIds : storedDesktopOrder.filter((id) => !storedDesktopHidden.has(id)),
       allowed: availableEntries,
       fallback: defaultDesktopMain,
     }),
@@ -375,7 +353,7 @@ function AppNavCustomizationModalContent(props: {
     layeredIcons: false,
   });
 
-  const handleSave = async (
+  const saveLayout = async (
     nextDesktop: VenireNavigationLayoutDraft,
     nextMobile: VenireNavigationLayoutDraft | null,
   ): Promise<boolean> => {
@@ -395,7 +373,8 @@ function AppNavCustomizationModalContent(props: {
       if (usesSiteScoped) {
         const nextAll = {
           ...allSiteLayouts,
-          [ws.id]: {
+          [layoutKey]: {
+            ...siteLayout,
             dockTabOrder: [...nextDesktop.main],
             dockHiddenTabs: desktopHidden,
             desktopActionIds: [...nextDesktop.actions],
@@ -421,6 +400,24 @@ function AppNavCustomizationModalContent(props: {
     } catch {
       return false;
     }
+  };
+
+  const handleSave = async (
+    desktop: VenireNavigationLayoutDraft,
+    mobile: VenireNavigationLayoutDraft | null,
+  ) => {
+    const value = groups.value();
+    if (!desktop.equals(initialDesktop) || !initialMobile.equals(mobile)) {
+      if (!await saveLayout(desktop, mobile)) return false;
+    }
+    if (value !== savedGroups) {
+      try {
+        await props.store.setSettingValue(groupsKey, value);
+      } catch {
+        return false;
+      }
+    }
+    return true;
   };
 
   const showMaterialFooter = supportsSidebarMaterial();
@@ -464,6 +461,11 @@ function AppNavCustomizationModalContent(props: {
         initialTab={props.initialTab}
         showActionsSection={!isSpecialWorkspace}
         labels={buildCustomizationLabels(en)}
+        desktopGroups={{
+          render: (main, saving) => <SidebarGroupEditor editor={groups} main={main} saving={saving} />,
+          reset: groups.reset,
+          confirm: groups.confirm,
+        }}
         footer={showMaterialFooter ? <SidebarMaterialFooter store={props.store} en={en} /> : undefined}
         onSave={handleSave}
         onDismiss={props.onClose}
