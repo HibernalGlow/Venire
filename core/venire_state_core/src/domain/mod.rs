@@ -56,3 +56,4 @@ pub mod native_primitives;
 pub mod thumb_budget;
 pub mod titlebar_gesture;
 pub mod top_bar_config;
+pub mod ugoira_player;
