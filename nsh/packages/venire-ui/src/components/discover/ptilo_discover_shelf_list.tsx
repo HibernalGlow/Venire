@@ -110,6 +110,9 @@ export function Tree__DiscoverArtworkHeroTile_build(
             fontSize: 12,
             fontWeight: "800",
             color: overlayTextColor(),
+            numberOfLines: 1,
+            flexShrink: 1,
+            minWidth: 0,
             textOverflow: "ellipsis",
           }}
         >
@@ -122,6 +125,9 @@ export function Tree__DiscoverArtworkHeroTile_build(
               fontWeight: "600",
               color: overlayTextColor(),
               opacity: 0.9,
+              numberOfLines: 1,
+              flexShrink: 1,
+              minWidth: 0,
               textOverflow: "ellipsis",
             }}
           >
@@ -138,10 +144,10 @@ export function Tree__DiscoverHottestSkeleton_build() {
   const blockBg = () => theme().colors.surfaceContainerHighest;
   return (
     <View style={{ flexDirection: "row", columnGap: 8, minHeight: 200 }}>
-      <View style={{ flex: 6, borderRadius: 26, backgroundColor: blockBg() }} />
+      <View style={{ flex: 6, borderRadius: 26, borderCurve: "continuous", backgroundColor: blockBg() }} />
       <View style={{ flex: 4, flexDirection: "column", rowGap: 8 }}>
-        <View style={{ flex: 1, borderRadius: 20, backgroundColor: blockBg() }} />
-        <View style={{ flex: 1, borderRadius: 20, backgroundColor: blockBg() }} />
+        <View style={{ flex: 1, borderRadius: 20, borderCurve: "continuous", backgroundColor: blockBg() }} />
+        <View style={{ flex: 1, borderRadius: 20, borderCurve: "continuous", backgroundColor: blockBg() }} />
         <View style={{ height: 34, borderRadius: 999, backgroundColor: blockBg() }} />
       </View>
     </View>
@@ -153,10 +159,10 @@ export function Tree__DiscoverMonthlySkeleton_build() {
   const blockBg = () => theme().colors.surfaceContainerHighest;
   return (
     <View style={{ flexDirection: "row", columnGap: 8, minHeight: 190 }}>
-      <View style={{ flex: 5, borderRadius: 22, backgroundColor: blockBg() }} />
+      <View style={{ flex: 5, borderRadius: 22, borderCurve: "continuous", backgroundColor: blockBg() }} />
       <View style={{ flex: 5, flexDirection: "column", rowGap: 8 }}>
-        <View style={{ flex: 1, borderRadius: 18, backgroundColor: blockBg() }} />
-        <View style={{ flex: 1, borderRadius: 18, backgroundColor: blockBg() }} />
+        <View style={{ flex: 1, borderRadius: 18, borderCurve: "continuous", backgroundColor: blockBg() }} />
+        <View style={{ flex: 1, borderRadius: 18, borderCurve: "continuous", backgroundColor: blockBg() }} />
       </View>
     </View>
   );
@@ -218,6 +224,7 @@ export function Tree__DiscoverShelfPlaceholderCard_build(
       accessibilityLabel={`${props.title}，${props.emptyMessage}`}
       style={{
         borderRadius: 26,
+        borderCurve: "continuous",
         padding: 16,
         backgroundColor: theme().colors.surfaceContainerLow,
         borderColor: theme().colors.outlineVariant,
@@ -447,7 +454,7 @@ export function Tree__DiscoverMonthlyCuratedBento_build(
           paddingBottom: 2,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flex: 1 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flex: 1, minWidth: 0 }}>
           <Shape shape="flower" size={28} containerColor="secondary" />
           <Text
             accessibilityLabel="本月收藏精选"
@@ -456,6 +463,9 @@ export function Tree__DiscoverMonthlyCuratedBento_build(
               fontWeight: "900",
               lineHeight: 20,
               color: theme().colors.onSurface,
+              numberOfLines: 1,
+              flexShrink: 1,
+              minWidth: 0,
               textOverflow: "ellipsis",
             }}
           >

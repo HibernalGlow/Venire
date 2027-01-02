@@ -93,6 +93,8 @@ export function PtiloShaftTrendingArtistCard(
             lineHeight: 20,
             color: onSurface(),
             numberOfLines: 1,
+            flexShrink: 1,
+            minWidth: 0,
             textOverflow: "ellipsis",
           }}
         >
@@ -105,6 +107,8 @@ export function PtiloShaftTrendingArtistCard(
             lineHeight: 16,
             color: muted(),
             numberOfLines: 1,
+            flexShrink: 1,
+            minWidth: 0,
             textOverflow: "ellipsis",
           }}
         >

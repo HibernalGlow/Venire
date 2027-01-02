@@ -227,6 +227,8 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
           lineHeight: 14,
           color: theme().colors.onSurface,
           numberOfLines: 1,
+          flexShrink: 1,
+          minWidth: 0,
           textOverflow: "ellipsis",
         }}
       >
@@ -239,6 +241,8 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
           lineHeight: 12,
           color: theme().colors.onSurfaceVariant,
           numberOfLines: 1,
+          flexShrink: 1,
+          minWidth: 0,
           textOverflow: "ellipsis",
         }}
       >

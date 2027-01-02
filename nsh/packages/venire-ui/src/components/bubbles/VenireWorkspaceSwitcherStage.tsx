@@ -93,6 +93,7 @@ function HeroWorkspaceCard(props: {
       style={{
         minHeight: 152,
         borderRadius: 26,
+        borderCurve: "continuous",
         backgroundColor: tonal().container,
         borderWidth: props.isCurrent() ? 1.5 : 1,
         borderColor: tonal().outline ?? hexWithAlpha(props.scheme().outlineVariant, 0.35),
@@ -131,14 +132,25 @@ function HeroWorkspaceCard(props: {
 
         <Text
           class="text-[20px] leading-[24px] font-extrabold mt-[12px] truncate"
-          style={{ color: props.scheme().onSurface }}
+          style={{
+            color: props.scheme().onSurface,
+            numberOfLines: 1,
+            flexShrink: 1,
+            minWidth: 0,
+            textOverflow: "ellipsis",
+          }}
         >
           {displayName}
         </Text>
         {props.item.subtitle ? (
           <Text
             class="text-[12px] leading-[16px] mt-[4px]"
-            style={{ color: props.scheme().onSurfaceVariant }}
+            style={{
+              color: props.scheme().onSurfaceVariant,
+              numberOfLines: 2,
+              minWidth: 0,
+              textOverflow: "ellipsis",
+            }}
           >
             {props.item.subtitle}
           </Text>
@@ -205,6 +217,7 @@ function FeaturedCompanionCard(props: {
       class={props.prominent ? "flex-row items-center px-[14px] py-[11px]" : "flex-1 flex-col justify-between px-[12px] py-[10px]"}
       style={{
         borderRadius: props.isCurrent() || props.isFocused() ? 22 : 18,
+        borderCurve: "continuous",
         backgroundColor: fill(),
         borderWidth: props.isCurrent() ? 1.5 : 1,
         borderColor: tonal().outline ?? hexWithAlpha(props.scheme().outlineVariant, 0.3),
@@ -224,10 +237,16 @@ function FeaturedCompanionCard(props: {
             isDark={props.isDark}
           />
           <View class="flex-1 ml-[12px] min-w-0">
-            <View class="flex-row items-center gap-[6px]">
+            <View class="flex-row items-center gap-[6px] min-w-0">
               <Text
                 class="text-[15px] leading-[19px] font-extrabold truncate"
-                style={{ color: props.scheme().onSurface }}
+                style={{
+                  color: props.scheme().onSurface,
+                  numberOfLines: 1,
+                  flexShrink: 1,
+                  minWidth: 0,
+                  textOverflow: "ellipsis",
+                }}
               >
                 {displayName}
               </Text>
@@ -242,7 +261,13 @@ function FeaturedCompanionCard(props: {
             {props.item.subtitle ? (
               <Text
                 class="text-[12px] leading-[16px] mt-[2px] truncate"
-                style={{ color: props.scheme().onSurfaceVariant }}
+                style={{
+                  color: props.scheme().onSurfaceVariant,
+                  numberOfLines: 1,
+                  flexShrink: 1,
+                  minWidth: 0,
+                  textOverflow: "ellipsis",
+                }}
               >
                 {props.item.subtitle}
               </Text>
@@ -292,14 +317,26 @@ function FeaturedCompanionCard(props: {
           <View class="mt-[8px] min-w-0">
             <Text
               class="text-[14px] leading-[18px] font-extrabold truncate"
-              style={{ color: props.scheme().onSurface }}
+              style={{
+                color: props.scheme().onSurface,
+                numberOfLines: 1,
+                flexShrink: 1,
+                minWidth: 0,
+                textOverflow: "ellipsis",
+              }}
             >
               {displayName}
             </Text>
             {props.item.subtitle ? (
               <Text
                 class="text-[12px] leading-[16px] mt-[2px] truncate"
-                style={{ color: props.scheme().onSurfaceVariant }}
+                style={{
+                  color: props.scheme().onSurfaceVariant,
+                  numberOfLines: 1,
+                  flexShrink: 1,
+                  minWidth: 0,
+                  textOverflow: "ellipsis",
+                }}
               >
                 {props.item.subtitle}
               </Text>
