@@ -44,10 +44,10 @@ test("generateYoinColorRoles preserves exact SPEC_2025 violet table", () => {
   );
 });
 
-test("generateYoinColorRoles generates valid dual palettes with all 35 SPEC_2025 roles", () => {
+test("generateYoinColorRoles generates valid dual palettes with all 36 SPEC_2025 roles", () => {
   for (const [site, cfg] of Object.entries(DEFAULT_SITE_THEME_CONFIGS)) {
     const roles = generateYoinColorRoles(cfg.seed!);
-    assert.equal(Object.keys(roles).length, 35, `${site} should expose all 35 ExpressiveRoles`);
+    assert.equal(Object.keys(roles).length, 36, `${site} should expose all 36 ExpressiveRoles`);
     assert.equal(roles.surfaceContainerLowest.dark, "#000000", `${site} dark floor`);
     assert.equal(roles.surfaceContainerLowest.light, "#FFFFFF", `${site} light floor`);
     for (const [role, pair] of Object.entries(roles)) {
