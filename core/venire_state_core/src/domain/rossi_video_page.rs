@@ -210,6 +210,13 @@ pub enum RossiVideoEvent {
     SetAudioOnly {
         enabled: bool,
     },
+    ToggleSeekMode,
+    StepFrame {
+        delta: i32,
+    },
+    SetBackendLabel {
+        label: Option<String>,
+    },
     BeginScrub {
         draft_ms: Option<u64>,
     },
@@ -268,6 +275,7 @@ pub struct RossiVideoPageModel {
     pub scrubbing: bool,
     pub scrub_draft_ms: Option<u64>,
     pub failure_reason: Option<String>,
+    pub active_backend_label: Option<String>,
 
     // Shared session progress & lifecycle
     pub progress_by_page: BTreeMap<usize, SyncedProgress>,
@@ -304,6 +312,9 @@ pub struct RossiVideoPageView {
     pub controls_visible: bool,
     pub pinned: bool,
     pub scrubbing: bool,
+    pub seek_mode: bool,
+    pub audio_only: bool,
+    pub active_backend_label: String,
     pub last_restore_position_ms: u64,
 }
 
@@ -428,6 +439,7 @@ impl RossiVideoPageModel {
             scrubbing: false,
             scrub_draft_ms: None,
             failure_reason: None,
+            active_backend_label: None,
             progress_by_page: initial_progress,
             released_page_indices: Vec::new(),
             last_restore_position_ms: 0,
@@ -707,6 +719,19 @@ impl RossiVideoPageModel {
                 self.audio_only = enabled;
                 effects.push(VideoEffect::SetVideoEnabled { enabled: !enabled });
             }
+            RossiVideoEvent::ToggleSeekMode => {
+                self.seek_mode = !self.seek_mode;
+            }
+            RossiVideoEvent::StepFrame { delta } => {
+                if self.active_video_page_index.is_none() {
+                    return Vec::new();
+                }
+                self.playing = false;
+                effects.push(VideoEffect::StepFrame { delta });
+            }
+            RossiVideoEvent::SetBackendLabel { label } => {
+                self.active_backend_label = label;
+            }
             RossiVideoEvent::BeginScrub { draft_ms } => {
                 self.scrubbing = true;
                 self.scrub_draft_ms =
@@ -878,6 +903,17 @@ impl RossiVideoPageModel {
             controls_visible: self.controls_visible,
             pinned: self.pinned,
             scrubbing: self.scrubbing,
+            seek_mode: self.seek_mode,
+            audio_only: self.audio_only,
+            active_backend_label: self
+                .active_backend_label
+                .clone()
+                .unwrap_or_else(|| match self.route.map(|r| r.tier) {
+                    Some(MediaRouteTier::L2LibmpvNshm) => "Rossi".to_string(),
+                    Some(MediaRouteTier::L1NshVideo) => "Rossi".to_string(),
+                    Some(MediaRouteTier::L3WebviewFallback) => "WebView".to_string(),
+                    None => "Idle".to_string(),
+                }),
             last_restore_position_ms: self.last_restore_position_ms,
         }
     }

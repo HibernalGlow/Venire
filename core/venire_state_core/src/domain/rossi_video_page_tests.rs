@@ -1,7 +1,5 @@
 use super::*;
 
-    use super::*;
-
     fn sample_pages() -> Vec<VideoPageDescriptor> {
         vec![
             VideoPageDescriptor {
@@ -232,4 +230,169 @@ use super::*;
         );
         assert_eq!(model.current_page_index, 0);
         assert!(model.handle_released);
+    }
+
+    #[test]
+    fn completed_video_does_not_restore_near_eof_position() {
+        let pages = sample_pages();
+        let mut model = RossiVideoPageModel::new(&pages, 1, true, BTreeMap::new());
+        model.update(
+            RossiVideoEvent::SyncProgress {
+                position_ms: 118_000,
+                duration_ms: Some(120_000),
+                buffered_position_ms: Some(120_000),
+                now_ms: 500,
+                force: true,
+            },
+            &pages,
+        );
+        assert!(model.progress_by_page[&1].completed);
+        model.update(
+            RossiVideoEvent::Navigate {
+                target_page_index: 0,
+                now_ms: 600,
+            },
+            &pages,
+        );
+        let back_fx = model.update(
+            RossiVideoEvent::Navigate {
+                target_page_index: 1,
+                now_ms: 700,
+            },
+            &pages,
+        );
+        assert!(back_fx.is_empty());
+        assert_eq!(model.last_restore_position_ms, 0);
+        assert_eq!(model.position_ms, 0);
+    }
+
+    #[test]
+    fn ab_loop_step_frame_seek_mode_and_audio_only_work_cleanly() {
+        let pages = sample_pages();
+        let mut model = RossiVideoPageModel::new(&pages, 1, true, BTreeMap::new());
+        model.update(
+            RossiVideoEvent::SyncProgress {
+                position_ms: 10_000,
+                duration_ms: Some(120_000),
+                buffered_position_ms: None,
+                now_ms: 200,
+                force: true,
+            },
+            &pages,
+        );
+        assert!(model.update(RossiVideoEvent::TapAbLoop, &pages).is_empty());
+        model.update(
+            RossiVideoEvent::SeekRelative { delta_ms: 15_000 },
+            &pages,
+        );
+        let ab_fx = model.update(RossiVideoEvent::TapAbLoop, &pages);
+        assert_eq!(
+            ab_fx,
+            vec![VideoEffect::SetAbLoop {
+                range: Some(AbLoopRange {
+                    a_ms: 10_000,
+                    b_ms: 25_000
+                })
+            }]
+        );
+        assert_eq!(
+            model.update(RossiVideoEvent::ClearAbLoop, &pages),
+            vec![VideoEffect::SetAbLoop { range: None }]
+        );
+        assert!(model.view().ab_loop.is_none());
+
+        model.update(RossiVideoEvent::ToggleSeekMode, &pages);
+        assert!(model.view().seek_mode);
+        assert_eq!(
+            model.update(RossiVideoEvent::SetAudioOnly { enabled: true }, &pages),
+            vec![VideoEffect::SetVideoEnabled { enabled: false }]
+        );
+        assert!(model.view().audio_only);
+
+        model.update(RossiVideoEvent::TogglePlayPause, &pages);
+        let step_fx = model.update(RossiVideoEvent::StepFrame { delta: 1 }, &pages);
+        assert_eq!(step_fx, vec![VideoEffect::StepFrame { delta: 1 }]);
+        assert!(!model.playing);
+
+        assert_eq!(model.view().active_backend_label, "Rossi");
+        model.update(
+            RossiVideoEvent::SetBackendLabel {
+                label: Some("Fushi".to_string()),
+            },
+            &pages,
+        );
+        assert_eq!(model.view().active_backend_label, "Fushi");
+    }
+
+    #[test]
+    fn close_session_blocks_subsequent_events_and_cancel_scrub_preserves_position() {
+        let pages = sample_pages();
+        let mut model = RossiVideoPageModel::new(&pages, 1, true, BTreeMap::new());
+        model.update(
+            RossiVideoEvent::SyncProgress {
+                position_ms: 30_000,
+                duration_ms: Some(120_000),
+                buffered_position_ms: None,
+                now_ms: 300,
+                force: true,
+            },
+            &pages,
+        );
+        model.update(
+            RossiVideoEvent::HorizontalDrag { delta_ms: 20_000 },
+            &pages,
+        );
+        assert_eq!(model.position_ms, 30_000);
+        assert_eq!(model.view().display_position_ms, 50_000);
+        assert!(model.update(RossiVideoEvent::CancelScrub, &pages).is_empty());
+        assert_eq!(model.view().display_position_ms, 30_000);
+
+        model.update(RossiVideoEvent::CloseSession { now_ms: 500 }, &pages);
+        assert!(model.session_closed);
+        let rev = model.revision;
+        assert!(model.update(RossiVideoEvent::TogglePlayPause, &pages).is_empty());
+        assert!(model
+            .update(
+                RossiVideoEvent::Navigate {
+                    target_page_index: 0,
+                    now_ms: 600,
+                },
+                &pages,
+            )
+            .is_empty());
+        assert_eq!(model.revision, rev);
+    }
+
+    #[test]
+    fn mixed_chapter_sequence_switches_between_two_videos() {
+        let mut pages = sample_pages();
+        pages.push(VideoPageDescriptor {
+            index: 3,
+            kind: PageKind::Video,
+            uri: "file:///chapter/03.mp4".into(),
+            title: Some("Clip 2".into()),
+            mime_type: Some("video/mp4".into()),
+            duration_ms: Some(60_000),
+            has_http_headers: false,
+            has_external_subtitles: false,
+            requires_advanced_controls: false,
+            requires_webview_drm: false,
+            l1_failed: false,
+        });
+        let mut model = RossiVideoPageModel::new(&pages, 0, true, BTreeMap::new());
+        assert!(model.handle_released);
+        // Image -> Video 1
+        model.update(RossiVideoEvent::Navigate { target_page_index: 1, now_ms: 100 }, &pages);
+        assert_eq!(model.route.unwrap().tier, MediaRouteTier::L2LibmpvNshm);
+        model.update(RossiVideoEvent::TogglePlayPause, &pages);
+        model.update(RossiVideoEvent::SyncProgress { position_ms: 12_000, duration_ms: Some(120_000), buffered_position_ms: None, now_ms: 500, force: true }, &pages);
+        // Video 1 -> Video 3 (L1 mp4)
+        let fx = model.update(RossiVideoEvent::Navigate { target_page_index: 3, now_ms: 1000 }, &pages);
+        assert_eq!(fx, vec![VideoEffect::Pause, VideoEffect::ReleaseHandle { page_index: 1 }]);
+        assert_eq!(model.route.unwrap().tier, MediaRouteTier::L1NshVideo);
+        assert_eq!(model.active_video_page_index, Some(3));
+        // Video 3 -> Video 1 restores 12s
+        let back = model.update(RossiVideoEvent::Navigate { target_page_index: 1, now_ms: 1500 }, &pages);
+        assert_eq!(back, vec![VideoEffect::ReleaseHandle { page_index: 3 }, VideoEffect::Seek { position_ms: 12_000 }]);
+        assert_eq!(model.last_restore_position_ms, 12_000);
     }
