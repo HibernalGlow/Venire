@@ -432,6 +432,9 @@ mod macos {
                 "suspended" => {
                     let suspended = value.and_then(JsonValue::as_bool).unwrap_or(false);
                     self.view.setHidden(suspended);
+                    if suspended {
+                        self.blur();
+                    }
                     self.run_command("setSuspended", &json!({"suspended": suspended}));
                 }
                 "compact" => {

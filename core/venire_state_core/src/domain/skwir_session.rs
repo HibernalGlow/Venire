@@ -152,6 +152,12 @@ pub enum SkwirSessionEvent {
     TagIndexLoaded {
         seq: u64,
     },
+    SetFileOperationsEnabled {
+        enabled: bool,
+    },
+    SetTabOpenerAvailable {
+        available: bool,
+    },
     Dispose,
 }
 
@@ -175,6 +181,13 @@ pub enum SkwirSessionEffect {
         root_path: String,
         seq: u64,
     },
+    ReleaseNativeSession,
+    SetTabBridgeAttached {
+        attached: bool,
+    },
+    SetNativeFocusExcluded {
+        excluded: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,6 +198,9 @@ pub struct SkwirSessionView {
     pub native_mode: bool,
     pub suspended: bool,
     pub has_reader_launch: bool,
+    pub file_operations_enabled: bool,
+    pub native_session_mounted: bool,
+    pub tab_opener_attached: bool,
     pub current_dir: String,
     pub pending_directory: Option<String>,
     pub entry_count: usize,
@@ -205,6 +221,10 @@ pub struct SkwirSessionState {
     native_mode: bool,
     suspended: bool,
     has_reader_launch: bool,
+    file_operations_enabled: bool,
+    native_session_mounted: bool,
+    tab_opener_available: bool,
+    tab_opener_attached: bool,
     current_dir: String,
     pending_directory: Option<String>,
     entry_count: usize,
@@ -233,6 +253,10 @@ impl SkwirSessionState {
             native_mode: false,
             suspended: false,
             has_reader_launch: false,
+            file_operations_enabled: true,
+            native_session_mounted: false,
+            tab_opener_available: false,
+            tab_opener_attached: false,
             current_dir: String::new(),
             pending_directory: None,
             entry_count: 0,
@@ -255,6 +279,19 @@ impl SkwirSessionState {
         self.revision = self.revision.saturating_add(1);
     }
 
+    fn reconcile_tab_bridge(&mut self, effects: &mut Vec<SkwirSessionEffect>) {
+        let should_attach = self.tab_opener_available
+            && self.file_operations_enabled
+            && !self.suspended
+            && !self.disposed;
+        if self.tab_opener_attached != should_attach {
+            self.tab_opener_attached = should_attach;
+            effects.push(SkwirSessionEffect::SetTabBridgeAttached {
+                attached: should_attach,
+            });
+        }
+    }
+
     pub fn view(&self) -> SkwirSessionView {
         SkwirSessionView {
             revision: self.revision,
@@ -263,6 +300,9 @@ impl SkwirSessionState {
             native_mode: self.native_mode,
             suspended: self.suspended,
             has_reader_launch: self.has_reader_launch,
+            file_operations_enabled: self.file_operations_enabled,
+            native_session_mounted: self.native_session_mounted,
+            tab_opener_attached: self.tab_opener_attached,
             current_dir: self.current_dir.clone(),
             pending_directory: self.pending_directory.clone(),
             entry_count: self.entry_count,
@@ -282,11 +322,46 @@ impl SkwirSessionState {
         }
         match event {
             SkwirSessionEvent::Dispose => {
+                let mut effects = Vec::new();
                 self.disposed = true;
                 self.dir_seq = self.dir_seq.saturating_add(1);
                 self.dir_loading = false;
+                if self.native_session_mounted {
+                    self.native_session_mounted = false;
+                    effects.push(SkwirSessionEffect::ReleaseNativeSession);
+                }
+                self.reconcile_tab_bridge(&mut effects);
                 self.bump();
-                Vec::new()
+                effects
+            }
+            SkwirSessionEvent::SetFileOperationsEnabled { enabled } => {
+                if self.file_operations_enabled == enabled {
+                    return Vec::new();
+                }
+                let mut effects = Vec::new();
+                self.file_operations_enabled = enabled;
+                if !enabled {
+                    if self.native_session_mounted {
+                        self.native_session_mounted = false;
+                        effects.push(SkwirSessionEffect::ReleaseNativeSession);
+                    }
+                    self.native_mode = false;
+                } else if self.native_mode && !self.suspended {
+                    self.native_session_mounted = true;
+                }
+                self.reconcile_tab_bridge(&mut effects);
+                self.bump();
+                effects
+            }
+            SkwirSessionEvent::SetTabOpenerAvailable { available } => {
+                if self.tab_opener_available == available {
+                    return Vec::new();
+                }
+                let mut effects = Vec::new();
+                self.tab_opener_available = available;
+                self.reconcile_tab_bridge(&mut effects);
+                self.bump();
+                effects
             }
             SkwirSessionEvent::UpdateSearch { query } => {
                 if self.search_query == query {
@@ -318,16 +393,32 @@ impl SkwirSessionState {
                 has_reader_launch,
                 entry_count,
             } => {
-                self.native_mode = native_mode;
+                let effective_native = native_mode && self.file_operations_enabled;
+                let prev_suspended = self.suspended;
+                self.native_mode = effective_native;
                 self.suspended = suspended;
                 self.has_reader_launch = has_reader_launch;
                 self.entry_count = entry_count;
 
-                if native_mode || suspended {
+                let mut effects = Vec::new();
+                if effective_native && !suspended {
+                    self.native_session_mounted = true;
+                } else if !self.file_operations_enabled && self.native_session_mounted {
+                    self.native_session_mounted = false;
+                    effects.push(SkwirSessionEffect::ReleaseNativeSession);
+                }
+                if self.native_session_mounted && prev_suspended != suspended {
+                    effects.push(SkwirSessionEffect::SetNativeFocusExcluded {
+                        excluded: suspended,
+                    });
+                }
+                self.reconcile_tab_bridge(&mut effects);
+
+                if effective_native || suspended {
                     self.dir_seq = self.dir_seq.saturating_add(1);
                     self.dir_loading = false;
                     let decision = resolve_skwir_pause_cache_action(&SkwirPauseCacheInput {
-                        native_mode,
+                        native_mode: effective_native,
                         suspended,
                         has_reader_launch,
                         entry_count,
@@ -338,7 +429,6 @@ impl SkwirSessionState {
                     });
                     self.pending_directory = decision.next_pending_directory;
                     self.roots_boot_state = decision.next_roots_boot_state;
-                    let mut effects = Vec::new();
                     if !decision.keep_entries || !decision.keep_tag_index || !decision.keep_booted {
                         if !decision.keep_entries {
                             self.entry_count = 0;
@@ -358,7 +448,6 @@ impl SkwirSessionState {
 
                 // Returning to active fallback browser: recover boot, resume
                 // pending directory, or lazily reload missing tag index.
-                let mut effects = Vec::new();
                 if self.roots_boot_state == SkwirRootsBootState::Idle {
                     self.dir_seq = self.dir_seq.saturating_add(1);
                     self.roots_boot_state = SkwirRootsBootState::Loading;
@@ -746,5 +835,91 @@ mod tests {
         assert!(decision.keep_tag_index);
         assert!(decision.keep_booted);
         assert_eq!(decision.next_pending_directory, None);
+    }
+
+    #[test]
+    fn embedded_file_panel_retains_session_offscreen_and_exposes_focus_and_bridge_effects() {
+        let mut st = SkwirSessionState::default();
+        let mount_eff = st.update(SkwirSessionEvent::SetViewport {
+            native_mode: true,
+            suspended: false,
+            has_reader_launch: false,
+            entry_count: 0,
+        });
+        assert!(st.view().native_session_mounted);
+        assert!(mount_eff.iter().any(|e| matches!(
+            e,
+            SkwirSessionEffect::SetNativeFocusExcluded { excluded: false }
+        )));
+
+        let bridge_on = st.update(SkwirSessionEvent::SetTabOpenerAvailable { available: true });
+        assert!(st.view().tab_opener_attached);
+        assert_eq!(
+            bridge_on,
+            vec![SkwirSessionEffect::SetTabBridgeAttached { attached: true }]
+        );
+
+        // 暂时离屏: keep native session mounted, exclude focus, detach cross-card callback.
+        let hide_eff = st.update(SkwirSessionEvent::SetViewport {
+            native_mode: true,
+            suspended: true,
+            has_reader_launch: false,
+            entry_count: 0,
+        });
+        assert!(st.view().native_session_mounted);
+        assert!(!st.view().tab_opener_attached);
+        assert!(hide_eff.contains(&SkwirSessionEffect::SetNativeFocusExcluded { excluded: true }));
+        assert!(hide_eff.contains(&SkwirSessionEffect::SetTabBridgeAttached { attached: false }));
+        assert!(!hide_eff.contains(&SkwirSessionEffect::ReleaseNativeSession));
+
+        // 回来沿用原会话: restore focus & re-attach bridge.
+        let show_eff = st.update(SkwirSessionEvent::SetViewport {
+            native_mode: true,
+            suspended: false,
+            has_reader_launch: false,
+            entry_count: 0,
+        });
+        assert!(st.view().native_session_mounted);
+        assert!(st.view().tab_opener_attached);
+        assert!(show_eff.contains(&SkwirSessionEffect::SetNativeFocusExcluded { excluded: false }));
+        assert!(show_eff.contains(&SkwirSessionEffect::SetTabBridgeAttached { attached: true }));
+    }
+
+    #[test]
+    fn embedded_file_panel_releases_session_on_permission_off_and_dispose() {
+        let mut st = SkwirSessionState::default();
+        let _ = st.update(SkwirSessionEvent::SetViewport {
+            native_mode: true,
+            suspended: false,
+            has_reader_launch: false,
+            entry_count: 0,
+        });
+        let _ = st.update(SkwirSessionEvent::SetTabOpenerAvailable { available: true });
+        assert!(st.view().native_session_mounted);
+        assert!(st.view().tab_opener_attached);
+
+        // 关闭文件操作权限: release native session and detach callback.
+        let off_eff = st.update(SkwirSessionEvent::SetFileOperationsEnabled { enabled: false });
+        assert!(!st.view().native_session_mounted);
+        assert!(!st.view().native_mode);
+        assert!(!st.view().tab_opener_attached);
+        assert!(off_eff.contains(&SkwirSessionEffect::ReleaseNativeSession));
+        assert!(off_eff.contains(&SkwirSessionEffect::SetTabBridgeAttached { attached: false }));
+
+        // Re-enable and mount again, then verify Dispose releases cleanly.
+        let _ = st.update(SkwirSessionEvent::SetFileOperationsEnabled { enabled: true });
+        let _ = st.update(SkwirSessionEvent::SetViewport {
+            native_mode: true,
+            suspended: false,
+            has_reader_launch: false,
+            entry_count: 0,
+        });
+        assert!(st.view().native_session_mounted);
+        let dispose_eff = st.update(SkwirSessionEvent::Dispose);
+        assert!(st.view().disposed);
+        assert!(!st.view().native_session_mounted);
+        assert!(!st.view().tab_opener_attached);
+        assert!(dispose_eff.contains(&SkwirSessionEffect::ReleaseNativeSession));
+        assert!(dispose_eff.contains(&SkwirSessionEffect::SetTabBridgeAttached { attached: false }));
     }
 }
