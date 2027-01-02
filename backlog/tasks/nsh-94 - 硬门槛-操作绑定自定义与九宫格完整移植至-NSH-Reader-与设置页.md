@@ -57,3 +57,9 @@ workflow_history:
 - 绑定解析出上一页或下一页时，按阅读会话累计触控板位移。默认累计 24 点触发一次，同向间隔 280 毫秒，反向间隔 120 毫秒。停顿 90 毫秒后清空累计，连续惯性余波不能在间隔结束后补翻。鼠标按行上报，一次事件至多翻一页，沿用相同间隔。
 - 在「设置 → 阅读器与操作 → 滚轮翻页」可调整同向间隔（80–1000 毫秒）、反向间隔（40–500 毫秒）和触控板阈值（4–120 点），可恢复默认值。点「保存绑定」成功后生效，重新打开书籍时使用已保存的全局值。滚轮缩放、未命中的绑定、键盘与九宫格不消耗翻页冷却。
 - 无界面回归已覆盖默认绑定解析、连续 100 条输入从第 3 页翻到第 4 页、长惯性尾流、反向、切书隔离和临时数据库跨进程保存。实体鼠标与触控板手感及设置截图待隔离环境验收。
+
+## 2027-01-02 (R244BD) 保存顺序缺陷修复
+
+- 修复 `nsh/workbench/pages/rossi/RossiSettingsPanels.tsx` 中 `mark_saved` 早于 `mutateBookshelf("rossi.bindings", ...)` 导致写入失败时 Crux 误标 `dirty = false` 的缺陷：抽出 `nsh/packages/reader-kit/src/rossi/rossi_binding_save.ts`（`61` 行），严格执行 `冲突门禁 → persist → mark_saved → publishActiveBindings`。
+- `/opt/homebrew/bin/bun test nsh/workbench/src/rossiContract.test.ts` — `12 pass, 0 fail, 57 expect() calls`（exit `0`），新增 3 项保存顺序/冲突阻断/失败不确认单测。
+- 磁盘 `/System/Volumes/Data` 仅剩 `4.1Gi`（100%），本轮未重跑 Cargo/NSH 构建，任务保持 `In Progress`（未标 `VERIFIED`）。交接见 `nsh/migration/handoffs/20270102-r244bd_hel-to-coordinator_nsh94-save-ordering-fix.md`。
