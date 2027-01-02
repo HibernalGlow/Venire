@@ -423,6 +423,71 @@ export function createWulfperlThumbCacheController(
     return adapter.getStats();
   }
 
+  function nextLightJob(workerIdx = 0): ThumbJobSnapshot | null {
+    if (typeof adapter.nextLightJob !== "function") {
+      return null;
+    }
+    return adapter.nextLightJob(toNonNegInt(workerIdx));
+  }
+
+  function nextHeavyJob(workerIdx = 0): ThumbJobSnapshot | null {
+    if (typeof adapter.nextHeavyJob !== "function") {
+      return null;
+    }
+    return adapter.nextHeavyJob(toNonNegInt(workerIdx));
+  }
+
+  function handoffToHeavy(
+    index: number,
+    side: number,
+    epoch: number,
+    byteSize = 0,
+  ): boolean {
+    if (typeof adapter.handoffToHeavy !== "function") {
+      return false;
+    }
+    const safeEpoch = toNonNegInt(epoch);
+    if (activeEpoch > 0 && safeEpoch !== activeEpoch) {
+      return false;
+    }
+    return adapter.handoffToHeavy(
+      toNonNegInt(index),
+      toNonNegInt(side),
+      safeEpoch,
+      toNonNegInt(byteSize),
+    );
+  }
+
+  function confirmBeforeIo(
+    index: number,
+    side: number,
+    epoch: number,
+  ): boolean {
+    const safeEpoch = toNonNegInt(epoch);
+    if (activeEpoch > 0 && safeEpoch !== activeEpoch) {
+      return false;
+    }
+    if (typeof adapter.confirmBeforeIo !== "function") {
+      return true;
+    }
+    return adapter.confirmBeforeIo(
+      toNonNegInt(index),
+      toNonNegInt(side),
+      safeEpoch,
+    );
+  }
+
+  function finishJob(index: number, side: number, epoch: number): void {
+    if (typeof adapter.finishJob !== "function") {
+      return;
+    }
+    adapter.finishJob(
+      toNonNegInt(index),
+      toNonNegInt(side),
+      toNonNegInt(epoch),
+    );
+  }
+
   function reset(): ThumbCacheClearResult {
     const cleared = adapter.clear();
     activeSourceKey = null;
@@ -448,6 +513,11 @@ export function createWulfperlThumbCacheController(
     setLowMemory,
     remapShift,
     getStats,
+    nextLightJob,
+    nextHeavyJob,
+    handoffToHeavy,
+    confirmBeforeIo,
+    finishJob,
     reset,
     getState,
     isAvailable: adapter.isAvailable,
