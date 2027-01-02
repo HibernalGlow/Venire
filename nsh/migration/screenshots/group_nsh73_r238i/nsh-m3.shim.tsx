@@ -440,6 +440,16 @@ export function Slider(props: { value?: number }) {
   return <View style={{ height: 6, borderRadius: 3, backgroundColor: resolveRole("surfaceContainerHighest", DARK_COLORS.surfaceContainerHighest) }} />;
 }
 
+
+export function LinearProgressIndicator(props: { value?: number; style?: any; color?: string; trackColor?: string }) {
+  const pct = Math.max(0, Math.min(1, props.value ?? 0)) * 100;
+  return (
+    <View style={[{ height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: props.trackColor ?? resolveRole("surfaceContainerHighest", DARK_COLORS.surfaceContainerHighest) }, props.style]}>
+      <View style={{ width: `${pct}%`, height: "100%", borderRadius: 2, backgroundColor: props.color ?? resolveRole("primary", DARK_COLORS.primary) }} />
+    </View>
+  );
+}
+
 export const M3 = {
   radius: (_t: string, _e: number) => 12,
   elevation: (_l: any) => 0,

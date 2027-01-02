@@ -121,6 +121,48 @@ export const StateFacade: Record<string, (input?: string) => string> = new Proxy
           }));
           return JSON.stringify({ groups });
         }
+        if (op === "filter_count") {
+          const filters = (payload?.filters ?? {}) as Record<string, unknown>;
+          let count = 0;
+          if (filters.sort_label && filters.sort_label !== "默认") count += 1;
+          if (filters.users_tier && filters.users_tier !== "不限") count += 1;
+          if (filters.min_bookmarks && filters.min_bookmarks !== "不限") count += 1;
+          if (filters.ai_mode && filters.ai_mode !== "all") count += 1;
+          if (filters.r18_mode && filters.r18_mode !== "all") count += 1;
+          return JSON.stringify({ count });
+        }
+        if (op === "visibility_sources") {
+          return JSON.stringify({
+            sources: [
+              "pixiv",
+              "all_prisma",
+              "pawchive",
+              "kemono",
+              "coomer",
+              "danbooru",
+              "gelbooru",
+              "e621",
+            ],
+          });
+        }
+        if (op === "effective_query_preview") {
+          const rawQuery = String(payload?.query ?? "").trim();
+          const source = String(payload?.source ?? "Pixiv");
+          const filters = (payload?.filters ?? {}) as Record<string, unknown>;
+          let activeCount = 0;
+          if (filters.sort_label && filters.sort_label !== "默认") activeCount += 1;
+          if (filters.users_tier && filters.users_tier !== "不限") activeCount += 1;
+          if (filters.min_bookmarks && filters.min_bookmarks !== "不限") activeCount += 1;
+          if (filters.ai_mode && filters.ai_mode !== "all") activeCount += 1;
+          if (filters.r18_mode && filters.r18_mode !== "all") activeCount += 1;
+          const dateDisablesPopular = Boolean(filters.start_date || filters.end_date);
+          const tier = String(filters.users_tier ?? "");
+          const query =
+            source === "Pixiv" && tier && tier !== "不限" && !/\d+users入り/.test(rawQuery)
+              ? `${rawQuery}${rawQuery ? " " : ""}${tier.replace("+", "")}users入り`
+              : rawQuery;
+          return JSON.stringify({ query, activeCount, dateDisablesPopular });
+        }
       } catch {
         // ignore
       }
