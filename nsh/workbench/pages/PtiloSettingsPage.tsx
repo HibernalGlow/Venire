@@ -340,7 +340,7 @@ function PtiloSettingsPageInner(props: PtiloSettingsPageProps & { pane: ReturnTy
                 <PtiloPageBadge pageId="settings" size={26} />
                 <Text testID="settings-home-title" style={{ flex: 1, minWidth: 0, fontSize: 28, fontWeight: "800", color: sc.onSurface }}>{tr("common.settings")}</Text>
               </View>
-              {mobile ? <SettingsBrandActions account={props.account}
+              {mobile ? <SettingsBrandActions store={store} account={props.account}
                 onOpenProfile={props.onOpenProfile} onOpenWorkspaces={props.onOpenWorkspaces}
                 onOpenTopBarCustomizer={props.onOpenTopBarCustomizer} /> : (
                 <View style={{ flexShrink: 0 }} accessibilityState={{ expanded: true }}>

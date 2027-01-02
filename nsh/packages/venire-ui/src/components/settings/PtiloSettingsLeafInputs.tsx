@@ -11,7 +11,7 @@
  */
 import { Text, View } from "nsh";
 import { Button } from "nsh/base";
-import { Switch as M3Switch } from "nsh-m3";
+import { ListItem, Switch as M3Switch } from "nsh-m3";
 import { SettingsGlyph, type SettingsGlyphName } from "./SettingsGlyph";
 import {
   ptiloSegmentedTileRadius,
@@ -123,85 +123,44 @@ export function PtiloSegmentedSwitchTile(props: PtiloSegmentedSwitchTileProps) {
   return (
     <View style={{ paddingBottom: props.index < props.count - 1 ? 2 : 0 }}>
       <View
-        testID={props.testID}
         style={{
           backgroundColor: ptiloSettingsCardBackground(props.scheme()),
+          borderCurve: "continuous",
           borderWidth: props.scheme().isEnergy ? 1 : 0,
           borderColor: props.scheme().isEnergy ? props.scheme().outlineVariant : "transparent",
           borderTopLeftRadius: radii.topLeft,
           borderTopRightRadius: radii.topRight,
           borderBottomLeftRadius: radii.bottomLeft,
           borderBottomRightRadius: radii.bottomRight,
-          paddingHorizontal: 16,
-          paddingVertical: 12,
-          flexDirection: "row",
-          alignItems: "center",
+          overflow: "hidden",
           opacity: isDisabled() ? 0.5 : 1,
         }}
       >
-        <Button
-          testID={props.testID ? `${props.testID}_row` : undefined}
-          disabled={isDisabled()}
-          accessibilityLabel={props.title()}
-          accessibilityState={{ checked: props.value(), disabled: isDisabled() }}
-          onPress={() => trigger(!props.value())}
-          style={{
-            flex: 1,
-            flexShrink: 1,
-            minWidth: 0,
-            flexDirection: "row",
-            alignItems: "center",
-          }}
-        >
-          {props.icon?.() != null ? (
-            <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+        <ListItem
+          testID={props.testID}
+          headline={props.title()}
+          supportingText={hasSubtitle() ? subtitleText() : null}
+          leading={
+            props.icon?.() != null ? (
               <SettingsGlyph
                 name={() => props.icon?.() ?? "tune"}
                 size={20}
                 color={() => props.scheme().onSurfaceVariant}
               />
-              <View style={{ width: 14, flexShrink: 0 }} />
-            </View>
-          ) : null}
-          <View style={{ flex: 1, flexShrink: 1, minWidth: 0, flexDirection: "column", alignItems: "flex-start" }}>
-            <Text
-              style={{
-                fontFamily: SETTINGS_FONT_SANS,
-                fontSize: 13.5,
-                lineHeight: 19,
-                fontWeight: "700",
-                color: props.scheme().onSurface,
-                flexShrink: 1,
-              }}
-            >
-              {props.title()}
-            </Text>
-            {hasSubtitle() ? (
-              <View style={{ flexDirection: "column" }}>
-                <View style={{ height: 2 }} />
-                <Text
-                  style={{
-                    fontFamily: SETTINGS_FONT_SANS,
-                    fontSize: 12,
-                    lineHeight: 16,
-                    color: props.scheme().onSurfaceVariant,
-                    flexShrink: 1,
-                  }}
-                >
-                  {subtitleText()}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </Button>
-        <View style={{ width: 12 }} />
-        <PtiloSwitchControl
-          testID={props.switchTestID ?? (props.testID ? `${props.testID}_switch` : undefined)}
-          checked={props.value}
-          disabled={isDisabled}
-          accessibilityLabel={props.title}
-          onChanged={(next) => trigger(next)}
-          scheme={props.scheme}
+            ) : undefined
+          }
+          role="switch"
+          accessibilityState={{ checked: props.value(), disabled: isDisabled() }}
+          disabled={isDisabled()}
+          onPress={() => trigger(!props.value())}
+          trailing={
+            <M3Switch
+              testID={props.switchTestID ?? (props.testID ? `${props.testID}_switch` : undefined)}
+              checked={props.value()}
+              disabled={isDisabled()}
+              interactive={false}
+            />
+          }
         />
       </View>
     </View>

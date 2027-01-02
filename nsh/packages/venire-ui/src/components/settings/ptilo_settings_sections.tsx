@@ -6,7 +6,7 @@
  */
 
 import { Text, View, type JSX } from "nsh";
-import { Button, ButtonGroup, ButtonGroupItem, Switch } from "nsh-m3";
+import { Button, ButtonGroup, ButtonGroupItem, ListItem, Switch } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export function Tree_PtiloSettingSectionJumpPill_build(
@@ -230,15 +230,16 @@ export function Tree_PtiloSegmentedSwitchTile_build(
   } = {},
 ): JSX.Element {
   return (
-    <Tree_PtiloSegmentedTile_build
-      title={props.title}
-      subtitle={props.subtitle}
+    <ListItem
+      headline={props.title ?? ""}
+      supportingText={props.subtitle ?? null}
+      role="switch"
+      accessibilityState={{ checked: Boolean(props.checked) }}
+      onPress={() => props.onChange?.(!props.checked)}
       trailing={
         <Switch
           checked={Boolean(props.checked)}
-          accessibilityLabel={props.title ?? "开关"}
-          accessibilityState={{ checked: Boolean(props.checked) }}
-          onChange={(event) => props.onChange?.(event.checked)}
+          interactive={false}
         />
       }
     />

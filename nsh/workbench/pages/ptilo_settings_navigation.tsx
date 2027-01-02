@@ -1,6 +1,5 @@
-import { APPS } from "nsh-m3/icons/rounded";
-import { PtiloCustomizableActionGroup, buildPtiloCustomizeActionSpec, type PtiloTopBarActionSpec } from "../../packages/site-shell/src/shell/ptilo_top_bar";
 import { View } from "nsh";
+import { TopBarConfiguredActions, type TopBarConfiguredActionSpec } from "../src/topBarZoneAdapter";
 import { tr } from "../../packages/venire-ui/src/i18n/nsh_i18n";
 import { VenireSidebar } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
@@ -115,13 +114,39 @@ export function SettingsHome(props: Navigation & { mobile: boolean }) {
 }
 
 export function SettingsBrandActions(props: Pick<PtiloSettingsPageProps,
-  "account" | "onOpenProfile" | "onOpenTopBarCustomizer" | "onOpenWorkspaces">) {
-  const actions: PtiloTopBarActionSpec[] = [];
-  if (props.onOpenTopBarCustomizer) actions.push(buildPtiloCustomizeActionSpec(props.onOpenTopBarCustomizer, "visible"));
-  if (props.onOpenWorkspaces) actions.push({
-    id: "workspaces", label: tr("sidebar.manage_workspaces"), icon: APPS,
-    onPress: props.onOpenWorkspaces, testID: "settings-home-workspaces",
-  });
+  "store" | "account" | "onOpenProfile" | "onOpenTopBarCustomizer" | "onOpenWorkspaces">) {
+  const actions: TopBarConfiguredActionSpec[] = [];
+  if (props.onOpenWorkspaces) {
+    actions.push({
+      id: "workspaces",
+      testID: "settings-home-workspaces",
+      label: tr("sidebar.manage_workspaces"),
+      defaultPlacement: "visible",
+      onPress: props.onOpenWorkspaces,
+      renderIcon: () => <VenireGlyph name="workspaces" size={15} />,
+    });
+  }
+  if (props.onOpenTopBarCustomizer) {
+    actions.push({
+      id: "customize",
+      testID: "settings-home-customize",
+      label: tr("rossi.customize_bar"),
+      defaultPlacement: "visible",
+      onPress: props.onOpenTopBarCustomizer,
+      renderIcon: () => <VenireGlyph name="tune" size={15} />,
+    });
+  }
   if (actions.length === 0) return null;
-  return <PtiloCustomizableActionGroup actions={actions} size={34} />;
+  return (
+    <TopBarConfiguredActions
+      testID="settings-topbar-actions"
+      zoneConfig={() => props.store.resolveTopBarConfigForPage("settings")}
+      ruleSource="topBarActions"
+      size={() => 34}
+      spacing={2}
+      showCustomizeInOverflow={Boolean(props.onOpenTopBarCustomizer)}
+      onOpenCustomize={props.onOpenTopBarCustomizer}
+      actions={actions}
+    />
+  );
 }

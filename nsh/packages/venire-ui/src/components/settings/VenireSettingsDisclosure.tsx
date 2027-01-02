@@ -10,7 +10,7 @@
 
 import { signal, Text, View, type JSX } from "nsh";
 import { Button } from "nsh/base";
-import { Icon, Slider, Switch } from "nsh-m3";
+import { Icon, ListItem, Slider, Switch } from "nsh-m3";
 import { INFO } from "nsh-m3/icons/rounded";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 import { SettingsGlyph } from "./SettingsGlyph";
@@ -73,6 +73,7 @@ export function VenireSettingsCardGroup(props: VenireSettingsCardGroupProps) {
       testID={props.testID}
       style={{
         backgroundColor: c().surfaceContainer,
+        borderCurve: "continuous",
         borderRadius: 18,
         borderWidth: 1,
         borderColor: c().outlineVariant,
@@ -110,6 +111,7 @@ export function VenireSettingsFoldout(props: VenireSettingsFoldoutProps) {
       testID={props.testID}
       style={{
         backgroundColor: c().surfaceContainer,
+        borderCurve: "continuous",
         borderRadius: 18,
         borderWidth: 1,
         borderColor: c().outlineVariant,
@@ -206,86 +208,119 @@ export function VenireSettingsSwitchRow(props: VenireSettingsSwitchRowProps) {
   const descVisible = () => hasDesc() && (Boolean(props.showDescriptions) || localDescOpen());
 
   return (
-    <View
-      testID={props.testID}
-      style={{
-        backgroundColor: c().surfaceContainerHigh,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: c().outlineVariant,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        rowGap: 6,
-        opacity: props.disabled ? 0.5 : 1,
-      }}
-    >
-      <View class="flex-row items-center justify-between" style={{ columnGap: 8, minHeight: 34 }}>
-        <Button
-          disabled={props.disabled}
-          accessibilityLabel={props.title}
-          onPress={() => {
-            if (!props.disabled) props.onChanged(!props.value);
+    <>
+      {hasDesc() ? (
+        <View
+          testID={props.testID}
+          style={{
+            backgroundColor: c().surfaceContainerHigh,
+            borderCurve: "continuous",
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: c().outlineVariant,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            rowGap: 6,
+            opacity: props.disabled ? 0.5 : 1,
           }}
-          style={{ flex: 1, minWidth: 0, justifyContent: "center" }}
         >
-          <Text
-            style={{
-              fontSize: 14,
-              lineHeight: 20,
-              fontWeight: props.value ? "600" : "500",
-              color: c().onSurface,
-            }}
-          >
-            {props.title}
-          </Text>
-        </Button>
-
-        <View class="flex-row items-center" style={{ columnGap: 6, flexShrink: 0 }}>
-          {hasDesc() ? (
+          <View class="flex-row items-center justify-between" style={{ columnGap: 8, minHeight: 34 }}>
             <Button
-              testID={props.testID ? `${props.testID}-info` : undefined}
-              accessibilityLabel={`查看「${props.title}」说明`}
-              accessibilityState={{ expanded: descVisible() }}
-              onPress={() => localDescOpen.update((v) => !v)}
+              disabled={props.disabled}
+              accessibilityLabel={props.title}
+              accessibilityState={{ checked: props.value, disabled: Boolean(props.disabled) }}
+              onPress={() => {
+                if (!props.disabled) props.onChanged(!props.value);
+              }}
+              style={{ flex: 1, minWidth: 0, justifyContent: "center" }}
+            >
+              <Text
+                style={{
+                  fontSize: 14,
+                  lineHeight: 20,
+                  fontWeight: props.value ? "600" : "500",
+                  color: c().onSurface,
+                }}
+              >
+                {props.title}
+              </Text>
+            </Button>
+
+            <View class="flex-row items-center" style={{ columnGap: 6, flexShrink: 0 }}>
+              <Button
+                testID={props.testID ? `${props.testID}-info` : undefined}
+                accessibilityLabel={`查看「${props.title}」说明`}
+                accessibilityState={{ expanded: descVisible() }}
+                onPress={() => localDescOpen.update((v) => !v)}
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 999,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: descVisible() ? c().primaryContainer : "transparent",
+                }}
+              >
+                <Icon
+                  source={INFO}
+                  size={16}
+                  color={descVisible() ? "onPrimaryContainer" : "onSurfaceVariant"}
+                />
+              </Button>
+              <Switch
+                checked={props.value}
+                disabled={props.disabled}
+                accessibilityLabel={props.title}
+                onChange={(e) => {
+                  if (!props.disabled) props.onChanged(e.checked);
+                }}
+              />
+            </View>
+          </View>
+
+          {descVisible() ? (
+            <Text
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 999,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: descVisible() ? c().primaryContainer : "transparent",
+                fontSize: 12,
+                lineHeight: 17,
+                color: c().onSurfaceVariant,
               }}
             >
-              <Icon
-                source={INFO}
-                size={16}
-                color={descVisible() ? "onPrimaryContainer" : "onSurfaceVariant"}
-              />
-            </Button>
+              {props.description}
+            </Text>
           ) : null}
-          <Switch
-            checked={props.value}
-            disabled={props.disabled}
-            accessibilityLabel={props.title}
-            onCheckedChange={(checked) => {
-              if (!props.disabled) props.onChanged(checked);
-            }}
-          />
         </View>
-      </View>
-
-      {descVisible() ? (
-        <Text
+      ) : (
+        <View
           style={{
-            fontSize: 12,
-            lineHeight: 17,
-            color: c().onSurfaceVariant,
+            borderCurve: "continuous",
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: c().outlineVariant,
+            overflow: "hidden",
+            opacity: props.disabled ? 0.5 : 1,
           }}
         >
-          {props.description}
-        </Text>
-      ) : null}
-    </View>
+          <ListItem
+            testID={props.testID}
+            headline={props.title}
+            role="switch"
+            accessibilityState={{ checked: props.value, disabled: Boolean(props.disabled) }}
+            disabled={Boolean(props.disabled)}
+            onPress={() => {
+              if (!props.disabled) props.onChanged(!props.value);
+            }}
+            trailing={
+              <Switch
+                checked={props.value}
+                disabled={Boolean(props.disabled)}
+                interactive={false}
+              />
+            }
+          />
+        </View>
+      )}
+    </>
   );
 }
 
