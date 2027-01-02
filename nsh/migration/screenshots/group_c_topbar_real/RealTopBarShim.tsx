@@ -11,6 +11,7 @@
  */
 
 import { mount, signal, Text, View } from "nsh";
+import { ThemeProvider } from "nsh-m3";
 import { PtiloTopBar } from "../../../packages/venire-ui/src/components/chrome/PtiloTopBar";
 import { VenireEnergyOverlapBadge } from "../../../packages/venire-ui/src/components/chrome/VenireEnergyOverlapBadge";
 import { VenireEnergyHeaderHorizon } from "../../../packages/venire-ui/src/components/energy/VenireEnergyHeaderHorizon";
@@ -60,6 +61,7 @@ export function RealTopBarShim() {
   };
 
   return (
+    <ThemeProvider appearance={isDark() ? "dark" : "light"}>
     <View
       style={{
         width: 960,
@@ -145,6 +147,8 @@ export function RealTopBarShim() {
         />
       </View>
     </View>
+    </ThemeProvider>
+  );
   );
 }
 

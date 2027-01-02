@@ -28,6 +28,7 @@ import {
   resolveVenireThemeSeed,
   VENIRE_PALETTE_PRESETS,
 } from "../packages/venire-ui/src/components/expressive/expressive_theme";
+import { VENIRE_EXPRESSIVE_SURFACES } from "../packages/venire-ui/src/tokens/venire_theme";
 import {
   computeAdaptiveColumnCount,
   PTILO_MASONRY_MIN_CARD_HEIGHT,
@@ -40,6 +41,8 @@ import {
   resolvePtiloGridSpacing,
   resolvePtiloWaterfallColumns,
 } from "../packages/venire-ui/src/components/discover/PtiloMasonryGrid";
+import { parseBubblePlacement, parseTopBarZoneConfig } from "./src/freyaSharedStoreHelpers";
+import { createFreyaSharedStore } from "./src/freyaSharedStore";
 
 test("NSH-35 contract: calm_m3e dark/light tokens match across chrome, settings, and detail", () => {
   for (const isDark of [true, false]) {
@@ -232,4 +235,68 @@ test("NSH-35 R29 contract: masonry mobile 2-col / desktop 5-col breakpoints & sp
   expect(resolvePtiloWaterfallColumns({ width: 1920, layoutMode: "stream" })).toBe(1);
   expect(computeAdaptiveColumnCount({ viewportWidth: 390, layoutMode: "masonry", densityOffset: -5 })).toBe(1);
   expect(computeAdaptiveColumnCount({ viewportWidth: 1920, layoutMode: "masonry", densityOffset: 5 })).toBe(7);
+});
+
+test("NSH-35 R244Z contract: chrome_tokens calm_m3e sources VENIRE_EXPRESSIVE_SURFACES directly", () => {
+  const chromeDark = resolveChromePalette(true, "calm_m3e");
+  expect(chromeDark.surface).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.canvas);
+  expect(chromeDark.surfaceLow).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.surfaceLow);
+  expect(chromeDark.surfaceContainer).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.surfaceContainer);
+  expect(chromeDark.surfaceContainerHigh).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.surfaceHigh);
+  expect(chromeDark.surfaceContainerHighest).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.surfaceHighest);
+  expect(chromeDark.primary).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.primary);
+  expect(chromeDark.onPrimary).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.onPrimary);
+  expect(chromeDark.onSurface).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.onSurface);
+  expect(chromeDark.onSurfaceVariant).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.onSurfaceVariant);
+  expect(chromeDark.outlineVariant).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.borderHex);
+  expect(chromeDark.error).toBe(VENIRE_EXPRESSIVE_SURFACES.dark.error);
+
+  const chromeLight = resolveChromePalette(false, "calm_m3e");
+  expect(chromeLight.surface).toBe(VENIRE_EXPRESSIVE_SURFACES.light.canvas);
+  expect(chromeLight.surfaceLow).toBe(VENIRE_EXPRESSIVE_SURFACES.light.surfaceLow);
+  expect(chromeLight.surfaceContainer).toBe(VENIRE_EXPRESSIVE_SURFACES.light.surfaceContainer);
+  expect(chromeLight.surfaceContainerHigh).toBe(VENIRE_EXPRESSIVE_SURFACES.light.surfaceHigh);
+  expect(chromeLight.surfaceContainerHighest).toBe(VENIRE_EXPRESSIVE_SURFACES.light.surfaceHighest);
+  expect(chromeLight.primary).toBe(VENIRE_EXPRESSIVE_SURFACES.light.primary);
+  expect(chromeLight.onPrimary).toBe(VENIRE_EXPRESSIVE_SURFACES.light.onPrimary);
+  expect(chromeLight.onSurface).toBe(VENIRE_EXPRESSIVE_SURFACES.light.onSurface);
+  expect(chromeLight.onSurfaceVariant).toBe(VENIRE_EXPRESSIVE_SURFACES.light.onSurfaceVariant);
+  expect(chromeLight.outlineVariant).toBe(VENIRE_EXPRESSIVE_SURFACES.light.borderHex);
+  expect(chromeLight.error).toBe(VENIRE_EXPRESSIVE_SURFACES.light.error);
+});
+
+test("NSH-35 R244Z contract: bubblePlacement and topBarDraft live-preview linkage matches Rust core", () => {
+  // Mirrors core/venire_state_core/src/domain/top_bar_config.rs MobileBubblePlacement::parse
+  expect(parseBubblePlacement("inTopBar", "floatingAboveDock")).toBe("inTopBar");
+  expect(parseBubblePlacement("IN_TOP_BAR", "floatingAboveDock")).toBe("inTopBar");
+  expect(parseBubblePlacement("IN_BOTTOM_DOCK", "floatingAboveDock")).toBe("inBottomDock");
+  expect(parseBubblePlacement("FLOATING_ABOVE_DOCK", "inTopBar")).toBe("floatingAboveDock");
+  expect(parseBubblePlacement("unknown_value", "inTopBar")).toBe("inTopBar");
+  expect(parseBubblePlacement("", "inTopBar")).toBe("inTopBar");
+
+  const store = createFreyaSharedStore();
+  // Default respects caller fallback (e.g. Rossi "inTopBar" vs Ptilo "floatingAboveDock")
+  expect(store.bubblePlacement("inTopBar")).toBe("inTopBar");
+  expect(store.bubblePlacement("floatingAboveDock")).toBe("floatingAboveDock");
+
+  // Draft overrides persisted config immediately for mounted chrome, clearing restores baseline
+  const defaultZone = parseTopBarZoneConfig({});
+  store.topBarDraft.set({
+    custom: {
+      defaultConfig: { ...defaultZone, showSearchBox: true, mergeHeaderRows: false },
+      pageOverrides: {},
+    },
+    bubble: "inBottomDock",
+  });
+  expect(store.bubblePlacement("inTopBar")).toBe("inBottomDock");
+  expect(store.resolveTopBarConfigForPage("recommend").showSearchBox).toBe(true);
+  expect(store.resolveTopBarConfigForPage("recommend").mergeHeaderRows).toBe(false);
+
+  // Persisted getter remains untouched while editing draft
+  expect(store.resolveTopBarCustomization().defaultConfig.showSearchBox).toBe(false);
+
+  // Discard restores clean persisted baseline
+  store.topBarDraft.set(null);
+  expect(store.bubblePlacement("inTopBar")).toBe("inTopBar");
+  expect(store.resolveTopBarConfigForPage("recommend").showSearchBox).toBe(false);
 });
