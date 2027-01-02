@@ -78,6 +78,7 @@ function toTagGroupInputs(artwork: PtiloArtworkDetailData, translation?: import(
 
 export interface PtiloDetailModuleCardProps {
   readonly moduleId: PtiloDetailModuleId;
+  readonly showHeader?: () => boolean;
   readonly groupTags?: boolean;
   readonly artwork: PtiloArtworkDetailData;
   readonly isDark: () => boolean;
@@ -142,6 +143,7 @@ export interface PtiloDetailModuleCardProps {
   readonly downloadFeedback?:import("./ptilo_detail_download_feedback").DownloadFeedback;
   readonly downloadState?: () => "idle" | "pending" | "ready" | "failed";
   readonly onOpenReader?: () => void;
+  readonly planTagLayout?: import("./ptilo_detail_tag_auto_pack").PlanTagLayout;
   readonly tagProjection?: () => import("./PtiloDetailTagGroups").DetailTagProjection | undefined;
   readonly reactionController?: ReactionController;
   readonly onOpenCommentsInspector: () => void;
@@ -154,32 +156,15 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
   const display = () => props.translation?.displayed() ?? artwork;
   switch (props.moduleId) {
     case "tabs": {
-      if (!props.tabsSlot) return null;
-      const count = () => props.tabsCount?.() ?? 0;
-      return (
-        <VenireDetailBentoSurface
-          variant="stats"
-          padding={10}
-          isDark={props.isDark}
-          themeMode={props.themeMode}
-        >
-          <View testID="detail-module-tabs" class="flex-col gap-[6px]">
-            <VenireDetailBentoSectionHeader
-              title={tr("detail.panel_tabs")}
-              countText={count() > 0 ? String(count()) : undefined}
-              accentColor={props.scheme().primary}
-              isDark={props.isDark}
-              themeMode={props.themeMode}
-            />
-            {props.tabsSlot?.()}
-          </View>
-        </VenireDetailBentoSurface>
-      );
+      if (!props.tabsSlot || (props.tabsCount?.() ?? 0) < 2) return null;
+      return <VenireDetailBentoSurface variant="stats" padding={10} isDark={props.isDark}>
+        <View testID="detail-module-tabs">{props.tabsSlot()}</View>
+      </VenireDetailBentoSurface>;
     }
     case "identity":
       return (
         <VenireDetailIdentityActionCard
-          comic={Boolean(artwork.breezePluginId)}
+          showHeader={props.showHeader} comic={Boolean(artwork.breezePluginId)}
           title={display().title} translation={props.translation}
           artistName={display().artistName}
           artistHandle={artwork.artistHandle}
@@ -236,7 +221,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
         );
       }
       return (
-        <PtiloDetailTagGroups tagProjection={props.tagProjection}
+        <VenireDetailBentoSurface variant="tags" isDark={props.isDark}>
+        <PtiloDetailTagGroups planTagLayout={props.planTagLayout} tagProjection={props.tagProjection}
           title={tr("detail.tags")}
           tags={toTagGroupInputs(display(),props.translation)} groupByCategory={props.groupTags}
           siteId={artwork.breezePluginId ? artwork.breezePluginId : artwork.sourceLabel}
@@ -262,6 +248,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           onBatchFavorite={props.onBatchFavoriteTags}
           onBatchMute={props.onBatchMuteTags}
         />
+        </VenireDetailBentoSurface>
       );
     }
     case "comments": {
@@ -283,8 +270,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
         else props.onOpenCommentsInspector();
       };
       return <>{stage.compactComments() && !errText() && (count() || !props.isCommentsLoading?.()) ? (
-        <View testID="ptilo_detail_comment_teaser" class="flex-row items-center gap-[8px] rounded-[16px] px-[10px]"
-          style={{height:48,backgroundColor:props.scheme().surfaceContainerLow}}>
+        <VenireDetailBentoSurface variant="comments" padding={6} isDark={props.isDark}>
+        <View testID="ptilo_detail_comment_teaser" class="flex-row items-center gap-[8px]" style={{height:48}}>
           {!count() ? <Button testID="ptilo_open_full_comments" variant="text"
             label={tr("detail.no_comments")} onPress={props.onOpenCommentsInspector}/> :
           <List<PtiloCommentFloorItem | DetailCommentItem> testID="ptilo_detail_comment_pager"
@@ -318,6 +305,7 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
             <DetailGlyph name="chevronRight" size={16} color={()=>props.scheme().primary}/>
           </IconButton> : null}
         </View>
+        </VenireDetailBentoSurface>
       ) : (
         <VenireDetailBentoSurface
           variant="comments"
@@ -347,13 +335,13 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
             }
           />
           {!count() && props.isCommentsLoading?.() ? (
-            <View class="mt-[8px] px-[10px] py-[10px] rounded-[14px]" style={{ backgroundColor: props.scheme().surfaceContainerHigh }}>
+            <View class="mt-[8px] py-[4px]">
               <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().onSurfaceVariant }}>
                 {tr("detail.loading_comments")}
               </Text>
             </View>
           ) : !count() && errText() ? (
-            <View class="mt-[8px] flex-row items-center justify-between gap-[8px] px-[10px] py-[8px] rounded-[14px]" style={{ backgroundColor: props.scheme().surfaceContainerHigh }}>
+            <View class="mt-[8px] flex-row items-center justify-between gap-[8px] py-[4px]">
               <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().error, flex: 1, minWidth: 0 }}>
                 {tr("detail.comments_load_failed", { error: errText() })}
               </Text>
@@ -364,8 +352,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
           ) : count() === 0 ? (
             <View
               onPress={props.onOpenCommentsInspector}
-              class="mt-[8px] px-[10px] py-[10px] rounded-[14px]"
-              style={{ cursor: "pointer", backgroundColor: props.scheme().surfaceContainerHigh }}
+              class="mt-[8px] py-[4px]"
+              style={{ cursor: "pointer" }}
             >
               <Text class="text-[12px] leading-[17px]" style={{ color: props.scheme().onSurfaceVariant }}>
                 {tr("detail.no_comments")}
@@ -389,11 +377,8 @@ export function PtiloDetailModuleCard(props: PtiloDetailModuleCardProps) {
                 };
                 return (
                   <View
-                    class="flex-row items-start gap-[8px] px-[10px] py-[8px] rounded-[14px]"
-                    style={{
-                      cursor: "pointer",
-                      backgroundColor: detailHexAlpha(props.scheme().surfaceContainerHigh, 0.78),
-                    }}
+                    class="flex-row items-start gap-[8px] py-[4px]"
+                    style={{cursor: "pointer"}}
                   >
                     <View
                       role="button" focusable accessibilityLabel={author()}

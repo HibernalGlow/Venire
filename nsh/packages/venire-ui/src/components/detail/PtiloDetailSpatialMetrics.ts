@@ -9,6 +9,18 @@ export function foldedMediaHeight(full: number, expansion: number, mediaAlpha: n
   return Math.max(0, full * Math.min(1 - expansion, mediaAlpha));
 }
 
+// ptilo_detail_illust_layout.dart, _buildStackedSpatialLayout. While the
+// author drawer owns the shelves they must not also occupy the bottom panel.
+export function stackedDetailModules(
+  order: readonly PtiloDetailModuleId[], horizontal: number, split: boolean, ample: boolean,
+) {
+  return order.filter(id => {
+    if (id === "artistMore") return horizontal < 0.25 && (split || ample);
+    if (id === "related" || id === "stats") return horizontal < 0.25;
+    return true;
+  });
+}
+
 export function detailColumnModules(
   order: readonly PtiloDetailModuleId[],
   group: "all" | "first" | "last",

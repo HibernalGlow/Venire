@@ -8,7 +8,7 @@ import { restingAxes, type DetailAxes, type DetailGestures } from "./detail_gest
 import { computeMainMediaSafeBounds, SpatialAdaptiveEngine, SpatialBentoTopology } from "./bento_spatial_parity";
 import type { PtiloDetailModuleId } from "./detail_customizer_contract";
 import { rossiPreviewHeight } from "./rossi_detail_layout";
-import { detailColumnModules, foldedMediaHeight } from "./PtiloDetailSpatialMetrics";
+import { detailColumnModules, foldedMediaHeight, stackedDetailModules } from "./PtiloDetailSpatialMetrics";
 import { DetailStageContext } from "./PtiloDetailStageContext";
 import { DetailGlyph } from "./DetailGlyph";
 import { detailHexAlpha, type VenireDetailScheme } from "./detail_tokens";
@@ -32,7 +32,9 @@ export function PtiloDetailSpatialLayout(props: {
   count: number;
   scheme: () => VenireDetailScheme;
   order: () => readonly PtiloDetailModuleId[];
-  renderCard: (id: PtiloDetailModuleId) => JSX.Element;
+  moduleFrame?: () => number;
+  comic?: boolean;
+  renderCard: (id: PtiloDetailModuleId, showHeader?: () => boolean) => JSX.Element;
   gestures: DetailGestures;
   onDetailScroll?: import("./detail_gestures").DetailScrollListener;
   projection: () => { axes: DetailAxes; settle: boolean };
@@ -66,7 +68,7 @@ export function PtiloDetailSpatialLayout(props: {
     geometry().leftWingPanelRect.width >= 208);
   const split = computed(() => side()
     ? base().bentoTopology === SpatialBentoTopology.leftHeroDualBento && panelWidth() >= 460
-    : geometry().bottomPanelRect.width >= 680);
+    : !props.compactSheet() && geometry().bottomPanelRect.width >= 680);
   const foldComments = computed(() => axes().fold_comments);
   const tabsHeight = signal(0);
   const stripHeight = () => props.count > 1 ? 66 : 0;
@@ -102,12 +104,13 @@ export function PtiloDetailSpatialLayout(props: {
   });
   const mediaHeight = computed(() => side() || dockAlpha() > 0
     ? frameHeight() : Math.max(60, viewport() - stripHeight()));
+  const ample = computed(() => geometry().bottomPanelRect.height >= 340 || geometry().stage === "thumbnail");
   const stage = {
+    moduleFrame: () => props.moduleFrame?.() ?? 100,
     side,
     expanded: computed(() => !side() && axes().show_restore),
     artistOpen: computed(() => !side() && axes().x >= 0.1),
-    compactComments: computed(() => !side() && geometry().bottomPanelRect.height < 340 &&
-      geometry().stage !== "thumbnail" && !foldComments()),
+    compactComments: computed(() => !side() && !ample() && !foldComments()),
     mediaVisible: computed(() => viewport() > 0),
   };
   const drawerWidth = computed(() => side() ? 0 : geometry().sidePanelRect.width);
@@ -119,8 +122,13 @@ export function PtiloDetailSpatialLayout(props: {
     (!useDock() || dockAlpha() < 0.85));
   const framelessBottom = computed(() => !side() && split());
   const showSideExpandPill = computed(() => side() && (axes().x > 0.5 || panelWidth() < 208));
+  const showHeader = computed(() => side() || props.comic === true || props.count > 1 ||
+    geometry().stage !== "thumbnail" || !useDock());
+  const shelvesVisible = computed(() => axes().x < 0.25);
+  const ordered = computed(() => side() || props.comic === true ? props.order()
+    : stackedDetailModules(props.order(), shelvesVisible() ? 0 : 1, split(), ample()));
   const column = (group: "all" | "first" | "last") => {
-    const cards = computed(() => detailColumnModules(props.order(), group, side(), foldComments()));
+    const cards = computed(() => detailColumnModules(ordered(), group, side(), foldComments()));
     let offset = 0;
     const content = props.gestures.bindings("content", () => offset <= 0);
     return (
@@ -134,9 +142,9 @@ export function PtiloDetailSpatialLayout(props: {
             props.onDetailScroll?.(previous, offset, extent, false);
           }
         }}>
-        <View class="gap-[10px] px-[10px] pt-[6px] pb-[70px]">
+        <View style={{gap:10,paddingHorizontal:10,paddingTop:8,paddingBottom:side() ? 16 : 64,minWidth:0}}>
           {group !== "last" ? props.header() : null}
-          <Each of={cards()}>{id => props.renderCard(id())}</Each>
+          <Each of={cards()}>{id => props.renderCard(id(), showHeader)}</Each>
           {group !== "first" && !showRestore() && props.footer ? props.footer : null}
         </View>
       </Scroll>

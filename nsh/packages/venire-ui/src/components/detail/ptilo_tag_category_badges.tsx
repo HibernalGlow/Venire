@@ -1,9 +1,15 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
 
-import { Show, Text, View } from "nsh";
-import { Chip } from "nsh-m3";
-import { useVenireExpressiveTheme } from "../expressive";
-import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
+import { View } from "nsh";
+import { Chip, Icon } from "nsh-m3";
+import {
+  THEATER_COMEDY, BADGE, COPYRIGHT, LIVE_TV, MENU_BOOK, AUTO_STORIES,
+  SPORTS_ESPORTS, LOCAL_LIBRARY, ICON_3D_ROTATION, LIGHTBULB, BRUSH,
+  DESIGN_SERVICES, PALETTE, MUSIC_NOTE, EVENT, FORMAT_QUOTE, INFO, TAG, SELL, LABEL,
+} from "nsh-m3/icons/rounded";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { tr } from "../../i18n/nsh_i18n";
+import { DetailGlyph } from "./DetailGlyph";
 
 export type PtiloTagCategoryTone =
   | "character"
@@ -16,7 +22,7 @@ export type PtiloTagCategoryTone =
 export interface PtiloTagCategoryInfo {
   readonly token: string;
   readonly label: string;
-  readonly glyph: DetailGlyphName;
+  readonly glyph: string;
   readonly tone: PtiloTagCategoryTone;
 }
 
@@ -41,25 +47,25 @@ export const ptiloTagCategoryDisplayOrder = [
   "general",
 ] as const;
 
-const CATEGORY_MAP: Record<string, Omit<PtiloTagCategoryInfo, "token">> = {
-  character: { label: "角色", glyph: "heart", tone: "character" },
-  person: { label: "人物", glyph: "heart", tone: "character" },
-  copyright: { label: "作品", glyph: "book", tone: "work" },
-  anime: { label: "动画", glyph: "layers", tone: "medium" },
-  manga: { label: "漫画", glyph: "openBook", tone: "medium" },
-  novel: { label: "小说", glyph: "book", tone: "medium" },
-  game: { label: "游戏", glyph: "sparkle", tone: "medium" },
-  doujin: { label: "同人", glyph: "bookmark", tone: "medium" },
-  figure: { label: "手办", glyph: "layers", tone: "medium" },
-  original: { label: "原创", glyph: "sparkle", tone: "work" },
-  artist: { label: "画师", glyph: "sparkle", tone: "craft" },
-  design: { label: "设计", glyph: "layers", tone: "craft" },
-  art: { label: "艺术", glyph: "sparkle", tone: "craft" },
-  music: { label: "音乐", glyph: "sparkle", tone: "craft" },
-  event: { label: "活动", glyph: "clock", tone: "craft" },
-  quote: { label: "台词", glyph: "openBook", tone: "craft" },
-  meta: { label: "元数据", glyph: "layers", tone: "meta" },
-  general: { label: "通用", glyph: "bookmark", tone: "general" },
+const CATEGORY_MAP: Record<string, Omit<PtiloTagCategoryInfo, "token" | "label">> = {
+  character: { glyph: THEATER_COMEDY, tone: "character" },
+  person: { glyph: BADGE, tone: "character" },
+  copyright: { glyph: COPYRIGHT, tone: "work" },
+  anime: { glyph: LIVE_TV, tone: "medium" },
+  manga: { glyph: MENU_BOOK, tone: "medium" },
+  novel: { glyph: AUTO_STORIES, tone: "medium" },
+  game: { glyph: SPORTS_ESPORTS, tone: "medium" },
+  doujin: { glyph: LOCAL_LIBRARY, tone: "medium" },
+  figure: { glyph: ICON_3D_ROTATION, tone: "medium" },
+  original: { glyph: LIGHTBULB, tone: "work" },
+  artist: { glyph: BRUSH, tone: "craft" },
+  design: { glyph: DESIGN_SERVICES, tone: "craft" },
+  art: { glyph: PALETTE, tone: "craft" },
+  music: { glyph: MUSIC_NOTE, tone: "craft" },
+  event: { glyph: EVENT, tone: "craft" },
+  quote: { glyph: FORMAT_QUOTE, tone: "craft" },
+  meta: { glyph: INFO, tone: "meta" },
+  general: { glyph: TAG, tone: "general" },
 };
 
 function priorityOf(token: string): number {
@@ -89,14 +95,14 @@ export function ptiloSortTagCategories(tokens: readonly string[]): string[] {
 
 export function ptiloTagCategoryInfo(token: string): PtiloTagCategoryInfo {
   const normalized = token.trim().toLowerCase();
-  const matched = CATEGORY_MAP[normalized];
+  const matched = Object.hasOwn(CATEGORY_MAP, normalized) ? CATEGORY_MAP[normalized] : undefined;
   if (matched) {
-    return { token: normalized, ...matched };
+    return { token: normalized, ...matched, label:tr("detail.category_"+normalized) };
   }
   return {
     token: normalized || token,
     label: token,
-    glyph: "bookmark",
+    glyph: normalized ? SELL : LABEL,
     tone: "meta",
   };
 }
@@ -115,11 +121,7 @@ export function PtiloTagCategoryMark(props: PtiloTagCategoryMarkProps) {
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center" }}>
-      <DetailGlyph
-        name={info.glyph}
-        size={props.size ?? 12}
-        color={() => props.color ?? theme().scheme.onSurfaceVariant}
-      />
+      <Icon source={info.glyph} size={props.size ?? 12} color={props.color ?? theme().colors.onSurfaceVariant}/>
     </View>
   );
 }
@@ -136,7 +138,7 @@ export function PtiloTagCategoryChips(props: PtiloTagCategoryChipsProps) {
   const prefix = props.keyPrefix ?? "";
 
   const toneColor = (tone: PtiloTagCategoryTone) => {
-    const scheme = theme().scheme;
+    const scheme = theme().colors;
     switch (tone) {
       case "character":
       case "craft":
@@ -158,29 +160,25 @@ export function PtiloTagCategoryChips(props: PtiloTagCategoryChipsProps) {
             <Chip
               variant="assist"
               label={info.label}
-              icon={() => (
-                <DetailGlyph
-                  name={info.glyph}
-                  size={13}
-                  color={() => toneColor(info.tone)}
-                />
+              leadingIcon={(
+                <Icon source={info.glyph} size={13} color={toneColor(info.tone)}/>
               )}
             />
           );
         })}
-      <Show when={() => props.postCount !== null && props.postCount !== undefined}>
+      {props.postCount != null ? (
         <Chip
           variant="assist"
-          label={`${props.postCount ?? 0} 作品`}
-          icon={() => (
+          label={tr("detail.category_posts",{count:props.postCount ?? 0})}
+          leadingIcon={(
             <DetailGlyph
               name="bookmark"
               size={13}
-              color={() => theme().scheme.onSurfaceVariant}
+              color={() => theme().colors.onSurfaceVariant}
             />
           )}
         />
-      </Show>
+      ) : null}
     </View>
   );
 }

@@ -16,6 +16,7 @@
  * 11. 「画布弹幕控制」 (`关 | 开` connected group)
  */
 
+import { DetailModuleFrameEditor } from "./DetailModuleFrameEditor";
 import { DetailPositionMenu } from "./DetailPositionMenu";
 import { Canvas, type CanvasRenderingContext2D, Scroll, signal, Text, View } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
@@ -733,6 +734,9 @@ export function PtiloDetailInspectorPanel(props: PtiloDetailInspectorPanelProps)
         <Text class="text-[13.5px] leading-[18px] font-bold" style={{ color: s().onSurface }}>
           {tr("detail.module_order_visibility")}
         </Text>
+        <DetailModuleFrameEditor scope={selectedScope} scheme={s}
+          value={() => activeZone().moduleFrame ?? 0}
+          save={moduleFrame => updateZone({moduleFrame})}/>
         {moduleOrder().map((id, idx) => {
           const hidden = activeZone().hiddenModules.includes(id);
           const drag = dragRow(id, false);

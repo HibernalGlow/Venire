@@ -20,6 +20,7 @@ export interface ZonePlacement {
   readonly presentationStyle?: "sidePanel" | "floatingCenter" | "domeSheet";
   readonly freeFloating?: boolean;
   readonly sidebarWidth?: number;
+  readonly moduleFrame?: number;
   readonly autoAdaptForNarrowWidth?: boolean;
   readonly narrowWidthFallbackStyle?: "floatingCenter" | "domeSheet";
   readonly compactButtons?: boolean;
@@ -40,6 +41,7 @@ export function readPlacement(raw?: ZonePlacement | null): ZonePlacement {
     presentationStyle: center ? "floatingCenter" : dome ? "domeSheet" : "sidePanel",
     sidebarSide: left ? "left" : "right", sidebarPinned: pinned,
     freeFloating: raw?.freeFloating === true,
+    moduleFrame: typeof raw?.moduleFrame === "number" && Number.isFinite(raw.moduleFrame) ? raw.moduleFrame : 0,
     sidebarWidth: typeof raw?.sidebarWidth === "number" && Number.isFinite(raw.sidebarWidth)
       ? Math.round(Math.min(820, Math.max(280, raw.sidebarWidth))) : 420,
     autoAdaptForNarrowWidth: raw?.autoAdaptForNarrowWidth !== false,

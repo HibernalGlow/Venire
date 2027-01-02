@@ -350,6 +350,7 @@ export const PTILO_DETAIL_DEFAULT_ZONE_CONFIG: PtiloDetailZoneConfig = {
   sidebarSide: "right",
   sidebarPinned: true,
   sidebarWidth: 420,
+  moduleFrame: 0,
   autoAdaptForNarrowWidth: true,
   narrowWidthFallbackStyle: "floatingCenter",
   compactButtons: false,

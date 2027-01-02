@@ -7,6 +7,7 @@
 import { type CanvasRenderingContext2D, Canvas, signal, Text, View } from "nsh";
 import type { VenireThemeMode } from "../../tokens/venire_theme";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
+import { DetailStageContext } from "./PtiloDetailStageContext";
 import { DetailGlyph, type DetailGlyphName } from "./DetailGlyph";
 import {
   detailHexAlpha,
@@ -65,6 +66,7 @@ function drawLeadingBadgeShape(
 
 export interface VenireDetailBentoSurfaceProps {
   readonly variant?: DetailBentoVariant;
+  readonly moduleFrame?: () => number;
   readonly padding?: number;
   readonly radius?: number;
   readonly isDark: () => boolean;
@@ -74,6 +76,8 @@ export interface VenireDetailBentoSurfaceProps {
 }
 
 export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
+  const stage = DetailStageContext();
+  const strength = () => props.moduleFrame?.() ?? stage.moduleFrame();
   const theme = useVenireExpressiveTheme();
   const variant = props.variant ?? "standard";
   const padding = props.padding ?? 14;
@@ -87,19 +91,37 @@ export function VenireDetailBentoSurface(props: VenireDetailBentoSurfaceProps) {
     resolveDetailBentoStyle(variant, scheme(), props.radius ?? 20);
 
   return (
-    <View
-      class="flex-col overflow-hidden"
-      style={{
-        padding,
-        backgroundColor: st().bg,
-        borderWidth: 1,
-        borderColor: st().borderColor,
-        ...st().radii,
-      }}
-    >
+    <View class="flex-col" testID={`detail-flow-${variant}`}
+      style={detailFrameStyle(st(),padding,strength())}>
       {props.children}
     </View>
   );
+}
+
+// Fade only the material. Applying opacity to a whole subtree would also
+// fade text, controls and focus rings. Preserve the theme's original alpha.
+function frameColor(color: string, amount: number) {
+  if (amount >= 1) return color;
+  const rgba = /^(rgba?\([^)]*),\s*([\d.]+)\)$/.exec(color);
+  if (rgba && color.startsWith("rgba(")) return rgba[1]+", "+(Number(rgba[2])*amount).toFixed(4)+")";
+  if (color.startsWith("rgb(")) return color.replace("rgb(","rgba(").replace(")",", "+amount+")");
+  return detailHexAlpha(color,amount);
+}
+
+export function detailFrameStyle(st: ReturnType<typeof resolveDetailBentoStyle>, padding: number, percent: number) {
+  const t = Math.min(1,Math.max(0,percent/100));
+
+  return {
+    minWidth:0, overflow:t ? "hidden" as const : "visible" as const,
+    padding: padding*t,
+    backgroundColor:t ? frameColor(st.bg,t) : "transparent",
+    borderWidth:t,
+    borderColor:t ? frameColor(st.borderColor,t) : "transparent",
+    borderTopLeftRadius:st.radii.borderTopLeftRadius*t,
+    borderTopRightRadius:st.radii.borderTopRightRadius*t,
+    borderBottomLeftRadius:st.radii.borderBottomLeftRadius*t,
+    borderBottomRightRadius:st.radii.borderBottomRightRadius*t,
+  };
 }
 
 export interface VenireDetailMiniPillProps {
@@ -275,6 +297,7 @@ export function VenireDetailBentoSectionHeader(
 
 export interface VenireDetailBentoModuleCardProps {
   readonly variant?: DetailBentoVariant;
+  readonly moduleFrame?: () => number;
   readonly title?: string;
   readonly countText?: string;
   readonly accentColor?: string;
@@ -303,7 +326,7 @@ export function VenireDetailBentoModuleCard(
 
   return (
     <VenireDetailBentoSurface
-      variant={props.variant ?? "standard"}
+      variant={props.variant ?? "standard"} moduleFrame={props.moduleFrame}
       padding={props.padding ?? 14}
       isDark={props.isDark}
       themeMode={props.themeMode}

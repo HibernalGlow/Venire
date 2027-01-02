@@ -13,6 +13,7 @@
 
 import { computed, createMotion, Overlay, Scroll, signal, Text, View, windowSize, type Point } from "nsh";
 import {DetailDownloadFeedback, PtiloDetailDownloadButtonIcon} from "./ptilo_detail_download_feedback";
+import { PtiloPixivJumpButton } from "./ptilo_artist_platform_identities";
 import { DetailTranslationMenu } from "./DetailTranslationMenu";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, Icon } from "nsh-m3";
@@ -35,6 +36,7 @@ import {
 } from "./detail_tokens";
 
 export interface VenireDetailIdentityActionCardProps {
+  readonly showHeader?: () => boolean;
   readonly title: string;
   readonly artistName: string;
   readonly artistHandle?: string;
@@ -163,16 +165,19 @@ export function VenireDetailIdentityActionCard(
       isDark={props.isDark}
       themeMode={mode}
     >
-      <View class="flex-row flex-wrap items-center gap-[8px]">
-        <Text class="text-[17px] leading-[23px] font-extrabold"
-          style={{ color: scheme().onSurface, maxWidth: "100%" }}>
+      {props.showHeader?.() !== false ? (
+      <View testID="detail-identity-header" class="flex-row flex-wrap items-center gap-[8px]">
+        <Text class="text-[16px] leading-[24px] font-extrabold line-clamp-2"
+          style={{ color: scheme().onSurface, maxWidth: "100%", textOverflow:"ellipsis" }}>
           {props.title}
         </Text>
+        <View testID="ptilo_detail_author_follow_cluster" class="flex-row items-center gap-[6px]"
+          style={{maxWidth:"100%",minWidth:0}}>
         <View
           accessibilityLabel={tr("detail.artist_label", {name: props.artistName})}
           onPress={props.onOpenBubbleArtist ?? props.onOpenPixivArtist}
           class="flex-row items-center gap-[6px] pr-[8px] pl-[4px] py-[4px] rounded-full"
-          style={{backgroundColor: scheme().surfaceContainer, maxWidth: "100%"}}>
+          style={{backgroundColor: scheme().surfaceContainer, flexShrink:1, minWidth:0}}>
           <View class="w-[26px] h-[26px] rounded-full items-center justify-center"
             style={{
               backgroundColor: detailHexAlpha(accent(), props.isDark() ? 0.28 : 0.16),
@@ -183,13 +188,13 @@ export function VenireDetailIdentityActionCard(
             </Text>
           </View>
           <Text class="text-[13px] leading-[17px] font-bold truncate"
-            style={{color: scheme().primary, flexShrink: 1}}>
+            style={{color: scheme().primary, flexShrink: 1, minWidth:0}}>
             {props.artistName}
           </Text>
-          {props.onOpenPixivArtist ? (
-            <DetailGlyph name="chevronRight" size={14} color={() => scheme().onSurfaceVariant} />
-          ) : null}
         </View>
+        {props.onOpenPixivArtist ? (
+          <PtiloPixivJumpButton compact pixivUserId={props.pixivUserId} onPress={props.onOpenPixivArtist}/>
+        ) : null}
 
         <View
           accessibilityLabel={tr(props.comic ? (props.isFollowed() ? "detail.comic_unfollow" : "detail.comic_follow")
@@ -207,11 +212,11 @@ export function VenireDetailIdentityActionCard(
             onPress={props.onToggleFollow}
           />
         </View>
-      </View>
+        </View>
 
       {/* Series pill (matches `ptilo_illust_series_btn`, clamped truncation) */}
       {props.seriesTitle && props.seriesTitle.trim().length > 0 ? (
-        <View class="mt-[8px] flex-row">
+        <View class="flex-row" style={{maxWidth:"100%"}}>
           <View
             accessibilityLabel={tr("detail.open_series_title",{title:props.seriesTitle.trim()})}
             onPress={() => props.onOpenSeries?.()}
@@ -246,9 +251,11 @@ export function VenireDetailIdentityActionCard(
         </View>
       ) : null}
 
+      </View>
+      ) : null}
       {/* ConnectedButtonGroup (Download · Bookmark · WatchLater · Keep · Reader · External)
           + Connected Translate Split Pill (`文A | ∨`) + Rating Star (`☆`) + `+ 添加评价` */}
-      <View class="mt-[10px] flex-row flex-wrap items-center gap-[8px]"
+      <View class="flex-row flex-wrap items-center gap-[8px]" style={{marginTop:props.showHeader?.() === false ? 0 : 10}}
         onLayout={e => { if (e.bounds.size.width > 0) actionWidth.set(e.bounds.size.width); }}>
         <VenireSuperellipseConnectedGroup
           testID="detail-action-connected-group"

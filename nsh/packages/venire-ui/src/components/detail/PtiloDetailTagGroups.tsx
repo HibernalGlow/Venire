@@ -2,7 +2,8 @@
 // vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
 import { Clipboard, Text, View, signal, computed } from "nsh";
 import { tr } from "../../i18n/nsh_i18n";
-import { Badge, Card } from "nsh-m3";
+import { PtiloDetailTagCategoryAutoPack, type PlanTagLayout } from "./ptilo_detail_tag_auto_pack";
+import { Badge } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireDetailMiniPill } from "./VenireDetailBentoSurface";
 import {
@@ -10,7 +11,7 @@ import {
   type PtiloTagActionMenuItemSpec,
 } from "../dialogs/ptilo_tag_action_menu";
 import {
-  DetailTagChip,
+  DetailTagChip, resolveTagDisplayLabel, tagSectionLabel, type DetailTagGroupSection,
   TAG_GROUP_LABELS,
   DetailTagCopyToast,
   DetailTagGroupSectionCard,
@@ -46,10 +47,11 @@ export type {
 } from "./PtiloDetailTagGroupsParts";
 
 export type DetailTagProjection = {
-  flat: {index:number;key:string;category:TagGroupCategory;kind:ClassifiedDetailTag["kind"]}[];
-  sections: {category:TagGroupCategory;indices:number[]}[];
+  flat: {token?:string;index:number;key:string;category:TagGroupCategory;kind:ClassifiedDetailTag["kind"]}[];
+  sections: {token?:string;category:TagGroupCategory;indices:number[]}[];
 };
 export interface PtiloDetailTagGroupsProps {
+  readonly planTagLayout?: PlanTagLayout;
   readonly tagProjection?: () => DetailTagProjection | undefined;
   readonly title?: string;
   readonly tags: readonly (string | DetailTagInput)[];
@@ -95,8 +97,8 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
   const localGrouped = signal<boolean | undefined>(undefined);
   const localCardCollapsed = signal<boolean>(props.initialCollapsed ?? false);
   const localMultiSelect = signal<boolean>(props.multiSelectMode ?? false);
-  const localCollapsedGroups = signal<ReadonlySet<TagGroupCategory>>(
-    new Set<TagGroupCategory>(),
+  const localCollapsedGroups = signal<ReadonlySet<string>>(
+    new Set<string>(),
   );
   const localSelected = signal<ReadonlySet<string>>(
     new Set(props.selectedTags ?? []),
@@ -125,11 +127,17 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
       const item = props.tags[index];
       return {...(typeof item === "string" ? {name:item} : item),...roles};
     });
-    return {flat, sections:result.sections.map(({category,indices}) => ({
-      category,label:TAG_GROUP_LABELS[category],items:indices.map(i=>flat[i]),
+    return {flat, sections:result.sections.map(({token,category,indices}) => ({
+      token,category,label:tagSectionLabel(token,category),items:indices.map(i=>flat[i]),
     }))};
   });
-  const sections = () => projected().sections;
+  const sections = (): readonly DetailTagGroupSection[] => projected().sections;
+  const packed = computed(() => sections().map(sec => ({
+    token:sec.token ?? sec.category, headerLabel:tagSectionLabel(sec.token,sec.category),
+    count:sec.items.length, collapsed:localCollapsedGroups().has(sec.token ?? sec.category),
+    labels:sec.items.map(item => resolveTagDisplayLabel(item,displayMode())),
+    origins:sec.items.map(item => displayMode() === "translated" && !!item.translatedName && !!item.origin),
+  })));
   const flatItems = () => projected().flat;
   const selectedCount = () => selectedSet().size;
   const totalCount = () => flatItems().length;
@@ -184,7 +192,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
     props.onTapTag?.(item);
   };
 
-  const handleToggleGroup = (category: TagGroupCategory) => {
+  const handleToggleGroup = (category: string) => {
     localCollapsedGroups.set(
       toggleGroupCollapsed(localCollapsedGroups(), category),
     );
@@ -255,7 +263,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
       onCopiedFeedback={(msg) => localCopiedTag.set(msg)}
     >
       <DetailTagChip
-        item={item}
+        selectable={multiSelectActive()} item={item}
         isSelected={() => selectedSet().has(item.key)}
         displayMode={displayMode}
       />
@@ -263,13 +271,7 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
   );
 
   return (
-    <Card
-      variant="filled"
-      radius={20}
-      containerColor="surfaceContainerLow"
-      style={{ backgroundColor: c().surfaceContainerLow }}
-    >
-      <View testID="ptilo-detail-tag-groups" style={{ padding: 14, rowGap: 10 }}>
+    <View testID="ptilo-detail-tag-groups" style={{rowGap:10,minWidth:0}}>
         {/* Header bar */}
         <View
           style={{
@@ -363,19 +365,19 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
         {/* Body */}
         {!localCardCollapsed() ? (
           grouped() ? (
-            <View style={{ rowGap: 10 }}>
-              {sections().map((sec) => (
-                <DetailTagGroupSectionCard
-                  section={sec}
-                  isCollapsed={() => localCollapsedGroups().has(sec.category)}
-                  selectedSet={selectedSet}
-                  displayMode={displayMode}
+            <PtiloDetailTagCategoryAutoPack plan={props.planTagLayout}
+              sections={packed()} selectable={multiSelectActive()}
+              renderSection={i => {
+                const section = sections()[i];
+                return <DetailTagGroupSectionCard
+                  section={section}
+                  isCollapsed={() => localCollapsedGroups().has(section.token ?? section.category)}
+                  selectedSet={selectedSet} displayMode={displayMode}
                   onToggleCollapse={handleToggleGroup}
                   onPressChip={handleSelectTagFromMenuOrMulti}
                   renderChip={renderTagWithMenu}
-                />
-              ))}
-            </View>
+                />;
+              }}/>
           ) : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {flatItems().map((item) => renderTagWithMenu(item))}
@@ -399,7 +401,6 @@ export function PtiloDetailTagGroups(props: PtiloDetailTagGroupsProps) {
             onBatchCopy={handleBatchCopy}
           />
         ) : null}
-      </View>
-    </Card>
+    </View>
   );
 }

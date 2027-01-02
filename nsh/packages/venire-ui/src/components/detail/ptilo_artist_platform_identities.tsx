@@ -1,6 +1,7 @@
 // 原版 Dart 源码参考：vendor/ptilo/flutter/lib/features/detail/ptilo_artist_platform_identities.dart
 
 import { Scroll, Text, View } from "nsh";
+import { tr } from "../../i18n/nsh_i18n";
 import { Badge, Card } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
@@ -75,11 +76,10 @@ export function PtiloPixivJumpButton(props: PtiloPixivJumpButtonProps) {
   const uid = () => (props.pixivUserId ?? "").trim();
   const hasUid = () => /^\d+$/.test(uid());
   const label = () =>
-    hasUid() ? `在 Pixiv 打开 (${uid()})` : "在 Pixiv 打开";
+    hasUid() ? tr("detail.pixiv_jump_user",{id:uid()}) : tr("detail.pixiv_jump");
 
-  return () =>
-    props.compact ? (
-      <View
+  return props.compact ? (
+      <View testID="ptilo_detail_author_pixiv_btn"
         accessibilityLabel={label()}
         accessibilityState={{ disabled: !props.onPress }}
         onPress={() => props.onPress?.()}

@@ -425,9 +425,9 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
     </View>
   ) : renderGeneralPanel();
 
-  const renderCard = (moduleId: PtiloDetailModuleId) => (
+  const renderCard = (moduleId: PtiloDetailModuleId, showHeader?: () => boolean) => (
         <PtiloDetailModuleCard
-          moduleId={moduleId} translation={props.translation} groupTags={interaction().tagsGroupByCategory}
+          moduleId={moduleId} showHeader={showHeader} translation={props.translation} groupTags={interaction().tagsGroupByCategory}
           artwork={artwork}
           isDark={props.isDark}
           themeMode={mode}
@@ -630,7 +630,7 @@ function PtiloImageDetailPageBody(props: PtiloImageDetailPageProps) {
         else if (artwork.pageCount <= 1 && e.key === "ArrowLeft") changeWork(-1);
         else if (artwork.pageCount <= 1 && e.key === "ArrowRight") changeWork(1);
       }}>
-      <PtiloDetailSpatialLayout
+      <PtiloDetailSpatialLayout comic={!!source} moduleFrame={source ? undefined : () => activeZone().moduleFrame ?? 0}
         onDetailScroll={props.onDetailScroll}
         gestures={gestures}
         projection={projection}

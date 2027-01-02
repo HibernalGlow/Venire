@@ -275,3 +275,62 @@ test("full comments recycle rows and a rejected post retains the draft for retry
   await send.onPress();await send.onPress();await send.onPress();
   assert.deepEqual(calls,["posted","posted"]);
 });
+
+test("Flutter stacked layout avoids duplicate artist, related and statistics modules",()=>{
+  const order=["identity","tags","related","artistMore","stats","comments"];
+  assert.deepEqual(metrics.stackedDetailModules(order,0,false,false),order.filter(id=>id!=="artistMore"));
+  assert.deepEqual(metrics.stackedDetailModules(order,0,true,false),order);
+  assert.deepEqual(metrics.stackedDetailModules(order,0,false,true),order);
+  assert.deepEqual(metrics.stackedDetailModules(order,0.25,true,true),["identity","tags","comments"]);
+  const tabs=n=>PtiloDetailModuleCard({moduleId:"tabs",tabsCount:()=>n,tabsSlot:()=>jsx("Strip")});
+  assert.equal(tabs(1),null);
+  assert.ok(find(tabs(2),"detail-module-tabs"));
+});
+
+test("category separators use the Flutter dashed stroke in both directions",()=>{
+  const {PtiloDashedDivider}=load("./ptilo_detail_tag_auto_pack.tsx");
+  for(const axis of ["horizontal","vertical"]){
+    const calls=[];
+    const ctx={beginPath(){},stroke(){},setLineDash:dash=>calls.push(dash),
+      moveTo:(...p)=>calls.push(p),lineTo:(...p)=>calls.push(p)};
+    PtiloDashedDivider({axis}).draw(ctx,{width:24,height:36});
+    assert.equal(ctx.lineCap,"round");
+    assert.equal(ctx.lineWidth,1.4);
+    assert.deepEqual(calls,[[4.5,3.5],...(axis==="horizontal"?[[0,18],[24,18]]:[[12,0],[12,36]])]);
+  }
+});
+
+test("auto-pack measures the displayed text and reserves the origin and selection slots",()=>{
+  const {PtiloDetailTagCategoryAutoPack}=load("./ptilo_detail_tag_auto_pack.tsx");
+  const original = modules.nsh;
+  const measured=[];
+  const context={measureText(label){measured.push([this.font,label]);return {width:label.length*7}}};
+  modules.nsh.fontScale=()=>1.25;
+  modules.nsh.OffscreenCanvas=class {getContext(){return context}};
+  modules.nsh.signal=()=>signal(330);
+  try {
+    const tree=PtiloDetailTagCategoryAutoPack({
+      selectable:true,
+      sections:[
+        {token:"character",headerLabel:"角色",count:2,labels:["原作","译名"],origins:[false,true]},
+        {token:"anime",headerLabel:"动画",count:1,labels:["隐藏"],collapsed:true},
+        {token:"",headerLabel:"其他",count:1,labels:["C"]},
+      ],
+      plan:(width,selectable,items)=>{
+        assert.equal(width,330);
+        assert.equal(selectable,true);
+        assert.deepEqual(items.map(i=>i.chips),[[70,88],[],[63]]);
+        return [[{indices:[0,1],width:150},{indices:[2],width:163}]];
+      },
+      renderSection:i=>jsx("Section",{index:i}),
+    });
+    assert.ok(measured.some(([font,text])=>text==="译名" && font.includes("13.75px")));
+    assert.ok(!measured.some(([,text])=>text==="隐藏"));
+    assert.deepEqual([...nodes(tree)].filter(n=>n.type==="Section").map(n=>n.index),[0,1,2]);
+    assert.deepEqual([...nodes(tree)].map(n=>n.axis).filter(Boolean),["horizontal","vertical"]);
+  } finally {
+    original.signal=signal;
+    delete original.fontScale;
+    delete original.OffscreenCanvas;
+  }
+});

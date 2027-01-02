@@ -187,6 +187,7 @@ export interface PtiloImageDetailPageProps {
   readonly onOpenComicChapter?: (chapter: ComicChapterItem, pageIndex?: number) => void;
   readonly onBatchDownloadChapters?: (chapterIds?: readonly string[]) => Promise<number>;
   readonly onBatchMarkChaptersRead?: (chapterIds: readonly string[]) => void;
+  readonly planTagLayout?: import("./ptilo_detail_tag_auto_pack").PlanTagLayout;
   readonly tagProjection?: () => import("./PtiloDetailTagGroups").DetailTagProjection | undefined;
   readonly reactionController?: ReactionController;
   readonly tabsSlot?: (onVerticalWheel?: (e: import("nsh").WheelEvent) => void) => JSX.Element | null;

@@ -266,3 +266,74 @@ test("dictionary lists virtualize all rows and delete only the confirmed service
   const result=find(render(),"detail-dictionary-entries");
   assert.equal(find(result.children[0](()=>result.each[0]),"dictionary-remove"),undefined);
 });
+
+test("module frames use the current scope, one commit per drag and a continuous preview",()=>{
+  const {DetailModuleFrameEditor}=load("./DetailModuleFrameEditor.tsx");
+  const scope=signal("following");
+  const edits=[];
+  const tree=DetailModuleFrameEditor({scope,scheme:()=>symbols,value:()=>40,save:n=>edits.push([scope(),n])});
+  const slider=find(tree,"detail-module-frame");
+  assert.equal(slider.step,0);
+  const previews=[...nodes(tree)].filter(n=>n.type==="VenireDetailBentoSurface");
+  assert.deepEqual(previews.map(n=>n.variant),["tags","comments"]);
+  for(const value of [4,15.1,37.125]){
+    slider.onChange({value});
+    assert.deepEqual(previews.map(n=>n.moduleFrame()),[value,value]);
+  }
+  assert.deepEqual(edits,[]);
+  slider.onChangeEnd({value:37.125});
+  slider.onChange({value:55});
+  scope.set("artist");
+  slider.onChange({value:65});
+  assert.equal(previews[0].moduleFrame(),40);
+  slider.onChangeEnd({value:55});
+  find(tree,"detail-frame-off").onPress();
+  find(tree,"detail-frame-on").onPress();
+  assert.deepEqual(edits,[["following",37.125],["artist",0],["artist",100]]);
+  const cfg=decode(encode(decode({default:{moduleFrame:100},contexts:{following:{moduleFrame:37.125}}})));
+  assert.equal(decode(null).globalZone.moduleFrame,0);
+  assert.equal(contract.resolvePtiloDetailZone(cfg,"following").moduleFrame,37.125);
+  assert.equal(contract.resolvePtiloDetailZone(cfg,"artist").moduleFrame,100);
+});
+
+test("a frameless update resets all card decoration and keeps the controls opaque",()=>{
+  const {detailFrameStyle}=load("./VenireDetailBentoSurface.tsx");
+  const style={bg:"rgba(10, 20, 30, 0.6)",borderColor:"rgba(40, 50, 60, 0.8)",
+    radii:{borderTopLeftRadius:20,borderTopRightRadius:10,borderBottomRightRadius:4,borderBottomLeftRadius:16}};
+  const full=detailFrameStyle(style,14,100);
+  const half=detailFrameStyle(style,14,50);
+  const off={...full,...detailFrameStyle(style,14,0)};
+  assert.equal(full.backgroundColor,style.bg);
+  assert.equal(half.backgroundColor,"rgba(10, 20, 30, 0.3000)");
+  assert.equal(half.borderColor,"rgba(40, 50, 60, 0.4000)");
+  assert.equal(half.padding,7);
+  assert.equal(half.borderTopRightRadius,5);
+  assert.equal(half.opacity,undefined);
+  assert.equal(off.backgroundColor,"transparent");
+  assert.equal(off.borderWidth+off.padding+off.borderTopRightRadius,0);
+});
+
+test("the strip hides a singleton and only exposes operations owned by the current stack",()=>{
+  const {detailTabStrip}=load("../../../../../workbench/src/detailTabStrip.tsx");
+  const zone=signal({...decode(null).globalZone,tabsShowCloseButton:true});
+  const rows=signal([{id:"a",title:"A"}]);
+  const calls=[];
+  const bubble={tabs:rows,activeTabId:()=>"a",handleSelectTab:id=>calls.push(id),handleCloseAll:()=>calls.push("all")};
+  const strip=detailTabStrip(bubble,()=>397,zone);
+  assert.equal(strip.tabsSlot(),null);
+  rows.set([...rows(),{id:"b",title:"B"}]);
+  const rail=strip.tabsSlot();
+  assert.equal(rail.containerWidth,397);
+  assert.equal(rail.showCloseButton,false);
+  assert.equal(rail.onMoveTab,undefined);
+  rail.onSelectTab("b");
+  rail.onCloseAllTabs();
+  assert.deepEqual(calls,["b","all"]);
+  const main=detailTabStrip({...bubble,handleCloseTab:id=>calls.push("close "+id)},()=>300,zone);
+  assert.equal(main.tabsSlot().showCloseButton,true);
+  zone.set({...zone(),tabsMode:"module",hiddenModules:["tabs"]});
+  assert.equal(main.tabsCount(),0);
+  assert.equal(main.tabsSlot(),null);
+  zone.set({...zone(),tabsMode:"belowImage"});
+  assert.equal(main.tabsCount(),2);
+});

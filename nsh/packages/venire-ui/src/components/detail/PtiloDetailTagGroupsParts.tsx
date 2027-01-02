@@ -1,9 +1,10 @@
 // vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_sections.dart
 // vendor/ptilo/flutter/lib/features/detail/ptilo_tag_category_badges.dart
 import { Text, View } from "nsh";
+import { ptiloTagCategoryInfo, ptiloTagCategoryDisplayOrder } from "./ptilo_tag_category_badges";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, IconButton, Icon } from "nsh-m3";
-import {MENU_BOOK,VERIFIED,LANGUAGE,AUTO_AWESOME,MEMORY,TRANSLATE,CLOUD_QUEUE} from "nsh-m3/icons/rounded";
+import {CHEVRON_RIGHT,MENU_BOOK,VERIFIED,LANGUAGE,AUTO_AWESOME,MEMORY,TRANSLATE,CLOUD_QUEUE} from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { VenireGlyph, type VenireGlyphName } from "../icons/VenireGlyph";
 
@@ -27,6 +28,7 @@ export interface DetailTagInput {
 }
 
 export interface ClassifiedDetailTag {
+  readonly token?: string;
   readonly key: string;
   readonly name: string;
   readonly translatedName?: string;
@@ -37,6 +39,7 @@ export interface ClassifiedDetailTag {
 }
 
 export interface DetailTagGroupSection {
+  readonly token?: string;
   readonly category: TagGroupCategory;
   readonly label: string;
   readonly items: readonly ClassifiedDetailTag[];
@@ -137,10 +140,10 @@ export function toggleSelectedTag(
   return next;
 }
 
-export function toggleGroupCollapsed(
-  collapsed: ReadonlySet<TagGroupCategory>,
-  category: TagGroupCategory,
-): Set<TagGroupCategory> {
+export function toggleGroupCollapsed<T extends string>(
+  collapsed: ReadonlySet<T>,
+  category: T,
+): Set<T> {
   const next = new Set(collapsed);
   if (next.has(category)) {
     next.delete(category);
@@ -229,6 +232,7 @@ export function categoryIconName(category: TagGroupCategory): VenireGlyphName {
 }
 
 export interface DetailTagChipProps {
+  readonly selectable?: boolean;
   readonly item: ClassifiedDetailTag;
   readonly isSelected: () => boolean;
   readonly displayMode: () => TagDisplayMode;
@@ -274,7 +278,7 @@ export function DetailTagChip(props: DetailTagChipProps) {
     : item.provider === "google" ? LANGUAGE : item.provider === "index_translate" ? AUTO_AWESOME
     : item.provider === "local_model" ? MEMORY : item.provider === "apple" ? TRANSLATE : CLOUD_QUEUE;
   const chipA11yLabel = () => {
-    const groupText = tr(`detail.tag_group_${item.category}`);
+    const groupText = tagSectionLabel(item.token, item.category);
     const source = item.origin === "engine" ? "routeEngine" : item.origin;
     const base = `${label()} (${groupText})` + (showOrigin()
       ? " · "+tr("detail.translation."+source)+(item.provider ? " · "+item.provider : "") : "");
@@ -292,8 +296,10 @@ export function DetailTagChip(props: DetailTagChipProps) {
       style={{ cursor: "pointer",
         flexDirection: "row",
         alignItems: "center",
-        columnGap: 4,
-        paddingHorizontal: 11,
+        columnGap: 3,
+        maxWidth: "100%",
+        minHeight: props.selectable ? 40 : 30,
+        paddingHorizontal: props.isSelected() ? 10 : 11,
         paddingVertical: 6,
         borderRadius: radius(),
         backgroundColor: bg(),
@@ -303,21 +309,23 @@ export function DetailTagChip(props: DetailTagChipProps) {
     >
       <VenireGlyph
         name={isFav ? "heart" : isBlocked ? "block" : "tag"}
-        size={12}
+        size={11}
         color={fg}
       />
       <Text
         style={{
-          fontSize: 12,
+          fontSize: 11, minWidth: 0, flexShrink: 1, textOverflow:"ellipsis",
           fontWeight: isFav || props.isSelected() ? "700" : "600",
           color: fg(),
         }}
       >
         {label()}
       </Text>
-      {showOrigin() ? <Icon source={originIcon()} color="onSurfaceVariant" size={13}/> : null}
-      {props.isSelected() ? (
-        <VenireGlyph name="check" size={12} color={fg} />
+      {showOrigin() ? <Icon source={originIcon()} color="onSurfaceVariant" size={15}/> : null}
+      {props.selectable || props.isSelected() ? (
+        <View style={{width:15,alignItems:"center"}}>
+          {props.isSelected() ? <VenireGlyph name="check" size={12} color={fg}/> : null}
+        </View>
       ) : null}
     </View>
   );
@@ -379,93 +387,46 @@ export function DetailTagCopyToast(props: DetailTagCopyToastProps) {
   );
 }
 
+export function tagSectionLabel(token:string | undefined, category:TagGroupCategory) {
+  if (token === undefined) return tr(`detail.tag_group_${category}`);
+  if (!token) return tr("detail.category_uncategorized");
+  return ptiloTagCategoryDisplayOrder.some(id => id === token) ? tr("detail.category_"+token) : token;
+}
+
 export interface DetailTagGroupSectionCardProps {
   readonly section: DetailTagGroupSection;
   readonly isCollapsed: () => boolean;
   readonly selectedSet: () => ReadonlySet<string>;
   readonly displayMode: () => TagDisplayMode;
-  readonly onToggleCollapse: (category: TagGroupCategory) => void;
+  readonly onToggleCollapse: (token: string) => void;
   readonly onPressChip: (item: ClassifiedDetailTag) => void;
   readonly renderChip?: (item: ClassifiedDetailTag) => import("nsh").JSX.Element;
 }
 
-export function DetailTagGroupSectionCard(
-  props: DetailTagGroupSectionCardProps,
-) {
+export function DetailTagGroupSectionCard(props: DetailTagGroupSectionCardProps) {
   const themeState = useVenireExpressiveTheme();
   const c = () => themeState().colors;
-  const sec = props.section;
-
+  const key = () => props.section.token ?? props.section.category;
+  const label = () => tagSectionLabel(props.section.token, props.section.category);
+  const info = () => ptiloTagCategoryInfo(key());
+  const color = () => {
+    switch (info().tone) {
+      case "character": case "craft": return c().tertiary;
+      case "work": return c().primary;
+      case "medium": return c().secondary;
+      default: return c().onSurfaceVariant;
+    }
+  };
   return (
-    <View
-      style={{
-        rowGap: 6,
-        paddingHorizontal: 10,
-        paddingVertical: 8,
-        borderRadius: 14,
-        backgroundColor: c().surfaceContainer,
-        borderWidth: 1,
-        borderColor: c().outlineVariant,
-      }}
-    >
-      <View
-        testID={`detail-tag-group-header-${sec.category}`}
-        accessibilityLabel={`${tr(`detail.tag_group_${sec.category}`)} ${sec.items.length}, ${props.isCollapsed() ? tr("common.expand") : tr("common.collapse")}`}
-        accessibilityState={{ expanded: !props.isCollapsed() }}
-        onPress={() => props.onToggleCollapse(sec.category)}
-        style={{ cursor: "pointer",
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          columnGap: 6,
-          paddingVertical: 2,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            columnGap: 6,
-          }}
-        >
-          <VenireGlyph
-            name={categoryIconName(sec.category)}
-            size={14}
-            color={() => c().primary}
-          />
-          <Text
-            style={{
-              fontSize: 12.5,
-              fontWeight: "700",
-              color: c().primary,
-            }}
-          >
-            {tr(`detail.tag_group_${sec.category}`)}
-          </Text>
-          <View
-            style={{
-              paddingHorizontal: 6,
-              paddingVertical: 1,
-              borderRadius: 999,
-              backgroundColor: c().surfaceContainerHigh,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: "600",
-                color: c().onSurfaceVariant,
-              }}
-            >
-              {`${sec.items.length}`}
-            </Text>
-          </View>
-        </View>
-        <VenireGlyph
-          name={props.isCollapsed() ? "chevronDown" : "chevronUp"}
-          size={14}
-          color={() => c().onSurfaceVariant}
-        />
+    <View style={{rowGap:5,minWidth:0}}>
+      <View testID={`detail-tag-group-header-${key() || "uncategorized"}`}
+        accessibilityLabel={`${label()} ${props.section.items.length}, ${props.isCollapsed() ? tr("common.expand") : tr("common.collapse")}`}
+        accessibilityState={{expanded:!props.isCollapsed()}}
+        onPress={() => props.onToggleCollapse(key())}
+        style={{cursor:"pointer",flexDirection:"row",alignItems:"center",columnGap:4,minHeight:18}}>
+        <Icon source={props.isCollapsed() ? CHEVRON_RIGHT : info().glyph} size={13} color={color()}/>
+        <Text class="truncate" style={{fontSize:11,fontWeight:"700",color:color(),flexShrink:1,minWidth:0}}>{label()}</Text>
+        <Text style={{fontSize:11,color:c().onSurfaceVariant}}>{String(props.section.items.length)}</Text>
       </View>
       {!props.isCollapsed() ? (
         <View
@@ -475,7 +436,7 @@ export function DetailTagGroupSectionCard(
             gap: 6,
           }}
         >
-          {sec.items.map((item) =>
+          {props.section.items.map((item) =>
             props.renderChip ? (
               props.renderChip(item)
             ) : (

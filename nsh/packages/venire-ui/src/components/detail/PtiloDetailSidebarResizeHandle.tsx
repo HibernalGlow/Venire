@@ -36,7 +36,7 @@ export function resolveDetailSidebarMotionRole(
 
 export interface PtiloSidebarResizeHandleProps {
   readonly mode: "dockedLeft" | "dockedRight";
-  readonly onResizeDelta: (deltaWidth: number) => void;
+  readonly onResizeDelta?: (deltaWidth: number) => void;
   readonly onCollapse: () => void;
   readonly onResizeEnd?: () => void;
   readonly controller?: SidebarResizeDragController;
@@ -164,14 +164,14 @@ export function PtiloSidebarResizeHandle(props: PtiloSidebarResizeHandleProps) {
   const motion = useVenireMotion();
   const c = () => theme().colors;
   const isDark = () => theme().isDark;
-  const dragging = signal(false);
-  const localController = createSidebarResizeDragController({
+  const localDragging = signal(false);
+  const controller = props.controller ?? createSidebarResizeDragController({
     getMode: () => props.mode,
-    onResizeDelta: (delta) => props.onResizeDelta(delta),
+    onResizeDelta: (delta) => props.onResizeDelta?.(delta),
     onResizeEnd: () => props.onResizeEnd?.(),
-    onDraggingChange: (next) => dragging.set(next),
+    onDraggingChange: (next) => localDragging.set(next),
   });
-  const controller = props.controller ?? localController;
+  const dragging = () => props.controller?.isDragging() ?? localDragging();
 
   const handlePress = () => {
     if (!controller.consumePressShouldCollapse()) return;
