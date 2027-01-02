@@ -896,17 +896,17 @@ mod tests {
                 },
             })
             .expect("configure emits initial view");
-        assert_eq!(initial.value.visible_segments.len(), 3);
-        assert_eq!(initial.value.hidden_ids, vec!["me", "settings"]);
-        assert!(initial.value.has_overflow);
+        assert_eq!(initial.data.visible_segments.len(), 3);
+        assert_eq!(initial.data.hidden_ids, vec!["me", "settings"]);
+        assert!(initial.data.has_overflow);
         assert_eq!(
-            initial.value.overflow_position,
+            initial.data.overflow_position,
             Some(ConnectedGroupPosition::Trailing)
         );
 
         let rev1 = initial.revision;
         let toggled = rt.dispatch(ConnectedGroupEvent::ToggleOverflow).unwrap();
-        assert!(toggled.value.overflow_open);
+        assert!(toggled.data.overflow_open);
         assert!(toggled.revision > rev1);
 
         // Disabled item must not update selection or emit a new revision
@@ -916,7 +916,7 @@ mod tests {
             })
             .is_none()
         );
-        assert_eq!(rt.view().value.selected_ids, vec!["home"]);
+        assert_eq!(rt.view().data.selected_ids, vec!["home"]);
 
         // Selecting a valid item switches selection and closes overflow
         let switched = rt
@@ -924,8 +924,8 @@ mod tests {
                 id: "discover".into(),
             })
             .unwrap();
-        assert_eq!(switched.value.selected_ids, vec!["discover"]);
-        assert!(!switched.value.overflow_open);
+        assert_eq!(switched.data.selected_ids, vec!["discover"]);
+        assert!(!switched.data.overflow_open);
     }
 
     #[test]
@@ -946,7 +946,7 @@ mod tests {
             rt.dispatch(ConnectedGroupEvent::Select { id: "home".into() })
                 .is_none()
         );
-        assert_eq!(rt.view().value.selected_ids, vec!["home"]);
+        assert_eq!(rt.view().data.selected_ids, vec!["home"]);
 
         // Can add another and then remove the first
         let added = rt
@@ -954,12 +954,12 @@ mod tests {
                 id: "search".into(),
             })
             .unwrap();
-        assert_eq!(added.value.selected_ids, vec!["home", "search"]);
+        assert_eq!(added.data.selected_ids, vec!["home", "search"]);
 
         let removed = rt
             .dispatch(ConnectedGroupEvent::Select { id: "home".into() })
             .unwrap();
-        assert_eq!(removed.value.selected_ids, vec!["search"]);
+        assert_eq!(removed.data.selected_ids, vec!["search"]);
     }
 
     #[test]
@@ -977,19 +977,19 @@ mod tests {
             })
             .unwrap();
         assert_eq!(
-            snap.value.effective_display_mode,
+            snap.data.effective_display_mode,
             ConnectedGroupDisplayMode::IconOnly
         );
-        assert!(snap.value.visible_segments.iter().all(|s| !s.show_label));
+        assert!(snap.data.visible_segments.iter().all(|s| !s.show_label));
 
         let expanded = rt
             .dispatch(ConnectedGroupEvent::UpdateAvailableWidth { width: Some(600.0) })
             .unwrap();
         assert_eq!(
-            expanded.value.effective_display_mode,
+            expanded.data.effective_display_mode,
             ConnectedGroupDisplayMode::Expanded
         );
-        assert!(expanded.value.visible_segments.iter().all(|s| s.show_label));
+        assert!(expanded.data.visible_segments.iter().all(|s| s.show_label));
     }
 
     #[test]
