@@ -3,7 +3,7 @@
  * Used to override `nsh-ui` 0.2.x default neutral/shadcn theme tokens.
  */
 
-export type VenireThemeMode = 'calm_m3e' | 'energy';
+export type VenireThemeMode = 'calm_m3e' | 'energy' | 'yoin';
 
 export interface VenireDesktopFeel {
   readonly hoverAlpha: number;
@@ -26,6 +26,7 @@ export const VENIRE_DESKTOP_FEEL: VenireDesktopFeel = {
 export const VENIRE_CALM_SEEDS = {
   fuyunjian: '#4F6D7A',
   ptiloSage: '#5D7A44',
+  yoinViolet: '#6750A4',
   energyBlue: '#3186FF',
 } as const;
 
@@ -108,6 +109,56 @@ export const VENIRE_EXPRESSIVE_SURFACES = {
     tertiary: '#386667',
     tertiaryContainer: '#BCEBEC',
     error: '#BA1A1A',
+  },
+} as const;
+
+/**
+ * Canonical Yoin (`yoin_expressive`) static fallback surface & tonal tokens
+ * grounded in MD3 baseline violet (`#6750A4`) from `ref/Yoin`.
+ * Live `VenireThemeProvider` generates dynamic expressive roles from the active seed.
+ */
+export const VENIRE_YOIN_SURFACES = {
+  dark: {
+    canvas: '#141218',
+    sidebarBg: '#211F26',
+    surfaceLow: '#1D1B20',
+    surfaceContainer: '#211F26',
+    surfaceHigh: '#2B2930',
+    surfaceHighest: '#36343B',
+    outlineHairline: 'rgba(202,196,208,0.12)',
+    borderHex: '#49454F',
+    onSurface: '#E6E1E5',
+    onSurfaceVariant: '#CAC4D0',
+    primary: '#D0BCFF',
+    onPrimary: '#381E72',
+    primaryContainer: '#4F378B',
+    onPrimaryContainer: '#EADDFF',
+    secondaryContainer: '#4A4458',
+    onSecondaryContainer: '#E8DEF8',
+    tertiary: '#EFB8C8',
+    tertiaryContainer: '#633B48',
+    error: '#F2B8B5',
+  },
+  light: {
+    canvas: '#FEF7FF',
+    sidebarBg: '#F3EDF7',
+    surfaceLow: '#F7F2FA',
+    surfaceContainer: '#F3EDF7',
+    surfaceHigh: '#ECE6F0',
+    surfaceHighest: '#E6E0E9',
+    outlineHairline: 'rgba(73,69,79,0.14)',
+    borderHex: '#CAC4D0',
+    onSurface: '#1C1B1F',
+    onSurfaceVariant: '#49454F',
+    primary: '#6750A4',
+    onPrimary: '#FFFFFF',
+    primaryContainer: '#EADDFF',
+    onPrimaryContainer: '#21005D',
+    secondaryContainer: '#E8DEF8',
+    onSecondaryContainer: '#1D192B',
+    tertiary: '#7D5260',
+    tertiaryContainer: '#FFD8E4',
+    error: '#B3261E',
   },
 } as const;
 

@@ -15,11 +15,13 @@
  * Mapping reference: `nsh/migration/docs/freya_defaults_mapping.md`
  */
 
+import type { VenireThemeMode } from "./venire_theme";
+
 export interface FreyaAppearanceDefaults {
   readonly themeMode: "dark" | "light" | "system";
   readonly themePackId: string;
   readonly activeThemePresetId: string;
-  readonly uiThemeStyle: "energy" | "calm_m3e";
+  readonly uiThemeStyle: VenireThemeMode;
   readonly activePresetId: string;
   readonly paletteStyle: string;
   readonly fixedHeroShape: string;

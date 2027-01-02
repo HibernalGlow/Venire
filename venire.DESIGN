@@ -3,7 +3,7 @@
 # 状态标注：本文件 tokens 值均来自源码读取（source-inferred），未在本轮逐项做像素级 VERIFY。
 schema: design.v1
 name: venire
-version: 0.3.0
+version: 0.4.0
 status: bootstrap
 description: Venire 聚合宿主的根级视觉契约；跨框架迁移时以本文件为准，而非旧框架的组件树。
 
@@ -300,6 +300,43 @@ themes:
     stateMorph: 320
     gestureActivate: 420
     recedeSettle: 480
+  yoin:
+    description: "Yoin 余韵设计语言，packId=yoin_expressive；与 M3E / EnergyUI 同级注册。"
+    schemeVariant: expressive
+    defaultSeed: "#6750A4"
+    shapeScale: [4, 8, 12, 16, 20, 28, 32, 48, 999]
+    shapeCurve: continuous
+    rooms:
+      desktopOnly: true
+      gap: 8
+      radius: 28
+      windowSurface: surfaceContainer
+      sidebarSurface: surfaceContainerLow
+      roomSurfaceDark: surfaceContainerLowest
+      roomSurfaceLight: surface
+      roomTopTintAlpha: 0.42
+      roomTopTintTarget: primaryContainer
+    aurora:
+      enabled: true
+      stillAtRest: true
+      alphaDark: 0.26
+      alphaLight: 0.20
+      anchors: [[0.24, 0.22], [0.78, 0.44], [0.34, 0.80]]
+      shader: nsh/packages/venire-ui/src/components/theme/VenireAmbientAurora.tsx
+    actionGlow:
+      enabled: true
+    listGroup:
+      outerRadius: 20
+      innerRadius: 4
+      gap: 2
+      rowSurface: surfaceBright
+      groupLabelRole: primary
+    navItemRadius: 999
+    chipRadius: 999
+    stateLayer:
+      hoverAlpha: 0.08
+      pressAlpha: 0.12
+    source: nsh/packages/venire-ui/src/components/theme/yoin_theme_pack.ts
   dark:
     amoled: true
     note: "AMOLED 深色下 surface=black / lowest=black / low=#0A0C0E。"
