@@ -5,8 +5,12 @@ use venire_state_core::domain::scroll_chrome::{ScrollChromeEvent, ScrollChromeRu
 
 static SESSIONS: SessionRegistry<ScrollChromeRuntime> = SessionRegistry::new();
 
-pub fn create() -> u64 { SESSIONS.create() }
-pub fn dispose(id: u64) { SESSIONS.dispose(id) }
+pub fn create() -> u64 {
+    SESSIONS.create()
+}
+pub fn dispose(id: u64) {
+    SESSIONS.dispose(id)
+}
 pub fn dispatch(id: u64, event: ScrollChromeEvent) -> String {
     SESSIONS.dispatch(id, |rt| rt.dispatch(event))
 }

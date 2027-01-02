@@ -6,8 +6,12 @@ use venire_state_core::domain::titlebar_gesture::{Event, Runtime};
 
 static SESSIONS: SessionRegistry<Runtime> = SessionRegistry::new();
 
-pub fn create() -> u64 { SESSIONS.create() }
-pub fn dispose(id: u64) { SESSIONS.dispose(id) }
+pub fn create() -> u64 {
+    SESSIONS.create()
+}
+pub fn dispose(id: u64) {
+    SESSIONS.dispose(id)
+}
 pub fn dispatch(id: u64, event: Event) -> String {
     SESSIONS.dispatch(id, |rt| rt.dispatch(event))
 }

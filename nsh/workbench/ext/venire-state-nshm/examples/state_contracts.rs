@@ -28,11 +28,19 @@ struct RossiOutputs {
 }
 
 fn main() {
-    let queries = SchemaSettings::draft07().for_deserialize().into_generator().into_root_schema_for::<RossiQuery>();
-    let results = SchemaSettings::draft07().for_serialize().into_generator().into_root_schema_for::<RossiOutputs>();
+    let queries = SchemaSettings::draft07()
+        .for_deserialize()
+        .into_generator()
+        .into_root_schema_for::<RossiQuery>();
+    let results = SchemaSettings::draft07()
+        .for_serialize()
+        .into_generator()
+        .into_root_schema_for::<RossiOutputs>();
     let query = json!({"op":"compare_version","left":"2","right":"1"});
-    let reply: serde_json::Value = serde_json::from_str(&StateFacade::rossi_query(query.to_string())).unwrap();
-    let failure: serde_json::Value = serde_json::from_str(&StateFacade::rossi_query("{}".into())).unwrap();
+    let reply: serde_json::Value =
+        serde_json::from_str(&StateFacade::rossi_query(query.to_string())).unwrap();
+    let failure: serde_json::Value =
+        serde_json::from_str(&StateFacade::rossi_query("{}".into())).unwrap();
     let inputs = SchemaSettings::draft07()
         .for_deserialize()
         .into_generator()
