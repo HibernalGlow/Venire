@@ -85,3 +85,16 @@ workflow_history:
 - [ ] 在隔离测试账号和签名宿主上确认收藏、Keep、关注、评论、下载重试和定位文件、拖到 Finder、Apple 翻译、凭据存取及云端回退。实测重启、切换账号和跨上下文状态恢复。未向用户真实账号写入。
 - [ ] 对照 `nsh/migration/screenshots/flutter_latest/ptilo/desktop/detail-*.png` 的 12 张参考图及原版源码，补齐位置、折叠、评论、自定义、翻译、轮盘、星标、下载和异常态的隔离截图。测量轮盘前后标签卡 Y 坐标，核对窄屏、边缘避让、动画中间帧、辅助功能、触感、GPU 帧耗及滚动性能。
 - [ ] 本任务实机 VERIFIED / TOTAL 为 0 / 8。未启动用户桌面的 GUI 或 headless 宿主，无本次 NSH 四联图与动画帧。保持 In Progress，不升级共享账本。
+
+## 01-02 21:29 评论与画师作品之间的空白
+
+- [x] 对照 `ptilo_detail_bento_sections.dart:1319-1326` 和 `ptilo_detail_illust_layout.dart:395,585`。去掉每条评论固定预留 68dp 的算法。1 至 6 条按内容布局，行间 6dp，堆叠、侧栏、三栏上限分别为 200、220、260dp。7 条起最小高度已超上限，继续使用虚拟列表。
+- [x] 35 项无界面回归通过，含两条短评论、空文字、头像与全部入口和万条列表回收。工作台 tsc 仍有 237 条其他诊断，本次修改的三个 TSX/TS 实现文件无诊断。
+- [ ] 隔离宿主对照截图检查两条短评论后画师作品标题的位置，覆盖长译文换行及有框、无框。实机 VERIFIED / TOTAL 仍为 0 / 8。
+
+## 01-02 详情自定义独立弹层
+
+- [x] 对照 Flutter 的 `ptilo_detail_live_settings_sheet.dart` 和 `VenireAdaptiveSheet.show`。按窗口 640dp 断点选择 `nsh-m3 0.5.0` 的模态 SideSheet 或 BottomSheet。底部两档为 68% 和 94%，由库接管滚动、安全区、拖动与遮罩。
+- [x] 移除详情页头部的内联自定义卡片。普通工具条、Quick Strip 和轮盘共用弹层入口。编辑场景在切换弹层形态时保留，重新打开时跟随当前详情上下文。保留宽屏评论工作区和 Rossi 设置。独立模块排序入口也改为弹层。
+- [x] 39 项 Node 回归和 2 项 Bun 动作布局测试通过。覆盖 420dp 详情栏置于 1280dp 窗口、639/640dp 边界、关闭时不创建编辑器、切换场景、快捷键与返回。工作台 tsc 本次改动文件零诊断，其他文件 225 条。完整 nsh check 等待共享 Cargo 构建锁，本轮停止该检查。
+- [ ] 已补充 ImageInspectorShowcase 手机和窄停靠栏验收脚本，待隔离宿主核对遮罩、拖动吸附、关闭动画、底层滚动位置和原版截图。实机 VERIFIED / TOTAL 仍为 0 / 8。
