@@ -752,7 +752,7 @@ export function PtiloArtistWorkspace(props: PtiloArtistWorkspaceProps) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: detailHexAlpha(c().scrim ?? "#000000", 0.54),
+            backgroundColor: detailHexAlpha(c().scrim, 0.54),
             alignItems: "center",
             justifyContent: "center",
             padding: 20,

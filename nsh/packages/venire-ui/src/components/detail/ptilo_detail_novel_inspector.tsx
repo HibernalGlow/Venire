@@ -5,6 +5,7 @@ import { Image, Scroll, signal, Text, View } from "nsh";
 import { Button, Card, Chip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive";
 import { DetailGlyph } from "./DetailGlyph";
+import { detailSchemeFromExpressiveColors } from "./detail_tokens";
 
 export interface NovelInspectorProps {
   readonly id?: string;
@@ -32,6 +33,8 @@ export interface NovelInspectorProps {
 export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
   const material = SystemMaterial();
   const theme = useVenireExpressiveTheme();
+  const scheme = () =>
+    detailSchemeFromExpressiveColors(theme().colors, theme().isDark, theme().amoledBlack);
   const localFollowed = signal(Boolean(props.isFollowed));
   const localBookmarked = signal(Boolean(props.isBookmarked));
   const followed = () =>
@@ -103,10 +106,10 @@ export function PtiloNovelInspectorPane(props: NovelInspectorProps) {
                 paddingHorizontal: 8,
                 paddingVertical: 2,
                 borderRadius: 999,
-                backgroundColor: "rgba(0, 0, 0, 0.56)",
+                backgroundColor: scheme().mediaScrim,
               }}
             >
-              <Text style={{ fontSize: 10, fontWeight: "600", color: "#FFFFFF" }}>
+              <Text style={{ fontSize: 10, fontWeight: "600", color: scheme().onMediaScrim }}>
                 封面
               </Text>
             </View>

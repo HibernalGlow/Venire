@@ -268,9 +268,9 @@ export function PtiloDetailArtworkShelf(props: PtiloDetailArtworkShelfProps) {
       {item.pageCount && item.pageCount > 1 ? (
         <View
           class="absolute right-[6px] top-[6px] px-[6px] py-[2px] rounded-full"
-          style={{ backgroundColor: "rgba(0, 0, 0, 0.56)" }}
+          style={{ backgroundColor: props.scheme().mediaScrim }}
         >
-          <Text class="text-[10px] leading-[12px] font-bold" style={{ color: "#FFFFFF" }}>
+          <Text class="text-[10px] leading-[12px] font-bold" style={{ color: props.scheme().onMediaScrim }}>
             {`${item.pageCount}P`}
           </Text>
         </View>
