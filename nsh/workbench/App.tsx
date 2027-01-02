@@ -11,9 +11,11 @@ import { BreezeFacade } from "venire-breeze-native";
 import { rossiTagSearch, type RossiSearchRequest } from "./src/rossiDetail";
 import { setBreezeFacadeForRuntime } from "./src/rossiBackend";
 import {
-  VenireExpressiveThemeProvider,
+  VenireThemeProvider,
+  ENERGY_THEME_PACK_ID,
+  EXPRESSIVE_THEME_PACK_ID,
   type VenirePalettePreset,
-} from "../packages/venire-ui/src/components/expressive/expressive_theme";
+} from "../packages/venire-ui/src/components/theme";
 import { VenireShapeScope } from "../packages/venire-ui/src/components/expressive/expressive_shapes";
 import { bindAppRootBackHandler, createAppMobileSafeArea, shouldHideMobileBottomDock } from "./src/appMobileShell";
 import {
@@ -487,7 +489,8 @@ export function App() {
   };
 
   return (
-    <VenireExpressiveThemeProvider
+    <VenireThemeProvider
+      themePackId={sharedStore.uiThemeStyle() === "energy" ? ENERGY_THEME_PACK_ID : EXPRESSIVE_THEME_PACK_ID}
       preset={resolvedSeed().preset as VenirePalettePreset}
       customSeedColor={resolvedSeed().source === "customSeedColor" ? resolvedSeed().seed : null}
       amoledBlack={resolvedSeed().amoledBlack}
@@ -704,7 +707,7 @@ export function App() {
       </SystemMaterial.Provider>
       </MaterialPreferences.Provider>
       </VenireShapeScope>
-    </VenireExpressiveThemeProvider>
+    </VenireThemeProvider>
   );
 }
 

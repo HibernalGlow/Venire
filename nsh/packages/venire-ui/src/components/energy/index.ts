@@ -17,3 +17,9 @@ export {
   VenireEnergyHaloDecorator,
   type VenireEnergyHaloDecoratorProps,
 } from "./VenireEnergyHaloDecorator";
+export {
+  VenireEnergySweepOverlay,
+  type VenireEnergySweepMode,
+  type VenireEnergySweepOverlayProps,
+} from "./VenireEnergySweepOverlay";
+export * from "./shaders";

@@ -126,6 +126,43 @@ export {
   type VenireWorkspaceSwitcherStageProps,
 } from "./components/bubbles/VenireWorkspaceSwitcherStage";
 
+// Shared Venire theme-pack foundation (M3E & EnergyUI as equal peers + GPU Shader surface).
+export {
+  ENERGY_THEME_PACK,
+  ENERGY_THEME_PACK_ID,
+  EXPRESSIVE_THEME_PACK,
+  EXPRESSIVE_THEME_PACK_ID,
+  EnergyThemePack,
+  ExpressiveThemePack,
+  VENIRE_DESIGN_TOKENS,
+  VENIRE_ENERGY_THEME,
+  VenireShaderSurface,
+  VenireThemeContext,
+  VenireThemeProvider,
+  VenireThemeRegistry,
+  applyAmoledOverrides,
+  buildDesktopFeelComponents,
+  buildEnergyColorOverrides,
+  buildStaticFallbackCssVars,
+  canRenderVenireShader,
+  contrastRatio,
+  mergeDarkColorOverride,
+  normalizeHex,
+  pickAccessibleOnColor,
+  pickOverrideHex,
+  resolveVenirePackId,
+  useVenireTheme,
+  type VenireDesignTokens,
+  type VenireEnergyThemeData,
+  type VenireShaderSurfaceProps,
+  type VenireThemeBuildInput,
+  type VenireThemeCapabilities,
+  type VenireThemePack,
+  type VenireThemePackId,
+  type VenireThemeProviderProps,
+  type VenireThemeState,
+} from "./components/theme";
+
 // Material 3 Expressive (M3E) foundations, controls, overlays & motion.
 export * from "./components/expressive/expressive_theme";
 export * from "./components/expressive/expressive_shapes";

@@ -214,7 +214,7 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
         : rawPreset in THEME_PRESET_SEEDS
           ? rawPreset
           : "ptiloSage";
-    const custom = customSeedColor();
+    const custom = isEnergy ? null : customSeedColor();
     const sys = normalizeHexSeed(systemAccent);
     const seed = custom
       ? custom
