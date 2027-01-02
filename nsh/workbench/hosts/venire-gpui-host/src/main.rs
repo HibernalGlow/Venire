@@ -45,51 +45,7 @@ mod skwir_stub {
 }
 
 #[cfg(not(feature = "with-quill"))]
-mod quill_stub {
-    use nsh_core::prelude::*;
-
-    /// GPUI host stub for `venire-quill-native`: avoids pulling `nsh-platform-macos`
-    /// and prevents `dlopen`ing `libvenire_quill_view.dylib` into GPUI hosts.
-    #[module]
-    pub struct QuillNative;
-
-    #[module]
-    impl QuillNative {
-        pub fn native_view_available() -> bool {
-            false
-        }
-        pub fn view_dylib_path() -> String {
-            String::new()
-        }
-        pub fn available() -> bool {
-            false
-        }
-        pub fn status_json() -> String {
-            r#"{"ok":true,"available":false,"nativeViewAvailable":false,"platformSupported":false,"tdlibVersion":"1.8.73","running":false,"quillPath":"","viewDylibPath":"","tdjsonPath":"","dataDir":"","credentialsConfigured":false}"#.to_owned()
-        }
-        pub fn tdjson_path() -> String {
-            String::new()
-        }
-        pub fn quill_path() -> String {
-            String::new()
-        }
-        pub fn data_dir() -> String {
-            String::new()
-        }
-        pub fn launch(_options_json: String) -> String {
-            r#"{"ok":false,"error":"venire-quill-native stubbed in GPUI host"}"#.to_owned()
-        }
-        pub fn stop() -> String {
-            r#"{"ok":false,"error":"venire-quill-native stubbed in GPUI host"}"#.to_owned()
-        }
-    }
-
-    pub fn registry() -> Registry {
-        let mut reg = Registry::ui_set("venire-quill-native");
-        reg.module::<QuillNative>();
-        reg
-    }
-}
+mod quill_launcher;
 
 #[cfg(not(feature = "with-reader"))]
 mod reader_stub {
@@ -233,7 +189,7 @@ fn build_ui_sets() -> Vec<Registry> {
     sets.push(quill_component::module_registry());
 
     #[cfg(not(feature = "with-quill"))]
-    sets.push(quill_stub::registry());
+    sets.push(quill_launcher::registry());
 
     sets
 }
@@ -266,7 +222,7 @@ fn print_feature_summary() {
     if cfg!(feature = "with-quill") {
         enabled.push("with-quill");
     } else {
-        enabled.push("quill-stub");
+        enabled.push("quill-launcher");
     }
     if cfg!(feature = "with-skwir-native") {
         enabled.push("with-skwir-native");

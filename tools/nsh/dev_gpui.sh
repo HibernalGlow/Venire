@@ -91,11 +91,11 @@ if needs_build; then
   if [ -n "$quill_config" ]; then args+=(--config "$quill_config"); fi
   if [ "$build_profile" = release ]; then args+=(--release); fi
   # Scope the host's rustflags to Cargo to preserve the rust-describe cache.
-  # Release builds keep Cargo's normal release flags instead of dev generics sharing.
+  # Release builds enable native CPU tuning without dev generics sharing.
   if [ "$build_profile" = debug ]; then
     RUSTFLAGS="-Z share-generics=y" cargo "${args[@]}"
   else
-    cargo "${args[@]}"
+    RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=native" cargo "${args[@]}"
   fi
   mkdir -p "$(dirname "$cached_bin")"
   cp -c "$CARGO_TARGET_DIR/$profile_dir/$host" "$cached_bin" 2>/dev/null ||
