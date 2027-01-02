@@ -58,6 +58,8 @@ export function RossiOperationBindingSettingsPanel() {
   );
   const prefs = loadRossiPreferences();
   const wheelPaging = signal(prefs.wheelPaging ?? initial?.wheelPaging?.defaults);
+  const bindingsRuntime = signal(prefs.bindingsRuntime ?? true);
+  const invertWheelDirection = signal(prefs.invertWheelDirection ?? false);
   const saved = prefs.bindingsJson;
   if (bridge && saved) {
     const result = migrateBindingBundle(bridge, saved);
@@ -142,7 +144,15 @@ export function RossiOperationBindingSettingsPanel() {
 
   const save = () => {
     const current = bindings();
-    if (conflicts().length || !mutateBookshelf("rossi.bindings", {bindings: current, wheelPaging: wheelPaging()})) return false;
+    if (
+      conflicts().length ||
+      !mutateBookshelf("rossi.bindings", {
+        bindings: current,
+        wheelPaging: wheelPaging(),
+        bindingsRuntime: bindingsRuntime(),
+        invertWheelDirection: invertWheelDirection(),
+      })
+    ) return false;
     publishActiveBindings(current, wheelPaging());
     return true;
   };
@@ -153,6 +163,10 @@ export function RossiOperationBindingSettingsPanel() {
       wheelControls={initial?.wheelPaging}
       wheelPaging={wheelPaging()}
       onWheelPagingChange={value => wheelPaging.set(value)}
+      bindingsRuntime={bindingsRuntime()}
+      onBindingsRuntimeChange={enabled => bindingsRuntime.set(enabled)}
+      invertWheelDirection={invertWheelDirection()}
+      onInvertWheelDirectionChange={inverted => invertWheelDirection.set(inverted)}
       catalog={catalog}
       conflicts={conflicts()}
       onUpdateBindings={update}

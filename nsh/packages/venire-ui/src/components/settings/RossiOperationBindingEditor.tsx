@@ -25,6 +25,10 @@ export interface RossiOperationBindingEditorProps {
   readonly wheelControls?: WheelPagingControls;
   readonly wheelPaging?: WheelPaging;
   readonly onWheelPagingChange?: (value: WheelPaging) => void;
+  readonly bindingsRuntime?: boolean;
+  readonly onBindingsRuntimeChange?: (enabled: boolean) => void;
+  readonly invertWheelDirection?: boolean;
+  readonly onInvertWheelDirectionChange?: (inverted: boolean) => void;
   readonly catalog?: readonly ActionCatalogEntry[];
   readonly conflicts: readonly BindingConflict[];
   readonly onUpdateBindings: (next: readonly OperationBindingEntry[]) => void;
@@ -165,6 +169,32 @@ export function RossiOperationBindingEditor(props: RossiOperationBindingEditorPr
               onPress={()=>setSecondary(action)} />)}
         </ButtonGroup>
       </View>
+      {props.onBindingsRuntimeChange ? (
+        <View testID="binding-runtime-toggle" class="flex-row items-center justify-between" style={{ columnGap: 12 }}>
+          <View class="flex-1 flex-col" style={{ rowGap: 2 }}>
+            <Text style={{ fontSize: 13, fontWeight: "600", color: c().onSurface }}>启用阅读器自定义操作绑定</Text>
+            <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>关闭后将暂停九宫格、键盘及滚轮绑定派发</Text>
+          </View>
+          <Switch
+            testID="binding-runtime-switch"
+            checked={props.bindingsRuntime ?? true}
+            onChange={(e) => props.onBindingsRuntimeChange?.(e.checked)}
+          />
+        </View>
+      ) : null}
+      {props.onInvertWheelDirectionChange ? (
+        <View testID="binding-invert-wheel-toggle" class="flex-row items-center justify-between" style={{ columnGap: 12 }}>
+          <View class="flex-1 flex-col" style={{ rowGap: 2 }}>
+            <Text style={{ fontSize: 13, fontWeight: "600", color: c().onSurface }}>反转滚轮翻页方向</Text>
+            <Text style={{ fontSize: 11, color: c().onSurfaceVariant }}>适用于自然滚动或反向滚轮操作习惯</Text>
+          </View>
+          <Switch
+            testID="binding-invert-wheel-switch"
+            checked={props.invertWheelDirection ?? false}
+            onChange={(e) => props.onInvertWheelDirectionChange?.(e.checked)}
+          />
+        </View>
+      ) : null}
       {hasConflicts() ? (
         <View
           testID="binding-conflict-banner"
