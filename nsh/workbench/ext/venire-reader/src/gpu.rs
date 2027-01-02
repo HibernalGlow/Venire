@@ -380,7 +380,7 @@ pub(crate) fn scissor_rect(clip: Rect, w: u32, h: u32) -> Option<(u32, u32, u32,
     let y = clip.y.max(0.) as u32;
     let r = ((clip.x + clip.width).max(0.) as u32).min(w);
     let b = ((clip.y + clip.height).max(0.) as u32).min(h);
-    (r > x && b > y).then_some((x, y, r - x, b - y))
+    (r > x && b > y).then(|| (x, y, r - x, b - y))
 }
 
 #[cfg(test)]
@@ -391,6 +391,8 @@ mod tests {
         Arc::new(PagePixels {
             width: w,
             height: h,
+            source_width: w,
+            source_height: h,
             rgba: vec![255; (w * h * 4) as usize],
         })
     }
