@@ -5,8 +5,9 @@
  * PresetSitesField used by the search preset editor dialog.
  */
 
-import { Scroll, Text, TextInput, View, type JSX } from "nsh";
-import { Button, Divider } from "nsh-m3";
+import { Scroll, Text, View, type JSX } from "nsh";
+import { Button, Divider, Icon, TextField, type IconSource } from "nsh-m3";
+import { CLOSE, EDIT } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 /** Split a query string into terms while keeping quoted phrases intact. */
@@ -25,6 +26,7 @@ function formatTagForQuery(raw: string): string {
 
 export interface ExpressiveFieldBoxProps {
   readonly label: string;
+  readonly leadingIcon?: IconSource;
   readonly leadingGlyph?: string;
   readonly helperText?: string | null;
   readonly trailing?: JSX.Element;
@@ -80,7 +82,9 @@ export function Tree__ExpressiveFieldBoxState_build(
           columnGap: 10,
         }}
       >
-        {props.leadingGlyph ? (
+        {props.leadingIcon ? (
+          <Icon source={props.leadingIcon} size={18} color={labelColor()} />
+        ) : props.leadingGlyph ? (
           <Text style={{ fontSize: 15, color: labelColor() }}>{props.leadingGlyph}</Text>
         ) : null}
         <View style={{ flexGrow: 1, flexShrink: 1 }}>{props.children}</View>
@@ -90,9 +94,10 @@ export function Tree__ExpressiveFieldBoxState_build(
             size="extraSmall"
             shape="round"
             accessibilityLabel="清空输入"
+            leadingIcon={<Icon source={CLOSE} size={16} color={theme().colors.onSurfaceVariant} />}
             onPress={() => props.onClear?.()}
           >
-            ×
+            {""}
           </Button>
         ) : null}
       </View>
@@ -129,19 +134,14 @@ export function Tree_PresetNameField_build(
   return (
     <Tree__ExpressiveFieldBoxState_build
       label={props.label ?? "预设名称"}
-      leadingGlyph="✎"
+      leadingIcon={EDIT}
       onClear={props.value.length > 0 ? () => props.onChange("") : undefined}
     >
-      <TextInput
+      <TextField
         testID={props.testID ?? "preset_edit_name"}
         value={props.value}
         placeholder={props.placeholder ?? "输入预设名称"}
-        onChange={props.onChange}
-        style={{
-          fontSize: 15,
-          fontWeight: "700",
-          color: theme().colors.onSurface,
-        }}
+        onValueChange={props.onChange}
       />
     </Tree__ExpressiveFieldBoxState_build>
   );
@@ -202,16 +202,11 @@ export function Tree_PresetTagField_build(
         }
         onClear={props.value.length > 0 ? () => props.onChange("") : undefined}
       >
-        <TextInput
+        <TextField
           testID={props.testID ?? "preset_edit_query"}
           value={props.value}
           placeholder="输入标签或搜索词"
-          onChange={props.onChange}
-          style={{
-            fontSize: 14,
-            fontWeight: "500",
-            color: theme().colors.onSurface,
-          }}
+          onValueChange={props.onChange}
         />
       </Tree__ExpressiveFieldBoxState_build>
 
@@ -247,13 +242,13 @@ export function Tree_PresetTagField_build(
                     fontSize: 12,
                     fontWeight: "600",
                     color: theme().colors.onSecondaryContainer,
+                    numberOfLines: 1,
+                    textOverflow: "ellipsis",
                   }}
                 >
                   {`#${tag}`}
                 </Text>
-                <Text style={{ fontSize: 11, color: theme().colors.onSecondaryContainer }}>
-                  ×
-                </Text>
+                <Icon source={CLOSE} size={12} color={theme().colors.onSecondaryContainer} />
               </View>
             ))}
         </View>
@@ -388,9 +383,10 @@ export function Tree_PresetSitesField_build(
                     variant="filled"
                     size="extraSmall"
                     shape="round"
+                    trailingIcon={<Icon source={CLOSE} size={14} color={theme().colors.onPrimary} />}
                     onPress={() => props.onExtra(extraList().filter((id) => id !== site))}
                   >
-                    {`${site} ×`}
+                    {site}
                   </Button>
                 ))}
             </View>

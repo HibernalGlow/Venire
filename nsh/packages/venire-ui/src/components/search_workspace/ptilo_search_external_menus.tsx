@@ -5,7 +5,8 @@
  */
 
 import { Text, View, type JSX } from "nsh";
-import { Button, Divider } from "nsh-m3";
+import { Button, Divider, Icon } from "nsh-m3";
+import { CHECK } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloSearchMenuOption {
@@ -75,9 +76,10 @@ export function Tree__SearchMenus__sortMenu(
               shape="round"
               disabled={Boolean(opt.disabled)}
               accessibilityLabel={opt.label}
+              leadingIcon={checked() ? <Icon source={CHECK} size={14} color={theme().colors.onSecondaryContainer} /> : undefined}
               onPress={() => props.onSelectSort(opt.id)}
             >
-              {checked() ? `✓ ${opt.label}` : opt.label}
+              {opt.label}
             </Button>
           );
         })}
@@ -138,9 +140,10 @@ export function Tree__SearchMenus__ratingMenu(
               shape="round"
               disabled={Boolean(opt.disabled)}
               accessibilityLabel={opt.label}
+              leadingIcon={checked() ? <Icon source={CHECK} size={14} color={theme().colors.onSecondaryContainer} /> : undefined}
               onPress={() => props.onSelectRating(opt.id)}
             >
-              {checked() ? `✓ ${opt.label}` : opt.label}
+              {opt.label}
             </Button>
           );
         })}

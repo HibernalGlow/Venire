@@ -3,6 +3,7 @@
  */
 
 import { Text, View } from "nsh";
+import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloShaftMetricPillProps {
   readonly label: string;
@@ -11,22 +12,15 @@ export interface PtiloShaftMetricPillProps {
 }
 
 export function PtiloShaftMetricPill(props: PtiloShaftMetricPillProps) {
+  const theme = useVenireExpressiveTheme();
   const bg = () =>
     props.highlighted
-      ? props.isDark()
-        ? "#1E3A5F"
-        : "#D3E3FD"
-      : props.isDark()
-        ? "#2B303A"
-        : "#E6E9EF";
+      ? theme().colors.primaryContainer
+      : theme().colors.surfaceContainerHighest;
   const fg = () =>
     props.highlighted
-      ? props.isDark()
-        ? "#D3E3FD"
-        : "#041E49"
-      : props.isDark()
-        ? "#A3A8B2"
-        : "#5B606B";
+      ? theme().colors.onPrimaryContainer
+      : theme().colors.onSurfaceVariant;
 
   return (
     <View
@@ -34,6 +28,7 @@ export function PtiloShaftMetricPill(props: PtiloShaftMetricPillProps) {
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 999,
+        borderCurve: "continuous",
         backgroundColor: bg(),
         flexDirection: "row",
         alignItems: "center",
@@ -46,6 +41,8 @@ export function PtiloShaftMetricPill(props: PtiloShaftMetricPillProps) {
           fontWeight: "800",
           lineHeight: 14,
           color: fg(),
+          numberOfLines: 1,
+          textOverflow: "ellipsis",
         }}
       >
         {props.label}

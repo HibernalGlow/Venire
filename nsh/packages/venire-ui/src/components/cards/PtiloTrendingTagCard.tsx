@@ -226,6 +226,7 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
           fontWeight: "700",
           lineHeight: 14,
           color: theme().colors.onSurface,
+          numberOfLines: 1,
           textOverflow: "ellipsis",
         }}
       >
@@ -237,6 +238,7 @@ export function PtiloTrendingTagCard(props: PtiloTrendingTagCardProps) {
           fontWeight: "400",
           lineHeight: 12,
           color: theme().colors.onSurfaceVariant,
+          numberOfLines: 1,
           textOverflow: "ellipsis",
         }}
       >

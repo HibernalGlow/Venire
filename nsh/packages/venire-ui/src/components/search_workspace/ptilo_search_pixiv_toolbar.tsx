@@ -6,7 +6,8 @@
  */
 
 import { Scroll, Text, View, type JSX } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, Icon, type IconSource } from "nsh-m3";
+import { CLOSE, FILTER_ALT, KEYBOARD_ARROW_DOWN, SORT } from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 
 export interface PtiloRibbonPillProps {
@@ -14,6 +15,7 @@ export interface PtiloRibbonPillProps {
   readonly tooltip?: string;
   readonly highlighted?: boolean;
   readonly showChevron?: boolean;
+  readonly icon?: IconSource;
   readonly iconGlyph?: string;
   readonly onPress?: () => void;
   readonly testID?: string;
@@ -72,13 +74,16 @@ export function Tree__PixivResultToolbar__ribbonPill(
         height: 32,
         paddingHorizontal: 11,
         borderRadius: 999,
+        borderCurve: "continuous",
         backgroundColor: bg(),
         flexDirection: "row",
         alignItems: "center",
         columnGap: 5,
       }}
     >
-      {props.iconGlyph ? (
+      {props.icon ? (
+        <Icon source={props.icon} size={14} color={fg()} />
+      ) : props.iconGlyph ? (
         <Text style={{ fontSize: 13, color: fg() }}>{props.iconGlyph}</Text>
       ) : null}
       <Text
@@ -86,12 +91,14 @@ export function Tree__PixivResultToolbar__ribbonPill(
           fontSize: 12,
           fontWeight: props.highlighted ? "700" : "600",
           color: fg(),
+          numberOfLines: 1,
+          textOverflow: "ellipsis",
         }}
       >
         {props.label}
       </Text>
       {props.showChevron ? (
-        <Text style={{ fontSize: 11, color: fg() }}>▾</Text>
+        <Icon source={KEYBOARD_ARROW_DOWN} size={14} color={fg()} />
       ) : null}
     </View>
   );
@@ -108,7 +115,7 @@ export function Tree__PixivResultToolbar__filters(
     <Tree__PixivResultToolbar__ribbonPill
       testID="ptilo_pixiv_filters"
       tooltip="筛选搜索结果"
-      iconGlyph="≡"
+      icon={FILTER_ALT}
       label={label()}
       highlighted={count() > 0}
       onPress={props.onOpenFilter}
@@ -127,7 +134,7 @@ export function Tree__PixivResultToolbar__sort(
     <Tree__PixivResultToolbar__ribbonPill
       testID="ptilo_pixiv_sort"
       tooltip={`排序方式 · ${label()}`}
-      iconGlyph="⇅"
+      icon={SORT}
       label={label()}
       highlighted={active()}
       showChevron={true}
@@ -212,9 +219,10 @@ export function Tree__PixivResultToolbar_build(
                 variant="tonal"
                 size="extraSmall"
                 shape="round"
+                trailingIcon={<Icon source={CLOSE} size={14} color={theme().colors.onSecondaryContainer} />}
                 onPress={() => props.onClearMedia?.()}
               >
-                {`${props.activeMediaLabel} ×`}
+                {props.activeMediaLabel}
               </Button>
             ) : null}
 
@@ -223,9 +231,10 @@ export function Tree__PixivResultToolbar_build(
                   variant="outlined"
                   size="extraSmall"
                   shape="round"
+                  trailingIcon={chip.onRemove ? <Icon source={CLOSE} size={14} color={theme().colors.onSurfaceVariant} /> : undefined}
                   onPress={() => chip.onRemove?.()}
                 >
-                  {chip.onRemove ? `${chip.label} ×` : chip.label}
+                  {chip.label}
                 </Button>
               ))}
           </View>
@@ -247,6 +256,8 @@ export function Tree__PixivResultToolbar_build(
             fontSize: 12,
             fontWeight: "600",
             color: theme().colors.onSurfaceVariant,
+            numberOfLines: 1,
+            textOverflow: "ellipsis",
           }}
         >
           {`共 ${props.resultCount ?? 0} 条结果`}
