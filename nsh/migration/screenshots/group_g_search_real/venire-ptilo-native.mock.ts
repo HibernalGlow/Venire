@@ -57,6 +57,24 @@ export const PtiloBackend = {
         },
       });
     }
+    if (method === "sync.widget_boards.export") {
+      return JSON.stringify({
+        ok: true,
+        data: { json: JSON.stringify({ widgetBoards: {} }) },
+      });
+    }
+    if (method === "sync.widget_boards.import") {
+      return JSON.stringify({
+        ok: true,
+        data: { widgetBoardCount: 1 },
+      });
+    }
+    if (method === "tags.favorites.list") {
+      return JSON.stringify({
+        ok: true,
+        data: { tags: [] },
+      });
+    }
     return JSON.stringify({ ok: true, data: {} });
   },
 };
