@@ -177,6 +177,10 @@ function TranslationEditor(props:Props & {back:()=>void}) {
     <DictionaryStatus translation={t}/>
     <Select label={label("indexModel")} value={draft().model ?? models[0]}
       options={models.map(value=>({value,label:value}))} onChange={e=>edit({model:e.value as TranslationModel})}/>
+    <Switch testID="ptilo_translation_enable_thinking" label={label("enableThinking")}
+      checked={draft().enableThinking === true}
+      onChange={e=>edit({enableThinking:e.checked})}/>
+    <Note text={label("enableThinkingHint")}/>
     {t.capabilities?.()?.cloud && t.configure ? <View class="flex-col gap-[4px]">
       {credentials() ? <CloudCredentials translation={t} provider={credentials()!} activate={false}
           cancel={()=>credentials.set(null)} saved={()=>credentials.set(null)}/>

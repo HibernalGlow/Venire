@@ -556,3 +556,27 @@ fn tag_language_is_independent_of_the_work_and_survives_comment_refresh() {
     let job = send(&mut r, req);
     assert_eq!(finish(&mut r, &job, json!([]))["tagsTranslated"], true);
 }
+
+#[test]
+fn index_translate_enable_thinking_is_forwarded_and_invalidates_cache() {
+    let mut r = Runtime::default();
+    let fields = json!([{"kind":"title","text":"hello"}]);
+    let mut req = request(
+        json!({"automatic":true,"engine":"index_translate","model":"Index-Translate-9B","enableThinking":true}),
+        fields.clone(),
+    );
+    let job = send(&mut r, req.clone());
+    assert_eq!(
+        job["plans"][0]["providers"],
+        json!([{"provider":"index_translate","model":"Index-Translate-9B","enableThinking":true}])
+    );
+    let done = finish(&mut r, &job, json!([{"texts":["你好"]}]));
+    assert_eq!(done["texts"], json!(["你好"]));
+    req["settings"]["enableThinking"] = json!(false);
+    resume(&mut req, &done, "sync");
+    let rerun = send(&mut r, req);
+    assert_eq!(
+        rerun["plans"][0]["providers"],
+        json!([{"provider":"index_translate","model":"Index-Translate-9B"}])
+    );
+}

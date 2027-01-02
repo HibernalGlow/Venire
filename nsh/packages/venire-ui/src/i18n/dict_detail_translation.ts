@@ -41,6 +41,8 @@ export const DICT_DETAIL_TRANSLATION_ZH_CN: Readonly<Record<string, string>> = {
   "detail.translation.originalOnly": "仅原文（不翻译）",
   "detail.translation.defaultEngine": "默认引擎",
   "detail.translation.indexModel": "Index Translate 档位",
+  "detail.translation.enableThinking": "启用思考模式（Index Translate）",
+  "detail.translation.enableThinkingHint": "复杂长句与隐喻可提升译文质量，但会增加延迟。",
   "detail.translation.fallbackOrder": "回退顺序",
   "detail.translation.addFallback": "添加回退引擎",
   "detail.translation.moveUp": "上移",
@@ -97,6 +99,7 @@ export const DICT_DETAIL_TRANSLATION_ZH_CN: Readonly<Record<string, string>> = {
   "detail.translation.lookupFailed": "未能读取词典状态",
   "detail.translation.localSetup": "配置本地模型",
   "detail.translation.back": "返回",
+  "detail.translation.openRouteEditor": "配置翻译路由",
 };
 
 export const DICT_DETAIL_TRANSLATION_EN: Readonly<Record<string, string>> = {
@@ -141,6 +144,8 @@ export const DICT_DETAIL_TRANSLATION_EN: Readonly<Record<string, string>> = {
   "detail.translation.originalOnly": "Original only (no translation)",
   "detail.translation.defaultEngine": "Default engine",
   "detail.translation.indexModel": "Index Translate model",
+  "detail.translation.enableThinking": "Enable thinking (Index Translate)",
+  "detail.translation.enableThinkingHint": "Improves nuance for complex sentences, with higher latency.",
   "detail.translation.fallbackOrder": "Fallback order",
   "detail.translation.addFallback": "Add fallback engine",
   "detail.translation.moveUp": "Move up",
@@ -197,4 +202,5 @@ export const DICT_DETAIL_TRANSLATION_EN: Readonly<Record<string, string>> = {
   "detail.translation.lookupFailed": "Could not read dictionary status",
   "detail.translation.localSetup": "Configure local model",
   "detail.translation.back": "Back",
+  "detail.translation.openRouteEditor": "Configure translation routes",
 };
