@@ -22,20 +22,44 @@ export interface XFeedPostItem {
   readonly authorId?: string;
   readonly authorName?: string;
   readonly authorHandle?: string;
+  readonly authorAvatarUrl?: string;
+  readonly authorVerified?: boolean;
+  readonly retweetedBy?: string;
+  readonly inReplyToHandle?: string;
   readonly text?: string;
   readonly createdAt?: string;
   readonly isArticle?: boolean;
+  readonly articleTitle?: string;
+  readonly articlePreview?: string;
+  readonly audioSpaceId?: string;
   readonly favorited?: boolean;
   readonly retweeted?: boolean;
   readonly bookmarked?: boolean;
   readonly following?: boolean;
   readonly mediaCount?: number;
+  readonly media?: readonly {
+    readonly id?: string;
+    readonly url?: string;
+    readonly alt?: string;
+    readonly isVideo?: boolean;
+  }[];
+  readonly mediaUrls?: readonly string[];
   readonly hasVideo?: boolean;
   readonly isAnimatedGif?: boolean;
   readonly mediaDurationLabel?: string;
   readonly replyCount?: number;
   readonly retweetCount?: number;
+  readonly quoteCount?: number;
   readonly favoriteCount?: number;
+  readonly bookmarkCount?: number;
+  readonly viewCount?: number;
+  readonly poll?: {
+    readonly choices: readonly {
+      readonly label: string;
+      readonly votes?: number;
+      readonly fraction?: number;
+    }[];
+  } | null;
   readonly quotedPost?: XFeedQuotedPost | null;
   readonly birdwatchNote?: XFeedBirdwatchNote | null;
 }
