@@ -17,11 +17,35 @@ export const StateFacade: Record<string, (input?: string) => string> = new Proxy
         // ignore
       }
       const items = key === "search" ? DEFAULT_SEARCH_BOARD_ITEMS : [];
-      return JSON.stringify({
-        board: { key, items },
-        narrow: [],
-        wide: [],
+      const narrow =
+        key === "search"
+          ? [
+              { members: [0], col: 0, row: 0, colSpan: 2, rowSpan: 2 },
+              { members: [1], col: 0, row: 2, colSpan: 2, rowSpan: 1 },
+              { members: [2], col: 0, row: 3, colSpan: 2, rowSpan: 1 },
+              { members: [3], col: 0, row: 4, colSpan: 2, rowSpan: 1 },
+              { members: [4], col: 0, row: 5, colSpan: 2, rowSpan: 2 },
+            ]
+          : [];
+      const wide =
+        key === "search"
+          ? [
+              { members: [0], col: 0, row: 0, colSpan: 4, rowSpan: 2 },
+              { members: [1], col: 0, row: 2, colSpan: 2, rowSpan: 1 },
+              { members: [2], col: 2, row: 2, colSpan: 2, rowSpan: 1 },
+              { members: [3], col: 0, row: 3, colSpan: 4, rowSpan: 1 },
+              { members: [4], col: 0, row: 4, colSpan: 4, rowSpan: 2 },
+            ]
+          : [];
+      const payload = {
+        board: { key, items, undo: 0, redo: 0 },
+        narrow,
+        wide,
         changed: false,
+      };
+      return JSON.stringify({
+        ...payload,
+        json: JSON.stringify(payload.board),
       });
     },
     searchWorkspace(input?: string): string {
