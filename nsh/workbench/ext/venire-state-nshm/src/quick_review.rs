@@ -3,18 +3,11 @@
 //! Exposes a zero-per-frame-RPC session lifecycle (`create_session`, `snapshot`,
 //! `dispatch`, `close`) backed purely by the framework-agnostic Rust Core.
 
-use std::collections::BTreeMap;
-use std::sync::{
-    LazyLock, Mutex,
-    atomic::{AtomicU64, Ordering},
-};
-
+use crate::sessions::SessionRegistry;
 use serde_json::{Value, json};
 use venire_state_core::domain::quick_review::{QuickReviewState, dispatch};
 
-static NEXT_SESSION_ID: AtomicU64 = AtomicU64::new(1);
-static SESSIONS: LazyLock<Mutex<BTreeMap<u64, QuickReviewState>>> =
-    LazyLock::new(|| Mutex::new(BTreeMap::new()));
+static SESSIONS: SessionRegistry<QuickReviewState> = SessionRegistry::new();
 
 pub(super) fn request(raw: &str) -> Result<Value, String> {
     let req: Value = serde_json::from_str(raw).map_err(|e| format!("invalid json: {e}"))?;
@@ -36,14 +29,10 @@ pub(super) fn request(raw: &str) -> Result<Value, String> {
             if let Some(seed) = req.get("state") {
                 state.restore_from_json(Some(seed), account_id)?;
             }
-            let session_id = NEXT_SESSION_ID.fetch_add(1, Ordering::Relaxed);
             let mut out = state.view_summary();
+            let session_id = SESSIONS.insert(state);
             out["ok"] = Value::Bool(true);
             out["sessionId"] = json!(session_id);
-            SESSIONS
-                .lock()
-                .map_err(|_| "session lock poisoned".to_string())?
-                .insert(session_id, state);
             Ok(out)
         }
         "close" => {
@@ -51,11 +40,7 @@ pub(super) fn request(raw: &str) -> Result<Value, String> {
                 .get("sessionId")
                 .and_then(Value::as_u64)
                 .ok_or_else(|| "missing sessionId".to_string())?;
-            let removed = SESSIONS
-                .lock()
-                .map_err(|_| "session lock poisoned".to_string())?
-                .remove(&session_id)
-                .is_some();
+            let removed = SESSIONS.dispose_checked(session_id);
             Ok(json!({ "ok": true, "closed": removed, "sessionId": session_id }))
         }
         _ => {
@@ -63,13 +48,9 @@ pub(super) fn request(raw: &str) -> Result<Value, String> {
                 .get("sessionId")
                 .and_then(Value::as_u64)
                 .ok_or_else(|| "missing sessionId".to_string())?;
-            let mut guard = SESSIONS
-                .lock()
-                .map_err(|_| "session lock poisoned".to_string())?;
-            let state = guard
-                .get_mut(&session_id)
-                .ok_or_else(|| format!("unknown quick_review sessionId: {session_id}"))?;
-            let mut out = dispatch(state, &req)?;
+            let mut out = SESSIONS
+                .with_session(session_id, |state| dispatch(state, &req))
+                .ok_or_else(|| format!("unknown quick_review sessionId: {session_id}"))??;
             out["sessionId"] = json!(session_id);
             Ok(out)
         }

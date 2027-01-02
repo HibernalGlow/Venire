@@ -24,6 +24,8 @@ export type TimelineIntraSort = ("preserveOrder" | "timeDesc" | "timeAsc" | "pop
 export type TimelineOrder = ("descending" | "ascending");
 export type TimelineSubGroup = ("none" | "artist" | "source" | "mediaKind" | "series");
 export type TimelineSubGroupLayout = ("inheritFeed" | "horizontalSwimlane");
+export type ReaderDetailBackAction = ("close_mobile_fullscreen" | "collapse_sidebar" | "close_detail" | "yield_to_reader");
+export type ReaderDetailSidebarMode = ("docked_left" | "docked_right" | "floating_center" | "full_floating");
 export type ShellBridgeAck = ({ readonly status: "delivered"; }
     | { readonly status: "dismissed"; });
 export type ReactionSubject = ("artwork" | "artist");
@@ -150,8 +152,10 @@ export interface BubbleView {
     readonly barState: BubbleBarVisualState;
     readonly detailId: (string | null);
     readonly detailPage: number;
+    readonly detailTabIds: readonly string[];
     readonly estimatedRetainedCacheBytes: number;
     readonly focusStack: readonly string[];
+    readonly lastWakeupMessage: (string | null);
     readonly liveWorkspaceCount: number;
     readonly mountedIds: readonly string[];
     readonly overflowOpen: boolean;
@@ -248,12 +252,32 @@ export interface ImageDetailView {
     readonly page: number;
     readonly preload: readonly number[];
     readonly preview?: (PreviewWindow | null);
+    readonly reader_session?: (ReaderDetailSession | null);
     readonly tags: readonly string[];
 }
 export interface PreviewWindow {
     readonly added: readonly number[];
     readonly pending_slot?: (number | null);
     readonly request: (number | null);
+}
+export interface ReaderDetailSession {
+    readonly bookmarked_ids: readonly string[];
+    readonly detail_rotation_deg: number;
+    readonly detail_zoom: number;
+    readonly last_back_action: ReaderDetailBackAction;
+    readonly open: boolean;
+    readonly restored_viewport?: (ReaderViewportSnapshot | null);
+    readonly saved_viewport?: (ReaderViewportSnapshot | null);
+    readonly sidebar_expanded: boolean;
+    readonly sidebar_mode: ReaderDetailSidebarMode;
+}
+export interface ReaderViewportSnapshot {
+    readonly page_index: number;
+    readonly pan_x: number;
+    readonly pan_y: number;
+    readonly rotation_deg: number;
+    readonly total_pages: number;
+    readonly zoom: number;
 }
 export interface LibraryGuardView {
     readonly account_id: (string | null);

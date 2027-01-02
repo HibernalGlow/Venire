@@ -16,6 +16,11 @@ impl StateFacade {
         )
     }
 
+    /// Resolve the canonical M3E `MotionConfigSnapshot` JSON from Rust Core (`NSH-68`).
+    pub fn motion_config(request_json: String) -> String {
+        wire::response(motion_config::request(&request_json))
+    }
+
     /// Resolve detail edits and deliver only the current Crux operation.
     pub fn detail_panel(request_json: String) -> String {
         detail_panel::request(&request_json)
@@ -161,6 +166,12 @@ impl StateFacade {
     /// Read one Rossi launch route or dispatch an event and return only the page strip.
     pub fn rossi_pages(request_json: String) -> String {
         rossi_pages::facade(&request_json).unwrap_or_else(|error| wire::error(&error))
+    }
+
+    /// Execute Rossi manga page OCR & translation Crux domain session commands
+    /// (`create_session`, `snapshot`, `close`, and `RossiOcrEvent` variants) (`NSH-98`).
+    pub fn rossi_ocr(request_json: String) -> String {
+        wire::response(rossi_ocr::request(&request_json))
     }
 
     /// Run a stateless read-only Rossi projection query (card badges, comment/history

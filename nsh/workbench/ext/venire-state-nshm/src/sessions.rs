@@ -21,11 +21,14 @@ impl<T: Default> SessionRegistry<T> {
     }
 
     pub fn create(&self) -> u64 {
+        self.insert(T::default())
+    }
+
+    pub fn insert(&self, session: T) -> u64 {
         let id = self
             .next
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .expect("session handles exhausted");
-        let session = T::default();
         self.entries
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -34,10 +37,23 @@ impl<T: Default> SessionRegistry<T> {
     }
 
     pub fn dispose(&self, id: u64) {
+        let _ = self.dispose_checked(id);
+    }
+
+    pub fn dispose_checked(&self, id: u64) -> bool {
         self.entries
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .remove(&id);
+            .remove(&id)
+            .is_some()
+    }
+
+    pub fn with_session<R>(&self, id: u64, update: impl FnOnce(&mut T) -> R) -> Option<R> {
+        self.entries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&id)
+            .map(update)
     }
 
     pub fn dispatch<V: serde::Serialize>(

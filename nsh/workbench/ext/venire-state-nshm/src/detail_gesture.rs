@@ -32,3 +32,18 @@ fn detail_gesture_sessions_and_release_are_isolated() {
     assert!(send(b, r#"{"op":"fold"}"#).contains(r#""flip":1.0"#));
     Api::detail_gesture_dispose(b);
 }
+
+#[test]
+fn sidebar_resize_emits_only_changed_widths_and_one_commit() {
+    use super::StateFacade as Api;
+    let id = Api::detail_gesture_create();
+    let send = |raw: &str| Api::detail_gesture(id, raw.into());
+    let start = r#"{"op":"sidebar_resize_begin","viewport_width":1180,"width":420,"page_x":500,"side":"right"}"#;
+    assert!(send(start).contains(r#""tracking":true"#));
+    assert!(send(r#"{"op":"sidebar_resize_move","page_x":496}"#).is_empty());
+    assert!(send(r#"{"op":"sidebar_resize_move","page_x":398}"#).contains(r#""width":522"#));
+    assert!(send(r#"{"op":"sidebar_resize_end"}"#).contains(r#""resize_ended":true"#));
+    assert!(send(r#"{"op":"sidebar_resize_press"}"#).contains(r#""collapse_requested":false"#));
+    Api::detail_gesture_dispose(id);
+    assert!(send(start).is_empty());
+}

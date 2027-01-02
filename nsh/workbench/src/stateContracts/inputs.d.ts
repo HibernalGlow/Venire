@@ -40,6 +40,12 @@ export type BubbleEvent = ({ readonly coldStart?: boolean; readonly op: "restore
     | { readonly item: WorkspaceBubbleItem; readonly op: "openOrFocus"; }
     | { readonly op: "selectWorkspace"; readonly workspaceId: string; }
     | { readonly op: "dismissWorkspace"; readonly workspaceId: string; }
+    | { readonly op: "dismissWorkspaces"; readonly workspaceIds: readonly string[]; }
+    | { readonly keepWorkspaceId: string; readonly op: "dismissOtherWorkspaces"; }
+    | { readonly op: "dismissWorkspacesBefore"; readonly workspaceId: string; }
+    | { readonly op: "dismissWorkspacesAfter"; readonly workspaceId: string; }
+    | { readonly keepWorkspaceId?: (string | null); readonly op: "dismissDormantWorkspaces"; }
+    | { readonly op: "consumeWakeupMessage"; }
     | { readonly op: "pinWorkspaceAsBubble"; readonly workspaceId: string; }
     | { readonly op: "swipeCycleWorkspace"; readonly step: number; }
     | { readonly op: "openLocalDetail"; readonly workId: string; readonly workspaceId: string; }
@@ -107,7 +113,15 @@ export type ImageDetailEvent = ({ readonly count: number; readonly id: string; r
     | { readonly op: "toggle_tag"; readonly tag: string; }
     | { readonly initial_page?: (number | null); readonly limit: number; readonly op: "preview_start"; }
     | { readonly ended: boolean; readonly keys: readonly string[]; readonly op: "preview_batch"; readonly page: number; readonly pages: number; readonly request: number; }
+    | { readonly bookmarked?: boolean; readonly id: string; readonly op: "reader_open"; readonly viewport: ReaderViewportSnapshot; }
+    | { readonly op: "reader_transform"; readonly rotation_deg?: (number | null); readonly zoom?: (number | null); }
+    | { readonly expanded?: (boolean | null); readonly mode?: (ReaderDetailSidebarMode | null); readonly op: "reader_sidebar"; }
+    | { readonly image_id: string; readonly op: "reader_toggle_bookmark"; }
+    | { readonly op: "reader_jump_to_page"; readonly page_index: number; }
+    | { readonly collapse_before_close?: boolean; readonly is_mobile: boolean; readonly op: "reader_back"; }
+    | { readonly op: "reader_close"; }
     | { readonly op: "close"; });
+export type ReaderDetailSidebarMode = ("docked_left" | "docked_right" | "floating_center" | "full_floating");
 export type BoardEvent = ({ readonly key: string; } & BoardEvent1);
 export type BoardEvent1 = ({ readonly gesture: Gesture; readonly op: "gesture"; }
     | { readonly defaults: readonly Placement[]; readonly op: "open"; readonly saved?: (readonly Placement[] | null); }
@@ -434,6 +448,14 @@ export interface DetailPreviewSelection {
     readonly declared: number;
     readonly slot: number;
     readonly slots: number;
+}
+export interface ReaderViewportSnapshot {
+    readonly page_index: number;
+    readonly pan_x: number;
+    readonly pan_y: number;
+    readonly rotation_deg: number;
+    readonly total_pages: number;
+    readonly zoom: number;
 }
 export interface Gesture {
     readonly columns: number;
