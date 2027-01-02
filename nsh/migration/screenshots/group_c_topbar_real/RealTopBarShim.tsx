@@ -149,7 +149,6 @@ export function RealTopBarShim() {
     </View>
     </ThemeProvider>
   );
-  );
 }
 
 mount(RealTopBarShim);
