@@ -23,6 +23,9 @@ export const ROSSI_TILE_EARLY_LONG_DESKTOP = 1920;
 export const ROSSI_TILE_EARLY_LONG_MOBILE = 1440;
 export const ROSSI_TILE_FULL_RES_MAX_PIXELS_DESKTOP = 250_000_000; // ~1 GiB @ BGRA
 export const ROSSI_TILE_FULL_RES_MAX_PIXELS_MOBILE = 64_000_000; // ~256 MiB @ BGRA
+export const ROSSI_TILE_GPU_BUDGET_BYTES_DESKTOP = 384 * 1024 * 1024; // 384 MiB (reader_tile_budget.rs)
+export const ROSSI_TILE_GPU_BUDGET_BYTES_MOBILE = 96 * 1024 * 1024; // 96 MiB (reader_tile_budget.rs)
+export const ROSSI_TILE_OUTER_DECODE_CONCURRENCY_CAP = 1; // R227/R244AK empirical AVIF cap
 export const ROSSI_TILE_SHARPER_HYSTERESIS_DIVISOR = 4; // >25% threshold
 export const ROSSI_TILE_DETAIL_TRIGGER_RATIO = 1.05;
 export const ROSSI_TILE_NEAREST_FROM = 2.0;
@@ -52,8 +55,10 @@ export interface RossiPlatformTierBudget {
   readonly earlyLong: number;
   readonly wholeMax: number;
   readonly fullResMaxPixels: number;
+  readonly gpuBudgetBytes: number;
   readonly crispMaxGlobalPixels: number;
   readonly crispMaxLinePixels: number;
+  readonly outerDecodeConcurrencyCap: number;
 }
 
 export interface RossiVisibleCropPlan {
@@ -235,8 +240,10 @@ export function getPlatformTierBudget(
       earlyLong: ROSSI_TILE_EARLY_LONG_MOBILE,
       wholeMax: clampedWholeMax,
       fullResMaxPixels: ROSSI_TILE_FULL_RES_MAX_PIXELS_MOBILE,
+      gpuBudgetBytes: ROSSI_TILE_GPU_BUDGET_BYTES_MOBILE,
       crispMaxGlobalPixels: ROSSI_TILE_CRISP_MOST_MOBILE,
       crispMaxLinePixels: ROSSI_TILE_CRISP_MOST_LINES_MOBILE,
+      outerDecodeConcurrencyCap: ROSSI_TILE_OUTER_DECODE_CONCURRENCY_CAP,
     };
   }
   return {
@@ -244,8 +251,10 @@ export function getPlatformTierBudget(
     earlyLong: ROSSI_TILE_EARLY_LONG_DESKTOP,
     wholeMax: clampedWholeMax,
     fullResMaxPixels: ROSSI_TILE_FULL_RES_MAX_PIXELS_DESKTOP,
+    gpuBudgetBytes: ROSSI_TILE_GPU_BUDGET_BYTES_DESKTOP,
     crispMaxGlobalPixels: ROSSI_TILE_CRISP_MOST_DESKTOP,
     crispMaxLinePixels: ROSSI_TILE_CRISP_MOST_LINES_DESKTOP,
+    outerDecodeConcurrencyCap: ROSSI_TILE_OUTER_DECODE_CONCURRENCY_CAP,
   };
 }
 

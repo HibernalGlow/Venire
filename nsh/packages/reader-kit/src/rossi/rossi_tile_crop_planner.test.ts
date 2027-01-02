@@ -4,7 +4,10 @@ import {
   ROSSI_TILE_EARLY_LONG_MOBILE,
   ROSSI_TILE_FULL_RES_MAX_PIXELS_DESKTOP,
   ROSSI_TILE_FULL_RES_MAX_PIXELS_MOBILE,
+  ROSSI_TILE_GPU_BUDGET_BYTES_DESKTOP,
+  ROSSI_TILE_GPU_BUDGET_BYTES_MOBILE,
   ROSSI_TILE_NEAREST_FROM,
+  ROSSI_TILE_OUTER_DECODE_CONCURRENCY_CAP,
   ROSSI_TILE_ROOM_ENOUGH,
   ROSSI_TILE_WHOLE_MAX_DESKTOP,
   ROSSI_TILE_WHOLE_MAX_MOBILE,
@@ -44,12 +47,19 @@ describe("NSH-70 AC#1: platform budgets, 8K tiered decode & hysteresis", () => {
     expect(desktop.wholeMax).toBe(8192);
     expect(desktop.earlyLong).toBe(ROSSI_TILE_EARLY_LONG_DESKTOP);
     expect(desktop.fullResMaxPixels).toBe(ROSSI_TILE_FULL_RES_MAX_PIXELS_DESKTOP);
+    expect(desktop.gpuBudgetBytes).toBe(ROSSI_TILE_GPU_BUDGET_BYTES_DESKTOP);
+    expect(desktop.gpuBudgetBytes).toBe(384 * 1024 * 1024);
+    expect(desktop.outerDecodeConcurrencyCap).toBe(ROSSI_TILE_OUTER_DECODE_CONCURRENCY_CAP);
+    expect(desktop.outerDecodeConcurrencyCap).toBe(1);
 
     const mobile = getPlatformTierBudget("mobile");
     expect(mobile.wholeMax).toBe(ROSSI_TILE_WHOLE_MAX_MOBILE);
     expect(mobile.wholeMax).toBe(4096);
     expect(mobile.earlyLong).toBe(ROSSI_TILE_EARLY_LONG_MOBILE);
     expect(mobile.fullResMaxPixels).toBe(ROSSI_TILE_FULL_RES_MAX_PIXELS_MOBILE);
+    expect(mobile.gpuBudgetBytes).toBe(ROSSI_TILE_GPU_BUDGET_BYTES_MOBILE);
+    expect(mobile.gpuBudgetBytes).toBe(96 * 1024 * 1024);
+    expect(mobile.outerDecodeConcurrencyCap).toBe(1);
 
     const clampedGpu = getPlatformTierBudget("mobile", 2048);
     expect(clampedGpu.wholeMax).toBe(2048);
