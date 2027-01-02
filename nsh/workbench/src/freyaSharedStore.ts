@@ -62,6 +62,7 @@ import {
   decodeStringList,
   defaultPtiloTabLayers,
   normalizeHexSeed,
+  parseBubblePlacement,
   parseTopBarZoneConfig,
   readNested,
   resolveWorkspaceGlyph,
@@ -617,8 +618,9 @@ export function createFreyaSharedStore(adapter: FreyaBackendAdapter = DEFAULT_AD
   // Draft values are visible to mounted chrome only. Export, sync and
   // persistence continue to read the saved configuration until Apply.
   const topBarDraft = signal<{custom:TopBarCustomizationConfig; bubble:MobileBubblePlacement} | null>(null);
-  const bubblePlacement = (fallback:MobileBubblePlacement) =>
-    topBarDraft()?.bubble ?? stringValue("navigation.mobileBubblePlacement",fallback);
+  const bubblePlacement = (fallback: MobileBubblePlacement): MobileBubblePlacement =>
+    topBarDraft()?.bubble ??
+    parseBubblePlacement(stringValue("navigation.mobileBubblePlacement", fallback), fallback);
   const resolveTopBarConfigForPage = (pageId: string): TopBarZoneConfig => {
     const custom = topBarDraft()?.custom ?? resolveTopBarCustomization();
     return custom.pageOverrides[pageId] ?? custom.defaultConfig;

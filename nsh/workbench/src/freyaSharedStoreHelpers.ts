@@ -223,14 +223,17 @@ export function normalizeCardInfoStyleBucket(style: PtiloCardInfoStyle): "overla
   return "overlay";
 }
 
-export function parseBubblePlacement(raw: unknown): MobileBubblePlacement {
+export function parseBubblePlacement(
+  raw: unknown,
+  fallback: MobileBubblePlacement = "floatingAboveDock",
+): MobileBubblePlacement {
   const normalized = String(raw ?? "").trim();
   if (normalized === "inTopBar" || normalized === "IN_TOP_BAR") return "inTopBar";
   if (normalized === "inBottomDock" || normalized === "IN_BOTTOM_DOCK") return "inBottomDock";
   if (normalized === "floatingAboveDock" || normalized === "FLOATING_ABOVE_DOCK") {
     return "floatingAboveDock";
   }
-  return "floatingAboveDock";
+  return fallback;
 }
 
 export function toTopBarGlyph(id: string): VenireSegmentOption<string>["glyph"] {
