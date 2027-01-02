@@ -8,6 +8,7 @@ pub mod drag;
 mod layout;
 mod tabs;
 pub mod tag_menu;
+mod tag_pack;
 mod tags;
 mod translation;
 use crate::Revisioned;
@@ -38,6 +39,9 @@ pub enum Event {
     },
     Tags {
         input: tags::Input,
+    },
+    TagLayout {
+        input: tag_pack::Input,
     },
     TagMenu {
         change: tag_menu::Change,
@@ -180,6 +184,7 @@ impl Model {
             Event::ReleaseComments { cursor } => self.comments.release(cursor),
             Event::Dictionary { input } => dictionary::plan(input),
             Event::Tags { input } => tags::project(input),
+            Event::TagLayout { input } => input.plan().map(|bands| json!({"bands":bands})),
             Event::TagMenu { change } => self.tag_menu.apply(change),
             Event::Tabs { scope, change } => self.tabs.apply(scope, change, ticket),
             Event::Context { nav } => Some(json!({"context":layout::context(&nav)})),

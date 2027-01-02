@@ -11,6 +11,10 @@ pub enum Change {
         id: String,
         page: u32,
     },
+    Linked {
+        id: String,
+        page: u32,
+    },
     Page {
         id: String,
         page: u32,
@@ -52,16 +56,21 @@ impl Sessions {
         }
         let mut stack = self.0.get(&scope).cloned().unwrap_or_default();
         let index = |id: &str| stack.tabs.iter().position(|t| t.0 == id);
+        // _openDetailInTab: a feed click replaces a singleton. Following a
+        // related work creates a stack, which stays open until reduced to one.
+        let linked = matches!(change, Change::Linked { .. });
         match change {
             // Never append the previous navigation's artwork to a new stack.
             Change::Resume => {
                 stack.tabs.get(stack.active)?;
             }
-            Change::Open { id, page } => {
+            Change::Open { id, page } | Change::Linked { id, page } => {
                 if id.trim().is_empty() || id.len() > 512 {
                     return None;
                 }
-                if let Some(i) = index(&id) {
+                if !linked && stack.tabs.len() == 1 {
+                    stack.tabs[0] = (id, page);
+                } else if let Some(i) = index(&id) {
                     stack.active = i;
                     if page != 0 {
                         stack.tabs[i].1 = page;
@@ -151,7 +160,7 @@ mod tests {
                 serde_json::from_value(json!({"op":"tabs","scope":scope,"change":change})).unwrap(),
             )
         };
-        let open = |id: &str, page: u32| json!({"kind":"open","id":id,"page":page});
+        let open = |id: &str, page: u32| json!({"kind":"linked","id":id,"page":page});
         send("a", open("1", 7));
         send("a", open("2", 9));
         send("a", open("3", 3));
@@ -187,7 +196,7 @@ mod tests {
         for i in 0..40 {
             stacks.apply(
                 "a".into(),
-                Change::Open {
+                Change::Linked {
                     id: i.to_string(),
                     page: i as u32,
                 },
@@ -205,4 +214,44 @@ mod tests {
         assert_eq!(out["ids"], json!(["35"]));
         assert_eq!(out["page"], 35);
     }
+}
+
+#[test]
+fn list_replaces_singletons_and_linked_navigation_preserves_per_source_pages() {
+    let mut sessions = Sessions::default();
+    let mut rev = 0;
+    let mut send = |scope: &str, kind: &str, id: &str, page: u32| {
+        rev += 1;
+        let event = serde_json::from_value(json!({"kind":kind,"id":id,"page":page})).unwrap();
+        sessions.apply(scope.into(), event, rev).unwrap()
+    };
+    for scope in [
+        "following",
+        "recommend",
+        "quickReview",
+        "artist",
+        "discover",
+        "search",
+        "ranking",
+        "library",
+        "other",
+    ] {
+        send(scope, "open", "pixiv:1", 7);
+        let replaced = send(scope, "open", "pixiv:2", 4);
+        assert_eq!(replaced["ids"], json!(["pixiv:2"]));
+        let linked = send(scope, "linked", "site:2", 6);
+        assert_eq!(linked["ids"], json!(["pixiv:2", "site:2"]));
+        assert_eq!(
+            send(scope, "open", "pixiv:3", 0)["ids"]
+                .as_array()
+                .unwrap()
+                .len(),
+            3
+        );
+        assert_eq!(send(scope, "linked", "pixiv:2", 0)["page"], 4);
+        send(scope, "others", "pixiv:2", 0);
+        assert_eq!(send(scope, "open", "pixiv:2", 0)["page"], 0);
+        assert_eq!(send(scope, "open", "pixiv:4", 2)["ids"], json!(["pixiv:4"]));
+    }
+    assert_eq!(send("following", "resume", "", 0)["page"], 2);
 }

@@ -19,17 +19,43 @@ struct Card {
 fn key(name: &str) -> String {
     name.trim().trim_start_matches('#').trim().to_lowercase()
 }
-fn category(tokens: &[String]) -> usize {
-    for token in tokens {
-        match token.trim().to_lowercase().as_str() {
-            "character" | "person" => return 0,
-            "copyright" | "work" | "anime" | "manga" | "game" | "novel" | "series" => return 1,
-            "artist" | "style" | "design" | "art" | "music" => return 2,
-            "meta" | "attribute" | "event" | "quote" => return 3,
-            _ => (),
-        }
+// Keep the legacy coarse role for chip accessibility and older renderers.
+// The section identity is the first dictionary token in Flutter display order.
+const ORDER: [&str; 18] = [
+    "character",
+    "person",
+    "copyright",
+    "anime",
+    "manga",
+    "novel",
+    "game",
+    "doujin",
+    "figure",
+    "original",
+    "artist",
+    "design",
+    "art",
+    "music",
+    "event",
+    "quote",
+    "meta",
+    "general",
+];
+fn rank(token: &str) -> usize {
+    ORDER
+        .iter()
+        .position(|&t| t == token)
+        .unwrap_or(ORDER.len())
+}
+fn category(token: &str) -> usize {
+    match token {
+        "character" | "person" => 0,
+        "copyright" | "work" | "anime" | "manga" | "game" | "novel" | "series" | "doujin"
+        | "figure" | "original" => 1,
+        "artist" | "style" | "design" | "art" | "music" => 2,
+        "meta" | "attribute" | "event" | "quote" => 3,
+        _ => 4,
     }
-    4
 }
 pub fn project(input: Input) -> Option<Value> {
     if input.names.len() > 1024 || input.cards.len() > 1024 {
@@ -46,11 +72,21 @@ pub fn project(input: Input) -> Option<Value> {
     let dictionary = input
         .cards
         .into_iter()
-        .map(|card| (key(&card.tag), category(&card.categories)))
+        .map(|card| {
+            let token = card
+                .categories
+                .iter()
+                .map(|t| t.trim().to_lowercase())
+                .filter(|t| !t.is_empty())
+                .min_by_key(|t| rank(t))
+                .unwrap_or_default();
+            (key(&card.tag), token)
+        })
         .collect::<BTreeMap<_, _>>();
     let mut seen = BTreeSet::new();
     let mut flat = Vec::new();
-    let mut groups = vec![Vec::new(); categories.len()];
+    let mut groups: Vec<(&str, Vec<usize>)> = Vec::new();
+    let mut positions = BTreeMap::new();
     let mut entries = Vec::new();
     for (index, name) in input.names.iter().enumerate() {
         let id = key(name);
@@ -58,19 +94,23 @@ pub fn project(input: Input) -> Option<Value> {
             continue;
         }
         let kind = kinds.get(&id).copied().unwrap_or(2);
-        let group = dictionary.get(&id).copied().unwrap_or(4);
+        let group = dictionary.get(&id).map(String::as_str).unwrap_or_default();
         entries.push((kind, index, id, group));
     }
     entries.sort_by_key(|e| e.0);
-    for (kind, index, key, group) in entries {
-        groups[group].push(flat.len());
-        flat.push(json!({"index":index,"key":key,"category":categories[group],"kind":flags[kind]}));
+    for (kind, index, key, token) in entries {
+        let group = category(token);
+        let pos = positions.entry(token).or_insert_with(|| {
+            groups.push((token, Vec::new()));
+            groups.len() - 1
+        });
+        groups[*pos].1.push(flat.len());
+        flat.push(json!({"index":index,"key":key,"token":token,"category":categories[group],"kind":flags[kind]}));
     }
+    groups.sort_by_key(|(token, _)| rank(token));
     let sections = groups
         .into_iter()
-        .enumerate()
-        .filter(|(_, ids)| !ids.is_empty())
-        .map(|(i, ids)| json!({"category":categories[i],"indices":ids}))
+        .map(|(token, ids)| json!({"token":token,"category":categories[category(token)],"indices":ids}))
         .collect::<Vec<_>>();
     Some(json!({"flat":flat,"sections":sections}))
 }
@@ -87,4 +127,30 @@ fn flat_tags_preserve_source_order_and_groups_use_dictionary_tokens() {
     assert_eq!(result["flat"].as_array().unwrap().len(), 4);
     assert_eq!(result["sections"][0]["indices"], json!([1]));
     assert_eq!(result["sections"][1]["category"], "work");
+}
+
+#[test]
+fn flutter_tokens_do_not_merge_and_unknowns_keep_input_order() {
+    let out = project(
+        serde_json::from_value(json!({
+            "names":["a","b","c","d","e","f","g"],"favorites":[],"muted":[],
+            "cards":[{"tag":"a","categories":["anime","Person","character"]},
+                     {"tag":"b","categories":[" anime "]},{"tag":"c","categories":["custom"]},
+                     {"tag":"d","categories":["person"]},{"tag":"e","categories":["game"]},
+                     {"tag":"g","categories":["ANIME"]}]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let tokens: Vec<_> = out["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["token"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        tokens,
+        ["character", "person", "anime", "game", "custom", ""]
+    );
+    assert_eq!(out["sections"][2]["indices"], json!([1, 6]));
 }
