@@ -115,12 +115,20 @@ pub fn evaluate_super_resolution_condition(
     if input.is_animated {
         return SuperResolutionDecision::SkipAnimated;
     }
-    let scale = u64::from(input.scale_factor.max(1));
-    let out_pixels = u64::from(input.source_width) * scale * u64::from(input.source_height) * scale;
-    if out_pixels == 0 || out_pixels > MAX_SR_OUTPUT_PIXELS {
+    // OpenSpec `rossi-reader-enhancements`: invalid dimensions/scale (<= 0) ALWAYS skip,
+    // while `force_upscale` bypasses 1.1x gain gate and 48 MP output pixel budget.
+    if input.source_width == 0 || input.source_height == 0 || input.scale_factor == 0 {
         return SuperResolutionDecision::SkipExceedsOutputBudget;
     }
-    if !input.force_upscale && input.source_width > 0 && input.source_height > 0 {
+    let scale = u64::from(input.scale_factor);
+    let out_pixels = u64::from(input.source_width)
+        .saturating_mul(scale)
+        .saturating_mul(u64::from(input.source_height))
+        .saturating_mul(scale);
+    if !input.force_upscale && out_pixels > MAX_SR_OUTPUT_PIXELS {
+        return SuperResolutionDecision::SkipExceedsOutputBudget;
+    }
+    if !input.force_upscale {
         let gain_w = f64::from(input.viewport_width) / f64::from(input.source_width);
         let gain_h = f64::from(input.viewport_height) / f64::from(input.source_height);
         if gain_w.max(gain_h) < MIN_SR_GAIN_RATIO {
@@ -232,6 +240,11 @@ pub enum RossiReaderSessionEvent {
     ToggleOriginalCompare {
         enabled: bool,
     },
+    /// Session-only temporary force upscale toggle (OpenSpec `rossi-reader-enhancements`).
+    /// Never persisted; resets automatically on OpenBook / CloseBook.
+    SetForceUpscale {
+        enabled: bool,
+    },
     UpdateVideoState {
         video: VideoPageSessionState,
     },
@@ -249,6 +262,7 @@ pub struct RossiReaderSessionState {
     pub ocr_page_status: BTreeMap<u32, PageProcessingStatus>,
     pub enhancement_page_status: BTreeMap<u32, PageProcessingStatus>,
     pub original_compare: bool,
+    pub force_upscale: bool,
     pub video: VideoPageSessionState,
 }
 
@@ -269,6 +283,7 @@ pub struct RossiReaderSessionView {
     pub current_page_ocr_status: PageProcessingStatus,
     pub current_page_enhancement_status: PageProcessingStatus,
     pub original_compare: bool,
+    pub force_upscale: bool,
     pub video: VideoPageSessionState,
 }
 
@@ -316,6 +331,7 @@ impl RossiReaderSessionState {
                 self.ocr_page_status.clear();
                 self.enhancement_page_status.clear();
                 self.original_compare = false;
+                self.force_upscale = false;
                 self.video = VideoPageSessionState::default();
                 true
             }
@@ -340,6 +356,8 @@ impl RossiReaderSessionState {
                 self.active_chapter_id = None;
                 self.ocr_page_status.clear();
                 self.enhancement_page_status.clear();
+                self.original_compare = false;
+                self.force_upscale = false;
                 self.video = VideoPageSessionState::default();
                 true
             }
@@ -354,6 +372,9 @@ impl RossiReaderSessionState {
                 unique_key,
                 overrides,
             } => {
+                if overrides.sr_enabled == Some(false) {
+                    self.force_upscale = false;
+                }
                 self.book_overrides
                     .insert(unique_key.trim().to_string(), overrides);
                 true
@@ -385,6 +406,15 @@ impl RossiReaderSessionState {
                     return false;
                 }
                 self.original_compare = enabled;
+                true
+            }
+            RossiReaderSessionEvent::SetForceUpscale { enabled } => {
+                if self.force_upscale == enabled {
+                    return false;
+                }
+                self.force_upscale = enabled;
+                // Re-evaluate previously skipped/failed pages immediately.
+                self.enhancement_page_status.clear();
                 true
             }
             RossiReaderSessionEvent::UpdateVideoState { video } => {
@@ -432,6 +462,7 @@ impl RossiReaderSessionState {
                 .copied()
                 .unwrap_or_default(),
             original_compare: self.original_compare,
+            force_upscale: self.force_upscale,
             video: self.video.clone(),
         }
     }
@@ -458,6 +489,7 @@ mod tests {
             ),
             SuperResolutionDecision::Run
         );
+        // OpenSpec `rossi-reader-enhancements`: force_upscale bypasses 48 MP budget, while non-force skips.
         assert_eq!(
             evaluate_super_resolution_condition(
                 true,
@@ -467,6 +499,36 @@ mod tests {
                     viewport_width: 4000,
                     viewport_height: 4000,
                     scale_factor: 4,
+                    force_upscale: false,
+                    is_animated: false,
+                }
+            ),
+            SuperResolutionDecision::SkipExceedsOutputBudget
+        );
+        assert_eq!(
+            evaluate_super_resolution_condition(
+                false,
+                &SuperResolutionConditionInput {
+                    source_width: 4000,
+                    source_height: 4000,
+                    viewport_width: 4000,
+                    viewport_height: 4000,
+                    scale_factor: 4,
+                    force_upscale: true,
+                    is_animated: false,
+                }
+            ),
+            SuperResolutionDecision::Run
+        );
+        assert_eq!(
+            evaluate_super_resolution_condition(
+                true,
+                &SuperResolutionConditionInput {
+                    source_width: 0,
+                    source_height: 1200,
+                    viewport_width: 1600,
+                    viewport_height: 2400,
+                    scale_factor: 2,
                     force_upscale: true,
                     is_animated: false,
                 }
