@@ -2,12 +2,10 @@
  * Reusable media-artwork, score-badge, service-avatar, and release-mark
  * primitives shared across Yoin, M3E, EnergyUI, and any `VenireThemePack`.
  *
- * Ports core visual geometry from `ref/Yoin`:
- * - `BackdropArtwork.kt` (`bun` / `circle` / `ghostish` / `triangle` @ 72% inset + memory mark + letter cover)
- * - `RatingBar.kt` (`ScoreCookie` 12-sided pill + dashed unrated ring)
- * - `memories-card` / `album-overview` concentric vinyl-groove `ScoreSeal`
- * - `TitleRow.kt` shaped `Avatar` (Navidrome `gem`, Apple Music `ghostish`, Spotify `cookie4Sided`)
- * - `ReleaseMarks.kt` (`ExplicitBadge` & `ReleaseLabel`)
+ * Uses `nsh-m3` `<Shape>` when filled with a semantic `ColorRole` (e.g.
+ * `VenireScoreCookie`), and pure Canvas 2D expressive silhouettes when filled
+ * with arbitrary cover-derived HSL or brand colors (`VenireBackdropArtwork`,
+ * `VenireServiceAvatar`) so zero `nsh-m3` role warnings are emitted.
  */
 
 import { Canvas, Text, View, type JSX } from "nsh";
@@ -43,6 +41,123 @@ function shapeForKind(kind: VenireBackdropKind): MaterialShape {
     default:
       return "circle";
   }
+}
+
+/** Draws clean M3 Expressive silhouettes on Canvas 2D for arbitrary hex fills. */
+function drawCustomShape(
+  cx: Parameters<NonNullable<Parameters<typeof Canvas>[0]["draw"]>>[0],
+  shape: MaterialShape,
+  w: number,
+  h: number,
+  fill: string,
+): void {
+  const mx = w / 2;
+  const my = h / 2;
+  const r = Math.min(w, h) * 0.48;
+  cx.clearRect(0, 0, w, h);
+  cx.fillStyle = fill;
+  cx.beginPath();
+
+  if (shape === "bun") {
+    // Two stacked horizontal rounded capsules with pinched waist (M3E Bun).
+    const rw = w * 0.94;
+    const rh = h * 0.54;
+    const x = (w - rw) / 2;
+    const cr = rh * 0.48;
+    cx.roundRect(x, h * 0.04, rw, rh, cr);
+    cx.roundRect(x, h * 0.42, rw, rh, cr);
+    cx.fill();
+    return;
+  }
+
+  if (shape === "ghostish") {
+    // Soft dome top + gently squared rounded bottom (M3E Ghostish).
+    const left = w * 0.06;
+    const right = w * 0.94;
+    const top = h * 0.06;
+    const bottom = h * 0.94;
+    cx.moveTo(left, my);
+    cx.quadraticCurveTo(left, top, mx, top);
+    cx.quadraticCurveTo(right, top, right, my);
+    cx.lineTo(right, bottom - h * 0.16);
+    cx.quadraticCurveTo(right, bottom, right - w * 0.18, bottom);
+    cx.lineTo(left + w * 0.18, bottom);
+    cx.quadraticCurveTo(left, bottom, left, bottom - h * 0.16);
+    cx.closePath();
+    cx.fill();
+    return;
+  }
+
+  if (shape === "triangle") {
+    // Rounded equilateral triangle (M3E hover morph target).
+    const pts = [
+      [mx, h * 0.07],
+      [w * 0.93, h * 0.87],
+      [w * 0.07, h * 0.87],
+    ] as const;
+    const round = 0.24;
+    for (let i = 0; i < 3; i++) {
+      const prev = pts[(i + 2) % 3];
+      const curr = pts[i];
+      const next = pts[(i + 1) % 3];
+      const sx = curr[0] + (prev[0] - curr[0]) * round;
+      const sy = curr[1] + (prev[1] - curr[1]) * round;
+      const ex = curr[0] + (next[0] - curr[0]) * round;
+      const ey = curr[1] + (next[1] - curr[1]) * round;
+      if (i === 0) cx.moveTo(sx, sy);
+      else cx.lineTo(sx, sy);
+      cx.quadraticCurveTo(curr[0], curr[1], ex, ey);
+    }
+    cx.closePath();
+    cx.fill();
+    return;
+  }
+
+  if (shape === "gem") {
+    // Soft 6-sided gem / hexagon (Navidrome avatar identity).
+    const sides = 6;
+    const pts: [number, number][] = [];
+    for (let i = 0; i < sides; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+      pts.push([mx + Math.cos(ang) * r, my + Math.sin(ang) * r]);
+    }
+    const round = 0.22;
+    for (let i = 0; i < sides; i++) {
+      const prev = pts[(i + sides - 1) % sides];
+      const curr = pts[i];
+      const next = pts[(i + 1) % sides];
+      const sx = curr[0] + (prev[0] - curr[0]) * round;
+      const sy = curr[1] + (prev[1] - curr[1]) * round;
+      const ex = curr[0] + (next[0] - curr[0]) * round;
+      const ey = curr[1] + (next[1] - curr[1]) * round;
+      if (i === 0) cx.moveTo(sx, sy);
+      else cx.lineTo(sx, sy);
+      cx.quadraticCurveTo(curr[0], curr[1], ex, ey);
+    }
+    cx.closePath();
+    cx.fill();
+    return;
+  }
+
+  if (shape === "cookie4Sided") {
+    // Soft 4-lobed clover/cookie (Spotify avatar identity).
+    const steps = 96;
+    for (let i = 0; i <= steps; i++) {
+      const ang = (i / steps) * Math.PI * 2;
+      const rad = r * (0.86 + 0.14 * Math.cos(ang * 4));
+      const x = mx + Math.cos(ang) * rad;
+      const y = my + Math.sin(ang) * rad;
+      if (i === 0) cx.moveTo(x, y);
+      else cx.lineTo(x, y);
+    }
+    cx.closePath();
+    cx.fill();
+    return;
+  }
+
+  // Default: circle
+  cx.arc(mx, my, r, 0, Math.PI * 2);
+  cx.fill();
 }
 
 function letterToneIndex(letter: string): number {
@@ -128,11 +243,11 @@ export function VenireBackdropArtwork(props: VenireBackdropArtworkProps): JSX.El
         position: "relative",
       }}
     >
-      <Shape
-        shape={shapeForKind(props.kind)}
-        size={size()}
-        containerColor={backdropColor()}
-        contentColor={c().onSecondaryContainer}
+      <Canvas
+        style={{ width: size(), height: size(), position: "absolute", left: 0, top: 0 }}
+        draw={(cx, { width: w, height: h }) => {
+          drawCustomShape(cx, shapeForKind(props.kind), w, h, backdropColor());
+        }}
       />
       <View
         style={{
@@ -284,8 +399,6 @@ export interface VenireScoreSealProps {
 
 /** Concentric vinyl-groove scalloped seal (`album-overview` / `memories-card`). */
 export function VenireScoreSeal(props: VenireScoreSealProps): JSX.Element {
-  const theme = useVenireTheme();
-  const c = () => theme().colors;
   const size = () => props.size ?? 68;
   const tint = () => props.tintColor ?? toneBackdropColors("#C67C52").base;
 
@@ -308,7 +421,6 @@ export function VenireScoreSeal(props: VenireScoreSealProps): JSX.Element {
           const base = tint();
           cx.clearRect(0, 0, w, h);
 
-          // Subtle 18-lobe scalloped coin silhouette
           const lobes = 18;
           cx.beginPath();
           const steps = 144;
@@ -324,7 +436,6 @@ export function VenireScoreSeal(props: VenireScoreSealProps): JSX.Element {
           cx.fillStyle = base;
           cx.fill();
 
-          // Concentric vinyl grooves
           const rings = [0.85, 0.74, 0.63];
           for (let idx = 0; idx < rings.length; idx++) {
             cx.strokeStyle = rgbaHex("#1C120E", 0.34 - idx * 0.05);
@@ -334,7 +445,6 @@ export function VenireScoreSeal(props: VenireScoreSealProps): JSX.Element {
             cx.stroke();
           }
 
-          // Inner warm center disc
           cx.beginPath();
           cx.arc(midX, midY, outer * 0.54, 0, Math.PI * 2);
           cx.strokeStyle = rgbaHex("#FFFFFF", 0.25);
@@ -380,17 +490,24 @@ export function VenireServiceAvatar(props: VenireServiceAvatarProps): JSX.Elemen
   const badgeSize = () => Math.max(14, Math.round(size() * 0.42));
 
   return (
-    <View style={{ width: size(), height: size(), position: "relative" }}>
-      <Shape
-        shape={spec().shape}
-        size={size()}
-        containerColor={spec().bg}
-        contentColor={spec().fg}
-      >
-        <Text style={{ fontSize: Math.max(10, Math.round(size() * 0.38)), fontWeight: "700" }}>
-          {props.initial.slice(0, 1).toUpperCase()}
-        </Text>
-      </Shape>
+    <View
+      style={{
+        width: size(),
+        height: size(),
+        position: "relative",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Canvas
+        style={{ width: size(), height: size(), position: "absolute", left: 0, top: 0 }}
+        draw={(cx, { width: w, height: h }) => {
+          drawCustomShape(cx, spec().shape, w, h, spec().bg);
+        }}
+      />
+      <Text style={{ fontSize: Math.max(10, Math.round(size() * 0.38)), fontWeight: "700", color: spec().fg }}>
+        {props.initial.slice(0, 1).toUpperCase()}
+      </Text>
       {props.showCornerSubBadge ? (
         <View
           style={{

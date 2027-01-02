@@ -239,7 +239,7 @@ export function GalleryPage1(props: { readonly theme: () => VenireThemeState }):
               <VenireAmbientAurora
                 class="absolute inset-0"
                 style={{ pointerEvents: "none" }}
-                presence={0.82}
+                presence={1.0}
               />
             ) : null}
             <View style={{ rowGap: 4 }}>

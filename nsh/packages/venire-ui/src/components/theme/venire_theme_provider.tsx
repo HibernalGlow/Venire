@@ -86,6 +86,7 @@ export interface VenireResolvedColors {
   readonly outlineVariant: string;
   readonly error: string;
   readonly onError: string;
+  readonly inverseSurface: string;
   readonly inverseOnSurface: string;
   readonly scrim: string;
 }
@@ -165,6 +166,7 @@ export function resolveVenireThemeColors(
     outlineVariant: pick("m3-outline-variant", fb.borderHex),
     error: pick("m3-error", fb.error),
     onError: pick("m3-on-error", appearance === "dark" ? "#690005" : "#FFFFFF"),
+    inverseSurface: pick("m3-inverse-surface", appearance === "dark" ? "#FFF7FF" : "#130A1E"),
     inverseOnSurface: pick("m3-inverse-on-surface", appearance === "dark" ? "#2E312A" : "#F1F1EA"),
     scrim: pick("m3-scrim", "#000000"),
   };
@@ -229,6 +231,7 @@ const DEFAULT_FALLBACK_STATE: VenireThemeState = {
     outlineVariant: VENIRE_EXPRESSIVE_SURFACES.dark.borderHex,
     error: VENIRE_EXPRESSIVE_SURFACES.dark.error,
     onError: "#690005",
+    inverseSurface: "#E2E3D8",
     inverseOnSurface: "#2E312A",
     scrim: "#000000",
   },
@@ -304,6 +307,7 @@ function pinAppearanceOverrides(
     outlineVariant: colors.outlineVariant,
     error: colors.error,
     onError: colors.onError,
+    inverseSurface: colors.inverseSurface,
     inverseOnSurface: colors.inverseOnSurface,
     scrim: colors.scrim,
   };

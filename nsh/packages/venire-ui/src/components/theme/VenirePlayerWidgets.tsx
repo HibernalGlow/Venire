@@ -237,7 +237,7 @@ export function VenireRatingBar(props: VenireRatingBarProps): JSX.Element {
   }
 
   const fillW = () => Math.round(length() * frac());
-  const labelInsideFill = () => frac() >= 0.82;
+  const labelInsideFill = () => frac() >= 0.9;
   return (
     <View
       style={{
@@ -309,11 +309,11 @@ export function VenireFocusBackdrop(props: {
                 { col: c().tertiaryContainer, alpha: 0.22 },
               ]
             : [
-                { col: c().primaryContainer, alpha: theme().isDark ? 0.32 : 0.38 },
-                { col: c().tertiaryContainer, alpha: theme().isDark ? 0.24 : 0.30 },
-                { col: c().secondaryContainer, alpha: theme().isDark ? 0.26 : 0.30 },
-                { col: c().primary, alpha: theme().isDark ? 0.22 : 0.18 },
-                { col: c().tertiary, alpha: theme().isDark ? 0.16 : 0.14 },
+                { col: c().primaryContainer, alpha: theme().isDark ? 0.58 : 0.52 },
+                { col: c().tertiaryContainer, alpha: theme().isDark ? 0.48 : 0.44 },
+                { col: c().secondaryContainer, alpha: theme().isDark ? 0.45 : 0.42 },
+                { col: c().primary, alpha: theme().isDark ? 0.36 : 0.28 },
+                { col: c().tertiary, alpha: theme().isDark ? 0.28 : 0.22 },
               ];
 
           const t = 0.18;

@@ -89,7 +89,6 @@ export function GalleryPage3(props: { readonly theme: () => VenireThemeState }):
           <VenireFocusBackdrop
             class="absolute inset-0"
             style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }}
-            seedColors={props.theme().isDark ? ["#7A2E3A", "#3D2B56", "#1D4D5E"] : undefined}
           />
 
           {/* Left Pane: Artwork + Vertical RatingBar + Transport */}
@@ -343,12 +342,13 @@ export function GalleryPage4(props: { readonly theme: () => VenireThemeState }):
   const c = (): VenireResolvedColors => props.theme().colors;
 
   return (
-    <View style={{ rowGap: 10 }}>
+    <View style={{ rowGap: 8 }}>
       <GallerySectionBox
         title="10. Album Scrapbook (DotPaper · Folded Sticky · DashedSticky · Ticket · NotesClipping · AlbumAboutCard)"
         primary={c().primary}
         bg={c().surfaceContainerLow}
-        padding={10}
+        padding={9}
+        gap={6}
       >
         <VenireDotPaper padding={10} radius={16}>
           <View style={{ flexDirection: "row", columnGap: 12 }}>
@@ -389,7 +389,8 @@ export function GalleryPage4(props: { readonly theme: () => VenireThemeState }):
         title="11. Floating Popovers (PlaylistPopover · AlbumRatePopover) & AboutReceipt"
         primary={c().primary}
         bg={c().surfaceContainerLow}
-        padding={10}
+        padding={9}
+        gap={6}
       >
         <View style={{ flexDirection: "row", columnGap: 10 }}>
           {/* PlaylistPopover */}
@@ -519,7 +520,8 @@ export function GalleryPage4(props: { readonly theme: () => VenireThemeState }):
         title={`12. Settings Accounts (Shaped Avatars · In Use · Tonal Pills) & ${props.theme().tokens.listGroupOuterRadius}/${props.theme().tokens.listGroupInnerRadius}/${props.theme().tokens.listGroupGap} SettingsGroup`}
         primary={c().primary}
         bg={c().surfaceContainerLow}
-        padding={10}
+        padding={9}
+        gap={6}
       >
         <View style={{ flexDirection: "row", columnGap: 10 }}>
           {/* Account Card */}
