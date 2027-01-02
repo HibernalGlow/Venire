@@ -12,6 +12,7 @@ use crate::revision::StateError;
 
 // ── DownloadChapterMatcher (exact port) ─────────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DownloadChapterRef {
     pub id: String,

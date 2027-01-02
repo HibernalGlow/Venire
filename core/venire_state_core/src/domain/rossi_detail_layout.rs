@@ -27,6 +27,7 @@ pub const ROSSI_DEFAULT_PREVIEW_PERCENT: u32 = 28;
 pub const ROSSI_MIN_PREVIEW_BODY: i64 = 60;
 pub const ROSSI_RESERVED_CHROME_HEIGHT: i64 = 145;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RossiDetailLayout {
@@ -45,6 +46,7 @@ impl Default for RossiDetailLayout {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RossiDetailLayoutPatch {
@@ -81,6 +83,7 @@ impl RossiDetailSourceRecord {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RossiDetailLayoutSnapshot {
@@ -91,6 +94,7 @@ pub struct RossiDetailLayoutSnapshot {
     pub revision: u64,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RossiDetailWritePlan {

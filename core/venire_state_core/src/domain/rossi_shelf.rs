@@ -49,6 +49,7 @@ pub enum ContextMenuBucket {
     Hidden,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContextMenuCapabilities {
     pub can_hide: bool,
@@ -68,6 +69,7 @@ impl Default for ContextMenuCapabilities {
     }
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContextMenuEntryDefinition {
     pub id: String,
@@ -105,6 +107,7 @@ pub struct ContextMenuScopeLayout {
     pub overrides: BTreeMap<String, ContextMenuItemOverride>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContextMenuDefinition {
     pub scope: String,
@@ -112,6 +115,7 @@ pub struct ContextMenuDefinition {
     pub entries: Vec<ContextMenuEntryDefinition>,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContextMenuPlannedEntry {
     pub id: String,
@@ -120,6 +124,7 @@ pub struct ContextMenuPlannedEntry {
     pub icon_only: bool,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ContextMenuPlan {
     pub top_strip: Vec<ContextMenuPlannedEntry>,
@@ -458,6 +463,7 @@ pub fn build_history_insights(
 
 // ── Portable Bookmark / History JSON Import & Export ────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PortableComicRecord {
     pub unique_key: String,
@@ -468,6 +474,7 @@ pub struct PortableComicRecord {
     pub updated_at_ms: i64,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct PortableImportReport {
     pub imported: Vec<PortableComicRecord>,

@@ -84,6 +84,7 @@ impl GlobalReadPreference {
 pub const MAX_SR_OUTPUT_PIXELS: u64 = 48_000_000;
 pub const MIN_SR_GAIN_RATIO: f64 = 1.1;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SuperResolutionConditionInput {
     pub source_width: u32,
@@ -95,6 +96,7 @@ pub struct SuperResolutionConditionInput {
     pub is_animated: bool,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SuperResolutionDecision {
@@ -140,6 +142,7 @@ pub fn evaluate_super_resolution_condition(
 
 // ── Quick Read & Shelf Book Navigation ──────────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuickReadDecision {
     pub chapter_id: String,

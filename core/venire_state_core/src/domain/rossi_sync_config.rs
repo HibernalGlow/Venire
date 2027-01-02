@@ -138,6 +138,7 @@ pub fn merge_settings_lww(
 
 // ── Plugin Sync Merge & Workspace Sync Codec ────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginSyncItem {
     pub uuid: String,

@@ -14,6 +14,7 @@ use super::skwir_open::SkwirViewMode;
 
 pub const SKWIR_MAX_PAUSED_FALLBACK_ENTRIES: usize = 500;
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum SkwirRootsBootState {
@@ -23,6 +24,7 @@ pub enum SkwirRootsBootState {
     Ready,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkwirPauseCacheInput {
     pub native_mode: bool,
@@ -38,6 +40,7 @@ pub struct SkwirPauseCacheInput {
     pub roots_boot_state: SkwirRootsBootState,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkwirPauseCacheDecision {
     pub keep_entries: bool,

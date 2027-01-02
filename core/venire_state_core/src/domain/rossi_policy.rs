@@ -108,6 +108,7 @@ pub fn is_local_comic_source(plugin_id: &str, comic_id: &str) -> bool {
 
 // ── ChineseTranslationMatcher ───────────────────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ChineseTranslationKind {
@@ -118,6 +119,7 @@ pub enum ChineseTranslationKind {
     Raw,
 }
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ChineseTranslationMatch {
     pub kind: ChineseTranslationKind,
@@ -250,6 +252,7 @@ pub fn match_chinese_translation(
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ComicCardBadgePolicy {
     pub download_badge_enabled: bool,
     pub translation_badge_enabled: bool,
@@ -361,6 +364,7 @@ pub fn is_restricted_source(
 
 // ── Comment mask & search history filters ───────────────────────────────────
 
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RossiCommentNode {
     pub id: String,
