@@ -3,6 +3,7 @@
 //! Exposes `BreezeFacade` to TSX and `resolve_breeze_picture_sync` directly to
 //! `venire-reader` so image bytes never traverse JS/JSON.
 
+mod backup_ops;
 pub mod bookshelf;
 mod catalog;
 // Only the upstream file lease and metadata are used. Desktop Skwir sync is host-owned.
@@ -571,6 +572,8 @@ fn dispatch_internal(method: &str, params_json: &str) -> String {
         "test_cloud_sync" => {
             runtime.block_on(BreezeFacade::test_cloud_sync(params_json.to_owned()))
         }
+        "rossi_backup_export" => backup_ops::export().map(ok_json).unwrap_or_else(err_json),
+        "rossi_backup_restore" => backup_ops::restore(params).map(ok_json).unwrap_or_else(err_json),
         "run_cloud_sync" => {
             let setting_json = params
                 .get("setting")
