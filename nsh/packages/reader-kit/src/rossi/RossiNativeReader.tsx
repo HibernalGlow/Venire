@@ -46,6 +46,7 @@ import {
 } from "./rossi_operation_binding";
 import { fitPreference, layoutPreference, preferredDirection, preferredMode, readerPreferenceWriter, type ReaderPreferencePatch } from "./rossi_reader_preferences";
 import { createWheelDispatcher } from "./rossi_wheel";
+import { RossiOcrOverlay } from "./RossiOcrOverlay";
 import { readerLabel, registerReaderLabels } from "./rossi_reader_i18n";
 import {
   DEFAULT_READER_TRANSLATE_STATE,
@@ -123,6 +124,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
   const native = signal<ReaderSettings | undefined>(undefined);
   const upscale = signal<ReaderUpscaleState>(DEFAULT_READER_UPSCALE_STATE);
   const translate = signal<ReaderTranslateState>(DEFAULT_READER_TRANSLATE_STATE);
+  const selectedOcrBlockId = signal<number | null>(null);
   const saveFailed = signal(false);
   const {preferences, save, toggle: flip} = readerPreferenceWriter(props.rossiPreferences, props.onSavePreferences, v => saveFailed.set(v));
   const fitLabel = () => native()?.fit ?? preferences.readerFitMode ?? "original";
@@ -288,6 +290,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
     native.set(undefined);
     upscale.set(DEFAULT_READER_UPSCALE_STATE);
     translate.set(DEFAULT_READER_TRANSLATE_STATE);
+    selectedOcrBlockId.set(null);
     jumpHistory.set(createRossiJumpHistory());
     visible.set(true);
     reset();
@@ -540,6 +543,7 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
       sourcePage.set(originalIndex);
       const countChanged = total > 0 && lastReportedCount !== total;
       if (countChanged) lastReportedCount = total;
+      if (changed) selectedOcrBlockId.set(null);
       if (changed || countChanged) {
         props.onPageChange?.(originalIndex, total > 0 ? total : undefined);
       }
@@ -843,69 +847,18 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
                 onOpenDetail={props.onOpenDetail ? () => props.onOpenDetail?.(sourcePage()) : undefined}
                 onOpenSettings={settings} />
             </View>
-            {translate().pageEnabled && translate().phase === "showing" && translate().displayMode === "overlay" && (translate().blocks?.length ?? 0) > 0 ? (
-              <View
-                testID="rossi-translation-overlay"
-                class="absolute inset-0"
-                style={{ pointerEvents: "none" }}
-              >
-                {(translate().blocks ?? []).map(block => (
-                  <View
-                    style={{
-                      position: "absolute",
-                      left: `${Math.round(block.x * 100)}%`,
-                      top: `${Math.round(block.y * 100)}%`,
-                      width: `${Math.max(8, Math.round(block.width * 100))}%`,
-                      minHeight: `${Math.max(4, Math.round(block.height * 100))}%`,
-                      padding: 4,
-                    }}
-                  >
-                    <Card variant="filled" radius={8} containerColor="surfaceContainerHighest">
-                      <View class="px-[6px] py-[4px]">
-                        <Text class="text-[12px] font-medium">{block.translatedText}</Text>
-                      </View>
-                    </Card>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-            {translate().bilingualOpen ? (
-              <View
-                testID="rossi-bilingual-panel"
-                style={{ position: "absolute", right: 12, top: 88, bottom: 96, width: 280 }}
-              >
-                <Card variant="filled" radius={20} containerColor="surfaceContainerHighest" style={{ flex: 1 }}>
-                  <View class="flex-1 flex-col gap-[8px] p-[12px]">
-                    <View class="flex-row items-center justify-between">
-                      <Text class="text-[13px] font-semibold">{readerLabel("translateBilingual")}</Text>
-                      <Button
-                        variant="text"
-                        size="small"
-                        label={readerLabel("done")}
-                        onPress={() => dispatchEnhancement(
-                          { type: "set_bilingual_panel", open: false },
-                          () => translate.update(tr => ({ ...tr, bilingualOpen: false })),
-                        )}
-                      />
-                    </View>
-                    {(translate().blocks?.length ?? 0) === 0 ? (
-                      <Text class="text-[12px]">
-                        {translate().pageEnabled ? readerLabel("loading") : readerLabel("translatePage")}
-                      </Text>
-                    ) : (
-                      (translate().blocks ?? []).map(block => (
-                        <Card variant="outlined" radius={12} containerColor="surfaceContainerLow">
-                          <View class="flex-col gap-[4px] p-[8px]">
-                            <Text class="text-[11px]">{block.sourceText}</Text>
-                            <Text class="text-[12px] font-semibold">{block.translatedText}</Text>
-                          </View>
-                        </Card>
-                      ))
-                    )}
-                  </View>
-                </Card>
-              </View>
-            ) : null}
+            <RossiOcrOverlay
+              translate={translate()}
+              selectedBlockId={selectedOcrBlockId()}
+              cacheHit={translate().notice === "cache_hit"}
+              fallbackReason={translate().phase === "failed" ? (translate().error === "offline" ? "offline" : translate().error === "model_unavailable" ? "model_unavailable" : "error") : null}
+              onSelectBlock={id => selectedOcrBlockId.set(id)}
+              onCloseBilingual={() => dispatchEnhancement(
+                { type: "set_bilingual_panel", open: false },
+                () => translate.update(tr => ({ ...tr, bilingualOpen: false })),
+              )}
+              onRetry={() => settingsActions().onTogglePageTranslation?.()}
+            />
           </Viewport>
       ) : null}
       {overview() && session() ? (
