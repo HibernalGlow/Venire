@@ -4,6 +4,7 @@ pub mod anime_pictures_site;
 pub mod artist_workspace;
 pub mod booruflow_site;
 pub mod bubbles;
+pub mod connected_group;
 pub mod download;
 pub mod detail_gesture;
 pub mod feed_density;
