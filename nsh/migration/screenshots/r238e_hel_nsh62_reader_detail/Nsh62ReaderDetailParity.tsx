@@ -1,4 +1,4 @@
-import { View } from "nsh";
+import { mount, View } from "nsh";
 import { VenireExpressiveThemeProvider } from "../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { RossiReaderWithDetail } from "../../../packages/reader-kit/src/rossi/RossiReaderWithDetail";
 import type { PtiloDetailSidebarMode } from "../../../packages/venire-ui/src/components/detail/detail_sidebar_modes_contract";
@@ -59,7 +59,7 @@ export interface Nsh62ReaderDetailParityProps {
 
 export function Nsh62ReaderDetailParity(props: Nsh62ReaderDetailParityProps = {}) {
   return (
-    <VenireExpressiveThemeProvider preset="ptiloSage" appearanceOverride="light">
+    <VenireExpressiveThemeProvider preset="ptiloSage" appearanceOverride="dark" containerColor="surface">
       <View testID="nsh62-parity-root" class="flex-1 w-full h-full">
         <RossiReaderWithDetail
           title="NSH-62 Reader 图片详情"
@@ -69,8 +69,8 @@ export function Nsh62ReaderDetailParity(props: Nsh62ReaderDetailParityProps = {}
           initialDetailMode={props.mode ?? "dockedRight"}
           initialDetailOpen={props.initialDetailOpen ?? true}
           isPhone={props.isPhone ?? false}
-          viewportWidth={props.viewportWidth ?? 1920}
-          viewportHeight={props.viewportHeight ?? 1209}
+          viewportWidth={props.viewportWidth ?? 960}
+          viewportHeight={props.viewportHeight ?? 604}
           bookmarkedIds={["p-01"]}
         />
       </View>
@@ -79,3 +79,5 @@ export function Nsh62ReaderDetailParity(props: Nsh62ReaderDetailParityProps = {}
 }
 
 export default Nsh62ReaderDetailParity;
+
+mount(Nsh62ReaderDetailParity);
