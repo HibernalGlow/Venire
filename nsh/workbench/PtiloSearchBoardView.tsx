@@ -71,37 +71,10 @@ import {
   INPUT_MODES,
   SearchBoardHeader,
   SearchBoardMainContent,
-  SearchBoardPreviewPane,
+  type PtiloSearchBoardViewProps,
 } from "./src/PtiloSearchBoardSections";
 
-export interface PtiloSearchBoardViewProps {
-  initialQuery?: string;
-  initialHeaderMode?: SearchHeaderMode;
-  onInitialQueryUsed?: () => void;
-  compact: boolean;
-  isDark: () => boolean;
-  sharedStore?: import("./src/freyaSharedStore").FreyaSharedStore;
-  onToggleTheme: () => void;
-  onPressBack?: () => void;
-  onOpenSettings?: () => void;
-  topBarBubble?: () => import("nsh").JSX.Element | null;
-  onOpenTopBarCustomizer?: () => void;
-  artworks: () => readonly PtiloOverlayArtworkData[];
-  bookmarkedIds: () => readonly string[];
-  onToggleBookmark: (id: string) => void;
-  onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
-  onOpenNovel?: (workspaceId: string, title: string) => void;
-  onOpenDetail: (id: string, item?:LivePtiloArtwork, page?: number) => void;
-  onOpenReader?: (art: LivePtiloArtwork, page?: number) => void;
-  onSearchRemote?: (opts: {
-    query: string;
-    source: string;
-    mediaPill: SearchMediaPill;
-    sortLabel: string;
-  }) => Promise<readonly PtiloOverlayArtworkData[]>;
-  mobileCardWidth: () => number;
-  mobileCardHeight: () => number;
-}
+export type { PtiloSearchBoardViewProps } from "./src/PtiloSearchBoardSections";
 
 export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
   const material = SystemMaterial();
@@ -555,15 +528,14 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
     }
   };
 
-  const openResult = (id:string, page?: number) => {
-    const match = workResults().find(item=>item.id===id);
-    const live = match && "pageUrls" in match && "sourceLabel" in match ? match as LivePtiloArtwork : undefined;
-    props.onOpenDetail(id, live, page);
+  const liveResult = (id: string) => {
+    const match = workResults().find(item => item.id === id);
+    return match && "pageUrls" in match && "sourceLabel" in match ? match as LivePtiloArtwork : undefined;
   };
+  const openResult = (id: string, page?: number) => props.onOpenDetail(id, liveResult(id), page);
 
   const openReader = (id: string, page?: number) => {
-    const match = workResults().find(item => item.id === id);
-    const live = match && "pageUrls" in match && "sourceLabel" in match ? match as LivePtiloArtwork : undefined;
+    const live = liveResult(id);
     if (live && props.onOpenReader) {
       props.onOpenReader(live, page);
       return;
@@ -614,7 +586,6 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
 
   return (
     <View class="flex-1 flex-row relative" style={{ backgroundColor: rootBg() }}>
-      {/* ============ MAIN SEARCH COLUMN ============ */}
       <View class="flex-1 flex-col overflow-hidden">
         <SiteTitle>
           <SearchBoardHeader
@@ -1021,10 +992,6 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
           </View>
         </SiteScroll>
       </View>
-
-      {!props.compact && headerMode() !== "local" ? (
-        <SearchBoardPreviewPane artwork={null} activePage={0} onPreview={(id, page) => openResult(id, page)} isDark={dark} bookmarkedIds={props.bookmarkedIds} sidePaneBg={c().surfaceContainerLow} pillBorder={pillBorder()} textPrimary={textPrimary()} textMuted={textMuted()} onToggleBookmark={props.onToggleBookmark} onOpenDetail={(id, page) => openResult(id, page)} />
-      ) : null}
       {filterOpen() ? (
         <SearchFilterDialog open={filterOpen()} filters={filters()} onChange={(next) => filters.set(next)} onClose={() => filterOpen.set(false)} onApply={() => { filterOpen.set(false); runSearch(queryDraft(), false); }} textPrimary={textPrimary()} textSecondary={textSecondary()} />
       ) : null}

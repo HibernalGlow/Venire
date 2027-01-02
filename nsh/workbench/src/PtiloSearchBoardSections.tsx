@@ -17,10 +17,8 @@ import {
   SiteTitleWorkspaceAnchor,
   createSiteTopBarSyncActionSpec,
 } from "./MobileSiteChrome";
-import {
-  PtiloOverlayArtworkCard,
-  type PtiloOverlayArtworkData,
-} from "../../packages/venire-ui/src/components/cards";
+import type { LivePtiloArtwork } from "./ptiloBackendCodec";
+import type { PtiloOverlayArtworkData } from "../../packages/venire-ui/src/components/cards";
 import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/components/expressive/expressive_theme";
 import {
   VenireSuperellipseConnectedGroup,
@@ -72,6 +70,35 @@ export interface SearchBoardPalette {
   textMuted: string;
   accentGreen: string;
   catTeal: string;
+}
+
+export interface PtiloSearchBoardViewProps {
+  initialQuery?: string;
+  initialHeaderMode?: SearchHeaderMode;
+  onInitialQueryUsed?: () => void;
+  compact: boolean;
+  isDark: () => boolean;
+  sharedStore?: import("./freyaSharedStore").FreyaSharedStore;
+  onToggleTheme: () => void;
+  onPressBack?: () => void;
+  onOpenSettings?: () => void;
+  topBarBubble?: () => JSX.Element | null;
+  onOpenTopBarCustomizer?: () => void;
+  artworks: () => readonly PtiloOverlayArtworkData[];
+  bookmarkedIds: () => readonly string[];
+  onToggleBookmark: (id: string) => void;
+  onOpenArtist?: (id: number, name: string, avatarUrl?: string) => void;
+  onOpenNovel?: (workspaceId: string, title: string) => void;
+  onOpenDetail: (id: string, item?: LivePtiloArtwork, page?: number) => void;
+  onOpenReader?: (art: LivePtiloArtwork, page?: number) => void;
+  onSearchRemote?: (opts: {
+    query: string;
+    source: string;
+    mediaPill: SearchMediaPill;
+    sortLabel: string;
+  }) => Promise<readonly PtiloOverlayArtworkData[]>;
+  mobileCardWidth: () => number;
+  mobileCardHeight: () => number;
 }
 
 export interface SearchBoardHeaderProps {
@@ -705,151 +732,6 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
           }
         }}
       />
-    </View>
-  );
-}
-
-export interface SearchBoardPreviewPaneProps {
-  artwork: PtiloOverlayArtworkData | null;
-  activePage: number;
-  onPreview: (id: string, page: number) => void;
-  isDark: () => boolean;
-  bookmarkedIds: () => readonly string[];
-  sidePaneBg: string;
-  pillBorder: string;
-  textPrimary: string;
-  textMuted: string;
-  onToggleBookmark: (id: string) => void;
-  onOpenDetail: (id: string, page: number) => void;
-}
-
-export function SearchBoardPreviewPane(props: SearchBoardPreviewPaneProps) {
-  const theme = useVenireExpressiveTheme();
-  const c = () => theme().colors;
-  const collapsed = signal(false);
-  const art = props.artwork;
-
-  if (collapsed() && !art) {
-    return (
-      <View
-        class="items-center justify-center py-[12px] pr-[10px]"
-        style={{ width: 32, flexShrink: 0 }}
-      >
-        <View
-          role="button"
-          accessibilityLabel="展开预览侧栏"
-          onPress={() => collapsed.set(false)}
-          class="w-[22px] h-[64px] rounded-full items-center justify-center"
-          style={{
-            backgroundColor: c().surfaceContainerLow,
-            borderWidth: 1,
-            borderColor: c().outlineVariant,
-          }}
-        >
-          <View
-            style={{
-              width: 4,
-              height: 28,
-              borderRadius: 999,
-              backgroundColor: c().outlineVariant,
-            }}
-          />
-        </View>
-      </View>
-    );
-  }
-
-  return (
-    <View
-      class="py-[12px] pr-[12px] pl-[4px] flex-row"
-      style={{ width: 308, flexShrink: 0 }}
-    >
-      <View
-        class="flex-1 rounded-[24px] flex-row items-center relative overflow-hidden"
-        style={{
-          backgroundColor: c().surfaceContainerLow,
-          borderWidth: 1,
-          borderColor: c().outlineVariant,
-        }}
-      >
-        <View
-          role="button"
-          accessibilityLabel="收起预览侧栏"
-          onPress={() => collapsed.set(true)}
-          class="w-[18px] h-full items-center justify-center"
-        >
-          <View
-            style={{
-              width: 4,
-              height: 44,
-              borderRadius: 999,
-              backgroundColor: c().outlineVariant,
-            }}
-          />
-        </View>
-
-        <View
-          class="flex-1 h-full pr-[18px] pl-[6px] py-[18px] flex-col items-center justify-center gap-[12px]"
-          style={{ minWidth: 0 }}
-        >
-          {art ? (
-            <View class="w-full flex-col gap-[12px] items-center">
-              <PtiloOverlayArtworkCard
-                artwork={art}
-                width={236}
-                height={296}
-                isDark={props.isDark}
-                bookmarked={() => props.bookmarkedIds().includes(art.id)}
-                onToggleBookmark={() => props.onToggleBookmark(art.id)}
-                activePage={props.activePage}
-                onPageChange={(page) => props.onPreview(art.id, page)}
-                onOpenDetail={(page = props.activePage) =>
-                  props.onOpenDetail(art.id, page)
-                }
-              />
-              <Button
-                variant="filled"
-                label="打开作品详情"
-                onPress={() => props.onOpenDetail(art.id, props.activePage)}
-              />
-            </View>
-          ) : (
-            <View class="w-full items-center gap-[10px] px-[8px]">
-              <View
-                class="w-[48px] h-[48px] rounded-full items-center justify-center"
-                style={{ backgroundColor: c().surfaceContainerHigh }}
-              >
-                <SearchIcon kind="panel" color={c().onSurfaceVariant} size={22} />
-              </View>
-              <Text
-                class="text-[14px] font-bold text-center"
-                style={{ color: c().onSurface }}
-              >
-                尚未选择作品
-              </Text>
-              <Text
-                class="text-[12px] leading-[18px] text-center"
-                style={{ color: c().onSurfaceVariant }}
-              >
-                点击任意插画，就在这里查看标题、画师、标签与评论。
-              </Text>
-              <View
-                role="button"
-                onPress={() => collapsed.set(true)}
-                class="mt-[4px] px-[12px] py-[6px] rounded-full"
-                style={{ backgroundColor: c().surfaceContainerHigh }}
-              >
-                <Text
-                  class="text-[11px] font-semibold"
-                  style={{ color: c().onSurfaceVariant }}
-                >
-                  拖拽边缘调宽 · 轻点握把收起
-                </Text>
-              </View>
-            </View>
-          )}
-        </View>
-      </View>
     </View>
   );
 }

@@ -88,7 +88,8 @@ test("Assembled Venire demo opens Bento PtiloSearchBoardView & keeps new sidebar
   expect(deskTexts).toContain("小说");
   expect(deskTexts).toContain("搜索预设");
   expect(deskTexts).toContain("搜索历史与置顶");
-  expect(deskTexts).toContain("尚未选择作品");
+  // The workspace owns detail presentation. Search must not reserve a second pane.
+  expect(deskTexts).not.toContain("尚未选择作品");
   // Search mode MUST keep VenireSidebar (no swap to old rail) and no fake bubbles
   expect(deskTexts).not.toContain("WLOP");
   expect(deskTexts).toContain("推荐");
