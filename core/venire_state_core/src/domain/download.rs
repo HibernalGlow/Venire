@@ -108,11 +108,33 @@ pub enum DownloadEvent {
     ClearFinished,
 }
 
+pub const DEFAULT_PROGRESS_THROTTLE_MS: u64 = 120;
+pub const DEFAULT_PROGRESS_MIN_DELTA: f32 = 0.01;
+pub const DEFAULT_MAX_CONCURRENCY: usize = 3;
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DownloadThrottlePolicy {
+    pub min_interval_ms: u64,
+    pub min_delta: f32,
+}
+
+impl Default for DownloadThrottlePolicy {
+    fn default() -> Self {
+        Self {
+            min_interval_ms: DEFAULT_PROGRESS_THROTTLE_MS,
+            min_delta: DEFAULT_PROGRESS_MIN_DELTA,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct DownloadQueueState {
     /// Deterministic order by insertion sequence; lookup by task_id.
     order: Vec<String>,
     tasks: BTreeMap<String, DownloadTask>,
+    /// Tracks last emitted progress timestamp per task for jitter throttling.
+    last_progress_emit_ms: BTreeMap<String, u64>,
 }
 
 impl DownloadQueueState {
@@ -224,6 +246,93 @@ impl DownloadQueueState {
         }
     }
 
+    /// Number of tasks currently executing.
+    pub fn running_count(&self) -> usize {
+        self.tasks
+            .values()
+            .filter(|t| t.status == DownloadStatus::Running)
+            .count()
+    }
+
+    /// Remaining concurrent execution slots for the given concurrency cap.
+    pub fn available_slots(&self, max_concurrency: usize) -> usize {
+        max_concurrency.saturating_sub(self.running_count())
+    }
+
+    /// Deterministically selects queued task IDs in FIFO insertion order
+    /// up to `available_slots(max_concurrency)`.
+    pub fn schedulable_task_ids(&self, max_concurrency: usize) -> Vec<String> {
+        let slots = self.available_slots(max_concurrency);
+        if slots == 0 {
+            return Vec::new();
+        }
+        self.order
+            .iter()
+            .filter(|id| {
+                self.tasks
+                    .get(*id)
+                    .is_some_and(|t| t.status == DownloadStatus::Queued)
+            })
+            .take(slots)
+            .cloned()
+            .collect()
+    }
+
+    /// Applies a progress update only when it satisfies the throttle policy,
+    /// suppressing high-frequency sub-threshold jitter while always passing
+    /// the first emission, completion (`>= 1.0`), delta jumps, and interval ticks.
+    pub fn apply_progress_throttled(
+        &mut self,
+        task_id: &str,
+        progress: f32,
+        bytes_downloaded: u64,
+        total_bytes: Option<u64>,
+        now_ms: u64,
+        policy: DownloadThrottlePolicy,
+    ) -> Result<bool, StateError> {
+        if !progress.is_finite() {
+            return Err(StateError::NonFiniteProgress);
+        }
+        let id = task_id.trim();
+        let clamped = progress.clamp(0.0, 1.0);
+        let (status, prev_progress, prev_bytes, prev_total) = {
+            let task = self.get_task(id)?;
+            (
+                task.status,
+                task.progress,
+                task.bytes_downloaded,
+                task.total_bytes,
+            )
+        };
+        if status != DownloadStatus::Running {
+            return Err(invalid_transition(id, status, "update_progress"));
+        }
+        if (prev_progress - clamped).abs() < f32::EPSILON
+            && prev_bytes == bytes_downloaded
+            && prev_total == total_bytes
+        {
+            return Ok(false);
+        }
+        let force_emit = clamped >= 1.0;
+        let allow = match self.last_progress_emit_ms.get(id) {
+            None => true,
+            Some(&last_ms) => {
+                force_emit
+                    || now_ms.saturating_sub(last_ms) >= policy.min_interval_ms
+                    || (clamped - prev_progress).abs() >= policy.min_delta
+            }
+        };
+        if !allow {
+            return Ok(false);
+        }
+        let task = self.get_task_mut(id)?;
+        task.progress = clamped;
+        task.bytes_downloaded = bytes_downloaded;
+        task.total_bytes = total_bytes;
+        self.last_progress_emit_ms.insert(id.to_string(), now_ms);
+        Ok(true)
+    }
+
     pub fn apply(&mut self, event: DownloadEvent) -> Result<bool, StateError> {
         self.validate(&event)?;
 
@@ -282,8 +391,10 @@ impl DownloadQueueState {
                 Ok(true)
             }
             DownloadEvent::Pause { task_id } => {
-                let task = self.get_task_mut(&task_id)?;
+                let id = task_id.trim().to_string();
+                let task = self.get_task_mut(&id)?;
                 task.status = DownloadStatus::Paused;
+                self.last_progress_emit_ms.remove(&id);
                 Ok(true)
             }
             DownloadEvent::Resume { task_id } => {
@@ -296,7 +407,8 @@ impl DownloadQueueState {
                 task_id,
                 bytes_downloaded,
             } => {
-                let task = self.get_task_mut(&task_id)?;
+                let id = task_id.trim().to_string();
+                let task = self.get_task_mut(&id)?;
                 task.status = DownloadStatus::Completed;
                 task.progress = 1.0;
                 task.error = None;
@@ -306,25 +418,32 @@ impl DownloadQueueState {
                         task.total_bytes = Some(bytes);
                     }
                 }
+                self.last_progress_emit_ms.remove(&id);
                 Ok(true)
             }
             DownloadEvent::Fail { task_id, error } => {
-                let task = self.get_task_mut(&task_id)?;
+                let id = task_id.trim().to_string();
+                let task = self.get_task_mut(&id)?;
                 task.status = DownloadStatus::Failed;
                 task.error = Some(error);
+                self.last_progress_emit_ms.remove(&id);
                 Ok(true)
             }
             DownloadEvent::Cancel { task_id } => {
-                let task = self.get_task_mut(&task_id)?;
+                let id = task_id.trim().to_string();
+                let task = self.get_task_mut(&id)?;
                 task.status = DownloadStatus::Cancelled;
+                self.last_progress_emit_ms.remove(&id);
                 Ok(true)
             }
             DownloadEvent::Retry { task_id } => {
-                let task = self.get_task_mut(&task_id)?;
+                let id = task_id.trim().to_string();
+                let task = self.get_task_mut(&id)?;
                 task.status = DownloadStatus::Queued;
                 task.progress = 0.0;
                 task.bytes_downloaded = 0;
                 task.error = None;
+                self.last_progress_emit_ms.remove(&id);
                 Ok(true)
             }
             DownloadEvent::ClearFinished => {
@@ -336,6 +455,8 @@ impl DownloadQueueState {
                     )
                 });
                 self.order.retain(|id| self.tasks.contains_key(id));
+                self.last_progress_emit_ms
+                    .retain(|id, _| self.tasks.contains_key(id));
                 Ok(self.tasks.len() != before)
             }
         }
@@ -408,5 +529,158 @@ fn invalid_transition(task_id: &str, from: DownloadStatus, action: &str) -> Stat
         task_id: task_id.trim().into(),
         from: from.as_str().into(),
         action: action.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn enqueue(state: &mut DownloadQueueState, id: &str) {
+        state
+            .apply(DownloadEvent::Enqueue {
+                task_id: id.into(),
+                source: "pixiv".into(),
+                title: format!("Work {id}"),
+                target_path: format!("/tmp/{id}.png"),
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn scheduler_respects_fifo_and_concurrency_cap() {
+        let mut state = DownloadQueueState::default();
+        for id in ["t1", "t2", "t3", "t4"] {
+            enqueue(&mut state, id);
+        }
+        assert_eq!(state.available_slots(2), 2);
+        assert_eq!(state.schedulable_task_ids(2), vec!["t1", "t2"]);
+
+        state
+            .apply(DownloadEvent::MarkRunning {
+                task_id: "t1".into(),
+            })
+            .unwrap();
+        state
+            .apply(DownloadEvent::Pause {
+                task_id: "t2".into(),
+            })
+            .unwrap();
+        assert_eq!(state.running_count(), 1);
+        assert_eq!(state.available_slots(2), 1);
+        // Paused t2 is skipped in favor of queued t3.
+        assert_eq!(state.schedulable_task_ids(2), vec!["t3"]);
+
+        state
+            .apply(DownloadEvent::MarkRunning {
+                task_id: "t3".into(),
+            })
+            .unwrap();
+        assert_eq!(state.available_slots(2), 0);
+        assert!(state.schedulable_task_ids(2).is_empty());
+    }
+
+    #[test]
+    fn progress_throttling_suppresses_jitter_and_emits_completion() {
+        let mut state = DownloadQueueState::default();
+        enqueue(&mut state, "p1");
+        state
+            .apply(DownloadEvent::MarkRunning {
+                task_id: "p1".into(),
+            })
+            .unwrap();
+        let policy = DownloadThrottlePolicy {
+            min_interval_ms: 120,
+            min_delta: 0.05,
+        };
+
+        // First progress update always passes.
+        assert!(
+            state
+                .apply_progress_throttled("p1", 0.10, 100, Some(1000), 1000, policy)
+                .unwrap()
+        );
+        // Rapid tiny update within interval and below delta is suppressed.
+        assert!(
+            !state
+                .apply_progress_throttled("p1", 0.11, 110, Some(1000), 1040, policy)
+                .unwrap()
+        );
+        assert!((state.task("p1").unwrap().progress - 0.10).abs() < f32::EPSILON);
+        // Delta jump >= 0.05 passes even inside interval.
+        assert!(
+            state
+                .apply_progress_throttled("p1", 0.18, 180, Some(1000), 1050, policy)
+                .unwrap()
+        );
+        // Elapsed >= 120ms passes even for small delta.
+        assert!(
+            state
+                .apply_progress_throttled("p1", 0.19, 190, Some(1000), 1180, policy)
+                .unwrap()
+        );
+        // Completion (1.0) always bypasses throttle.
+        assert!(
+            state
+                .apply_progress_throttled("p1", 1.0, 1000, Some(1000), 1190, policy)
+                .unwrap()
+        );
+        // Clearing finished tasks also drops throttle timestamps.
+        state
+            .apply(DownloadEvent::Complete {
+                task_id: "p1".into(),
+                bytes_downloaded: Some(1000),
+            })
+            .unwrap();
+        assert!(state.apply(DownloadEvent::ClearFinished).unwrap());
+        assert!(state.last_progress_emit_ms.is_empty());
+    }
+
+    #[test]
+    fn state_machine_rejects_invalid_transitions_and_computes_summary() {
+        let mut state = DownloadQueueState::default();
+        enqueue(&mut state, "a");
+        enqueue(&mut state, "b");
+        assert!(matches!(
+            state.apply(DownloadEvent::Complete {
+                task_id: "a".into(),
+                bytes_downloaded: None,
+            }),
+            Err(StateError::InvalidDownloadTransition { .. })
+        ));
+        assert!(matches!(
+            state.apply(DownloadEvent::UpdateProgress {
+                task_id: "a".into(),
+                progress: f32::NAN,
+                bytes_downloaded: 0,
+                total_bytes: None,
+            }),
+            Err(StateError::NonFiniteProgress)
+        ));
+        state
+            .apply(DownloadEvent::MarkRunning {
+                task_id: "a".into(),
+            })
+            .unwrap();
+        state
+            .apply(DownloadEvent::UpdateProgress {
+                task_id: "a".into(),
+                progress: 0.5,
+                bytes_downloaded: 50,
+                total_bytes: Some(100),
+            })
+            .unwrap();
+        state
+            .apply(DownloadEvent::Fail {
+                task_id: "b".into(),
+                error: "timeout".into(),
+            })
+            .unwrap();
+        let view = state.view();
+        assert_eq!(view.summary.total, 2);
+        assert_eq!(view.summary.running, 1);
+        assert_eq!(view.summary.failed, 1);
+        // Overall progress averages active/done tasks (only "a" at 0.5; failed "b" excluded).
+        assert!((view.summary.overall_progress - 0.5).abs() < f32::EPSILON);
     }
 }
