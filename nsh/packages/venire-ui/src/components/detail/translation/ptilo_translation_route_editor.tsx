@@ -29,9 +29,8 @@ export function PtiloTranslationPriorityList(
         <View
           role="button"
           accessibilityLabel={item.enabled ? `已启用：${item.label}` : item.label}
-          onClick={() => props.onSelectItem?.(item.id)}
+          onPress={() => props.onSelectItem?.(item.id)}
           style={{
-            cursor: "pointer",
             paddingVertical: 6,
             paddingHorizontal: 4,
             flexDirection: "row",
@@ -41,20 +40,20 @@ export function PtiloTranslationPriorityList(
         >
           <View style={{ flex: 1, gap: 1 }}>
             <Text
-              style={() => ({
+              style={{
                 fontSize: 13,
                 fontWeight: "600",
                 color: theme().colors.onSurface,
-              })}
+              }}
             >
               {item.label}
             </Text>
             {item.description ? (
               <Text
-                style={() => ({
+                style={{
                   fontSize: 11,
                   color: theme().colors.onSurfaceVariant,
-                })}
+                }}
               >
                 {item.description}
               </Text>
@@ -99,20 +98,20 @@ export function PtiloTranslationRouteEditor(
     <View style={{ flexDirection: "column", gap: 8 }}>
       <View style={{ flexDirection: "column", gap: 2 }}>
         <Text
-          style={() => ({
+          style={{
             fontSize: 13,
             fontWeight: "700",
             color: theme().colors.onSurface,
-          })}
+          }}
         >
           {props.title ?? "翻译引擎路由"}
         </Text>
         {props.subtitle ? (
           <Text
-            style={() => ({
+            style={{
               fontSize: 11,
               color: theme().colors.onSurfaceVariant,
-            })}
+            }}
           >
             {props.subtitle}
           </Text>
@@ -150,40 +149,40 @@ export function PtiloTranslationRouteEditor(
                 }}
               >
                 <View
-                  style={() => ({
+                  style={{
                     width: 22,
                     height: 22,
                     borderRadius: 999,
                     backgroundColor: theme().colors.primaryContainer,
                     alignItems: "center",
                     justifyContent: "center",
-                  })}
+                  }}
                 >
                   <Text
-                    style={() => ({
+                    style={{
                       fontSize: 11,
                       fontWeight: "700",
                       color: theme().colors.onPrimaryContainer,
-                    })}
+                    }}
                   >
                     {String(idx + 1)}
                   </Text>
                 </View>
                 <Text
-                  style={() => ({
+                  style={{
                     flex: 1,
                     fontSize: 12,
                     fontWeight: "600",
                     color: theme().colors.onSurface,
-                  })}
+                  }}
                 >
                   {engineLabel(id)}
                 </Text>
                 <View
                   role="button"
                   accessibilityLabel={`上移${engineLabel(id)}`}
-                  onClick={() => { if (idx !== 0) props.onMoveEngine?.(idx, idx - 1); }}
-                  style={{ cursor: idx === 0 ? "default" : "pointer", padding: 4, opacity: idx === 0 ? 0.35 : 1 }}
+                  onPress={() => { if (idx !== 0) props.onMoveEngine?.(idx, idx - 1); }}
+                  style={{ padding: 4, opacity: idx === 0 ? 0.35 : 1 }}
                 >
                   <DetailGlyph
                     name="chevronUp"
@@ -194,8 +193,8 @@ export function PtiloTranslationRouteEditor(
                 <View
                   role="button"
                   accessibilityLabel={`下移${engineLabel(id)}`}
-                  onClick={() => { if (idx < route().length - 1) props.onMoveEngine?.(idx, idx + 1); }}
-                  style={{ cursor: idx >= route().length - 1 ? "default" : "pointer", padding: 4, opacity: idx >= route().length - 1 ? 0.35 : 1 }}
+                  onPress={() => { if (idx < route().length - 1) props.onMoveEngine?.(idx, idx + 1); }}
+                  style={{ padding: 4, opacity: idx >= route().length - 1 ? 0.35 : 1 }}
                 >
                   <DetailGlyph
                     name="chevronDown"
@@ -206,8 +205,8 @@ export function PtiloTranslationRouteEditor(
                 <View
                   role="button"
                   accessibilityLabel={`移除${engineLabel(id)}`}
-                  onClick={() => props.onRemoveEngine?.(id)}
-                  style={{ cursor: "pointer", padding: 4 }}
+                  onPress={() => props.onRemoveEngine?.(id)}
+                  style={{ padding: 4 }}
                 >
                   <DetailGlyph
                     name="close"
@@ -231,10 +230,10 @@ export function PtiloTranslationRouteEditor(
 
       {props.hintText ? (
         <Text
-          style={() => ({
+          style={{
             fontSize: 11,
             color: theme().colors.onSurfaceVariant,
-          })}
+          }}
         >
           {props.hintText}
         </Text>
@@ -265,8 +264,8 @@ export function Tree__RouteEditorState_build_action(props: {
             ? "移除翻译引擎"
             : "上移翻译引擎"
       }
-      onClick={() => { if (!props.disabled) props.onPress?.(); }}
-      style={{ cursor: props.disabled ? "default" : "pointer", padding: 4, opacity: props.disabled ? 0.35 : 1 }}
+      onPress={() => { if (!props.disabled) props.onPress?.(); }}
+      style={{ padding: 4, opacity: props.disabled ? 0.35 : 1 }}
     >
       <DetailGlyph
         name={props.icon ?? "chevronUp"}

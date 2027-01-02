@@ -67,8 +67,8 @@ export function PtiloCloudCredentialsDialog(
     >
       <View
         style={{
-          width: 420,
-          maxWidth: "100%",
+          width: "100%",
+          maxWidth: 420,
           padding: 20,
           flexDirection: "column",
           gap: 12,
@@ -77,21 +77,21 @@ export function PtiloCloudCredentialsDialog(
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <DetailGlyph name="translate" size={18} color={() => theme().colors.primary} />
           <Text
-            style={() => ({
+            style={{
               fontSize: 16,
               fontWeight: "700",
               color: theme().colors.onSurface,
-            })}
+            }}
           >
             {isBaidu() ? "配置百度翻译凭据" : "配置 Microsoft 翻译凭据"}
           </Text>
         </View>
 
         <Text
-          style={() => ({
+          style={{
             fontSize: 12,
             color: theme().colors.onSurfaceVariant,
-          })}
+          }}
         >
           {props.hintText ??
             "凭据仅在提交时传递给安全存储通道，本组件不会明文落盘或写入日志。"}
@@ -118,11 +118,11 @@ export function PtiloCloudCredentialsDialog(
 
         {errorText().length > 0 ? (
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               fontWeight: "600",
               color: theme().colors.error,
-            })}
+            }}
           >
             {errorText()}
           </Text>
