@@ -52,6 +52,10 @@ export {
   type VenireAmbientAuroraProps,
 } from "./VenireAmbientAurora";
 export {
+  VenireThemeGallery,
+  type VenireThemeGalleryProps,
+} from "./VenireThemeGallery";
+export {
   VenireThemeContext,
   VenireThemeProvider,
   resolveVenireM3ThemeSafe,
