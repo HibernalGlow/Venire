@@ -271,6 +271,8 @@ export interface DeriveCoverTintedSurfaceInput {
   readonly coverSeed: string;
   readonly isDark: boolean;
   readonly washFraction?: number;
+  /** When true (EnergyUI), skip cover hue mixing and return neutral grayscale chrome. */
+  readonly isEnergy?: boolean;
 }
 
 /**
@@ -281,6 +283,38 @@ export function deriveCoverTintedSurface(
   input: DeriveCoverTintedSurfaceInput,
 ): VenireTintedSurfacePalette {
   const { baseScheme, coverSeed, isDark } = input;
+  if (input.isEnergy) {
+    const surface = baseScheme.surfaceContainerLow;
+    const themeInks = resolveThemeInkPair(baseScheme);
+    const onSurface = ensureMinContrast(
+      baseScheme.onSurface,
+      surface,
+      VENIRE_SURFACE_TINT_TOKENS.textMinContrast,
+      themeInks,
+    );
+    const onSurfaceVariant = ensureMinContrast(
+      baseScheme.onSurfaceVariant,
+      surface,
+      VENIRE_SURFACE_TINT_TOKENS.bandLabelMinContrast,
+      themeInks,
+    );
+    const rankBadgeBackground = baseScheme.surfaceContainerHighest;
+    const rankBadgeForeground = ensureMinContrast(
+      baseScheme.onSurface,
+      rankBadgeBackground,
+      VENIRE_SURFACE_TINT_TOKENS.textMinContrast,
+      themeInks,
+    );
+    return {
+      surface,
+      onSurface,
+      onSurfaceVariant,
+      borderColor: withHexAlpha(baseScheme.outlineVariant, isDark ? 0.42 : 0.55),
+      rankBadgeBackground,
+      rankBadgeForeground,
+      bandLabelColor: onSurfaceVariant,
+    };
+  }
   const appearance = isDark ? "dark" : "light";
   // tonalSpot amplifies the residual hue of near-neutral / very dark seeds into
   // saturated indigo (e.g. #1E2024 -> #221E67), breaking the active dynamic theme.

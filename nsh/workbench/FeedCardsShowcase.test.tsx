@@ -1,6 +1,7 @@
 import { expect, open, test } from "nsh/test";
 import { M3 } from "nsh-m3";
 import { buildVenireM3ThemeOptions, resolveVenireThemeColors } from "../packages/venire-ui/src/components/expressive/expressive_theme";
+import { deriveCoverTintedSurface } from "../packages/venire-ui/src/components/expressive/VenireSurfaceTint";
 import {
   computeAdaptiveColumnCount,
   computePtiloAspectRatio,
@@ -283,5 +284,35 @@ test("FeedCards R36: bookmark heart & trending tag contrast invariants on dark/l
   expect(ratio("#FF443B", "#FFFFFF")).toBeGreaterThanOrEqual(3.0);
   expect(ratio("#FFCA00", "#000000")).toBeGreaterThanOrEqual(10.0);
   expect(ratio("#00B853", "#000000")).toBeGreaterThanOrEqual(7.0);
+});
+
+test("deriveCoverTintedSurface skips cover hue mixing in EnergyUI (F7)", () => {
+  const darkEnergy = resolveVenireThemeColors(
+    M3.theme(buildVenireM3ThemeOptions({ preset: "energy", scheme: "tonalSpot" })),
+    "dark",
+  );
+  const darkSage = resolveVenireThemeColors(
+    M3.theme(buildVenireM3ThemeOptions({ preset: "ptiloSage", scheme: "tonalSpot" })),
+    "dark",
+  );
+
+  const energyPalette = deriveCoverTintedSurface({
+    baseScheme: darkEnergy,
+    coverSeed: "#3186FF",
+    isDark: true,
+    isEnergy: true,
+  });
+  expect(energyPalette.surface).toBe(darkEnergy.surfaceContainerLow);
+  expect(energyPalette.rankBadgeBackground).toBe(darkEnergy.surfaceContainerHighest);
+  expect(energyPalette.bandLabelColor).toBe(energyPalette.onSurfaceVariant);
+
+  const expressivePalette = deriveCoverTintedSurface({
+    baseScheme: darkSage,
+    coverSeed: "#5D7A44",
+    isDark: true,
+    isEnergy: false,
+  });
+  expect(expressivePalette.surface).not.toBe("#3186FF");
+  expect(expressivePalette.rankBadgeBackground.length).toBeGreaterThanOrEqual(4);
 });
 

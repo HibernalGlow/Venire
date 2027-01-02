@@ -68,6 +68,7 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
       baseScheme: t.colors,
       coverSeed: props.coverSeedColor ?? t.colors.primary,
       isDark: t.isDark,
+      isEnergy: t.isEnergy,
       washFraction: props.tintFraction ?? VENIRE_SURFACE_TINT_TOKENS.coverWashFraction,
     });
   });
