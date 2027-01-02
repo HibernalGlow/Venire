@@ -74,6 +74,7 @@ export interface VenireResolvedColors {
   readonly tertiaryContainer: string;
   readonly onTertiaryContainer: string;
   readonly surface: string;
+  readonly surfaceBright: string;
   readonly surfaceContainerLowest: string;
   readonly surfaceContainerLow: string;
   readonly surfaceContainer: string;
@@ -149,6 +150,10 @@ export function resolveVenireThemeColors(
       appearance === "dark" ? "#BCEBEC" : "#002021",
     ),
     surface: pick("m3-surface", fb.canvas),
+    surfaceBright: pick(
+      "m3-surface-bright",
+      appearance === "dark" ? fb.surfaceHighest : fb.canvas,
+    ),
     surfaceContainerLowest: pick("m3-surface-container-lowest", fb.canvas),
     surfaceContainerLow: pick("m3-surface-container-low", fb.surfaceLow),
     surfaceContainer: pick("m3-surface-container", fb.surfaceContainer),
@@ -212,6 +217,7 @@ const DEFAULT_FALLBACK_STATE: VenireThemeState = {
     tertiaryContainer: VENIRE_EXPRESSIVE_SURFACES.dark.tertiaryContainer,
     onTertiaryContainer: "#BCEBEC",
     surface: VENIRE_EXPRESSIVE_SURFACES.dark.canvas,
+    surfaceBright: VENIRE_EXPRESSIVE_SURFACES.dark.surfaceHighest,
     surfaceContainerLowest: VENIRE_EXPRESSIVE_SURFACES.dark.canvas,
     surfaceContainerLow: VENIRE_EXPRESSIVE_SURFACES.dark.surfaceLow,
     surfaceContainer: VENIRE_EXPRESSIVE_SURFACES.dark.surfaceContainer,
