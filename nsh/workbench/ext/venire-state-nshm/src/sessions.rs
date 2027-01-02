@@ -12,7 +12,7 @@ impl<T: Default> SessionRegistry<T> {
     }
 
     pub fn create(&self) -> u64 {
-        let id = self.next.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+        let id = self.next.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .expect("session handles exhausted");
         let session = T::default();
         self.entries.lock().unwrap_or_else(|e| e.into_inner()).insert(id, session);
