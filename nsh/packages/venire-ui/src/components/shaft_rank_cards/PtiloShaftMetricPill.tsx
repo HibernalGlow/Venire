@@ -41,6 +41,8 @@ export function PtiloShaftMetricPill(props: PtiloShaftMetricPillProps) {
           fontWeight: "800",
           lineHeight: 14,
           color: fg(),
+          flexShrink: 1,
+          minWidth: 0,
           numberOfLines: 1,
           textOverflow: "ellipsis",
         }}
