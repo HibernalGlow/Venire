@@ -17,6 +17,10 @@ import {
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/theme";
 import { createShellRooms } from "./src/appShellRooms";
+import {
+  VenireMotionScope,
+  resolveVenireMotionTierFromSettings,
+} from "../packages/venire-ui/src/components/expressive/expressive_motion";
 import { VenireShapeScope } from "../packages/venire-ui/src/components/expressive/expressive_shapes";
 import { bindAppRootBackHandler, createAppMobileSafeArea, shouldHideMobileBottomDock } from "./src/appMobileShell";
 import {
@@ -30,10 +34,8 @@ import {
 import { activateDetailRoute } from "./src/detailTabs";
 import { createDetailPresentation } from "./src/detailPanel";
 import { MobileSiteChrome } from "./src/MobileSiteChrome";
-import {
-  VenireNavigationRail,
-  resolveVenireNavRailWidth,
-} from "../packages/venire-ui/src/components/sidebar/VenireNavigationRail";
+import { VenireSidebar } from "../packages/venire-ui/src/components/sidebar/VenireSidebar";
+import { YOIN_SHELL_LAYOUT } from "../packages/venire-ui/src/tokens/yoin_desktop_tokens";
 import { createSystemMaterial, MaterialPreferences } from "./src/systemMaterial";
 import { SystemMaterial } from "../packages/venire-ui/src/components/chrome/system_material";
 import { AppNavCustomizationHost } from "./src/AppNavCustomizationHost";
@@ -46,6 +48,7 @@ import {
 import { PtiloTopBarCustomizerPanel } from "../packages/site-shell/src/shell/ptilo_top_bar_editor";
 import { parseActionRuleEditorMode } from "../packages/site-shell/src/shell/venire_top_workspace_rule_kernel";
 import { createFreyaSharedStore } from "./src/freyaSharedStore";
+import { ArtistHeaderPreview, artistEditorMetas } from "./src/ArtistHeaderActions";
 import { createBubbleShell } from "./src/AppBubbleShell";
 import { getBackendStatus } from "./src/ptiloBackend";
 import { createAppBubblesController } from "./src/appBubblesController";
@@ -101,6 +104,12 @@ export function App() {
   // Single-source-of-truth shared ~/.freya/ config store (live Rust RPCs)
   const sharedStore = createFreyaSharedStore();
   const isDark = computed(() => sharedStore.isDark());
+  const motionTier = computed(() =>
+    resolveVenireMotionTierFromSettings({
+      rawTier: sharedStore.stringValue("appearance.motionTier", ""),
+      legacyReducedMotion: sharedStore.boolValue("appearance.reducedMotion", false),
+    }),
+  );
   const sidebarExpanded = () => sharedStore.sidebarExpanded();
   const activeWorkspaceId = () => sharedStore.activeWorkspaceId();
   const activeWorkspace = () => sharedStore.activeWorkspace();
@@ -125,6 +134,8 @@ export function App() {
       a.amoledBlack === b.amoledBlack,
   });
   const rooms = createShellRooms(resolvedSeed, isDark);
+  const compactRailWidth = () => rooms().enabled ? YOIN_SHELL_LAYOUT.railCollapsed : 64;
+  const expandedRailWidth = () => rooms().enabled ? YOIN_SHELL_LAYOUT.libraryDefault : 220;
 
   const initialTab = normalizeNavId(sharedStore.resolveStartupTab(), false);
   const selectedNav = signal<string>(initialTab);
@@ -139,8 +150,11 @@ export function App() {
     switcherMode.set(viewportWidth() < 600 ? "mobileSheet" : "fullscreen");
     switcherOpen.set(true);
   };
-  const topCustomizerOpen = signal(false); const navCustomizerOpen = signal(false);
-  const closeTopBarEditor = () => { sharedStore.topBarDraft.set(null); topCustomizerOpen.set(false); };
+  const topCustomizerPage = signal<string | null>(null);
+  const topCustomizerOpen = () => topCustomizerPage() !== null;
+  const editorPage = () => topCustomizerPage() ?? selectedNav();
+  const navCustomizerOpen = signal(false);
+  const closeTopBarEditor = () => { sharedStore.topBarDraft.set(null); topCustomizerPage.set(null); };
   const presentation = createDetailPresentation(sharedStore, selectedNav, err => reportShellError("detail", err));
   const detailSidebarMode = presentation.mode;
   const detailSidebarExpanded = signal(true);
@@ -197,7 +211,7 @@ export function App() {
     rossi: {pages:rossiDiscover, active:isRossiWorkspace, selectedNav},
     bubbles, store: sharedStore, shell: mobileShell, compact: isCompact, isDark, sidebarExpanded,
     sidebarWidth: () =>
-      (rooms().enabled ? rooms().roomGap * 2 : 0) + resolveVenireNavRailWidth(sidebarExpanded()),
+      (rooms().enabled ? rooms().roomGap * 2 : 0) + (sidebarExpanded() ? expandedRailWidth() : compactRailWidth()),
     width: viewportWidth, height: viewportHeight, enabled: () => !isTelegramWorkspace(),
     translucent: sidebarMaterialEnabled,
   });
@@ -207,8 +221,8 @@ export function App() {
   const bg = () => rooms().windowBg;
   const panelBg = () => rooms().roomBg;
   const windowGapBg = () => surfaces.paint("window", bg());
-  const contentTranslucent = () =>
-    surfaces.active("content") && surfaces.opacity("content") < 100;
+  const solidPanels = () => !surfaces.translucent("content") &&
+    !surfaces.translucent("window") && !surfaces.splitDetail();
   const detailEffectiveMode = computed(() =>
     resolveSidebarModePolicy({
       mode: detailSidebarMode(),
@@ -532,7 +546,7 @@ export function App() {
     onToggleKeep: backend.handleToggleKeep,
     onLoadFeed: backend.loadFeed,
     onSearchRemote: backend.handleSearchRemote,
-    onOpenTopBarCustomizer: () => topCustomizerOpen.set(true),
+    onOpenTopBarCustomizer: (page?: "artist") => topCustomizerPage.set(page === "artist" ? page : selectedNav()),
     onOpenNavCustomizer: () => navCustomizerOpen.set(true),
     onToggleBubbles: bubbleShell.toggleBarExpanded,
     onBubbleArtist: bubbles.openArtist, onBubbleNovel: bubbles.openNovel, onBubbleTag: bubbles.openTag,
@@ -548,9 +562,11 @@ export function App() {
       preset={resolvedSeed().preset as VenirePalettePreset}
       customSeedColor={resolvedSeed().source === "customSeedColor" ? resolvedSeed().seed : null}
       amoledBlack={resolvedSeed().amoledBlack}
+      motionTier={motionTier()}
       appearanceOverride={isDark() ? "dark" : "light"}
       containerColor={null}
     >
+      <VenireMotionScope tier={motionTier()}>
       <VenireShapeScope config={sharedStore.shapeConfig()}>
       <MaterialPreferences.Provider value={material}>
       <SystemMaterial.Provider value={surfaces}>
@@ -647,8 +663,12 @@ export function App() {
                       : undefined
                   }
                 >
-                  <VenireNavigationRail
-                    showBorder={!rooms().enabled}
+                  <VenireSidebar
+                    compactWidth={compactRailWidth()}
+                    expandedWidth={expandedRailWidth()}
+                    progress={() => sidebarExpanded() ? 1 : 0}
+                    backgroundShapes={() => true}
+                    layeredIcon={() => sharedStore.boolValue("navigation.layeredIcons", false)}
                     destinations={desktopDestinations()}
                     selectedId={selectedNav}
                     onSelect={handleSelectNav}
@@ -688,11 +708,9 @@ export function App() {
               class="flex-1 min-w-0"
               axis="horizontal"
               handleAccessibilityLabel="拖拽调整内容与详情栏宽度"
-              handleStyle={{
-                width: rooms().enabled ? rooms().roomGap : 1,
-                backgroundColor: windowGapBg(),
-              }}
-              handleThumbClass="h-12 w-[3px] rounded-full opacity-0 group-hover:opacity-60 group-active:opacity-100"
+              style={{ backgroundColor: solidPanels() ? bg() : "transparent" }}
+              handleStyle={{ width: 1, backgroundColor: surfaces.divider(panelBg()) }}
+              handleThumbClass="h-[52px] w-[4px] rounded-full opacity-70 group-hover:opacity-90 group-active:opacity-100"
               handleThumbStyle={{
                 backgroundColor: isDark() ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.35)",
               }}
@@ -712,11 +730,11 @@ export function App() {
                 <View
                   class="flex-1 flex-col"
                   style={{
-                    backgroundColor: contentTranslucent() ? "transparent" : windowGapBg(),
+                    backgroundColor: solidPanels() || surfaces.translucent("content") || surfaces.splitHeader() ? "transparent" : windowGapBg(),
                     ...(rooms().enabled
                       ? {
                           paddingTop: desktopTitleBarStyle() === "transparent" ? 0 : rooms().roomGap,
-                          paddingRight: detailDockedRightVisible() ? 0 : rooms().roomGap,
+                          paddingRight: rooms().roomGap,
                           paddingBottom: rooms().roomGap,
                         }
                       : {}),
@@ -744,12 +762,13 @@ export function App() {
                         presence={0.72}
                       />
                     ) : null}
-                    {/* Keep a grip in flow when a scrolling title leaves the viewport. */}
+                    <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
+                    {/* Keep a transparent drag grip over the top edge when scrolled titles leave the viewport. */}
                     {desktopTitleBarStyle() === "fused" ? (
                       <View testID="desktop-fused-window-drag" desktop={{ windowDrag: true }}
-                        style={{ width: "100%", height: 8, flexShrink: 0 }} />
+                        class="absolute top-0 left-0 right-0"
+                        style={{ height: 8 }} />
                     ) : null}
-                    <AppWorkspacePages {...workspacePagesCommonProps} compact={false} />
                   </View>
                 </View>
               </ResizablePanel>
@@ -800,13 +819,14 @@ export function App() {
             <Scroll testID="topcustom-live-stage" style={{width:"100%",maxWidth:680,flexGrow:0,
               maxHeight:Math.max(160,viewportHeight()-160),paddingBottom:isCompact()?mobileShell.safeBottom():0}}>
               <PtiloTopBarCustomizerPanel
-                pageId={selectedNav()}
+                pageId={editorPage()}
                 customization={sharedStore.resolveTopBarCustomization}
                 bubblePlacement={topBarBubblePlacement}
-                topBarActionMetas={selectedNav()===ROSSI_DEFAULT_TAB ? ROSSI_TOP_BAR_METAS : TOP_CUSTOMIZER_ACTION_METAS}
-                pageActionMetas={resolvePageActionMetasForNav(selectedNav())}
+                topBarActionMetas={editorPage() === "artist" ? [] : editorPage()===ROSSI_DEFAULT_TAB ? ROSSI_TOP_BAR_METAS : TOP_CUSTOMIZER_ACTION_METAS}
+                pageActionMetas={editorPage() === "artist" ? artistEditorMetas() : resolvePageActionMetasForNav(editorPage())}
+                pageHeaderPreview={editorPage() === "artist" ? ArtistHeaderPreview : undefined}
                 liveStage
-                sampleTabs={resolveSampleTabsForNav(selectedNav())}
+                sampleTabs={resolveSampleTabsForNav(editorPage())}
                 initialEditorMode={parseActionRuleEditorMode(
                   sharedStore.stringValue(K_PTILO_TOP_BAR_EDITOR_MODE_KEY, "chips"),
                 )}
@@ -817,7 +837,7 @@ export function App() {
                 }}
                 stageTitle={() => {
                   const id=rossiDiscover.owner();
-                  return selectedNav()===ROSSI_DEFAULT_TAB && id ? rossiDiscover.page(id)?.title : undefined;
+                  return editorPage()===ROSSI_DEFAULT_TAB && id ? rossiDiscover.page(id)?.title : undefined;
                 }}
                 onDraftChange={(custom,bubble)=>sharedStore.topBarDraft.set({custom,bubble})}
                 isDark={isDark}
@@ -839,6 +859,7 @@ export function App() {
       </SystemMaterial.Provider>
       </MaterialPreferences.Provider>
       </VenireShapeScope>
+      </VenireMotionScope>
     </VenireThemeProvider>
   );
 }

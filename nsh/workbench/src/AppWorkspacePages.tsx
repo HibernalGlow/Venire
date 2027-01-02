@@ -91,7 +91,7 @@ export interface AppWorkspacePagesProps {
     opts?: { refresh?: boolean; restore?: boolean; onEnter?: boolean },
   ) => void;
   onSearchRemote?: (opts: RemoteSearchOptions) => Promise<readonly LivePtiloArtwork[]>;
-  onOpenTopBarCustomizer: () => void;
+  onOpenTopBarCustomizer: (page?: "artist") => void;
   onOpenNavCustomizer?: () => void;
   onToggleBubbles: () => void;
   onBubbleArtist?: (id: string | number, name: string, avatarUrl?: string) => void;
@@ -445,6 +445,8 @@ export function AppWorkspacePages(props: AppWorkspacePagesProps) {
       ) : props.selectedNav() === "stats" ? (
         <WidgetStatsPage bookmarkedIds={props.bookmarkedIds}
           downloads={() => downloadSnapshot().connected ? downloadSnapshot().tasks.length : undefined}
+          sharedStore={props.sharedStore}
+          onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
           back={() => props.onSelectNav("me")} />
       ) : props.selectedNav() === "downloads" ? (
         <DownloadWorkspace host={props} openReader={launch => reader.set(launch)} />
