@@ -9,7 +9,35 @@ void main() {
 
   test('maps x write exceptions to X_RESULT_UNKNOWN and redacts secrets', () {
     const secret = 'auth_token=super-secret-cookie ct0=csrf-secret';
-    for (final method in ['x.like', 'x.unlike', 'x.follow', 'x.unfollow']) {
+    for (final method in [
+      'x.like',
+      'x.unlike',
+      'x.retweet',
+      'x.unretweet',
+      'x.bookmark',
+      'x.unbookmark',
+      'x.deletePost',
+      'x.notInterested',
+      'x.publishPost',
+      'x.uploadMedia',
+      'x.createPoll',
+      'x.follow',
+      'x.unfollow',
+      'x.block',
+      'x.unblock',
+      'x.mute',
+      'x.unmute',
+      'x.createList',
+      'x.updateList',
+      'x.deleteList',
+      'x.listAddMember',
+      'x.listRemoveMember',
+      'x.dmSend',
+      'x.dmDeleteMessage',
+      'x.dmLeaveRoom',
+      'x.dmCreateRoom',
+      'x.dmMarkRead',
+    ]) {
       final mapped = mapPtiloRustFrbTransportException(
         method,
         StateError(secret),
@@ -25,6 +53,8 @@ void main() {
       'x.session.importBrowserJson',
       'x.session.sync',
       'x.searchPosts',
+      'x.postDetail',
+      'x.notifications',
     ]) {
       final mapped = mapPtiloRustFrbTransportException(
         method,

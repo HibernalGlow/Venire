@@ -320,7 +320,35 @@ final class PtiloRustFrbTransport implements PtiloCoreTransport {
     );
   }
   if (method.startsWith('x.')) {
-    const xWriteMethods = {'x.like', 'x.unlike', 'x.follow', 'x.unfollow'};
+    const xWriteMethods = {
+      'x.like',
+      'x.unlike',
+      'x.retweet',
+      'x.unretweet',
+      'x.bookmark',
+      'x.unbookmark',
+      'x.deletePost',
+      'x.notInterested',
+      'x.publishPost',
+      'x.uploadMedia',
+      'x.createPoll',
+      'x.follow',
+      'x.unfollow',
+      'x.block',
+      'x.unblock',
+      'x.mute',
+      'x.unmute',
+      'x.createList',
+      'x.updateList',
+      'x.deleteList',
+      'x.listAddMember',
+      'x.listRemoveMember',
+      'x.dmSend',
+      'x.dmDeleteMessage',
+      'x.dmLeaveRoom',
+      'x.dmCreateRoom',
+      'x.dmMarkRead',
+    };
     return (
       code: xWriteMethods.contains(method)
           ? 'X_RESULT_UNKNOWN'
