@@ -41,6 +41,11 @@ import {
   type PtiloFollowingSortOrder,
   type PtiloRecommendedArtistCardData,
 } from "./ptilo_following_page_shared";
+import {
+  createInitialFollowingBarSnapshot,
+  reduceFollowingBar,
+  type FollowingBarEvent,
+} from "./ptilo_following_bar_state";
 import { FollowingHeaderBar } from "./ptilo_following_page_header";
 import {
   FollowingArtistRail,
@@ -88,8 +93,26 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const isCompact = () => width() < 600;
   const pal = useFollowingPalette();
 
-  const restrict = signal<PtiloFollowingRestrict>(props.initialRestrict ?? "all");
-  const mediaLens = signal<PtiloFollowingMediaLens>(props.initialMediaLens ?? "all");
+  const followingBar = signal(
+    createInitialFollowingBarSnapshot({
+      restrict: props.initialRestrict,
+      mediaLens: props.initialMediaLens,
+      quickBarMode: props.initialQuickBarMode,
+      groupByArtist: props.initialGroupByArtist,
+      hideBookmarked: props.initialHideBookmarked,
+      hideAi: props.initialHideAi,
+      selectedArtistId: props.initialSelectedArtistId,
+      filterSheetOpen: props.initialFilterSheetOpen,
+      showRecommended: props.initialShowRecommended,
+    }),
+  );
+  const dispatchBar = (event: FollowingBarEvent) => {
+    const next = reduceFollowingBar(followingBar(), event);
+    if (next !== followingBar()) followingBar.set(next);
+    return next;
+  };
+  const restrict = () => followingBar().restrict;
+  const mediaLens = () => followingBar().mediaLens;
   const cardConfig = computed(() => props.sharedStore?.cardDensityConfig() ?? null);
   const fallbackStore: FeedDensityStorePort = {
     stringValue: (_k, f) => f,
@@ -106,18 +129,16 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   const showDensityPopover = signal(false);
   const layoutMode = (): PtiloFollowingLayoutMode =>
     densityCrux.effectiveLayoutMode() === "stream" ? "stream" : "masonry";
-  const sortOrder = signal<PtiloFollowingSortOrder>("newest");
-  const selectedArtistId = signal<string | null>(props.initialSelectedArtistId ?? null);
-  const groupByArtist = signal(props.initialGroupByArtist ?? false);
-  const hideBookmarked = signal(props.initialHideBookmarked ?? false);
-  const hideAi = signal(props.initialHideAi ?? false);
-  const quickBarMode = signal<PtiloFollowingQuickBarMode>(
-    props.initialQuickBarMode ?? "groupAndArtists",
-  );
-  const filterSheetOpen = signal(props.initialFilterSheetOpen ?? false);
-  const quickBarSheetOpen = signal(false);
-  const showRecommended = signal(props.initialShowRecommended ?? true);
-  const isReordering = signal(false);
+  const sortOrder = () => followingBar().sortOrder;
+  const selectedArtistId = () => followingBar().selectedArtistId;
+  const groupByArtist = () => followingBar().groupByArtist;
+  const hideBookmarked = () => followingBar().hideBookmarked;
+  const hideAi = () => followingBar().hideAi;
+  const quickBarMode = () => followingBar().quickBarMode;
+  const filterSheetOpen = () => followingBar().filterSheetOpen;
+  const quickBarSheetOpen = () => followingBar().quickBarSheetOpen;
+  const showRecommended = () => followingBar().showRecommended;
+  const isReordering = () => followingBar().isReordering;
 
   const internalLoading = signal(false);
   const internalError = signal<string | null>(null);
@@ -211,42 +232,23 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
       hideAi: hideAi(),
     });
 
-  const hasActiveFilters = () =>
-    restrict() !== "all" ||
-    mediaLens() !== "all" ||
-    sortOrder() !== "newest" ||
-    selectedArtistId() !== null ||
-    groupByArtist() ||
-    hideBookmarked() ||
-    hideAi();
+  const hasActiveFilters = () => followingBar().hasActiveFilters;
 
   const resetAllFilters = () => {
-    restrict.set("all");
-    mediaLens.set("all");
-    sortOrder.set("newest");
-    selectedArtistId.set(null);
-    groupByArtist.set(false);
-    hideBookmarked.set(false);
-    hideAi.set(false);
+    dispatchBar({ kind: "reset_all_filters" });
   };
 
   const handleSelectMediaLens = (nextLens: PtiloFollowingMediaLens) => {
-    if (mediaLens() === nextLens) return;
-    mediaLens.set(nextLens);
-    const currentArtist = selectedArtistId();
-    if (currentArtist) {
-      const stillPresent = activeArtists().some(
-        (artist) => artist.id === currentArtist,
-      );
-      if (!stillPresent) {
-        selectedArtistId.set(null);
-      }
-    }
+    dispatchBar({
+      kind: "select_media_lens",
+      lens: nextLens,
+      availableArtistIds: activeArtists().map((artist) => artist.id),
+    });
   };
 
   const handleSelectRestrict = (next: PtiloFollowingRestrict) => {
     if (restrict() === next) return;
-    restrict.set(next);
+    dispatchBar({ kind: "select_restrict", restrict: next });
     triggerBackendFetch(next);
   };
 
@@ -258,7 +260,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
   };
 
   const handleSelectQuickBarMode = (mode: PtiloFollowingQuickBarMode) => {
-    quickBarMode.set(mode);
+    dispatchBar({ kind: "select_quick_bar_mode", mode });
     void persistFollowingQuickBarMode(props.sharedStore, mode, (msg) => {
       quickBarSaveError.set(msg);
     });
@@ -369,12 +371,12 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
       onSelectMediaLens={handleSelectMediaLens}
       onOpenQuickReview={resolveQuickReviewHandler()}
       isReordering={isReordering}
-      onToggleReorder={() => isReordering.update((v) => !v)}
+      onToggleReorder={() => dispatchBar({ kind: "toggle_reordering" })}
       onOpenSearch={props.onOpenSearch}
       onOpenSettings={props.onOpenSettings}
       onOpenTopBarCustomizer={props.onOpenTopBarCustomizer}
       onRefresh={() => triggerBackendFetch(restrict())}
-      onOpenFilterSheet={() => filterSheetOpen.set(true)}
+      onOpenFilterSheet={() => dispatchBar({ kind: "set_filter_sheet_open", open: true })}
     />
   );
 
@@ -416,16 +418,14 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
             restrict={restrict}
             sortOrder={sortOrder}
             layoutMode={layoutMode}
-            onToggleFilterSheet={() => filterSheetOpen.update((v) => !v)}
-            onOpenFilterSheet={() => filterSheetOpen.set(true)}
-            onToggleGroupByArtist={() => groupByArtist.update((v) => !v)}
-            onToggleHideBookmarked={() => hideBookmarked.update((v) => !v)}
-            onToggleHideAi={() => hideAi.update((v) => !v)}
+            onToggleFilterSheet={() => dispatchBar({ kind: "toggle_filter_sheet" })}
+            onOpenFilterSheet={() => dispatchBar({ kind: "set_filter_sheet_open", open: true })}
+            onToggleGroupByArtist={() => dispatchBar({ kind: "toggle_group_by_artist" })}
+            onToggleHideBookmarked={() => dispatchBar({ kind: "toggle_hide_bookmarked" })}
+            onToggleHideAi={() => dispatchBar({ kind: "toggle_hide_ai" })}
             onSelectRestrict={handleSelectRestrict}
-            onToggleQuickBarSheet={() => quickBarSheetOpen.update((v) => !v)}
-            onToggleSortOrder={() =>
-              sortOrder.update((s) => (s === "newest" ? "popular" : "newest"))
-            }
+            onToggleQuickBarSheet={() => dispatchBar({ kind: "toggle_quick_bar_sheet" })}
+            onToggleSortOrder={() => dispatchBar({ kind: "toggle_sort_order" })}
             onToggleLayoutMode={() => showDensityPopover.update((v) => !v)}
           />
           {recommendationError() ? <Text style={{ color: pal().onSurface }}>{recommendationError()}</Text> : null}
@@ -437,7 +437,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
                 recommended={recommended}
                 previewCount={() => props.sharedStore?.numberValue("cards.recommendedArtistPreviewCount", 6) ?? 6}
                 showRecommended={showRecommended}
-                onToggleShowRecommended={() => showRecommended.update((v) => !v)}
+                onToggleShowRecommended={() => dispatchBar({ kind: "toggle_show_recommended" })}
                 onOpenRecommendedArtists={props.onOpenRecommendedArtists}
                 onOpenArtist={props.onOpenArtist}
                 onToggleFollowArtist={props.onToggleFollowArtist ?? toggleArtist}
@@ -447,7 +447,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
                 boardKey="following"
                 defaults={DEFAULT_FOLLOWING_WIDGET_PLACEMENTS}
                 editing={isReordering}
-                toggleEditing={() => isReordering.update((v) => !v)}
+                toggleEditing={() => dispatchBar({ kind: "toggle_reordering" })}
                 flexibleHeight={true}
                 selfShelled={() => true}
                 render={() => (
@@ -457,7 +457,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
                     recommended={recommended}
                     previewCount={() => props.sharedStore?.numberValue("cards.recommendedArtistPreviewCount", 6) ?? 6}
                     showRecommended={showRecommended}
-                    onToggleShowRecommended={() => showRecommended.update((v) => !v)}
+                    onToggleShowRecommended={() => dispatchBar({ kind: "toggle_show_recommended" })}
                     onOpenRecommendedArtists={props.onOpenRecommendedArtists}
                     onOpenArtist={props.onOpenArtist}
                     onToggleFollowArtist={props.onToggleFollowArtist ?? toggleArtist}
@@ -471,7 +471,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
               isCompact={isCompact}
               activeArtists={activeArtists}
               selectedArtistId={selectedArtistId}
-              onSelectArtistId={(id) => selectedArtistId.set(id)}
+              onSelectArtistId={(id) => dispatchBar({ kind: "select_artist", artistId: id })}
             />
           ) : null}
           <FollowingFeedStream
@@ -537,12 +537,12 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
         hideBookmarked={hideBookmarked}
         hideAi={hideAi}
         quickBarMode={quickBarMode}
-        onDismiss={() => filterSheetOpen.set(false)}
+        onDismiss={() => dispatchBar({ kind: "set_filter_sheet_open", open: false })}
         onResetAllFilters={resetAllFilters}
         onSelectRestrict={handleSelectRestrict}
-        onSetGroupByArtist={(v) => groupByArtist.set(v)}
-        onSetHideBookmarked={(v) => hideBookmarked.set(v)}
-        onSetHideAi={(v) => hideAi.set(v)}
+        onSetGroupByArtist={(v) => dispatchBar({ kind: "set_group_by_artist", value: v })}
+        onSetHideBookmarked={(v) => dispatchBar({ kind: "set_hide_bookmarked", value: v })}
+        onSetHideAi={(v) => dispatchBar({ kind: "set_hide_ai", value: v })}
         onSelectQuickBarMode={handleSelectQuickBarMode}
       />
       <FollowingQuickBarSheetHost
@@ -552,7 +552,7 @@ function PtiloFollowingPageInner(props: PtiloFollowingPageProps) {
         quickBarMode={quickBarMode}
         quickBarSaveError={quickBarSaveError}
         onSelectQuickBarMode={handleSelectQuickBarMode}
-        onDismiss={() => quickBarSheetOpen.set(false)}
+        onDismiss={() => dispatchBar({ kind: "set_quick_bar_sheet_open", open: false })}
       />
     </View>
   );

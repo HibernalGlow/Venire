@@ -7,6 +7,7 @@ pub mod bubbles;
 pub mod download;
 pub mod detail_gesture;
 pub mod feed_density;
+pub mod following_bar;
 pub mod image_detail;
 pub mod library_guard;
 pub mod local_ranking;

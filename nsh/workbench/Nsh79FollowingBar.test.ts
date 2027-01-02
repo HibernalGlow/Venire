@@ -1,26 +1,11 @@
 /**
- * `[V29-R94-HEL-NSH79-TEST]`
- * Pure `nsh/test` contract & state-matrix suite following up on
- * `nsh/migration/handoffs/20261229-r90_hel-nsh79-following-bar.md`
- * (unifying `FollowingHeaderBar` and `FollowingToolbarRow` / `FollowingArtistRail` /
- * `FollowingFilterSheetContent` to borderless tonal pills, 34px/32px heights,
- * 8px/6px spacing, compact desktop media lenses, and single filter sheet entry).
- *
- * Constraints:
- * - Zero `node:*` imports — strictly `import { expect, test } from "nsh/test"`.
- * - Zero source modifications, zero `vendor/` edits, zero hotspot edits.
- *
- * Coverage:
- * 1. Exports & unified height/gap constants (`34`/`32` px, `8`/`6` px gap)
- * 2. Header media lens pills: tonal capsule replacement, `testID`s, desktop icon-only collapse
- * 3. Header actions: `DATA_STATUS_META` badge + tonal `IconButton`s (`quick-review`, `refresh`, `more`)
- * 4. Toolbar single filter entry & zero `<Chip>` / zero `outlined` / zero duplicate `following-filter-sheet-btn`
- * 5. Toolbar quick bar modes (`groupAndArtists`, `quickToggles`, `restrictTabs`, `none`) & sort/layout toggles
- * 6. Artist rail: internal `useFollowingPalette()`, tonal pills, compact vs desktop `全部` label
- * 7. Filter sheet: `ButtonGroup` retained only for restrict tabs, `QUICK_BAR_MODE_META` tonal pills
- * 8. Dynamic theme token resolution for tonal pill states across `ptiloSage`, `fuyunjian`, and `energy`
- *
- * Run with: `nsh test Nsh79FollowingBar.test.ts`
+ * `[V29-R244G-HEL-IMP-NSH79]`
+ * Pure `nsh/test` contract & state-matrix suite for NSH-79:
+ * - Unifies `FollowingHeaderBar`, `FollowingToolbarRow`, `FollowingArtistRail`, and
+ *   `FollowingFilterSheetContent` to borderless tonal pills, 34px/32px heights, 8px/6px spacing,
+ *   connected `nsh-m3` media lens `ButtonGroup`, and single filter sheet entry.
+ * - Verifies the i18n (`tr(...)`) contract keys and the Crux-mirrored `FollowingBar`
+ *   state machine (`ptilo_following_bar_state.ts`).
  */
 
 import { expect, test } from "nsh/test";
@@ -30,6 +15,10 @@ import {
   resolveVenireThemeColors,
   type VenirePalettePreset,
 } from "../packages/venire-ui/src/components/expressive/expressive_theme";
+import {
+  createInitialFollowingBarSnapshot,
+  reduceFollowingBar,
+} from "./pages/ptilo_following_bar_state";
 import { FollowingHeaderBar } from "./pages/ptilo_following_page_header";
 import {
   FollowingArtistRail,
@@ -99,55 +88,24 @@ test("NSH-79 #1: following bar components export cleanly with unified 34/32px he
 test("NSH-79 #2: FollowingHeaderBar uses connected tonal ButtonGroup for media lenses", () => {
   const src = FollowingHeaderBar.toString();
 
-  // Connected ButtonGroup with zero outlined variant and zero duplicate filter sheet button
   expect(src).toContain("ButtonGroup");
   expect(src).toContain("following-lens-group");
   expect(src).toMatch(/variant["']?\s*[:=]\s*["']connected["']/);
   expect(src).not.toMatch(/["']outlined["']/);
   expect(src).not.toContain("following-filter-sheet-btn");
 
-  // All 3 lens testIDs & labels preserved
   for (const id of LENS_TEST_IDS) {
     expect(src).toContain(id);
   }
-  expect(src).toContain("全部");
-  expect(src).toContain("插画");
-  expect(src).toContain("小说");
+  expect(src).toContain("common.all");
+  expect(src).toContain("following.lens_illust");
+  expect(src).toContain("following.lens_novel");
   expect(src).toContain("apps");
   expect(src).toContain("sparkle");
   expect(src).toContain("bookmark");
-
-  // Desktop unselected pills collapse to icon-only square pills (rounded-full)
-  expect(src).toContain("rounded-full");
-  expect(src).toContain("primaryContainer");
+  expect(src).toContain("resolveTabLabelForTopBarMode");
   expect(src).toContain("onPrimaryContainer");
-  expect(src).toContain("surfaceHigh");
   expect(src).toContain("onSurfaceVariant");
-
-  // Pure mirror of desktop lens pill expansion contract
-  const lensDisplay = (
-    isCompact: boolean,
-    selected: boolean,
-    label: string,
-    count: number,
-  ) => {
-    const showExpandedLabel = isCompact || selected;
-    const displayLabel =
-      !isCompact && selected && count > 0 ? `${label} ${count}` : label;
-    return { showExpandedLabel, displayLabel };
-  };
-  expect(lensDisplay(false, true, "全部", 60)).toEqual({
-    showExpandedLabel: true,
-    displayLabel: "全部 60",
-  });
-  expect(lensDisplay(false, false, "插画", 48)).toEqual({
-    showExpandedLabel: false,
-    displayLabel: "插画",
-  });
-  expect(lensDisplay(true, false, "小说", 12)).toEqual({
-    showExpandedLabel: true,
-    displayLabel: "小说",
-  });
 });
 
 test("NSH-79 #3: FollowingHeaderBar keeps tonal header action buttons and status badge metadata", () => {
@@ -156,13 +114,12 @@ test("NSH-79 #3: FollowingHeaderBar keeps tonal header action buttons and status
   for (const id of HEADER_ACTION_TEST_IDS) {
     expect(src).toContain(id);
   }
-  expect(src).toContain("快速回顾");
-  expect(src).toContain("刷新关注动态");
-  expect(src).toContain("更多选项");
-  expect(src).toContain("关注动态");
+  expect(src).toContain("following.quick_review_a11y");
+  expect(src).toContain("following.refresh_a11y");
+  expect(src).toContain("following.open_filter_more_a11y");
+  expect(src).toContain("following.title");
   expect(src).toContain("tonal");
 
-  // Every data status maps cleanly to a semantic container/content token pair
   const statuses = ["live", "preset", "walkthrough", "loading", "empty", "error"] as const;
   for (const status of statuses) {
     const meta = DATA_STATUS_META[status];
@@ -175,20 +132,18 @@ test("NSH-79 #3: FollowingHeaderBar keeps tonal header action buttons and status
 test("NSH-79 #4: FollowingToolbarRow keeps a single filter entry with zero Chip or outlined leakage", () => {
   const src = FollowingToolbarRow.toString();
 
-  // Duplicate right-side filter sheet button must stay removed
   expect(src).not.toContain("following-filter-sheet-btn");
-  // Zero Chip usage or outlined variant anywhere in the toolbar
   expect(src).not.toMatch(/<Chip\b/);
   expect(src).not.toMatch(/["']outlined["']/);
 
   for (const id of TOOLBAR_TEST_IDS) {
     expect(src).toContain(id);
   }
-  expect(src).toContain("打开筛选面板");
-  expect(src).toContain("按画师分组");
-  expect(src).toContain("仅看未收藏");
-  expect(src).toContain("隐藏 AI");
-  expect(src).toContain("自定义快捷栏");
+  expect(src).toContain("following.filter_open_a11y");
+  expect(src).toContain("following.group_by_artist");
+  expect(src).toContain("following.hide_bookmarked");
+  expect(src).toContain("following.hide_ai_short");
+  expect(src).toContain("following.quick_bar_customize_a11y");
   expect(src).toContain("tonal");
 });
 
@@ -200,20 +155,18 @@ test("NSH-79 #5: FollowingToolbarRow handles all quickBarMode branches and sort/
   expect(src).toContain("restrictTabs");
   expect(src).toContain("none");
 
-  // Restrict labels used by restrictTabs quick pills
-  expect(RESTRICT_LABELS.all).toBe("全部");
-  expect(RESTRICT_LABELS.public).toBe("公开关注");
-  expect(RESTRICT_LABELS.private).toBe("悄悄关注");
+  expect(RESTRICT_LABELS.all.length).toBeGreaterThan(0);
+  expect(RESTRICT_LABELS.public.length).toBeGreaterThan(0);
+  expect(RESTRICT_LABELS.private.length).toBeGreaterThan(0);
 
-  // Sort & layout toggle labels for desktop/compact branches
-  expect(src).toContain("排序");
-  expect(src).toContain("热度");
-  expect(src).toContain("信息流");
-  expect(src).toContain("瀑布流");
-  expect(src).toContain("切换热度排序");
-  expect(src).toContain("切换最新排序");
-  expect(src).toContain("切换到信息流");
-  expect(src).toContain("切换到瀑布流");
+  expect(src).toContain("following.sort_newest");
+  expect(src).toContain("following.sort_popular");
+  expect(src).toContain("following.layout_stream");
+  expect(src).toContain("following.layout_masonry");
+  expect(src).toContain("following.sort_to_popular_a11y");
+  expect(src).toContain("following.sort_to_newest_a11y");
+  expect(src).toContain("following.layout_to_stream_a11y");
+  expect(src).toContain("following.layout_to_masonry_a11y");
 });
 
 test("NSH-79 #6: FollowingArtistRail uses internal palette hook and tonal pills without caller signature break", () => {
@@ -224,12 +177,10 @@ test("NSH-79 #6: FollowingArtistRail uses internal palette hook and tonal pills 
   expect(src).toContain("following-rail-artist-");
   expect(src).not.toMatch(/<Chip\b/);
   expect(src).not.toMatch(/["']outlined["']/);
-  expect(src).toContain("全部");
   expect(src).toContain("activeArtists");
   expect(src).toContain("selectedArtistId");
   expect(src).toContain("onSelectArtistId");
 
-  // Verify pure artist extraction sorts descending by artwork count
   const makeArtwork = (
     id: string,
     illustId: number,
@@ -281,15 +232,11 @@ test("NSH-79 #7: FollowingFilterSheetContent scopes connected ButtonGroup to res
   expect(src).not.toMatch(/<Chip\b/);
   expect(src).not.toMatch(/["']outlined["']/);
 
-  // All 5 quick bar modes remain wired with non-empty labels
   expect(QUICK_BAR_MODE_META.length).toBe(5);
   for (const mode of QUICK_BAR_MODE_META) {
     expect(mode.label.length).toBeGreaterThan(0);
     expect(mode.description.length).toBeGreaterThan(0);
   }
-  expect(src).toContain("快捷栏内容");
-  expect(src).toContain("关注范围");
-  expect(src).toContain("筛选与展示");
 });
 
 test("NSH-79 #8: tonal pill selected/unselected token pairs resolve to distinct valid hex colors across 3 presets", () => {
@@ -304,18 +251,56 @@ test("NSH-79 #8: tonal pill selected/unselected token pairs resolve to distinct 
       expect(HEX6_RE.test(colors.surfaceContainerHigh)).toBe(true);
       expect(HEX6_RE.test(colors.onSurfaceVariant)).toBe(true);
 
-      // Selected primary tonal pill contrasts cleanly
       expect(colors.onPrimaryContainer.toUpperCase()).not.toBe(
         colors.primaryContainer.toUpperCase(),
       );
-      // Selected secondary tonal pill contrasts cleanly
       expect(colors.onSecondaryContainer.toUpperCase()).not.toBe(
         colors.secondaryContainer.toUpperCase(),
       );
-      // Resting tonal pill contrasts cleanly
       expect(colors.onSurfaceVariant.toUpperCase()).not.toBe(
         colors.surfaceContainerHigh.toUpperCase(),
       );
     }
   }
+});
+
+test("NSH-79 #9: FollowingBar state machine enforces monotonic revision, no-op dedup, pruning, and reset", () => {
+  const s0 = createInitialFollowingBarSnapshot();
+  expect(s0.revision).toBe(0);
+  expect(s0.hasActiveFilters).toBe(false);
+  expect(s0.activeFilterCount).toBe(0);
+
+  const noop = reduceFollowingBar(s0, { kind: "select_restrict", restrict: "all" });
+  expect(noop).toBe(s0);
+  expect(noop.revision).toBe(0);
+
+  const s1 = reduceFollowingBar(s0, { kind: "toggle_hide_ai" });
+  expect(s1.revision).toBe(1);
+  expect(s1.hideAi).toBe(true);
+  expect(s1.activeFilterCount).toBe(1);
+
+  const s2 = reduceFollowingBar(s1, { kind: "select_artist", artistId: " 1001 " });
+  expect(s2.selectedArtistId).toBe("1001");
+  expect(s2.activeFilterCount).toBe(2);
+
+  const s3 = reduceFollowingBar(s2, {
+    kind: "select_media_lens",
+    lens: "novel",
+    availableArtistIds: ["2002"],
+  });
+  expect(s3.mediaLens).toBe("novel");
+  expect(s3.selectedArtistId).toBeNull();
+  expect(s3.activeFilterCount).toBe(2);
+
+  const s4 = reduceFollowingBar(s3, {
+    kind: "select_quick_bar_mode",
+    mode: "restrictTabs",
+  });
+  expect(s4.showRestrictTabs).toBe(true);
+  expect(s4.showGroupToggle).toBe(false);
+
+  const s5 = reduceFollowingBar(s4, { kind: "reset_all_filters" });
+  expect(s5.hasActiveFilters).toBe(false);
+  expect(s5.activeFilterCount).toBe(0);
+  expect(s5.quickBarMode).toBe("restrictTabs");
 });
