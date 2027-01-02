@@ -28,13 +28,10 @@ import {
   createRossiHoverRevealController, isHoverRevealLockReleased,
 } from "./rossi_hover_reveal";
 import { RossiRadialMenuOverlay } from "./RossiRadialMenuOverlay";
+import { RossiNineGridPreviewOverlay } from "./RossiNineGridPreviewOverlay";
 import {
-  DEFAULT_NINE_GRID_LABELS,
-  NINE_GRID_AREAS,
   migrateBindingBundle,
-  actionDisplayLabel,
   dispatchResolvedAction,
-  getNineGridActionMap,
   keyEventToInputDescriptor,
   loadActionCatalog,
   loadDefaultBundle,
@@ -46,7 +43,6 @@ import {
   resolveOperationBindingBridge,
   readActiveWheelPaging,
   type InputDescriptor,
-  type OperationBindingEntry,
 } from "./rossi_operation_binding";
 import { fitPreference, layoutPreference, preferredDirection, preferredMode, readerPreferenceWriter, type ReaderPreferencePatch } from "./rossi_reader_preferences";
 import { createWheelDispatcher } from "./rossi_wheel";
@@ -926,46 +922,15 @@ export function RossiNativeReader(props: RossiNativeReaderProps) {
         settings={resolvedSettings()} capabilities={settingsCaps()}
         upscale={upscale()} translate={translate()} actions={settingsActions()}
       />
-      {nineGridPreview() ? (
-        <View
-          testID="rossi-nine-grid-overlay"
-          class="absolute inset-0 flex-col"
-          style={{ zIndex: 50, pointerEvents: "auto" }}
-        >
-          {[0, 1, 2].map(row => (
-            <View class="flex-1 flex-row">
-              {[0, 1, 2].map(col => {
-                const area = NINE_GRID_AREAS[row * 3 + col];
-                const act = getNineGridActionMap(activeBindings(), touchGrid ? "touch" : "mouse")[area];
-                return (
-                  <View
-                    role="button"
-                    accessibilityLabel={`${DEFAULT_NINE_GRID_LABELS[area]}：${actionDisplayLabel(act)}`}
-                    testID={`rossi-nine-grid-${area}`}
-                    onPress={() => {
-                      nineGridPreview.set(false);
-                      handleNineGridTap((col + 0.5) / 3, (row + 0.5) / 3);
-                    }}
-                    class="flex-1 items-center justify-center"
-                    style={{
-                      borderWidth: 1,
-                      borderColor: "rgba(255,255,255,0.28)",
-                      backgroundColor: area === "middle-center" ? "rgba(49,134,255,0.18)" : "rgba(0,0,0,0.16)",
-                    }}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFFFFF" }}>
-                      {DEFAULT_NINE_GRID_LABELS[area]}
-                    </Text>
-                    <Text style={{ fontSize: 10, color: "rgba(255,255,255,0.86)" }}>
-                      {actionDisplayLabel(act)}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <RossiNineGridPreviewOverlay
+        open={nineGridPreview()}
+        bindings={activeBindings()}
+        device={touchGrid ? "touch" : "mouse"}
+        onTapCell={(normX, normY) => {
+          nineGridPreview.set(false);
+          handleNineGridTap(normX, normY);
+        }}
+      />
       <RossiRadialMenuOverlay
         open={radialOpen()}
         slots={(() => {
