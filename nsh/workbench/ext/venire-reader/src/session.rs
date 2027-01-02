@@ -256,42 +256,7 @@ struct Book {
     previous: Option<usize>,
 }
 
-pub(crate) fn filter_matched_indices<'a>(
-    names: impl IntoIterator<Item = &'a str>,
-    matched: Option<&[String]>,
-) -> Option<Vec<usize>> {
-    let matched = matched?;
-    let allowed: std::collections::HashSet<&str> = matched
-        .iter()
-        .map(String::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .collect();
-    if allowed.is_empty() {
-        return None;
-    }
-    let collected: Vec<&str> = names.into_iter().collect();
-    let exact: Vec<usize> = collected
-        .iter()
-        .enumerate()
-        .filter(|(_, name)| allowed.contains(**name))
-        .map(|(i, _)| i)
-        .collect();
-    if !exact.is_empty() {
-        return Some(exact);
-    }
-    fn base(s: &str) -> &str {
-        s.rsplit(['/', '\\']).next().unwrap_or(s)
-    }
-    let allowed_bases: std::collections::HashSet<&str> = allowed.into_iter().map(base).collect();
-    let by_base: Vec<usize> = collected
-        .iter()
-        .enumerate()
-        .filter(|(_, name)| allowed_bases.contains(base(name)))
-        .map(|(i, _)| i)
-        .collect();
-    (!by_base.is_empty()).then_some(by_base)
-}
+pub(crate) use reader_source::filter_matched_indices;
 
 pub(super) fn path(src: &str) -> Result<PathBuf> {
     if src.starts_with("file:///") {
@@ -354,11 +319,12 @@ impl Book {
         ensure!(raw_count > 0, "no readable pages");
         let matched_indices = local.as_ref().and_then(|book| {
             filter_matched_indices(
-                (0..raw_count).filter_map(|p| book.page_name(p)),
+                (0..raw_count).map(|p| book.page_name(p).unwrap_or_default()),
                 input.matched_pages.as_deref(),
             )
         });
         let count = matched_indices.as_ref().map_or(raw_count, Vec::len);
+        ensure!(count > 0, "no matching pages remain in the archive");
         let named = local
             .as_ref()
             .zip(input.initial_page_name)

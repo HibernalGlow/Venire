@@ -17,6 +17,7 @@ embed_binary() {
 }
 embed_binary "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libvenire_skwir_view.dylib" "${libs[@]}"
 embed_binary "$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/skwir-archive-worker" "${workers[@]}"
+embed_binary "$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/skwir-heif-worker" "${heif_workers[@]}"
 # Remove legacy worker copy from Frameworks/ left over by older builds.
 rm -f "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/skwir-archive-worker"
 

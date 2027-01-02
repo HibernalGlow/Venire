@@ -55,6 +55,10 @@ fn open(input: Open) -> Result<(Arc<ReaderSource>, usize, Option<Vec<usize>>)> {
     let book = ReaderSource::open(session::path(&path)?)?;
     ensure!(!book.is_empty(), "no readable pages");
     let matched = session::filter_matched_indices(book.names(), input.matched_pages.as_deref());
+    ensure!(
+        matched.as_ref().is_none_or(|pages| !pages.is_empty()),
+        "no matching pages remain in the archive"
+    );
     let requested = input
         .initial_page_name
         .as_deref()

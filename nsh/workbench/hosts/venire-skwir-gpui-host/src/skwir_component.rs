@@ -28,6 +28,8 @@ const IMAGE_EXTS: &[&str] = &[
     "png", "jpg", "jpeg", "webp", "avif", "gif", "bmp", "tif", "tiff", "jxl", "heic", "heif",
 ];
 
+const MATCHED_ONLY_KEY: &str = "search_pool.matched_only";
+
 static SKWIR_APP: OnceLock<Result<Arc<SkwirApp>, String>> = OnceLock::new();
 
 /// NSH native module replacing `venire-skwir-native` on the same-process GPUI
@@ -320,7 +322,7 @@ struct EmbeddedSkwirComponent {
     last_location: String,
     penetration_enabled: Rc<Cell<bool>>,
     open_folder_in_new_tab: Rc<Cell<bool>>,
-    matched_pages_only: Rc<Cell<bool>>,
+    pending_matched_only: Option<bool>,
     scroll_offset_y: Rc<Cell<f64>>,
     scroll_last_sent_y: Rc<Cell<f64>>,
 }
@@ -339,7 +341,7 @@ impl EmbeddedSkwirComponent {
             last_location: String::new(),
             penetration_enabled: Rc::new(Cell::new(true)),
             open_folder_in_new_tab: Rc::new(Cell::new(false)),
-            matched_pages_only: Rc::new(Cell::new(false)),
+            pending_matched_only: None,
             scroll_offset_y: Rc::new(Cell::new(0.0)),
             scroll_last_sent_y: Rc::new(Cell::new(0.0)),
         }
@@ -387,7 +389,9 @@ impl EmbeddedSkwirComponent {
         let open_ctx = self.ctx.clone();
         let pen_flag = Rc::clone(&self.penetration_enabled);
         let new_tab_flag = Rc::clone(&self.open_folder_in_new_tab);
-        let matched_only_flag = Rc::clone(&self.matched_pages_only);
+        if let Some(only) = self.pending_matched_only.take() {
+            app.settings.set(MATCHED_ONLY_KEY, only.into());
+        }
         let app_for_open = std::sync::Arc::clone(&app);
         let on_open_entry: skwir_ui::embed::OpenEntryCallback =
             Rc::new(move |location, kind, listing, _window, _cx| {
@@ -434,7 +438,7 @@ impl EmbeddedSkwirComponent {
                     should_open_in_reader(&path, kind, pen_flag.get())
                 {
                     let is_archive = has_ext(&source, ARCHIVE_EXTS);
-                    let matched_pages = if is_archive && matched_only_flag.get() {
+                    let matched_pages = if is_archive && app_for_open.settings.get::<bool>(MATCHED_ONLY_KEY).unwrap_or(false) {
                         query_matched_pages(&app_for_open, &source)
                     } else {
                         Vec::new()
@@ -757,7 +761,15 @@ impl NativeComponent for EmbeddedSkwirComponent {
                 let changed_matched_only = args
                     .get("matchedPagesOnly")
                     .and_then(JsonValue::as_bool)
-                    .filter(|&only| self.matched_pages_only.replace(only) != only);
+                    .filter(|&only| {
+                        if let Some(handle) = self.handle.as_ref() {
+                            let old = handle.app.settings.get::<bool>(MATCHED_ONLY_KEY);
+                            handle.app.settings.set(MATCHED_ONLY_KEY, only.into());
+                            old != Some(only)
+                        } else {
+                            self.pending_matched_only.replace(only) != Some(only)
+                        }
+                    });
                 if let Some(payload) =
                     option_changed_payload(changed_pen, changed_new_tab, changed_matched_only)
                 {

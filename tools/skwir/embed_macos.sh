@@ -16,13 +16,14 @@ export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_STRIP=debuginfo
 src="$(python3 tools/skwir/prepare.py)"
 echo "==> Building embedded Skwir from $src"
 profile=debug
-args=(--locked --manifest-path "$src/Cargo.toml" -p skwir-macos-view -p skwir-archive-worker)
+args=(--locked --manifest-path "$src/Cargo.toml" -p skwir-macos-view -p skwir-archive-worker -p skwir-heif-worker)
 if [[ "$CONFIGURATION" != Debug* ]]; then
   profile=release
   args+=(--release)
 fi
 libs=()
 workers=()
+heif_workers=()
 for arch in ${ARCHS:-$(uname -m)}; do
   case "$arch" in
     arm64) triple=aarch64-apple-darwin ;;
@@ -38,6 +39,7 @@ for arch in ${ARCHS:-$(uname -m)}; do
   fi
   libs+=("$out/libvenire_skwir_view.dylib")
   workers+=("$out/skwir-archive-worker")
+  heif_workers+=("$out/skwir-heif-worker")
 done
 # shellcheck source=package_macos.sh
 source "$root/tools/skwir/package_macos.sh"

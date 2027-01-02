@@ -12,6 +12,7 @@ SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 EMBED_ROOT="${SKWIR_EMBED_ROOT:-$REPO_ROOT/build/skwir/migration-local/embedded-pin/Contents}"
 DYLIB_SRC="${VENIRE_SKWIR_DYLIB:-$EMBED_ROOT/Frameworks/libvenire_skwir_view.dylib}"
 WORKER_SRC="${VENIRE_SKWIR_WORKER:-$EMBED_ROOT/MacOS/skwir-archive-worker}"
+HEIF_SRC="${VENIRE_SKWIR_HEIF_WORKER:-$(dirname "$WORKER_SRC")/skwir-heif-worker}"
 LICENSES_SRC="${SKWIR_LICENSES_DIR:-$EMBED_ROOT/Resources/licenses/skwir}"
 
 if [[ ! -f "$DYLIB_SRC" ]]; then
@@ -72,6 +73,15 @@ echo "==> Embedding skwir-archive-worker into Contents/MacOS"
 cp -f "$WORKER_SRC" "$MACOS_DIR/skwir-archive-worker"
 chmod 755 "$MACOS_DIR/skwir-archive-worker"
 rm -f "$FRAMEWORKS/skwir-archive-worker"
+
+# Older embedded bundles contain only the archive worker. Keep those usable.
+if [[ -x "$HEIF_SRC" ]]; then
+  cp -f "$HEIF_SRC" "$MACOS_DIR/skwir-heif-worker"
+  chmod 755 "$MACOS_DIR/skwir-heif-worker"
+  codesign --force --sign "$SIGN_IDENTITY" "$MACOS_DIR/skwir-heif-worker"
+else
+  echo "warning: missing skwir-heif-worker, AVIF and HEIF previews may be unavailable" >&2
+fi
 
 if [[ -d "$LICENSES_SRC" ]]; then
   echo "==> Copying Skwir license notices into Contents/Resources/licenses/skwir"
