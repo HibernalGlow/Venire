@@ -187,15 +187,17 @@ export function Badge(props: {
 }
 
 export function Button(props: {
+  testID?: string;
   label?: string;
   variant?: string;
   accessibilityLabel?: string;
   onPress?: () => void;
-  children?: JSX.Element;
+  children?: any;
 }) {
   const isText = props.variant === "text";
   return (
     <View
+      testID={props.testID}
       role="button"
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       onPress={props.onPress}
@@ -221,7 +223,21 @@ export function Button(props: {
           {props.label}
         </Text>
       ) : null}
-      {props.children}
+      {typeof props.children === "string" || typeof props.children === "number" ? (
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "700",
+            color: isText
+              ? resolveRole("primary", DARK_COLORS.primary)
+              : resolveRole("onPrimaryContainer", DARK_COLORS.onPrimaryContainer),
+          }}
+        >
+          {String(props.children)}
+        </Text>
+      ) : (
+        props.children
+      )}
     </View>
   );
 }
@@ -336,15 +352,17 @@ export function Card(props: {
 }
 
 export function Chip(props: {
-  label: string;
+  label?: string;
   accessibilityLabel?: string;
   selected?: boolean;
   onPress?: () => void;
+  children?: any;
 }) {
+  const text = props.label ?? (typeof props.children === "string" || typeof props.children === "number" ? String(props.children) : "");
   return (
     <View
       role="button"
-      accessibilityLabel={props.accessibilityLabel ?? props.label}
+      accessibilityLabel={props.accessibilityLabel ?? text}
       onPress={props.onPress}
       style={{
         paddingHorizontal: 10,
@@ -355,17 +373,19 @@ export function Chip(props: {
           : resolveRole("surfaceContainerHigh", DARK_COLORS.surfaceContainerHigh),
       }}
     >
-      <Text
-        style={{
-          fontSize: 11.5,
-          fontWeight: "600",
-          color: props.selected
-            ? resolveRole("onPrimaryContainer", DARK_COLORS.onPrimaryContainer)
-            : resolveRole("onSurface", DARK_COLORS.onSurface),
-        }}
-      >
-        {props.label}
-      </Text>
+      {text ? (
+        <Text
+          style={{
+            fontSize: 11.5,
+            fontWeight: "600",
+            color: props.selected
+              ? resolveRole("onPrimaryContainer", DARK_COLORS.onPrimaryContainer)
+              : resolveRole("onSurface", DARK_COLORS.onSurface),
+          }}
+        >
+          {text}
+        </Text>
+      ) : props.children}
     </View>
   );
 }
