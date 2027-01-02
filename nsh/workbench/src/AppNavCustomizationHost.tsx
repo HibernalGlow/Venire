@@ -218,7 +218,7 @@ function AppNavCustomizationModalContent(props: {
     label: entry.label,
     icon: makeGlyphIcon(entry.glyph),
     group: entry.group,
-    defaultLayers: specialPages ? navigationDestinationLayers(entry) : defaultPtiloTabLayers(entry.id),
+    defaultLayers: navigationDestinationLayers(entry),
     energyFamily: toEnergyFamily(entry.family),
     kind: VenireNavigationEntryKind.page,
   }));
