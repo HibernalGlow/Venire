@@ -54,7 +54,7 @@ export interface CardProjection {
 }
 export interface CardHighlights {
     readonly artist: (string | null);
-    readonly labels?: ({ readonly [k: string]: string; } | null);
+    readonly labels?: { readonly [k: string]: string; };
     readonly tags: readonly string[];
 }
 export interface ChineseTranslationMatch {
@@ -148,6 +148,10 @@ export interface RossiDetailLayoutSnapshot {
 export interface RossiDetailLayout {
     readonly fullscreen: boolean;
     readonly previewPercent: number;
+    readonly showCloudCollectAction: boolean;
+    readonly showCommentAction: boolean;
+    readonly showLikeAction: boolean;
+    readonly showLocalCollectAction: boolean;
     readonly tagsFirst: boolean;
 }
 export interface RossiDetailWritePlan {

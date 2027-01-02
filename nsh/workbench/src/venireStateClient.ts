@@ -20,6 +20,7 @@ export type {
   DownloadSummary as VenireDownloadSummaryView, DownloadTask as VenireDownloadTaskView,
   DownloadQueueView as VenireDownloadQueueSnapshot, NovelProgressEntry as VenireNovelProgressEntryView,
   NovelProgressView as VenireNovelProgressView, ArtistWorkspaceView as VenireArtistWorkspaceView,
+  XWorkspaceView as VenireXWorkspaceView,
 } from "./stateContracts/outputs";
 
 // Crux delivers these callbacks internally. Exclude them from the typed shell API.
@@ -93,6 +94,7 @@ export function createStateClient(facade: StateFacadePort, { signal, batch }: Si
   const downloads = select("downloads");
   const novelProgress = select("novel_progress");
   const artistWorkspace = select("artist_workspace");
+  const xWorkspace = select("x_workspace");
 
   let publication = 0;
   function applySnapshot(next: RevisionedVenireViewModel, cursor = ""): VenireSubscribeResult {
@@ -307,6 +309,10 @@ export function createStateClient(facade: StateFacadePort, { signal, batch }: Si
       payload: { type: "set_follow", source_id: sourceId, artist_id: artistId, following },
     });
 
+  type XWorkspacePayload = Extract<VenireEvent, { domain: "x_workspace" }>["payload"];
+  const dispatchXWorkspace = (payload: XWorkspacePayload) =>
+    dispatch({ domain: "x_workspace", payload });
+
   const rossiQuery = <Q extends RossiQuery>(request: Q) => queryRossi(facade, request);
 
   const resetForTest = () => execute({ kind: "reset_for_test" });
@@ -330,6 +336,7 @@ export function createStateClient(facade: StateFacadePort, { signal, batch }: Si
     novelProgress,
     artistWorkspace,
     followedArtistKeys,
+    xWorkspace,
     hydrate,
     sync,
     dispatch,
@@ -343,6 +350,7 @@ export function createStateClient(facade: StateFacadePort, { signal, batch }: Si
     addMutedTag,
     removeMutedTag,
     setArtistFollow,
+    dispatchXWorkspace,
     resetForTest,
   };
 }

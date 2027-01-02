@@ -426,7 +426,26 @@ export const EMPTY_VENIRE_VIEW_MODEL: Revisioned = {
       "status": "idle",
       "writes": 0
     },
-    "widget_boards": {}
+    "widget_boards": {},
+    "x_workspace": {
+      "active_dm_room_id": null,
+      "active_list_id": null,
+      "blocked_overrides": {},
+      "bookmarked_overrides": {},
+      "deleted_post_ids": [],
+      "dm_unread": 0,
+      "followed_overrides": {},
+      "layout_mode": "stream",
+      "liked_overrides": {},
+      "muted_overrides": {},
+      "nav_stack": [],
+      "notif_tab": "all",
+      "notifications_unread": 0,
+      "retweeted_overrides": {},
+      "search_history": [],
+      "search_mode": "posts",
+      "search_product": "top"
+    }
   },
   "revision": 0
 };

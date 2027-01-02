@@ -37,6 +37,14 @@ export type BackupPhase = ("idle" | "exporting" | "restoring" | "succeeded" | "f
 export type CloudSyncProviderKind = ("none" | "web_dav" | "s3");
 export type CloudSyncRunPhase = ("idle" | "testing" | "syncing" | "succeeded" | "failed");
 export type RpcCacheStatus = ("idle" | "refreshing" | "clearing" | "unavailable");
+export type XLayoutMode = ("stream" | "masonry");
+export type XNavEntry = ({ readonly active_tab: string; readonly display_name: string; readonly handle: string; readonly kind: "profile"; readonly user_id: string; }
+    | { readonly kind: "post_detail"; readonly post_id: string; readonly reply_sort: XReplySort; }
+    | { readonly kind: "article"; readonly post_id: string; readonly title: string; });
+export type XReplySort = ("relevance" | "latest" | "likes");
+export type XNotifTab = ("all" | "mentions");
+export type XSearchMode = ("posts" | "users" | "timeline");
+export type XSearchProduct = ("top" | "latest" | "media");
 export type HostOperation = ({ readonly op: "persist_bubbles"; readonly state: unknown; }
     | { readonly account_id: string; readonly kept: boolean; readonly key: string; readonly op: "persist_keep_state"; }
     | { readonly account_id: string; readonly artwork_id: string; readonly bookmarked: boolean; readonly op: "persist_bookmark_state"; }
@@ -113,6 +121,7 @@ export interface VenireViewModel {
     readonly rossi_sync_config: RossiSyncConfigView;
     readonly rpc_cache: RpcCacheView;
     readonly widget_boards: { readonly [k: string]: BoardView; };
+    readonly x_workspace: XWorkspaceView;
 }
 export interface AccountSyncView {
     readonly accounts: readonly AccountProfile[];
@@ -579,6 +588,25 @@ export interface Placement {
     readonly visible: boolean;
     readonly [k: string]: unknown;
 }
+export interface XWorkspaceView {
+    readonly active_dm_room_id: (string | null);
+    readonly active_list_id: (string | null);
+    readonly blocked_overrides: { readonly [k: string]: boolean; };
+    readonly bookmarked_overrides: { readonly [k: string]: boolean; };
+    readonly deleted_post_ids: readonly string[];
+    readonly dm_unread: number;
+    readonly followed_overrides: { readonly [k: string]: boolean; };
+    readonly layout_mode: XLayoutMode;
+    readonly liked_overrides: { readonly [k: string]: boolean; };
+    readonly muted_overrides: { readonly [k: string]: boolean; };
+    readonly nav_stack: readonly XNavEntry[];
+    readonly notif_tab: XNotifTab;
+    readonly notifications_unread: number;
+    readonly retweeted_overrides: { readonly [k: string]: boolean; };
+    readonly search_history: readonly string[];
+    readonly search_mode: XSearchMode;
+    readonly search_product: XSearchProduct;
+}
 export interface ViewDelta {
     readonly account_sync?: AccountSyncView;
     readonly active_opaque_surface_handle?: (number | null);
@@ -603,6 +631,7 @@ export interface ViewDelta {
     readonly rossi_sync_config?: RossiSyncConfigView;
     readonly rpc_cache?: RpcCacheView;
     readonly widget_boards?: { readonly [k: string]: BoardView; };
+    readonly x_workspace?: XWorkspaceView;
 }
 export interface DispatchResult {
     readonly changed: boolean;

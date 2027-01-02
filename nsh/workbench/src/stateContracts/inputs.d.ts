@@ -24,6 +24,7 @@ export type VenireEvent = ({ readonly domain: "bubbles"; readonly payload: Bubbl
     | { readonly domain: "rossi_reader_session"; readonly payload: RossiReaderSessionEvent; }
     | { readonly domain: "rossi_reader_engine"; readonly payload: RossiReaderEngineEvent; }
     | { readonly domain: "rossi_sync_config"; readonly payload: RossiSyncConfigEvent; }
+    | { readonly domain: "x_workspace"; readonly payload: XWorkspaceEvent; }
     | { readonly domain: "request_opaque_surface"; readonly payload: { readonly surface_key: string; }; }
     | { readonly domain: "notify_shell_toast"; readonly payload: { readonly message: string; }; }
     | { readonly domain: "host_ack"; readonly payload: { readonly ack: HostAck; readonly operation: HostOperation; }; }
@@ -220,6 +221,7 @@ export type PagesEvent = ({ readonly op: "open"; readonly pluginId: string; read
     | { readonly op: "home"; }
     | { readonly op: "back"; }
     | { readonly id: string; readonly op: "close"; }
+    | { readonly id: string; readonly op: "closeOthers"; }
     | { readonly after: boolean; readonly id: string; readonly op: "move"; readonly target: string; }
     | { readonly id: string; readonly op: "detach"; }
     | { readonly id: string; readonly op: "dock"; }
@@ -303,9 +305,38 @@ export type RossiSyncConfigEvent = ({ readonly auto_sync_enabled: boolean; reado
     | { readonly message: string; readonly ok: boolean; readonly op: "finish_backup"; }
     | { readonly op: "record_setting_field_timestamp"; readonly path: string; readonly updated_at_ms: number; });
 export type CloudSyncProviderKind = ("none" | "web_dav" | "s3");
-export type HostAck = ({ readonly status: "delegated"; }
-    | { readonly status: "ok"; }
-    | { readonly message: string; readonly status: "failed"; });
+export type XWorkspaceEvent = ({ readonly mode: XLayoutMode; readonly type: "set_layout_mode"; }
+    | { readonly mode: XSearchMode; readonly type: "set_search_mode"; }
+    | { readonly product: XSearchProduct; readonly type: "set_search_product"; }
+    | { readonly query: string; readonly type: "add_search_history"; }
+    | { readonly query: string; readonly type: "remove_search_history"; }
+    | { readonly type: "clear_search_history"; }
+    | { readonly tab: XNotifTab; readonly type: "set_notif_tab"; }
+    | { readonly dm_unread: number; readonly notifications_unread: number; readonly type: "set_badge_counts"; }
+    | { readonly list_id?: (string | null); readonly type: "set_active_list"; }
+    | { readonly room_id?: (string | null); readonly type: "set_active_dm_room"; }
+    | { readonly entry: XNavEntry; readonly type: "push_overlay"; }
+    | { readonly tab: string; readonly type: "set_profile_tab"; }
+    | { readonly sort: XReplySort; readonly type: "set_reply_sort"; }
+    | { readonly type: "pop_overlay"; }
+    | { readonly type: "clear_overlays"; }
+    | { readonly active: boolean; readonly kind: XPostReactionKind; readonly post_id: string; readonly type: "set_post_reaction"; }
+    | { readonly active: boolean; readonly kind: XUserRelationKind; readonly type: "set_user_relation"; readonly user_id: string; }
+    | { readonly post_id: string; readonly type: "mark_post_deleted"; }
+    | { readonly type: "reset_session"; });
+export type XLayoutMode = ("stream" | "masonry");
+export type XSearchMode = ("posts" | "users" | "timeline");
+export type XSearchProduct = ("top" | "latest" | "media");
+export type XNotifTab = ("all" | "mentions");
+export type XNavEntry = ({ readonly active_tab: string; readonly display_name: string; readonly handle: string; readonly kind: "profile"; readonly user_id: string; }
+    | { readonly kind: "post_detail"; readonly post_id: string; readonly reply_sort: XReplySort; }
+    | { readonly kind: "article"; readonly post_id: string; readonly title: string; });
+export type XReplySort = ("relevance" | "latest" | "likes");
+export type XPostReactionKind = ("like" | "retweet" | "bookmark");
+export type XUserRelationKind = ("follow" | "mute" | "block");
+export type HostAck = ({ readonly status: "ok"; }
+    | { readonly message: string; readonly status: "failed"; }
+    | { readonly status: "delegated"; });
 export type HostOperation = ({ readonly op: "persist_bubbles"; readonly state?: unknown; }
     | { readonly account_id: string; readonly kept: boolean; readonly key: string; readonly op: "persist_keep_state"; }
     | { readonly account_id: string; readonly artwork_id: string; readonly bookmarked: boolean; readonly op: "persist_bookmark_state"; }

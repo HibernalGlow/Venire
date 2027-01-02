@@ -2,6 +2,7 @@ import { ROSSI_DEFAULT_TAB, isRossiWorkspaceId } from "./rossiContract";
 import { X_DEFAULT_TAB, isXWorkspaceId } from "./xContract";
 import { createImageDetail } from "./ptilo/imageDetail";
 import { createVenireStateBridge } from "./venireStateBridge";
+import { createVenireDomainAdapters } from "./venireStateDomainAdapters";
 import { batch, cleanup, signal } from "nsh";
 import { detailActions, type ActionPatch } from "./ptilo/detailActions";
 import { sharedReactionsBridge } from "./reactionsCruxBridge";
@@ -69,21 +70,22 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   let followingNovelNextCursor: string | null = null;
 
   const stateBridge = createVenireStateBridge();
+  const stateDomains = createVenireDomainAdapters(stateBridge);
   const ensureStateAccount = (accountId: string, displayName: string, provider = "pixiv") => {
     const trimmed = accountId.trim() || "guest";
-    if (stateBridge.activeAccountId() === trimmed) return;
-    const switched = stateBridge.switchAccount(trimmed);
+    if (stateDomains.accountSync.view().active_account_id === trimmed) return;
+    const switched = stateDomains.accountSync.switchTo(trimmed);
     if (!switched.ok) {
-      stateBridge.registerAccount(
+      stateDomains.accountSync.register(
         { account_id: trimmed, display_name: displayName || trimmed, provider },
         true,
       );
     }
   };
   // Single-source-of-truth projections from core/venire_state_core (NSH-44, ADR-0028).
-  const bookmarkedIds = () => stateBridge.bookmarkedIds();
-  const keptIds = () => stateBridge.keptIds();
-  const mutedTags = () => stateBridge.mutedTags();
+  const bookmarkedIds = () => stateDomains.libraryGuard.view().bookmarked_ids;
+  const keptIds = () => stateDomains.libraryGuard.view().kept_keys;
+  const mutedTags = () => stateDomains.libraryGuard.view().muted_tags;
   const favoriteTags = signal<readonly string[]>([]);
   const tagMeaningNotice = signal<{ tag: string; summary: string } | null>(null);
   const followedArtists = signal<readonly string[]>([]);
@@ -462,7 +464,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         if (Array.isArray(res?.tags)) {
           for (const tag of res.tags) {
             if (typeof tag === "string" && tag.trim().length > 0) {
-              stateBridge.addMutedTag(tag.trim());
+              stateDomains.libraryGuard.addMutedTag(tag.trim());
             }
           }
         }
@@ -481,11 +483,11 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
 
   const applyAction = ({action, key, selected}: ActionPatch) => {
     if (action === "bookmark" && bookmarkedIds().includes(key) !== selected) {
-      stateBridge.setBookmarked(key, selected);
+      stateDomains.libraryGuard.setBookmarked(key, selected);
     } else if (action === "keep" && keptIds().includes(key) !== selected) {
-      stateBridge.setKept(key, selected);
-    } else if (action === "follow" && stateBridge.followedArtistKeys().includes(key) !== selected) {
-      stateBridge.setArtistFollow("pixiv", key.slice("pixiv:".length), selected);
+      stateDomains.libraryGuard.setKept(key, selected);
+    } else if (action === "follow" && stateDomains.artistWorkspace.view().followed_artist_keys.includes(key) !== selected) {
+      stateDomains.artistWorkspace.setFollow("pixiv", key.slice("pixiv:".length), selected);
     }
   };
 
@@ -537,8 +539,8 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
         refreshKeep: subjectKey => sharedReactionsBridge.hydrateSubjectFromBackend("artwork", subjectKey),
       });
       // ArtistWorkspace is global, unlike LibraryGuard.
-      for (const key of stateBridge.followedArtistKeys()) {
-        if (key.startsWith("pixiv:")) stateBridge.setArtistFollow("pixiv", key.slice(6), false);
+      for (const key of stateDomains.artistWorkspace.view().followed_artist_keys) {
+        if (key.startsWith("pixiv:")) stateDomains.artistWorkspace.setFollow("pixiv", key.slice(6), false);
       }
       followedArtists.set([]);
       watchLaterIds.set([]);
@@ -573,7 +575,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
   };
 
   const isArtistFollowed = (art: Pick<LivePtiloArtwork,"authorId">) =>
-    art.authorId > 0 && stateBridge.followedArtistKeys().includes(`pixiv:${art.authorId}`);
+    art.authorId > 0 && stateDomains.artistWorkspace.view().followed_artist_keys.includes(`pixiv:${art.authorId}`);
   const handleToggleFollow = (art: LivePtiloArtwork) =>
     detailActions.run("follow", art, isArtistFollowed(art));
   const handleToggleKeep = (art: LivePtiloArtwork) =>
@@ -612,13 +614,13 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     if (!clean) return;
     ensureStateAccount(activeAccountId() > 0 ? String(activeAccountId()) : "guest", activeAccount()?.userName || "Guest");
     const wasMuted = mutedTags().includes(clean);
-    if (wasMuted) stateBridge.removeMutedTag(clean);
-    else stateBridge.addMutedTag(clean);
+    if (wasMuted) stateDomains.libraryGuard.removeMutedTag(clean);
+    else stateDomains.libraryGuard.addMutedTag(clean);
     if (backendReady()) {
       void dispatchRpc(wasMuted ? "mute.tag.remove" : "mute.tag.add", { tag: clean })
         .catch(() => {
-          if (wasMuted) stateBridge.addMutedTag(clean);
-          else stateBridge.removeMutedTag(clean);
+          if (wasMuted) stateDomains.libraryGuard.addMutedTag(clean);
+          else stateDomains.libraryGuard.removeMutedTag(clean);
         });
     }
   };
@@ -749,6 +751,7 @@ export function createAppBackendController(deps: AppBackendControllerDeps) {
     feedSourceBadge,
     recommendHasLoaded,
     stateBridge,
+    stateDomains,
     stateRevision: stateBridge.revision,
     bookmarkedIds,
     followedArtists,

@@ -116,6 +116,10 @@ export interface PluginSyncItem {
 export interface RossiDetailLayoutPatch {
     readonly fullscreen?: (boolean | null);
     readonly previewPercent?: (number | null);
+    readonly showCloudCollectAction?: (boolean | null);
+    readonly showCommentAction?: (boolean | null);
+    readonly showLikeAction?: (boolean | null);
+    readonly showLocalCollectAction?: (boolean | null);
     readonly tagsFirst?: (boolean | null);
 }
 export interface PrefetchWindowOptions {
