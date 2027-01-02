@@ -245,3 +245,117 @@ describe("Crux editor bridge wiring (NSH-94)", () => {
     }
   });
 });
+
+import { commitOperationBindingsSave } from "../../packages/reader-kit/src/rossi/rossi_binding_save";
+
+describe("Operation bindings save ordering (NSH-94)", () => {
+  const makeBridge = (conflictCount: number, events: string[]) => ({
+    actionCatalog: () => "{}",
+    defaultConfig: () => "{}",
+    presetBindings: () => "{}",
+    resolveNineGridCell: () => "{}",
+    resolveInput: () => "{}",
+    checkConflicts: () => "{}",
+    validateAndMigrateBundle: () => "{}",
+    radialLayout: () => "{}",
+    radialHitTest: () => "{}",
+    editorViewModel: () =>
+      JSON.stringify({
+        ok: true,
+        data: {
+          revision: 1,
+          data: {
+            bindingsRuntime: true,
+            invertWheelDirection: false,
+            wheelPaging: { threshold: 24, interval_ms: 280, reverse_ms: 120 },
+            dirty: true,
+            canSave: conflictCount === 0,
+            conflictCount,
+            conflicts: [],
+            nineGridMap: {},
+            totalBindingCount: 0,
+          },
+        },
+      }),
+    editorDispatch: (ev: string) => {
+      events.push(ev);
+      return JSON.stringify({
+        ok: true,
+        data: {
+          view: {
+            revision: 2,
+            data: {
+              bindingsRuntime: true,
+              invertWheelDirection: false,
+              wheelPaging: { threshold: 24, interval_ms: 280, reverse_ms: 120 },
+              dirty: false,
+              canSave: true,
+              conflictCount: 0,
+              conflicts: [],
+              nineGridMap: {},
+              totalBindingCount: 0,
+            },
+          },
+          effects: [],
+        },
+      });
+    },
+  });
+
+  test("does not dispatch mark_saved when persistence fails", () => {
+    const events: string[] = [];
+    let published = false;
+    const res = commitOperationBindingsSave({
+      bridge: makeBridge(0, events),
+      hasCrux: true,
+      bindings: [],
+      conflicts: [],
+      persist: () => false,
+      onPublished: () => { published = true; },
+      onSyncCruxView: () => {},
+    });
+    expect(res).toEqual({ ok: false, reason: "persist_failed" });
+    expect(events).toEqual([]);
+    expect(published).toBe(false);
+  });
+
+  test("blocks save on Crux conflict without persisting or publishing", () => {
+    const events: string[] = [];
+    let persisted = false;
+    let synced = false;
+    const res = commitOperationBindingsSave({
+      bridge: makeBridge(1, events),
+      hasCrux: true,
+      bindings: [],
+      conflicts: [],
+      persist: () => { persisted = true; return true; },
+      onPublished: () => {},
+      onSyncCruxView: () => { synced = true; },
+    });
+    expect(res).toEqual({ ok: false, reason: "conflict" });
+    expect(persisted).toBe(false);
+    expect(synced).toBe(true);
+    expect(events).toEqual([]);
+  });
+
+  test("calls persist before mark_saved and publishes only after ack", () => {
+    const order: string[] = [];
+    const bridge = makeBridge(0, []);
+    const origDispatch = bridge.editorDispatch;
+    bridge.editorDispatch = (ev: string) => {
+      order.push("mark_saved");
+      return origDispatch(ev);
+    };
+    const res = commitOperationBindingsSave({
+      bridge,
+      hasCrux: true,
+      bindings: [],
+      conflicts: [],
+      persist: () => { order.push("persist"); return true; },
+      onPublished: () => { order.push("publish"); },
+      onSyncCruxView: () => {},
+    });
+    expect(res).toEqual({ ok: true });
+    expect(order).toEqual(["persist", "mark_saved", "publish"]);
+  });
+});

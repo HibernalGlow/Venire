@@ -26,6 +26,7 @@ import {
   type BindingPresetId,
   type OperationBindingEntry,
 } from "../../../packages/reader-kit/src/rossi/rossi_operation_binding";
+import { commitOperationBindingsSave } from "../../../packages/reader-kit/src/rossi/rossi_binding_save";
 import { RossiCloudSyncSettingsSection } from "../../../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
 import { RossiOperationBindingEditor } from "../../../packages/venire-ui/src/components/settings/RossiOperationBindingEditor";
 import { loadRossiPreferences, loadRossiCloudSettings, mutateBookshelf, testRossiCloudSync } from "../../src/rossiBackend";
@@ -241,25 +242,22 @@ export function RossiOperationBindingSettingsPanel() {
   };
 
   const save = () => {
-    if (bridge && hasCrux) {
-      const gate = dispatchEditorEvent(bridge, { op: "mark_saved" });
-      if (!gate.ok) {
-        syncFromCruxView();
-        return false;
-      }
-    }
     const current = bindings();
-    if (
-      conflicts().length ||
-      !mutateBookshelf("rossi.bindings", {
-        bindings: current,
-        wheelPaging: wheelPaging(),
-        bindingsRuntime: bindingsRuntime(),
-        invertWheelDirection: invertWheelDirection(),
-      })
-    ) return false;
-    publishActiveBindings(current, wheelPaging());
-    return true;
+    return commitOperationBindingsSave({
+      bridge,
+      hasCrux,
+      bindings: current,
+      conflicts: conflicts(),
+      persist: () =>
+        mutateBookshelf("rossi.bindings", {
+          bindings: current,
+          wheelPaging: wheelPaging(),
+          bindingsRuntime: bindingsRuntime(),
+          invertWheelDirection: invertWheelDirection(),
+        }),
+      onPublished: () => publishActiveBindings(current, wheelPaging()),
+      onSyncCruxView: syncFromCruxView,
+    }).ok;
   };
 
   return (
