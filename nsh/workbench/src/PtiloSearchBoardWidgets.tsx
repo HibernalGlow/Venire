@@ -24,6 +24,7 @@ import {
   type SearchSource,
 } from "../search/searchBackend";
 import { loadTrendingTags } from "../search/searchBackendHelpers";
+import { timelineBucketCore } from "../search/searchWorkspaceCore";
 import { SearchIcon, type SearchIconKind } from "../search/SearchIcons";
 import { dispatchRpc } from "./ptiloBackend";
 
@@ -43,6 +44,8 @@ export type PresetSiteScope = "全部站点" | "Pixiv" | "Booru";
 const PRESET_SITE_SCOPES: readonly PresetSiteScope[] = ["全部站点", "Pixiv", "Booru"];
 
 function bucketTimelineLabel(ts?: number): string {
+  const coreBucket = timelineBucketCore(ts, Date.now());
+  if (coreBucket) return coreBucket;
   if (!ts || ts <= 0) return "未记录时间";
   const diffMs = Math.max(0, Date.now() - ts);
   const dayMs = 86_400_000;
@@ -307,6 +310,7 @@ export function SearchPresetsWidget(props: {
   onTogglePresetGroupMode: () => void;
   onRefreshPresets: () => void;
   onDeletePreset: (id: string) => void;
+  onReorderPreset?: (id: string, direction: "up" | "down") => void;
   onSelectPreset: (id: string, query: string) => void;
 }) {
   const theme = useVenireExpressiveTheme();
@@ -388,18 +392,52 @@ export function SearchPresetsWidget(props: {
           </View>
         </View>
         {menuOpen ? (
-          <View
-            role="button"
-            onPress={() => {
-              presetMenuId.set(null);
-              props.onDeletePreset(item.id);
-            }}
-            class="h-[28px] px-[9px] rounded-full items-center justify-center"
-            style={{ backgroundColor: c().errorContainer }}
-          >
-            <Text class="text-[11px] font-bold" style={{ color: c().onErrorContainer }}>
-              删除
-            </Text>
+          <View class="flex-row items-center gap-[4px]">
+            {props.onReorderPreset ? (
+              <View
+                role="button"
+                accessibilityLabel={`前移预设 ${item.label}`}
+                onPress={() => {
+                  presetMenuId.set(null);
+                  props.onReorderPreset?.(item.id, "up");
+                }}
+                class="h-[28px] px-[8px] rounded-full items-center justify-center"
+                style={{ backgroundColor: c().surfaceContainerHighest }}
+              >
+                <Text class="text-[11px] font-semibold" style={{ color: c().onSurface }}>
+                  前移
+                </Text>
+              </View>
+            ) : null}
+            {props.onReorderPreset ? (
+              <View
+                role="button"
+                accessibilityLabel={`后移预设 ${item.label}`}
+                onPress={() => {
+                  presetMenuId.set(null);
+                  props.onReorderPreset?.(item.id, "down");
+                }}
+                class="h-[28px] px-[8px] rounded-full items-center justify-center"
+                style={{ backgroundColor: c().surfaceContainerHighest }}
+              >
+                <Text class="text-[11px] font-semibold" style={{ color: c().onSurface }}>
+                  后移
+                </Text>
+              </View>
+            ) : null}
+            <View
+              role="button"
+              onPress={() => {
+                presetMenuId.set(null);
+                props.onDeletePreset(item.id);
+              }}
+              class="h-[28px] px-[9px] rounded-full items-center justify-center"
+              style={{ backgroundColor: c().errorContainer }}
+            >
+              <Text class="text-[11px] font-bold" style={{ color: c().onErrorContainer }}>
+                删除
+              </Text>
+            </View>
           </View>
         ) : null}
       </View>

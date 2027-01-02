@@ -12,6 +12,7 @@ import {
   formatSearchErrorMessage,
   resolveBackendUnavailableMessage,
 } from "./searchErrorHelpers";
+import { applyUsersTierCore, groupPresetsCore } from "./searchWorkspaceCore";
 import type {
   AutocompleteTagItem,
   LatestTaskOutcome,
@@ -154,11 +155,7 @@ export function extractRawList<T>(data: unknown): T[] {
 }
 
 export function applyUsersTier(query: string, usersTier: string, source: SearchSource): string {
-  const trimmed = query.trim();
-  if (source !== "Pixiv" || !usersTier || usersTier === "不限") return trimmed;
-  if (/\d+users入り/.test(trimmed)) return trimmed;
-  const tag = `${usersTier.replace("+", "")}users入り`;
-  return trimmed ? `${trimmed} ${tag}` : tag;
+  return applyUsersTierCore(query, usersTier, source);
 }
 
 export function parseMinBookmarks(raw: string): number {
@@ -250,22 +247,26 @@ export async function loadSearchPresets(): Promise<PresetsLoadResult> {
             ? r.unreadNewCount
             : undefined,
       }));
-    const grouped = new Map<string, PresetItem[]>();
-    for (const item of items) {
-      const pid = (item.providerId ?? "").toLowerCase();
-      const category = PRESET_PROVIDER_LABELS[pid] ?? "已保存预设";
-      const bucket = grouped.get(category);
-      if (bucket) {
-        bucket.push(item);
-      } else {
-        grouped.set(category, [item]);
+    const coreGroups = groupPresetsCore(items);
+    let groups = coreGroups;
+    if (!groups) {
+      const grouped = new Map<string, PresetItem[]>();
+      for (const item of items) {
+        const pid = (item.providerId ?? "").toLowerCase();
+        const category = PRESET_PROVIDER_LABELS[pid] ?? "已保存预设";
+        const bucket = grouped.get(category);
+        if (bucket) {
+          bucket.push(item);
+        } else {
+          grouped.set(category, [item]);
+        }
       }
+      groups = Array.from(grouped.entries()).map(([category, bucketItems]) => ({
+        category,
+        icon: "hash" as const,
+        items: bucketItems,
+      }));
     }
-    const groups = Array.from(grouped.entries()).map(([category, bucketItems]) => ({
-      category,
-      icon: "hash" as const,
-      items: bucketItems,
-    }));
     return {
       groups,
       lastLocalRankingPresetId:

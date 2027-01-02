@@ -39,11 +39,15 @@ import { useVenireExpressiveTheme } from "../../packages/venire-ui/src/component
 import {
   createLoadMoreThrottleGuard,
   formatPaginationEndLabel,
+  PtiloLocalRankingAdvancedSettingsPanel,
   resolvePaginationFooterMode,
+  type PtiloLocalRankingConfig,
 } from "../../packages/venire-ui/src/components/local_ranking";
 import { resolveCachedImageUrl, type LivePtiloArtwork } from "../src/ptiloBackend";
 import {
   classifySearchError,
+  getLocalRankingConfig,
+  saveLocalRankingConfig,
   type LocalRankingRevisionItem,
   type LocalRankingRunStatusSnapshot,
   type LocalRankingSortKey,
@@ -57,6 +61,7 @@ const SORT_OPTIONS: readonly { key: LocalRankingSortKey; label: string }[] = [
   { key: "bookmarks", label: "收藏↓" },
   { key: "views", label: "浏览↓" },
   { key: "rate", label: "收藏率↓" },
+  { key: "formula", label: "综合公式↓" },
   { key: "date", label: "最新↓" },
   { key: "date_asc", label: "最早↑" },
 ];
@@ -205,7 +210,30 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
   const overflowMenuOpen = signal(false);
   const statsOpen = signal(false);
   const revisionsOpen = signal(false);
+  const settingsOpen = signal(false);
+  const configLoading = signal(false);
+  const configError = signal<string | null>(null);
+  const configNotice = signal<string | null>(null);
+  const loadedConfig = signal<PtiloLocalRankingConfig | undefined>(undefined);
+  const loadedConfigExtra = signal<Readonly<Record<string, unknown>>>({});
   const metricsTarget = signal<{ art: PtiloOverlayArtworkData; rank: number } | null>(null);
+
+  const loadPresetConfig = async () => {
+    const presetId = props.activePresetId ?? activePreset()?.id ?? "";
+    if (!presetId) return;
+    configLoading.set(true);
+    configError.set(null);
+    configNotice.set(null);
+    try {
+      const env = await getLocalRankingConfig(presetId);
+      loadedConfig.set(env.config);
+      loadedConfigExtra.set(env.rawJsonExtra);
+    } catch (err) {
+      configError.set(`读取配置失败：${String(err)}`);
+    } finally {
+      configLoading.set(false);
+    }
+  };
 
   const loadMoreGuard = createLoadMoreThrottleGuard(400);
 
@@ -735,6 +763,20 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
           <Button
             variant="tonal"
             size="extraSmall"
+            label="采集设置"
+            testID="local_ranking_open_settings_btn"
+            onPress={() => {
+              overflowMenuOpen.set(false);
+              statsOpen.set(false);
+              revisionsOpen.set(false);
+              const next = !settingsOpen();
+              settingsOpen.set(next);
+              if (next) void loadPresetConfig();
+            }}
+          />
+          <Button
+            variant="tonal"
+            size="extraSmall"
             label="全部预设"
             onPress={() => {
               overflowMenuOpen.set(false);
@@ -866,6 +908,75 @@ export function LocalRankingBoardPane(props: LocalRankingBoardPaneProps) {
           </Card>
         );
       })() : null}
+
+      {/* Optional Advanced Capture Settings Panel (13 canonical ~/.freya/ keys) */}
+      {settingsOpen() ? (
+        <Card
+          testID="local_ranking_settings_panel_card"
+          variant="outlined"
+          style={{
+            backgroundColor: c().surfaceContainerLow,
+            borderColor: c().outlineVariant,
+            borderRadius: 20,
+            overflow: "hidden",
+            maxHeight: 520,
+          }}
+        >
+          {configError() ? (
+            <Text
+              testID="local_ranking_settings_error"
+              class="text-[12px] px-[14px] pt-[10px]"
+              style={{ color: c().error }}
+            >
+              {configError()}
+            </Text>
+          ) : null}
+          {configNotice() ? (
+            <Text
+              testID="local_ranking_settings_notice"
+              class="text-[12px] px-[14px] pt-[10px]"
+              style={{ color: c().primary }}
+            >
+              {configNotice()}
+            </Text>
+          ) : null}
+          {configLoading() ? (
+            <View class="py-[24px] items-center justify-center gap-[8px]">
+              <CircularProgressIndicator size={24} accessibilityLabel="正在加载采集配置" />
+              <Text class="text-[12px]" style={{ color: c().onSurfaceVariant }}>
+                正在读取预设采集配置…
+              </Text>
+            </View>
+          ) : (
+            <PtiloLocalRankingAdvancedSettingsPanel
+              presetName={displayPresetName()}
+              baseCollectionConfig={loadedConfig()}
+              onClose={() => settingsOpen.set(false)}
+              onSave={async (_advanced, patch) => {
+                const presetId = props.activePresetId ?? activePreset()?.id ?? "";
+                if (!presetId) {
+                  configError.set("请先选择一个采集预设");
+                  return;
+                }
+                configError.set(null);
+                configNotice.set(null);
+                const previous = loadedConfig();
+                const previousExtra = loadedConfigExtra();
+                try {
+                  const saved = await saveLocalRankingConfig(presetId, patch, previousExtra);
+                  loadedConfig.set(saved.config);
+                  loadedConfigExtra.set(saved.rawJsonExtra);
+                  configNotice.set("已保存至预设采集配置");
+                } catch (err) {
+                  loadedConfig.set(previous);
+                  loadedConfigExtra.set(previousExtra);
+                  configError.set(`保存失败（已回滚）：${String(err)}`);
+                }
+              }}
+            />
+          )}
+        </Card>
+      ) : null}
 
       {/* Optional Revisions Panel */}
       {revisionsOpen() ? (

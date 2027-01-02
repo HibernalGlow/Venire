@@ -35,6 +35,7 @@ import {
   loadSearchPresets,
   markSearchPresetRead,
   removeHistoryTerm,
+  reorderSearchPresets,
   resolveBackendUnavailableMessage,
   saveSearchPreset,
   SOURCE_OPTIONS,
@@ -441,6 +442,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         offset: append ? (nextOffset() ?? 0) : 0,
         cursor: append ? nextCursor() : null,
         recordHistory: !append,
+        onHistoryError: (err) => historyError.set(err),
       })
         .then((res) => {
           if (seq !== searchSeq) return;
@@ -474,6 +476,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
         offset: append ? (nextOffset() ?? 0) : 0,
         cursor: append ? nextCursor() : null,
         recordHistory: !append,
+        onHistoryError: (err) => historyError.set(err),
       })
         .then((res) => {
           if (seq !== searchSeq) return;
@@ -509,6 +512,7 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
       page: append ? (nextPage() ?? 1) : 1,
       cursor: append ? nextCursor() : null,
       recordHistory: !append,
+      onHistoryError: (err) => historyError.set(err),
     })
       .then((res) => {
         if (seq !== searchSeq) return;
@@ -944,6 +948,27 @@ export function PtiloSearchBoardView(props: PtiloSearchBoardViewProps) {
                         return;
                       }
                       if (activeLocalPresetId() === id) activeLocalPresetId.set(null);
+                      refreshPresets();
+                    })
+                    .catch((err) => presetsError.set(formatSearchErrorMessage(err)));
+                }}
+                onReorderPreset={(id, direction) => {
+                  const orderedIds = presetGroups()
+                    .reduce<string[]>((acc, g) => acc.concat(g.items.map((it) => it.id)), []);
+                  const idx = orderedIds.indexOf(id);
+                  if (idx < 0) return;
+                  const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+                  if (targetIdx < 0 || targetIdx >= orderedIds.length) return;
+                  const nextIds = [...orderedIds];
+                  const [moved] = nextIds.splice(idx, 1);
+                  nextIds.splice(targetIdx, 0, moved);
+                  presetsError.set(null);
+                  void reorderSearchPresets(nextIds)
+                    .then((res) => {
+                      if (!res.ok) {
+                        presetsError.set(res.error ?? "调整预设顺序失败。");
+                        return;
+                      }
                       refreshPresets();
                     })
                     .catch((err) => presetsError.set(formatSearchErrorMessage(err)));

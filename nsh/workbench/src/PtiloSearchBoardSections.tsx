@@ -550,6 +550,7 @@ export interface SearchBoardMainContentProps {
   onRefreshPresets: () => void;
   onSaveCurrentPreset: () => void;
   onDeletePreset: (id: string) => void;
+  onReorderPreset?: (id: string, direction: "up" | "down") => void;
   onSelectPreset: (id: string, query: string) => void;
   onToggleHistoryGroupMode: () => void;
   onToggleHistoryHidden: () => void;
@@ -673,6 +674,7 @@ export function SearchBoardMainContent(props: SearchBoardMainContentProps) {
                   onTogglePresetGroupMode={props.onTogglePresetGroupMode}
                   onRefreshPresets={props.onRefreshPresets}
                   onDeletePreset={props.onDeletePreset}
+                  onReorderPreset={props.onReorderPreset}
                   onSelectPreset={props.onSelectPreset}
                 />
               );

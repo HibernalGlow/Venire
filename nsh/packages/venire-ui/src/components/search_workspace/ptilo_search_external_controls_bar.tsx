@@ -5,7 +5,13 @@
  */
 
 import { Text, View, type JSX } from "nsh";
-import { Button } from "nsh-m3";
+import { Button, Icon } from "nsh-m3";
+import {
+  FILTER_ALT,
+  KEYBOARD_ARROW_DOWN,
+  MORE_HORIZ,
+  REFRESH,
+} from "nsh-m3/icons/rounded";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { Tree_PtiloSearchLayoutToggleButton_build } from "./ptilo_search_compact_and_results";
 
@@ -62,9 +68,10 @@ export function Tree_PtiloExternalCapabilityControlBar_build(
           size={compact() ? "extraSmall" : "small"}
           shape="round"
           accessibilityLabel={`切换搜索源：${props.sourceLabel}`}
+          trailingIcon={<Icon source={KEYBOARD_ARROW_DOWN} size={14} />}
           onPress={props.onOpenSourceMenu}
         >
-          {`${props.sourceLabel} ▾`}
+          {props.sourceLabel}
         </Button>
 
         <Button
@@ -72,9 +79,10 @@ export function Tree_PtiloExternalCapabilityControlBar_build(
           size={compact() ? "extraSmall" : "small"}
           shape="round"
           accessibilityLabel={`排序方式：${props.sortLabel}`}
+          trailingIcon={<Icon source={KEYBOARD_ARROW_DOWN} size={14} />}
           onPress={props.onOpenSortMenu}
         >
-          {`${props.sortLabel} ▾`}
+          {props.sortLabel}
         </Button>
 
         {props.supportsRatings !== false && props.onOpenRatingMenu ? (
@@ -83,9 +91,10 @@ export function Tree_PtiloExternalCapabilityControlBar_build(
             size={compact() ? "extraSmall" : "small"}
             shape="round"
             accessibilityLabel={`分级筛选：${props.ratingLabel ?? "全部分级"}`}
+            trailingIcon={<Icon source={KEYBOARD_ARROW_DOWN} size={14} />}
             onPress={() => props.onOpenRatingMenu?.()}
           >
-            {`${props.ratingLabel ?? "全部分级"} ▾`}
+            {props.ratingLabel ?? "全部分级"}
           </Button>
         ) : null}
 
@@ -96,6 +105,7 @@ export function Tree_PtiloExternalCapabilityControlBar_build(
           accessibilityLabel={
             filterCount() > 0 ? `筛选 (${filterCount()})` : "打开筛选"
           }
+          leadingIcon={<Icon source={FILTER_ALT} size={14} />}
           onPress={props.onOpenFilterSheet}
         >
           {filterCount() > 0 ? `筛选 (${filterCount()})` : "筛选"}
@@ -107,6 +117,7 @@ export function Tree_PtiloExternalCapabilityControlBar_build(
             size="extraSmall"
             shape="round"
             accessibilityLabel="更多搜索工具"
+            leadingIcon={<Icon source={MORE_HORIZ} size={14} />}
             onPress={() => props.onOpenMoreMenu?.()}
           >
             更多
@@ -129,6 +140,10 @@ export function Tree_PtiloExternalCapabilityControlBar_build(
             fontSize: 13,
             fontWeight: "700",
             color: theme().colors.onSurfaceVariant,
+            numberOfLines: 1,
+            textOverflow: "ellipsis",
+            flexShrink: 1,
+            minWidth: 0,
           }}
         >
           {countText()}
@@ -156,6 +171,7 @@ export function Tree_PtiloExternalCapabilityControlBar_build(
               size="extraSmall"
               shape="round"
               accessibilityLabel="刷新搜索结果"
+              leadingIcon={<Icon source={REFRESH} size={14} />}
               onPress={props.onRefresh}
             >
               刷新

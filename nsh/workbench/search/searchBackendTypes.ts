@@ -90,8 +90,13 @@ export interface SearchWorksResult {
   readonly note?: string;
 }
 
-export type LocalRankingSortKey = "bookmarks" | "views" | "rate" | "date" | "date_asc";
+export type LocalRankingSortKey = "bookmarks" | "views" | "rate" | "date" | "date_asc" | "formula";
 export type LocalRankingTimeRangeKey = "all" | "24h" | "7d" | "1m" | "6m" | "1y";
+
+export interface LocalRankingConfigEnvelope {
+  readonly config: import("../../packages/venire-ui/src/components/local_ranking").PtiloLocalRankingConfig;
+  readonly rawJsonExtra: Readonly<Record<string, unknown>>;
+}
 
 export interface LocalRankingRunStatusSnapshot {
   readonly presetId: string;

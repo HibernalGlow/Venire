@@ -74,6 +74,12 @@ import {
   runLatestSearchTask,
   saveSearchPreset,
 } from "./searchBackendHelpers";
+import {
+  buildBooruSearchRequestCore,
+  canonicalBooruArtworkIdCore,
+  groupHistoryCore,
+  normalizeBooruSourceKeyCore,
+} from "./searchWorkspaceCore";
 
 export type {
   AutocompleteTagItem,
@@ -133,6 +139,9 @@ export const SOURCE_OPTIONS: readonly SearchSource[] = [
   "Konachan",
 ];
 
+/** Cross-source UI ids declared in `search_tokens.ts` awaiting unified backend routing. */
+export const UNSUPPORTED_CROSS_SOURCE_IDS = ["all_prisma"] as const;
+
 const SOURCE_CONFIG: Record<
   SearchSource,
   { providerId: string; engine: string }
@@ -145,15 +154,11 @@ const SOURCE_CONFIG: Record<
 };
 
 export function normalizeBooruSourceKey(raw: string): string {
-  const lowered = raw.trim().toLowerCase();
-  if (lowered === "yande.re") return "yandere";
-  if (lowered === "konachan.net") return "konachan";
-  if (lowered === "konachan.com") return "konachan_com";
-  return lowered.replace(/^booru\./, "");
+  return normalizeBooruSourceKeyCore(raw);
 }
 
 export function canonicalBooruArtworkId(sourceIdOrLabel: string, nativeId: string | number): string {
-  return `booru:${normalizeBooruSourceKey(sourceIdOrLabel)}:${String(nativeId).trim()}`;
+  return canonicalBooruArtworkIdCore(sourceIdOrLabel, nativeId);
 }
 
 export function isExternalRatingR18(raw: { rating?: string; isR18?: boolean }): boolean {
@@ -212,6 +217,15 @@ export function buildBooruSearchParams(opts: {
   page: number;
   limit: number;
 }): { method: "booru.search" | "booru.popular"; params: Record<string, unknown> } {
+  const coreReq = buildBooruSearchRequestCore({
+    query: opts.query,
+    source: opts.source,
+    sortLabel: opts.filters.sortLabel,
+    hideR18: opts.filters.r18Mode === "hide",
+    page: opts.page,
+    limit: opts.limit,
+  });
+  if (coreReq) return coreReq;
   const cfg = SOURCE_CONFIG[opts.source];
   const rawQuery = opts.query.trim();
   const tags = rawQuery.split(/\s+/).map((t) => t.trim()).filter(Boolean);
@@ -287,6 +301,8 @@ export async function loadSearchHistory(source: SearchSource): Promise<HistoryLo
             .filter(Boolean)
             .map((label) => ({ label, pinned: false }))
         : [];
+    const coreGroups = groupHistoryCore([...pinnedItems, ...historyItems]);
+    if (coreGroups) return { groups: coreGroups };
     const groups: HistoryGroup[] = [];
     if (pinnedItems.length > 0) {
       groups.push({
@@ -362,6 +378,7 @@ export async function executeWorksSearch(opts: {
   cursor?: string | null;
   limit?: number;
   recordHistory?: boolean;
+  onHistoryError?: (error: string) => void;
 }): Promise<SearchWorksResult> {
   const limit = opts.limit ?? 24;
   const rawQuery = opts.query.trim();
@@ -377,7 +394,9 @@ export async function executeWorksSearch(opts: {
 
   const shouldRecordHistory = opts.recordHistory ?? isFirstPage;
   if (rawQuery.length > 0 && shouldRecordHistory) {
-    void recordHistoryTerm(opts.source, rawQuery);
+    void recordHistoryTerm(opts.source, rawQuery).then((res) => {
+      if (!res.ok && res.error) opts.onHistoryError?.(res.error);
+    });
   }
 
   if (opts.source === "Pixiv") {
@@ -536,6 +555,7 @@ export async function executeArtistsSearch(opts: {
   cursor?: string | null;
   limit?: number;
   recordHistory?: boolean;
+  onHistoryError?: (error: string) => void;
 }): Promise<SearchArtistsResult> {
   if (opts.source !== "Pixiv") {
     return {
@@ -555,7 +575,9 @@ export async function executeArtistsSearch(opts: {
   const cursor = normalizeCursor(opts.cursor);
   const limit = opts.limit ?? 24;
   if (opts.recordHistory ?? (offset === 0 && !cursor)) {
-    void recordHistoryTerm(opts.source, clean);
+    void recordHistoryTerm(opts.source, clean).then((res) => {
+      if (!res.ok && res.error) opts.onHistoryError?.(res.error);
+    });
   }
   const params: Record<string, unknown> = { query: clean, offset, limit };
   if (cursor) params.cursor = cursor;
@@ -587,6 +609,7 @@ export async function executeNovelsSearch(opts: {
   cursor?: string | null;
   limit?: number;
   recordHistory?: boolean;
+  onHistoryError?: (error: string) => void;
 }): Promise<SearchNovelsResult> {
   if (opts.source !== "Pixiv") {
     return {
@@ -606,7 +629,9 @@ export async function executeNovelsSearch(opts: {
   const cursor = normalizeCursor(opts.cursor);
   const limit = opts.limit ?? 24;
   if (opts.recordHistory ?? (offset === 0 && !cursor)) {
-    void recordHistoryTerm(opts.source, clean);
+    void recordHistoryTerm(opts.source, clean).then((res) => {
+      if (!res.ok && res.error) opts.onHistoryError?.(res.error);
+    });
   }
   const sortMap: Record<string, string> = {
     按热度: "popular_desc",
@@ -785,3 +810,89 @@ export async function listLocalRankingRevisions(
     return [];
   }
 }
+
+const LOCAL_RANKING_CANONICAL_CONFIG_KEYS: ReadonlySet<string> = new Set([
+  "automatic",
+  "onOpen",
+  "onStartup",
+  "onNetworkRestored",
+  "incrementalMinutes",
+  "refreshMinutes",
+  "maxPages",
+  "captureSnapshots",
+  "newestMinutes",
+  "recentMinutes",
+  "olderMinutes",
+  "maxDetailsPerRun",
+  "unrestrictedTimeRange",
+]);
+
+/**
+ * Loads `rawJson.collectionConfig` from `~/.freya/` via `local_ranking.config.get`
+ * while preserving unknown legacy Flutter fields in `rawJsonExtra`.
+ */
+export async function getLocalRankingConfig(
+  presetId: string,
+): Promise<import("./searchBackendTypes").LocalRankingConfigEnvelope> {
+  const { normalizeLocalRankingConfig } = await import(
+    "../../packages/venire-ui/src/components/local_ranking"
+  );
+  const raw = await dispatchRpc<Record<string, unknown> | null>(
+    "local_ranking.config.get",
+    { presetId },
+  );
+  const source =
+    raw && typeof raw === "object" && raw.config && typeof raw.config === "object"
+      ? (raw.config as Record<string, unknown>)
+      : raw && typeof raw === "object"
+        ? raw
+        : {};
+  const rawJsonExtra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!LOCAL_RANKING_CANONICAL_CONFIG_KEYS.has(key)) {
+      rawJsonExtra[key] = value;
+    }
+  }
+  return {
+    config: normalizeLocalRankingConfig(source),
+    rawJsonExtra,
+  };
+}
+
+/**
+ * Persists the 13 canonical `collectionConfig` keys to `~/.freya/` via
+ * `local_ranking.config.set`, merging on top of preserved `rawJsonExtra`.
+ */
+export async function saveLocalRankingConfig(
+  presetId: string,
+  config: Partial<import("../../packages/venire-ui/src/components/local_ranking").PtiloLocalRankingConfig>,
+  rawJsonExtra: Readonly<Record<string, unknown>> = {},
+): Promise<import("./searchBackendTypes").LocalRankingConfigEnvelope> {
+  const { normalizeLocalRankingConfig } = await import(
+    "../../packages/venire-ui/src/components/local_ranking"
+  );
+  const normalized = normalizeLocalRankingConfig(config as Record<string, unknown>);
+  const payload: Record<string, unknown> = {
+    ...rawJsonExtra,
+    ...normalized,
+  };
+  const saved = await dispatchRpc<Record<string, unknown> | null>(
+    "local_ranking.config.set",
+    { presetId, config: payload },
+  );
+  const source =
+    saved && typeof saved === "object" && saved.config && typeof saved.config === "object"
+      ? (saved.config as Record<string, unknown>)
+      : payload;
+  const nextExtra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (!LOCAL_RANKING_CANONICAL_CONFIG_KEYS.has(key)) {
+      nextExtra[key] = value;
+    }
+  }
+  return {
+    config: normalizeLocalRankingConfig(source),
+    rawJsonExtra: nextExtra,
+  };
+}
+
