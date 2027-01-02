@@ -319,7 +319,11 @@ pub(crate) fn prepare_rpc_params(method: &str, params_json: &str) -> PreparedRpc
     let forward_params_json = serde_json::to_string(&forward_val).unwrap_or_else(|_| "{}".to_owned());
     let canonical_params =
         serde_json::to_string(&sort_json_value(key_val)).unwrap_or_else(|_| "{}".to_owned());
-    let cache_key = format!("{method}:{canonical_params}");
+    let cache_key = if method == "user.related" {
+        format!("{method}:v2:{canonical_params}")
+    } else {
+        format!("{method}:{canonical_params}")
+    };
 
     PreparedRpcParams {
         forward_params_json,
@@ -793,6 +797,13 @@ mod tests {
         assert!(!rec_a.force_refresh);
         assert!(rec_b.force_refresh);
         assert_eq!(rec_a.cache_key, rec_b.cache_key);
+
+        let rel_a = prepare_rpc_params("user.related", r#"{"userId":42}"#);
+        let rel_b = prepare_rpc_params("user.related", r#"{"forceRefresh":true,"userId":42}"#);
+        assert!(rel_a.cache_key.starts_with("user.related:v2:"));
+        assert_eq!(rel_a.cache_key, rel_b.cache_key);
+        assert!(!rel_a.force_refresh);
+        assert!(rel_b.force_refresh);
     }
 
     #[test]
