@@ -224,6 +224,10 @@ export interface RossiReaderSettingsActions {
   readonly onSetUpscaleAuto?: (enabled: boolean) => void;
   readonly onSetUpscaleThreshold?: (threshold: "720P" | "1080P" | "1440P" | "不限") => void;
   readonly onSetUpscaleConditional?: (enabled: boolean) => void;
+  readonly onToggleColorize?: () => void;
+  readonly onSetColorizeMonochromeOnly?: (enabled: boolean) => void;
+  readonly onSetColorizeChroma?: (chroma: number) => void;
+  readonly onSetColorizeLight?: (light: number) => void;
   readonly onTogglePageTranslation?: () => void;
   readonly onSetTranslationDisplayMode?: (mode: TranslateDisplayMode) => void;
   readonly onToggleBilingualPanel?: () => void;

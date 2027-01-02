@@ -61,6 +61,34 @@ export type UpscalePhase =
   | "original_preview"
   | "failed";
 
+export interface ReaderColorizeOptions {
+  readonly enabled: boolean;
+  readonly monochromeOnly: boolean;
+  readonly chroma: number;
+  readonly light: number;
+}
+
+export interface ReaderColorizeState {
+  readonly options: ReaderColorizeOptions;
+  readonly phase: UpscalePhase;
+  readonly progressPercent: number;
+  readonly modelId: string;
+  readonly skipReason?: string;
+  readonly error?: string;
+}
+
+export const DEFAULT_READER_COLORIZE_STATE: ReaderColorizeState = {
+  options: {
+    enabled: false,
+    monochromeOnly: true,
+    chroma: 100,
+    light: 0,
+  },
+  phase: "disabled",
+  progressPercent: 0,
+  modelId: "manga_light_colorizer_v6",
+};
+
 export interface ReaderUpscaleState {
   readonly bookEnabled: boolean;
   readonly forceUpscale: boolean;
@@ -76,6 +104,17 @@ export interface ReaderUpscaleState {
   readonly sourceHeight: number;
   readonly enhancedWidth: number;
   readonly enhancedHeight: number;
+  readonly progressPercent?: number;
+  readonly queuePending?: number;
+  readonly queueTotal?: number;
+  readonly colorizeEnabled?: boolean;
+  readonly colorizeMonochromeOnly?: boolean;
+  readonly colorizeChroma?: number;
+  readonly colorizeLight?: number;
+  readonly colorizePhase?: UpscalePhase;
+  readonly colorizeProgressPercent?: number;
+  readonly colorizeError?: string;
+  readonly colorizeSkipReason?: string;
   readonly skipReason?: string;
   readonly error?: string;
 }

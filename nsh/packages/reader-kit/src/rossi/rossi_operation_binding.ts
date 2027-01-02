@@ -667,3 +667,66 @@ export function hitTestRadialSlot(
   }
   return { level: hit.level, index: hit.index };
 }
+
+/**
+ * Dispatches a `ReaderBindingsEvent` into the Rust Crux `ReaderBindingsState`.
+ * Returns `ok: false` with the Rust error string when validation or conflict gating rejects the event.
+ */
+export function dispatchEditorEvent(
+  bridge: OperationBindingBridge,
+  event: Record<string, unknown>,
+): {
+  readonly ok: boolean;
+  readonly view?: CruxEditorViewSnapshot;
+  readonly effects?: readonly unknown[];
+  readonly error?: string;
+} {
+  if (typeof bridge.editorDispatch !== "function") {
+    return { ok: false, error: "editorDispatch unavailable" };
+  }
+  try {
+    const parsed = JSON.parse(bridge.editorDispatch(JSON.stringify(event))) as {
+      ok?: boolean;
+      error?: string;
+      data?: { view?: CruxEditorViewSnapshot; effects?: readonly unknown[] };
+    };
+    if (!parsed || parsed.ok !== true || !parsed.data?.view) {
+      return { ok: false, error: parsed?.error ?? "editorDispatch failed" };
+    }
+    return { ok: true, view: parsed.data.view, effects: parsed.data.effects ?? [] };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Reads the current immutable `Revisioned<ReaderBindingsView>` snapshot from Rust Crux.
+ */
+export function readEditorViewModel(
+  bridge: OperationBindingBridge,
+): CruxEditorViewSnapshot | null {
+  if (typeof bridge.editorViewModel !== "function") return null;
+  return unwrapOk<CruxEditorViewSnapshot>(bridge.editorViewModel());
+}
+
+/**
+ * Exports the current Rust Crux working bundle (bindings, radialConfig, wheelPaging, switches).
+ */
+export function exportEditorBundle(
+  bridge: OperationBindingBridge,
+): {
+  readonly json: string;
+  readonly bindings: readonly OperationBindingEntry[];
+  readonly wheelPaging?: WheelPaging;
+  readonly bindingsRuntime?: boolean;
+  readonly invertWheelDirection?: boolean;
+} | null {
+  if (typeof bridge.editorExportBundle !== "function") return null;
+  return unwrapOk<{
+    readonly json: string;
+    readonly bindings: readonly OperationBindingEntry[];
+    readonly wheelPaging?: WheelPaging;
+    readonly bindingsRuntime?: boolean;
+    readonly invertWheelDirection?: boolean;
+  }>(bridge.editorExportBundle());
+}

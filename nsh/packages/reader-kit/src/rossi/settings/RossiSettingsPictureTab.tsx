@@ -252,6 +252,64 @@ export function RossiSettingsPictureTab(props: RossiSettingsPictureTabProps) {
         />
       </VenireSettingsFoldout>
 
+      {/* AI Manga Colorization (mirrors MangaColorSection) */}
+      <VenireSettingsFoldout
+        testID="rossi-foldout-colorize"
+        title="AI 漫画上色"
+        summary={
+          u().colorizeEnabled
+            ? u().originalPreview
+              ? "原图对比中"
+              : u().colorizePhase === "applied"
+                ? "已上色"
+                : u().colorizePhase === "processing" || u().colorizePhase === "queued"
+                  ? `处理中 ${Math.round(u().colorizeProgressPercent ?? 0)}%`
+                  : "已开启"
+            : "已关闭"
+        }
+        iconSource={AUTO_AWESOME}
+        defaultExpanded={!props.compact}
+      >
+        <View class="flex-col" style={{ rowGap: 8 }}>
+          <VenireSettingsSwitchRow
+            testID="rossi-picture-colorize"
+            title="启用 AI 漫画上色"
+            description="使用 manga_light_colorizer_v6 对黑白漫画页执行 LAB 色彩融合"
+            value={Boolean(u().colorizeEnabled)}
+            showDescriptions={props.showDescriptions}
+            onChanged={() => props.actions.onToggleColorize?.()}
+          />
+          <VenireSettingsSwitchRow
+            testID="rossi-picture-colorize-mono"
+            title="仅处理黑白页"
+            description="自动跳过已有彩页，避免覆盖原稿色彩"
+            value={u().colorizeMonochromeOnly ?? true}
+            showDescriptions={props.showDescriptions}
+            onChanged={(v) => props.actions.onSetColorizeMonochromeOnly?.(v)}
+          />
+          <VenireSettingsScrubRow
+            testID="rossi-picture-colorize-chroma"
+            label="色度强度"
+            value={u().colorizeChroma ?? 100}
+            min={0}
+            max={100}
+            step={5}
+            suffix="%"
+            onChanged={(v) => props.actions.onSetColorizeChroma?.(v)}
+          />
+          <VenireSettingsScrubRow
+            testID="rossi-picture-colorize-light"
+            label="亮度融合"
+            value={u().colorizeLight ?? 0}
+            min={0}
+            max={25}
+            step={1}
+            suffix="%"
+            onChanged={(v) => props.actions.onSetColorizeLight?.(v)}
+          />
+        </View>
+      </VenireSettingsFoldout>
+
       {/* Image Tuning */}
       {props.compact ? (
         <VenireSettingsFoldout
