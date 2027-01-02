@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "nsh-m3",
+      "version": "0.4.3",
+      "source": "git+https://github.com/H2Sxxa/nsh-m3?rev=main",
+      "commit": "7ded0adfcd7a8b217a7361f7efeb0f70fe6996c1",
+      "dir": "github.com/H2Sxxa/nsh-m3/7ded0adfcd7a8b217a7361f7efeb0f70fe6996c1",
+      "module": "nsh-m3",
+      "exports": {
+        "nsh-m3/icons": "src/icon/tsx/index.ts",
+        "nsh-m3/icons/filled": "src/icon/tsx/filled.ts",
+        "nsh-m3/icons/outlined": "src/icon/tsx/outlined.ts",
+        "nsh-m3/icons/rounded": "src/icon/tsx/rounded.ts",
+        "nsh-m3/icons/rounded-filled": "src/icon/tsx/rounded_filled.ts",
+        "nsh-m3/icons/sharp": "src/icon/tsx/sharp.ts",
+        "nsh-m3/icons/sharp-filled": "src/icon/tsx/sharp_filled.ts"
+      }
+    }
+  ]
+}

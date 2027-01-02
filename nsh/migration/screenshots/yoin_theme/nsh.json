@@ -1,0 +1,12 @@
+{
+  "name": "VenireYoinThemeShowcase",
+  "id": "io.github.hibernalglow.venire.yoinshowcase",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-m3": {
+      "github": "H2Sxxa/nsh-m3",
+      "rev": "main"
+    }
+  }
+}

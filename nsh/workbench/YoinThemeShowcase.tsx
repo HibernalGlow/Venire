@@ -12,7 +12,6 @@
  */
 
 import { mount, signal, Text, View } from "nsh";
-import { Badge, Button, Card, Chip } from "nsh-m3";
 import {
   VenireAmbientAurora,
   VenireThemeProvider,
@@ -65,12 +64,18 @@ function YoinShowcaseInner(props: { readonly onToggleAppearance?: () => void }) 
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", columnGap: 10 }}>
-          <Badge
-            inline
-            label={`Yoin 余韵 · ${theme().isDark ? "Dark" : "Light"}`}
-            containerColor="primaryContainer"
-            contentColor="onPrimaryContainer"
-          />
+          <View
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+              borderRadius: 999,
+              backgroundColor: c().primaryContainer,
+            }}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: "700", color: c().onPrimaryContainer }}>
+              {`Yoin 余韵 · ${theme().isDark ? "Dark" : "Light"}`}
+            </Text>
+          </View>
           <Text style={{ fontSize: 13, color: c().onSurfaceVariant }}>
             {`scheme=expressive · seed=${theme().seed} · room=${rooms().roomRadius}px / gap=${rooms().roomGap}px`}
           </Text>
@@ -115,9 +120,32 @@ function YoinShowcaseInner(props: { readonly onToggleAppearance?: () => void }) 
             Library
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            <Chip variant="filter" selected label="全部" />
-            <Chip variant="filter" label="专辑" />
-            <Chip variant="filter" label="画师" />
+            {[
+              { label: "全部", active: true },
+              { label: "专辑", active: false },
+              { label: "画师", active: false },
+            ].map((chip) => (
+              <View
+                style={{
+                  height: 32,
+                  paddingHorizontal: 14,
+                  borderRadius: 999,
+                  backgroundColor: chip.active ? c().primary : c().surfaceContainerHigh,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: chip.active ? "700" : "500",
+                    color: chip.active ? c().onPrimary : c().onSurfaceVariant,
+                  }}
+                >
+                  {chip.label}
+                </Text>
+              </View>
+            ))}
           </View>
           <View style={{ rowGap: 4 }}>
             {NAV_ITEMS.map((item) => (
@@ -187,11 +215,23 @@ function YoinShowcaseInner(props: { readonly onToggleAppearance?: () => void }) 
                   着色房间层级 · 42% 顶 tint 渐变 · 静止极光 Shader · 20/4/2 分段设置组
                 </Text>
               </View>
-              <Button
-                variant="filled"
-                label={theme().isDark ? "切换浅色" : "切换深色"}
+              <View
+                role="button"
+                accessibilityLabel={theme().isDark ? "切换浅色" : "切换深色"}
                 onPress={props.onToggleAppearance}
-              />
+                style={{
+                  height: 40,
+                  paddingHorizontal: 20,
+                  borderRadius: 999,
+                  backgroundColor: c().primary,
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: "700", color: c().onPrimary }}>
+                  {theme().isDark ? "切换浅色" : "切换深色"}
+                </Text>
+              </View>
             </View>
 
             {/* Cover-Tinted Bento Row */}
@@ -257,14 +297,32 @@ function YoinShowcaseInner(props: { readonly onToggleAppearance?: () => void }) 
               />
             </View>
 
-            <Card variant="filled" radius={20} containerColor="surfaceContainerHigh">
-              <View style={{ padding: 14, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ fontSize: 12.5, color: c().onSurfaceVariant }}>
-                  {`window=${rooms().windowBg}  ·  sidebar=${rooms().sidebarRoomBg}  ·  main=${rooms().roomBg}  ·  topTint=${rooms().roomTopTint}`}
+            <View
+              style={{
+                padding: 14,
+                borderRadius: 20,
+                backgroundColor: c().surfaceContainerHigh,
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <Text style={{ fontSize: 12.5, color: c().onSurfaceVariant }}>
+                {`window=${rooms().windowBg}  ·  sidebar=${rooms().sidebarRoomBg}  ·  main=${rooms().roomBg}  ·  topTint=${rooms().roomTopTint}`}
+              </Text>
+              <View
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: c().secondaryContainer,
+                }}
+              >
+                <Text style={{ fontSize: 11.5, fontWeight: "700", color: c().onSecondaryContainer }}>
+                  M3E / Energy 同级
                 </Text>
-                <Badge inline label="M3E / Energy 同级" containerColor="secondaryContainer" contentColor="onSecondaryContainer" />
               </View>
-            </Card>
+            </View>
           </View>
         </View>
       </View>
@@ -282,7 +340,7 @@ export function YoinThemeShowcase(props: {
     <VenireThemeProvider
       themePackId={YOIN_THEME_PACK_ID}
       preset={props.preset ?? "system"}
-      customSeedColor={props.customSeedColor ?? null}
+      customSeedColor={props.customSeedColor ?? "#6750A4"}
       appearanceOverride={mode()}
     >
       <YoinShowcaseInner
