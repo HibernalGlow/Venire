@@ -27,11 +27,14 @@ use serde::Serialize;
 use serde_json::json;
 use venire_model_runtime::{Engine, ModelStore};
 
+mod platform_services;
+
 #[native_module("venire-freya-nshm")]
 fn native(registry: &mut Registry) {
     registry.module::<FreyaStorageFacade>();
     registry.module::<FreyaDownloadFacade>();
     registry.module::<FreyaModelFacade>();
+    registry.module::<platform_services::FreyaPlatformFacade>();
 }
 
 fn ok_envelope<T: Serialize>(data: T) -> String {

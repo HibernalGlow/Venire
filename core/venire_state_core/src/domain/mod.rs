@@ -12,6 +12,7 @@ pub mod library_guard;
 pub mod me_auth_header;
 pub mod mobile_adapt;
 pub mod novel_progress;
+pub mod platform_services;
 pub mod reactions;
 pub mod reactions_types;
 pub mod reactions_wheel;
