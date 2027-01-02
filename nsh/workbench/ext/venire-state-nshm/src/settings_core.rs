@@ -7,7 +7,9 @@
 use std::sync::{Mutex, OnceLock};
 
 use serde_json::{Value, json};
-use venire_state_core::domain::settings_activity::SettingsActivityState;
+use venire_state_core::domain::settings_activity::{
+    ActivityEntrySpec, ActivityQueryMode, SettingsActivityState,
+};
 use venire_state_core::domain::settings_schema::{SettingCatalog, is_sensitive_key};
 use venire_state_core::domain::settings_search::SettingSearchIndex;
 use venire_state_core::domain::undo_history::{UndoActionKind, UndoCommand, UndoHistoryState};
@@ -85,16 +87,32 @@ fn handle_with_state(state: &mut SettingsCoreState, raw: &str) -> Result<Value, 
             Ok(json!({ "ok": true, "count": hits.len(), "hits": hits }))
         }
         "record_activity" => {
-            let entry_id = msg["entryId"].as_str().ok_or("missing entryId")?;
-            let key = msg["key"].as_str().unwrap_or(entry_id);
+            let key_opt = msg["key"].as_str();
+            let resolved_id = msg["entryId"]
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| {
+                    key_opt
+                        .and_then(|k| state.catalog.resolve(k).map(|def| def.id.clone()))
+                        .or_else(|| key_opt.map(str::to_owned))
+                })
+                .ok_or("missing entryId or key")?;
+            let key = key_opt.unwrap_or(&resolved_id);
             let kind: UndoActionKind = msg
                 .get("kind")
                 .map(|v| serde_json::from_value(v.clone()).map_err(|e| e.to_string()))
                 .transpose()?
                 .unwrap_or(UndoActionKind::UserEdit);
             let timestamp_ms = msg["timestampMs"].as_u64().unwrap_or(0);
-            let recorded = state.activity.record_edit(entry_id, key, kind, timestamp_ms);
-            Ok(json!({ "ok": true, "recorded": recorded, "len": state.activity.len() }))
+            let recorded = state
+                .activity
+                .record_edit(&resolved_id, key, kind, timestamp_ms);
+            Ok(json!({
+                "ok": true,
+                "entryId": resolved_id,
+                "recorded": recorded,
+                "len": state.activity.len(),
+            }))
         }
         "activity_recent" => {
             let limit = msg["limit"].as_u64().unwrap_or(10) as usize;
@@ -103,6 +121,30 @@ fn handle_with_state(state: &mut SettingsCoreState, raw: &str) -> Result<Value, 
         "activity_frequent" => {
             let limit = msg["limit"].as_u64().unwrap_or(10) as usize;
             Ok(json!({ "ok": true, "items": state.activity.frequent(limit) }))
+        }
+        "activity_top" => {
+            let mode: ActivityQueryMode = msg
+                .get("mode")
+                .map(|v| serde_json::from_value(v.clone()).map_err(|e| e.to_string()))
+                .transpose()?
+                .unwrap_or(ActivityQueryMode::Recent);
+            let limit = msg["limit"].as_u64().unwrap_or(10) as usize;
+            let now_ms = msg["nowMs"].as_u64().unwrap_or(0);
+            let entries: Vec<ActivityEntrySpec> = match msg.get("entries") {
+                Some(raw_entries) => {
+                    serde_json::from_value(raw_entries.clone()).map_err(|e| e.to_string())?
+                }
+                None => state
+                    .catalog
+                    .all()
+                    .map(|def| ActivityEntrySpec {
+                        id: def.id.clone(),
+                        keys: def.keys.clone(),
+                    })
+                    .collect(),
+            };
+            let items = state.activity.top_entries(&entries, mode, limit, now_ms);
+            Ok(json!({ "ok": true, "mode": mode, "items": items }))
         }
         "undo_push" => {
             let workspace_id = msg["workspaceId"].as_str().unwrap_or("default");
@@ -216,8 +258,32 @@ mod tests {
         .unwrap();
         assert_eq!(r3["recorded"], true);
 
+        let r4 = handle_with_state(
+            &mut state,
+            r#"{"op":"record_activity","key":"cards.cardInfoStyle","kind":"user_edit","timestampMs":200}"#,
+        )
+        .unwrap();
+        assert_eq!(r4["recorded"], true);
+        assert_eq!(r4["entryId"], "cards.surface");
+
         let recent = handle_with_state(&mut state, r#"{"op":"activity_recent","limit":5}"#).unwrap();
-        assert_eq!(recent["items"][0]["entry_id"], "cards.title");
+        assert_eq!(recent["items"][0]["entry_id"], "cards.surface");
+
+        let top_recent = handle_with_state(
+            &mut state,
+            r#"{"op":"activity_top","mode":"recent","limit":2,"nowMs":200}"#,
+        )
+        .unwrap();
+        assert_eq!(top_recent["items"][0]["id"], "cards.surface");
+        assert_eq!(top_recent["items"][1]["id"], "cards.title");
+
+        let top_freq = handle_with_state(
+            &mut state,
+            r#"{"op":"activity_top","entries":[{"id":"cards.title","keys":["cards.cardShowTitle"]},{"id":"cards.surface","keys":["cards.cardInfoStyle"]}],"mode":"frequent","limit":5,"nowMs":200}"#,
+        )
+        .unwrap();
+        assert_eq!(top_freq["items"].as_array().unwrap().len(), 2);
+        assert!(top_freq["items"][0]["decayedScore"].as_f64().unwrap() > 0.0);
 
         // Undo/redo isolated per workspace
         let pushed = handle_with_state(
