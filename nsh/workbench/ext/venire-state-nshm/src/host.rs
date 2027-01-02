@@ -129,7 +129,7 @@ fn dispatch(runtime: &VenireStateRuntime, event: VenireEvent, mut settings: Opti
             HostOperation::RunRossiCloudSync{..} | HostOperation::RunRossiBackupExport{..} | HostOperation::RunRossiBackupRestore{..} => {
                 let job = Job { request:req, generation:GENERATION.load(Ordering::Relaxed), settings:settings.take(), reply:reply.take() };
                 let mut failed = match WORKER.as_ref() {
-                    Some(tx) => match tx.try_send(job) { Ok(()) => continue, Err(err) => err.into_inner() },
+                    Some(tx) => match tx.try_send(job) { Ok(()) => continue, Err(mpsc::TrySendError::Full(job) | mpsc::TrySendError::Disconnected(job)) => job },
                     None => job,
                 };
                 let result = complete(runtime,&mut failed.request,Err("worker_unavailable"));
