@@ -468,17 +468,18 @@ export function Icon(props: {
 
 export function Switch(props: {
   testID?: string;
+  label?: string;
   checked?: boolean;
   accessibilityLabel?: string;
-  onChange?: (v: boolean) => void;
+  onChange?: (e: { checked: boolean }) => void;
 }) {
   const on = Boolean(props.checked);
-  return (
+  const toggle = (
     <View
-      testID={props.testID}
+      testID={props.label ? undefined : props.testID}
       role="switch"
-      accessibilityLabel={props.accessibilityLabel}
-      onPress={() => props.onChange?.(!on)}
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
+      onPress={props.label ? undefined : () => props.onChange?.({ checked: !on })}
       style={{
         width: 50,
         height: 30,
@@ -507,6 +508,21 @@ export function Switch(props: {
       />
     </View>
   );
+  if (!props.label) return toggle;
+  return (
+    <View
+      testID={props.testID}
+      role="switch"
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
+      onPress={() => props.onChange?.({ checked: !on })}
+      class="flex-row items-center justify-between gap-3"
+    >
+      <Text class="flex-1 text-sm" style={{ color: resolveRole("onSurface", DARK_COLORS.onSurface) }}>
+        {props.label}
+      </Text>
+      {toggle}
+    </View>
+  );
 }
 
 export function Slider(props: {
@@ -516,7 +532,8 @@ export function Slider(props: {
   max?: number;
   step?: number;
   accessibilityLabel?: string;
-  onChange?: (v: number) => void;
+  onChange?: (e: { value: number }) => void;
+  onChangeEnd?: (e: { value: number }) => void;
 }) {
   const min = props.min ?? 0;
   const max = props.max ?? 100;
