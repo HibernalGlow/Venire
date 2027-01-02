@@ -6,6 +6,12 @@ pub struct StateFacade;
 
 #[module]
 impl StateFacade {
+    /// Resolve desktop sidebar group names and membership for one site.
+    pub fn sidebar_groups(request_json: String) -> String {
+        use venire_state_core::domain::sidebar_groups::resolve;
+        wire::response(wire::decode(&request_json).and_then(resolve))
+    }
+
     /// Project one brightness profile and optionally apply a background edit.
     pub fn system_material(request_json: String) -> String {
         use venire_state_core::domain::system_material::resolve;

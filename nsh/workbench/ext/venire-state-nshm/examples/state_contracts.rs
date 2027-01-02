@@ -6,6 +6,7 @@ use venire_state_nshm::*;
 #[derive(JsonSchema)]
 #[allow(dead_code)]
 struct Inputs {
+    sidebar_groups: venire_state_core::domain::sidebar_groups::SidebarGroupsRequest,
     event: StateEvent,
     command: StateCommand,
 }
@@ -13,6 +14,7 @@ struct Inputs {
 #[derive(JsonSchema)]
 #[allow(dead_code)]
 struct Outputs {
+    sidebar_groups: venire_state_core::domain::sidebar_groups::SidebarGroupsView,
     snapshot: RevisionedViewModel,
     dispatch: DispatchResult,
     subscribe: SubscribeResult,
