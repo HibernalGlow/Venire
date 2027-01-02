@@ -9,6 +9,7 @@ pub mod detail_gesture;
 pub mod feed_density;
 pub mod image_detail;
 pub mod library_guard;
+pub mod local_ranking;
 pub mod me_auth_header;
 pub mod mobile_adapt;
 pub mod novel_progress;
