@@ -28,11 +28,11 @@ export function PtiloTranslatedText(props: PtiloTranslatedTextProps) {
     <View style={{ flexDirection: "column", gap: 4 }}>
       {mode() === "translated" && hasTranslation() ? (
         <Text
-          style={() => ({
+          style={{
             fontSize: size(),
             lineHeight: leading(),
             color: theme().colors.onSurface,
-          })}
+          }}
         >
           {props.translated ?? ""}
         </Text>
@@ -41,20 +41,20 @@ export function PtiloTranslatedText(props: PtiloTranslatedTextProps) {
       {mode() === "bilingual" && hasTranslation() ? (
         <View style={{ flexDirection: "column", gap: 3 }}>
           <Text
-            style={() => ({
+            style={{
               fontSize: size(),
               lineHeight: leading(),
               color: theme().colors.onSurface,
-            })}
+            }}
           >
             {props.translated ?? ""}
           </Text>
           <Text
-            style={() => ({
+            style={{
               fontSize: Math.max(11, size() - 1),
               lineHeight: Math.max(16, leading() - 2),
               color: theme().colors.onSurfaceVariant,
-            })}
+            }}
           >
             {props.original}
           </Text>
@@ -63,11 +63,11 @@ export function PtiloTranslatedText(props: PtiloTranslatedTextProps) {
 
       {mode() === "original" || !hasTranslation() ? (
         <Text
-          style={() => ({
+          style={{
             fontSize: size(),
             lineHeight: leading(),
             color: theme().colors.onSurface,
-          })}
+          }}
         >
           {props.original}
         </Text>

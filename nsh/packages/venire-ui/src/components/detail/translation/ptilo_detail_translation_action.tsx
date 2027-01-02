@@ -61,7 +61,7 @@ export function PtiloDetailTranslateAction(
           onPress={() => {
             if (!busy()) props.onTranslate?.();
           }}
-          style={() => ({
+          style={{
             height: props.compact ? 32 : 36,
             paddingHorizontal: props.compact ? 8 : 10,
             borderRadius: props.onOpenMenu ? 10 : 999,
@@ -74,11 +74,11 @@ export function PtiloDetailTranslateAction(
               : active()
                 ? theme().colors.primaryContainer
                 : theme().colors.surfaceContainerHigh,
-          })}
+          }}
         >
           {busy() ? (
             <View
-              style={() => ({
+              style={{
                 width: 14,
                 height: 14,
                 borderRadius: 999,
@@ -86,7 +86,7 @@ export function PtiloDetailTranslateAction(
                 borderColor: active()
                   ? theme().colors.onPrimaryContainer
                   : theme().colors.primary,
-              })}
+              }}
             />
           ) : (
             <DetailGlyph
@@ -103,7 +103,7 @@ export function PtiloDetailTranslateAction(
           )}
           {!props.compact ? (
             <Text
-              style={() => ({
+              style={{
                 fontSize: 12,
                 fontWeight: "600",
                 color: hasError()
@@ -111,7 +111,7 @@ export function PtiloDetailTranslateAction(
                   : active()
                     ? theme().colors.onPrimaryContainer
                     : theme().colors.onSurface,
-              })}
+              }}
             >
               {buttonLabel()}
             </Text>
@@ -123,14 +123,14 @@ export function PtiloDetailTranslateAction(
             role="button"
             accessibilityLabel="打开翻译选项菜单"
             onPress={() => props.onOpenMenu?.()}
-            style={() => ({
+            style={{
               width: 28,
               height: props.compact ? 32 : 36,
               borderRadius: 10,
               alignItems: "center",
               justifyContent: "center",
               backgroundColor: theme().colors.surfaceContainerHigh,
-            })}
+            }}
           >
             <DetailGlyph
               name="chevronDown"
@@ -143,10 +143,10 @@ export function PtiloDetailTranslateAction(
 
       {hasError() && !props.compact ? (
         <Text
-          style={() => ({
+          style={{
             fontSize: 11,
             color: theme().colors.error,
-          })}
+          }}
         >
           {errorMessage()}
         </Text>
@@ -208,20 +208,20 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
         }}
       >
         <Text
-          style={() => ({
+          style={{
             fontSize: 16,
             fontWeight: "700",
             color: theme().colors.onSurface,
-          })}
+          }}
         >
           {props.title ?? "本地翻译模型"}
         </Text>
         {props.description ? (
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               color: theme().colors.onSurfaceVariant,
-            })}
+            }}
           >
             {props.description}
           </Text>
@@ -229,10 +229,10 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
 
         <View style={{ flexDirection: "column", gap: 6 }}>
           <Text
-            style={() => ({
+            style={{
               fontSize: 12,
               color: theme().colors.onSurfaceVariant,
-            })}
+            }}
           >
             {`推荐模型：${formatIndexTranslationModelLabel(model())}`}
           </Text>
@@ -262,7 +262,7 @@ export function PtiloLocalModelDialog(props: PtiloLocalModelDialogProps) {
         />
 
         {errorText().length > 0 ? (
-          <Text style={() => ({ fontSize: 12, color: theme().colors.error })}>
+          <Text style={{ fontSize: 12, color: theme().colors.error }}>
             {errorText()}
           </Text>
         ) : null}

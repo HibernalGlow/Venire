@@ -46,7 +46,7 @@ export function PtiloTagOriginBadge(props: PtiloTagOriginBadgeProps) {
   return origin() !== "original" ? (
     <View
       accessibilityLabel={`翻译来源：${text()}`}
-      style={() => ({
+      style={{
         flexDirection: "row",
         alignItems: "center",
         gap: 3,
@@ -54,7 +54,7 @@ export function PtiloTagOriginBadge(props: PtiloTagOriginBadgeProps) {
         paddingVertical: 2,
         borderRadius: 999,
         backgroundColor: badgeColors().bg,
-      })}
+      }}
     >
       <DetailGlyph
         name="translate"
@@ -62,11 +62,11 @@ export function PtiloTagOriginBadge(props: PtiloTagOriginBadgeProps) {
         color={() => badgeColors().fg}
       />
       <Text
-        style={() => ({
+        style={{
           fontSize: 10,
           fontWeight: "600",
           color: badgeColors().fg,
-        })}
+        }}
       >
         {text()}
       </Text>
