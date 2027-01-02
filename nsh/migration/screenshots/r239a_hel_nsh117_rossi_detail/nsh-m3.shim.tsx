@@ -486,10 +486,10 @@ export function Switch(props: {
         borderRadius: 15,
         padding: 3,
         borderWidth: on ? 0 : 1.5,
-        borderColor: resolveRole("outline", DARK_COLORS.outline),
+        borderColor: resolveRole("outline", currentIsDark() ? DARK_COLORS.outline : LIGHT_COLORS.outline),
         backgroundColor: on
-          ? resolveRole("primary", DARK_COLORS.primary)
-          : resolveRole("surfaceContainerHighest", DARK_COLORS.surfaceContainerHighest),
+          ? resolveRole("primary", currentIsDark() ? DARK_COLORS.primary : LIGHT_COLORS.primary)
+          : resolveRole("surfaceContainerHighest", currentIsDark() ? DARK_COLORS.surfaceContainerHighest : LIGHT_COLORS.surfaceContainerHighest),
         flexDirection: "row",
         alignItems: "center",
         justifyContent: on ? "flex-end" : "flex-start",
@@ -517,7 +517,7 @@ export function Switch(props: {
       onPress={() => props.onChange?.({ checked: !on })}
       class="flex-row items-center justify-between gap-3"
     >
-      <Text class="flex-1 text-sm" style={{ color: resolveRole("onSurface", DARK_COLORS.onSurface) }}>
+      <Text class="flex-1 text-sm" style={{ color: resolveRole("onSurface", currentIsDark() ? DARK_COLORS.onSurface : LIGHT_COLORS.onSurface) }}>
         {props.label}
       </Text>
       {toggle}
