@@ -459,28 +459,124 @@ pub enum SearchInputMode {
     Id,
 }
 
+/// Canonical 8-source IDs shown in `search-visibility.png` (`图源搜索入口与历史可见性`).
+pub const CANONICAL_SEARCH_SOURCE_IDS: [&str; 8] = [
+    "pixiv",
+    "all_prisma",
+    "pawchive",
+    "kemono",
+    "coomer",
+    "danbooru",
+    "gelbooru",
+    "e621",
+];
+
+/// Three-state visibility override per search source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceVisibilityMode {
+    #[default]
+    Auto,
+    ForceShow,
+    ForceHide,
+}
+
+impl SourceVisibilityMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::ForceShow => "force_show",
+            Self::ForceHide => "force_hide",
+        }
+    }
+}
+
+/// Resolve whether a source is visible given its override and workspace enable flag.
+pub fn resolve_source_visibility(
+    mode: SourceVisibilityMode,
+    enabled_in_workspace: bool,
+) -> bool {
+    match mode {
+        SourceVisibilityMode::Auto => enabled_in_workspace,
+        SourceVisibilityMode::ForceShow => true,
+        SourceVisibilityMode::ForceHide => false,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchFilterState {
+    #[serde(default = "default_sort_label")]
     pub sort_label: String,
+    #[serde(default = "default_unlimited")]
     pub users_tier: String,
+    #[serde(default = "default_unlimited")]
     pub min_bookmarks: String,
+    #[serde(default = "default_all")]
     pub ai_mode: String,
+    #[serde(default = "default_all")]
     pub r18_mode: String,
+    #[serde(default = "default_all")]
+    pub aspect_mode: String,
+    #[serde(default = "default_all")]
+    pub resolution_tier: String,
+    #[serde(default = "default_work_type")]
+    pub work_type: String,
+    #[serde(default = "default_all")]
+    pub date_range_preset: String,
+    #[serde(default)]
+    pub start_date: String,
+    #[serde(default)]
+    pub end_date: String,
+    #[serde(default)]
+    pub hide_bookmarked: bool,
+    #[serde(default)]
+    pub hide_violation: bool,
+}
+
+fn default_sort_label() -> String {
+    "最新".to_string()
+}
+
+fn default_unlimited() -> String {
+    "不限".to_string()
+}
+
+fn default_all() -> String {
+    "all".to_string()
+}
+
+fn default_work_type() -> String {
+    "illust_ugoira".to_string()
 }
 
 impl Default for SearchFilterState {
     fn default() -> Self {
         Self {
-            sort_label: "最新".to_string(),
-            users_tier: "不限".to_string(),
-            min_bookmarks: "不限".to_string(),
-            ai_mode: "all".to_string(),
-            r18_mode: "all".to_string(),
+            sort_label: default_sort_label(),
+            users_tier: default_unlimited(),
+            min_bookmarks: default_unlimited(),
+            ai_mode: default_all(),
+            r18_mode: default_all(),
+            aspect_mode: default_all(),
+            resolution_tier: default_all(),
+            work_type: default_work_type(),
+            date_range_preset: default_all(),
+            start_date: String::new(),
+            end_date: String::new(),
+            hide_bookmarked: false,
+            hide_violation: false,
         }
     }
 }
 
 impl SearchFilterState {
+    pub fn date_filter_disables_popular(&self) -> bool {
+        let preset = self.date_range_preset.trim();
+        (!preset.is_empty() && preset != "all")
+            || !self.start_date.trim().is_empty()
+            || !self.end_date.trim().is_empty()
+    }
+
     pub fn active_count(&self) -> usize {
         let mut count = 0usize;
         if !self.sort_label.is_empty() && self.sort_label != "最新" {
@@ -498,7 +594,82 @@ impl SearchFilterState {
         if self.r18_mode != "all" {
             count += 1;
         }
+        if !self.aspect_mode.is_empty() && self.aspect_mode != "all" {
+            count += 1;
+        }
+        if !self.resolution_tier.is_empty() && self.resolution_tier != "all" {
+            count += 1;
+        }
+        if !self.work_type.is_empty() && self.work_type != "illust_ugoira" {
+            count += 1;
+        }
+        if self.date_filter_disables_popular() {
+            count += 1;
+        }
+        if self.hide_bookmarked {
+            count += 1;
+        }
+        if self.hide_violation {
+            count += 1;
+        }
         count
+    }
+
+    pub fn effective_query_preview(&self, base_query: &str, source: SearchSource) -> String {
+        let mut tokens: Vec<String> = Vec::new();
+        let trimmed = apply_users_tier(base_query, &self.users_tier, source);
+        if !trimmed.is_empty() {
+            tokens.push(trimmed);
+        }
+        if parse_min_bookmarks(&self.min_bookmarks) > 0 {
+            tokens.push(format!("收藏≥{}", parse_min_bookmarks(&self.min_bookmarks)));
+        }
+        match self.aspect_mode.as_str() {
+            "landscape" => tokens.push("横图".to_string()),
+            "portrait" => tokens.push("竖图".to_string()),
+            "square" => tokens.push("方形".to_string()),
+            _ => {}
+        }
+        match self.resolution_tier.as_str() {
+            "hi3k" => tokens.push("≥3000px".to_string()),
+            "mid1k3k" => tokens.push("1k~3k".to_string()),
+            "low999" => tokens.push("≤999px".to_string()),
+            _ => {}
+        }
+        match self.work_type.as_str() {
+            "illust" => tokens.push("插画".to_string()),
+            "ugoira" => tokens.push("动图".to_string()),
+            "manga" => tokens.push("漫画".to_string()),
+            _ => {}
+        }
+        match self.ai_mode.as_str() {
+            "hide" => tokens.push("-AI".to_string()),
+            "only" => tokens.push("仅AI".to_string()),
+            _ => {}
+        }
+        match self.r18_mode.as_str() {
+            "hide" => tokens.push("全年龄".to_string()),
+            "only" => tokens.push("R-18".to_string()),
+            _ => {}
+        }
+        if self.date_range_preset == "custom"
+            && (!self.start_date.trim().is_empty() || !self.end_date.trim().is_empty())
+        {
+            tokens.push(format!(
+                "{}~{}",
+                self.start_date.trim(),
+                self.end_date.trim()
+            ));
+        } else if !self.date_range_preset.is_empty() && self.date_range_preset != "all" {
+            tokens.push(self.date_range_preset.clone());
+        }
+        if self.hide_bookmarked {
+            tokens.push("过滤已收藏".to_string());
+        }
+        if self.hide_violation {
+            tokens.push("屏蔽疑似违规".to_string());
+        }
+        tokens.join(" · ")
     }
 
     pub fn reset(&mut self) -> bool {
@@ -709,6 +880,26 @@ pub fn query(raw_json: &str) -> Result<Value, String> {
             .unwrap_or_default();
             Ok(json!({ "count": filters.active_count() }))
         }
+        "visibility_sources" => {
+            Ok(json!({
+                "sources": CANONICAL_SEARCH_SOURCE_IDS,
+                "defaultMode": SourceVisibilityMode::Auto.as_str()
+            }))
+        }
+        "effective_query_preview" => {
+            let filters: SearchFilterState = serde_json::from_value(
+                payload.get("filters").cloned().unwrap_or_else(|| json!({})),
+            )
+            .unwrap_or_default();
+            let base_query = payload.get("query").and_then(Value::as_str).unwrap_or("");
+            let source_raw = payload.get("source").and_then(Value::as_str).unwrap_or("pixiv");
+            let source = SearchSource::parse(source_raw).unwrap_or(SearchSource::Pixiv);
+            Ok(json!({
+                "query": filters.effective_query_preview(base_query, source),
+                "activeCount": filters.active_count(),
+                "dateDisablesPopular": filters.date_filter_disables_popular()
+            }))
+        }
         other => Err(format!("unknown_search_op: {other}")),
     }
 }
@@ -897,5 +1088,26 @@ mod tests {
         let norm = query(r#"{"op":"canonical_id","source":"Yande.re","nativeId":"99"}"#).unwrap();
         assert_eq!(norm["id"], "booru:yandere:99");
         assert!(query(r#"{"op":"unknown"}"#).is_err());
+    }
+
+    #[test]
+    fn visibility_and_extended_filter_preview_match_spec() {
+        assert_eq!(CANONICAL_SEARCH_SOURCE_IDS.len(), 8);
+        assert!(resolve_source_visibility(SourceVisibilityMode::Auto, true));
+        assert!(!resolve_source_visibility(SourceVisibilityMode::Auto, false));
+        assert!(resolve_source_visibility(SourceVisibilityMode::ForceShow, false));
+        assert!(!resolve_source_visibility(SourceVisibilityMode::ForceHide, true));
+
+        let vis = query(r#"{"op":"visibility_sources"}"#).unwrap();
+        assert_eq!(vis["sources"].as_array().unwrap().len(), 8);
+
+        let preview = query(
+            r#"{"op":"effective_query_preview","source":"pixiv","query":"miku","filters":{"min_bookmarks":"300+","date_range_preset":"custom","start_date":"2026-10-01","end_date":"2026-12-15","aspect_mode":"landscape"}}"#,
+        )
+        .unwrap();
+        assert_eq!(preview["dateDisablesPopular"], true);
+        assert_eq!(preview["activeCount"], 3);
+        assert!(preview["query"].as_str().unwrap().contains("2026-10-01~2026-12-15"));
+        assert!(preview["query"].as_str().unwrap().contains("横图"));
     }
 }

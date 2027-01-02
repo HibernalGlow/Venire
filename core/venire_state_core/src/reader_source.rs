@@ -1,5 +1,8 @@
 //! Image Reader source resolution runs on the host's I/O worker. Only metadata
 //! crosses the Ptilo RPC boundary. Pixels stay in the reader engine.
+mod matched;
+pub use matched::filter_matched_indices;
+
 use crate::StateError;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

@@ -167,6 +167,9 @@ pub struct BubbleView {
     pub overflow_open: bool,
     pub detail_id: Option<String>,
     pub detail_page: usize,
+    /// Visible portion of the active workspace's history, oldest first.
+    #[serde(default)]
+    pub detail_tab_ids: Vec<String>,
     pub last_wakeup_message: Option<String>,
     pub live_workspace_count: usize,
     pub estimated_retained_cache_bytes: i64,
@@ -749,6 +752,12 @@ impl BubbleState {
             overflow_open: s.overflow_open(),
             detail_id,
             detail_page,
+            detail_tab_ids: active
+                .map(|w| {
+                    let ids = &w.local_detail_stack;
+                    ids[ids.len().saturating_sub(12)..].to_vec()
+                })
+                .unwrap_or_default(),
             last_wakeup_message: s.last_wakeup_message().map(str::to_owned),
             live_workspace_count: s.live_workspace_count(),
             estimated_retained_cache_bytes: s.estimated_retained_cache_bytes(),

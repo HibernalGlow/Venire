@@ -211,6 +211,8 @@ fn normalize(zone: &mut Value) {
             .clamp(280., 820.)
             .round() as u32
     );
+    // Missing in Flutter-era profiles. Keep sub-percent slider values intact.
+    zone["moduleFrame"] = json!(zone["moduleFrame"].as_f64().unwrap_or(0.).clamp(0., 100.));
     zone["tabsMaxWidth"] = json!(
         zone["tabsMaxWidth"]
             .as_f64()
@@ -328,7 +330,7 @@ fn patch_valid(fields: &Value) -> bool {
                 "narrowWidthFallbackStyle" => {
                     matches!(v.as_str(), Some("floatingCenter" | "domeSheet"))
                 }
-                "sidebarWidth" | "tabsMaxWidth" => v.is_number(),
+                "sidebarWidth" | "tabsMaxWidth" | "moduleFrame" => v.is_number(),
                 "sidebarPinned"
                 | "autoAdaptForNarrowWidth"
                 | "showDragHandle"

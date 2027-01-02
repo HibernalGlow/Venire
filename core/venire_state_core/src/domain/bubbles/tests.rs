@@ -437,8 +437,8 @@ fn batch_dismiss_variants_match_flutter_semantics_and_collapse_when_empty() {
             .data
             .bubbles
             .workspaces
-            .iter()
-            .map(|w| w.workspace_id.as_str())
+            .into_iter()
+            .map(|w| w.workspace_id)
             .collect::<Vec<_>>()
     };
     assert_eq!(ids(), vec!["ws-3", "ws-2", "ws-1"]);
@@ -494,9 +494,52 @@ fn wakeup_message_projects_on_dormant_restore_and_consumes_without_persisting() 
         json!({"op":"selectWorkspace","workspaceId":dormant_id}),
     );
     let msg = rt.view().data.bubbles.last_wakeup_message.clone();
-    assert!(msg.as_deref().is_some_and(|s| s.contains("已从后台休眠恢复")));
+    assert!(
+        msg.as_deref()
+            .is_some_and(|s| s.contains("已从后台休眠恢复"))
+    );
     rt.drain_host_buffer();
     send(&rt, json!({"op":"consumeWakeupMessage"}));
     assert!(rt.view().data.bubbles.last_wakeup_message.is_none());
     assert!(rt.drain_host_buffer().is_empty());
+}
+
+#[test]
+fn detail_tabs_project_active_history_only_and_preserve_back_navigation() {
+    let rt = VenireStateRuntime::buffered();
+    send(
+        &rt,
+        json!({"op":"openArtist","artistId":"88","artistName":"B"}),
+    );
+    let view = || rt.view().data.bubbles;
+    let owner = view().selected_workspace_id.unwrap();
+    let open = |n| {
+        send(
+            &rt,
+            json!({"op":"openLocalDetail","workspaceId":owner,"workId":format!("art:{n}")}),
+        );
+    };
+    for i in 0..14 {
+        open(i);
+    }
+    assert_eq!(view().detail_tab_ids.len(), 12);
+    assert_eq!(view().detail_tab_ids[0], "art:2");
+    open(6);
+    assert_eq!(view().detail_tab_ids[11], "art:6");
+    assert_eq!(view().detail_id.as_deref(), Some("art:6"));
+    send(&rt, json!({"op":"navigateBackInWorkspace"}));
+    assert_eq!(view().detail_id.as_deref(), Some("art:13"));
+    send(
+        &rt,
+        json!({"op":"openArtist","artistId":"89","artistName":"C"}),
+    );
+    assert!(view().detail_tab_ids.is_empty());
+    send(&rt, json!({"op":"selectWorkspace","workspaceId":owner}));
+    assert_eq!(view().detail_tab_ids[11], "art:13");
+    send(
+        &rt,
+        json!({"op":"closeAllLocalDetails","workspaceId":owner}),
+    );
+    assert!(view().detail_tab_ids.is_empty());
+    assert!(view().detail_id.is_none());
 }

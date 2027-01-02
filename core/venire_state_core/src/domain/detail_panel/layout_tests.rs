@@ -178,3 +178,43 @@ fn reset_restores_global_preview_and_preserves_custom_scenes_and_extensions() {
     assert_eq!(reset["imageLoadFrame"]["enabled"], true);
     assert_eq!(reset["controlDial"], cfg["controlDial"]);
 }
+
+#[test]
+fn module_frame_is_continuous_scoped_and_resettable() {
+    let initial = run(
+        &json!({"default":{"tabsMode":"inline"}}),
+        "global",
+        json!({"kind":"hydrate"}),
+    );
+    assert_eq!(initial["globalZone"]["moduleFrame"], 0.0);
+    let patch = |value: f64| json!({"kind":"patch","fields":{"moduleFrame":value}});
+    let global = run(&initial, "global", patch(126.));
+    let custom = run(&global, "following", patch(37.125));
+    let restored = run(&custom, "global", json!({"kind":"hydrate"}));
+    assert_eq!(restored["globalZone"]["moduleFrame"], 100.);
+    assert_eq!(
+        restored["contextOverrides"]["following"]["moduleFrame"],
+        37.125
+    );
+    assert_eq!(
+        restored["contextOverrides"]["following"]["moduleOrder"],
+        initial["globalZone"]["moduleOrder"]
+    );
+    let cleared = run(&restored, "following", json!({"kind":"reset"}));
+    assert!(cleared["contextOverrides"]["following"].is_null());
+    assert_eq!(
+        run(&cleared, "global", json!({"kind":"reset"}))["globalZone"]["moduleFrame"],
+        0.
+    );
+    assert_eq!(
+        run(&global, "global", patch(-1.))["globalZone"]["moduleFrame"],
+        0.
+    );
+    let invalid = dispatch(
+        &mut Runtime::default(),
+        &global,
+        "global",
+        json!({"kind":"patch","fields":{"moduleFrame":"100"}}),
+    );
+    assert_eq!(invalid["snapshot"]["revision"], 0);
+}
