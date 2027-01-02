@@ -53,8 +53,52 @@ export {
 } from "./VenireAmbientAurora";
 export {
   VenireThemeGallery,
+  type VenireThemeGalleryPage,
   type VenireThemeGalleryProps,
 } from "./VenireThemeGallery";
+export {
+  VenireBackdropArtwork,
+  VenireExplicitBadge,
+  VenireReleaseLabel,
+  VenireScoreCookie,
+  VenireScoreSeal,
+  VenireServiceAvatar,
+  formatScoreLabel,
+  type VenireBackdropArtworkProps,
+  type VenireBackdropKind,
+  type VenireMemoryMark,
+  type VenireMusicService,
+  type VenireScoreCookieProps,
+  type VenireScoreSealProps,
+  type VenireServiceAvatarProps,
+} from "./VenireMediaArtwork";
+export {
+  VenireFocusBackdrop,
+  VenireHalftoneEdgeDissolve,
+  VenireKbdCap,
+  VenirePlayerBottomBar,
+  VenireRatingBar,
+  VenireTipBubble,
+  VenireWaveProgressBar,
+  type VenirePlayerBottomBarProps,
+  type VenireRatingBarProps,
+  type VenireWaveProgressBarProps,
+} from "./VenirePlayerWidgets";
+export {
+  VenireAboutReceipt,
+  VenireAlbumAboutCard,
+  VenireDashedRule,
+  VenireDashedSticky,
+  VenireDotPaper,
+  VenireNotesClipping,
+  VenireStickyNote,
+  VenireTrackTicket,
+  type VenireTrackTicketProps,
+} from "./VenireScrapbookWidgets";
+export {
+  lerpOklabHexColor,
+  toneBackdropColors,
+} from "../../tokens/theme_packs";
 export {
   VenireThemeContext,
   VenireThemeProvider,
