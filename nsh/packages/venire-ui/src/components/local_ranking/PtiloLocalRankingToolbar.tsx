@@ -8,7 +8,7 @@
  */
 
 import { Text, View } from "nsh";
-import { ButtonGroup, ButtonGroupItem, Chip, IconButton } from "nsh-m3";
+import { Chip, IconButton } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../expressive/expressive_theme";
 import { PtiloRankingGlyph } from "./PtiloLocalRankingGlyph";
 
@@ -33,6 +33,7 @@ export function PtiloLocalRankingToolbar(
   const fieldBg = () => theme().colors.surfaceContainer;
   const borderColor = () => theme().colors.outlineVariant;
   const muted = () => theme().colors.onSurfaceVariant;
+  const primary = () => theme().colors.primary;
 
   const filterBadge = props.filterCount ?? 0;
 
@@ -76,21 +77,58 @@ export function PtiloLocalRankingToolbar(
         </Text>
       </View>
 
-      {/* Connected Sort & Period Selector Group (reusing nsh-m3 ButtonGroup) */}
-      <ButtonGroup variant="connected" size="extraSmall" spacing={2} accessibilityLabel="排序与时间范围">
-        <ButtonGroupItem
-          testID="ptilo-local-ranking-sort"
-          label={props.sortLabel()}
-          accessibilityLabel={`切换排序，当前 ${props.sortLabel()}`}
-          onPress={() => props.onPressSort?.()}
-        />
-        <ButtonGroupItem
-          testID="ptilo-local-ranking-period"
-          label={props.periodLabel()}
-          accessibilityLabel={`切换周期，当前 ${props.periodLabel()}`}
-          onPress={() => props.onPressPeriod?.()}
-        />
-      </ButtonGroup>
+      {/* Inline Sort & Period Dropdown Triggers matching Dart menuLabel (height: 44, icon 17, chevronDown 16) */}
+      <View
+        role="button"
+        testID="ptilo-local-ranking-sort"
+        accessibilityLabel={`切换排序，当前 ${props.sortLabel()}`}
+        onPress={() => props.onPressSort?.()}
+        style={{
+          height: 44,
+          paddingHorizontal: 6,
+          flexDirection: "row",
+          alignItems: "center",
+          columnGap: 4,
+        }}
+      >
+        <PtiloRankingGlyph name="sort" size={17} color={primary} />
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "500",
+            color: primary(),
+          }}
+        >
+          {props.sortLabel()}
+        </Text>
+        <PtiloRankingGlyph name="chevronDown" size={16} color={primary} />
+      </View>
+
+      <View
+        role="button"
+        testID="ptilo-local-ranking-period"
+        accessibilityLabel={`切换周期，当前 ${props.periodLabel()}`}
+        onPress={() => props.onPressPeriod?.()}
+        style={{
+          height: 44,
+          paddingHorizontal: 6,
+          flexDirection: "row",
+          alignItems: "center",
+          columnGap: 4,
+        }}
+      >
+        <PtiloRankingGlyph name="calendar" size={17} color={primary} />
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "500",
+            color: primary(),
+          }}
+        >
+          {props.periodLabel()}
+        </Text>
+        <PtiloRankingGlyph name="chevronDown" size={16} color={primary} />
+      </View>
 
       {/* Filter Pill (reusing nsh-m3 filter Chip) */}
       <Chip

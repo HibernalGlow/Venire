@@ -188,16 +188,46 @@ export function PtiloLocalRankingRunControls(
           />
         ) : null}
 
-        {/* Primary Collect / Pause / Resume / Refresh Button (reusing nsh-m3 Button) */}
+        {/* Primary Collect / Pause / Resume / Refresh Button (reusing nsh-m3 Button with Dart-matched leading icon) */}
         {viewState().showPrimaryButton ? (
           <Button
             testID="ptilo-local-ranking-primary-btn"
             variant="filled"
             size="small"
-            label={actionLabel()}
             accessibilityLabel={actionLabel()}
             onPress={handlePrimaryPress}
-          />
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                columnGap: 6,
+              }}
+            >
+              <PtiloRankingGlyph
+                name={
+                  props.busy()
+                    ? "pause"
+                    : viewState().isEmptyIdle
+                      ? "download"
+                      : actionLabel() === "继续采集"
+                        ? "play"
+                        : "refresh"
+                }
+                size={16}
+                color={() => theme().colors.onPrimary}
+              />
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  fontWeight: "700",
+                  color: theme().colors.onPrimary,
+                }}
+              >
+                {actionLabel()}
+              </Text>
+            </View>
+          </Button>
         ) : null}
 
         {/* Optional Cancel / Stop Button when busy or resumable (reusing nsh-m3 IconButton) */}
