@@ -4,16 +4,12 @@
  *
  * Strictly zero secrets enter Core: passwords, S3 secret/access keys, and
  * encryption keys are stripped before calling `dispatchRossiDomainEvent`.
- * Full credentials stay exclusively in `BreezeFacade` (`testRossiCloudSync` /
- * `runRossiCloudSync`).
+ * The settings panel persists credentials through Breeze before starting sync.
  */
 
-declare function require(id: "venire-state-nshm"): unknown;
-
 import type { BreezeSyncConfigPayload, BreezeSyncServiceType } from "../../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
-import { syncRossiNetworkConfig } from "./rossiBackend";
-import { dispatchRossiDomainEvent } from "./rossiCruxBridge";
-import type { StateFacadePort } from "./venireStateBridge";
+import { syncRossiNetworkConfig, runRossiCloudSync } from "./rossiBackend";
+import { activeFacade, dispatchRossiDomainEvent } from "./rossiCruxBridge";
 
 import type { RossiSyncConfigView, CloudSyncProviderKind } from "./stateContracts/outputs";
 export type {
@@ -68,17 +64,7 @@ export function redactSyncEndpointDisplay(cfg: BreezeSyncConfigPayload): string 
 }
 
 function readSyncConfigViewModel(): RossiSyncConfigView | null {
-  let facade: StateFacadePort | undefined =
-    (globalThis as Record<string, unknown>).__VENIRE_STATE_FACADE__ as StateFacadePort | undefined;
-  if (!facade) {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const mod = require("venire-state-nshm") as { StateFacade?: StateFacadePort };
-      facade = mod?.StateFacade;
-    } catch {
-      return null;
-    }
-  }
+  const facade = activeFacade();
   if (!facade?.getViewModel) return null;
   try {
     const parsed = JSON.parse(facade.getDomain?.("rossi_sync_config") ?? facade.getViewModel()) as {
@@ -111,19 +97,12 @@ export function triggerRossiCloudSyncEvent(mode: "auto" | "upload" | "download")
   });
 }
 
-export function finishRossiCloudSyncEvent(params: {
-  ok: boolean;
-  mergedRecords: number;
-  message: string;
-  completedAtMs?: number;
-}) {
-  return dispatchRossiDomainEvent("rossi_sync_config", {
-    op: "finish_cloud_sync",
-    ok: params.ok,
-    merged_records: Math.max(0, Math.floor(params.mergedRecords)),
-    message: params.message,
-    completed_at_ms: params.completedAtMs ?? Date.now(),
-  });
+export async function runRossiSync(mode: "auto" | "upload" | "download", cfg: BreezeSyncConfigPayload) {
+  try {
+    return await runRossiCloudSync(activeFacade(), mode, cfg);
+  } catch {
+    return { ok: false, error: "同步失败" };
+  }
 }
 
 export function requestRossiBackupExportEvent(destinationPath: string) {
@@ -140,26 +119,12 @@ export function requestRossiBackupRestoreEvent(archivePath: string) {
   });
 }
 
-export function finishRossiBackupEvent(params: { ok: boolean; message: string }) {
-  return dispatchRossiDomainEvent("rossi_sync_config", {
-    op: "finish_backup",
-    ok: params.ok,
-    message: params.message,
-  });
-}
-
 export function recordSettingFieldTimestampEvent(path: string, updatedAtMs = Date.now()) {
   return dispatchRossiDomainEvent("rossi_sync_config", {
     op: "record_setting_field_timestamp",
     path: path.trim(),
     updated_at_ms: Math.floor(updatedAtMs),
   });
-}
-
-export function extractMergedCountFromMessage(message?: string): number {
-  if (!message) return 0;
-  const match = message.match(/合并\s*(\d+)\s*条/);
-  return match ? Number(match[1]) : 0;
 }
 
 /**

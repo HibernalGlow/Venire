@@ -20,7 +20,7 @@ import {
 } from "../../../packages/reader-kit/src/rossi/rossi_operation_binding";
 import { RossiCloudSyncSettingsSection } from "../../../packages/venire-ui/src/components/settings/RossiCloudSyncSettingsSection";
 import { RossiOperationBindingEditor } from "../../../packages/venire-ui/src/components/settings/RossiOperationBindingEditor";
-import { loadRossiPreferences, loadRossiCloudSettings, mutateBookshelf, runRossiCloudSync, testRossiCloudSync } from "../../src/rossiBackend";
+import { loadRossiPreferences, loadRossiCloudSettings, mutateBookshelf, testRossiCloudSync } from "../../src/rossiBackend";
 
 const FALLBACK_NINE_GRID_BINDINGS: readonly OperationBindingEntry[] = [
   {
@@ -180,10 +180,8 @@ export function RossiOperationBindingSettingsPanel() {
 
 import {
   configureRedactedRossiSyncProvider,
-  extractMergedCountFromMessage,
-  finishRossiCloudSyncEvent,
+  runRossiSync,
   getRossiSyncConfigView,
-  triggerRossiCloudSyncEvent,
   type RossiSyncConfigView,
 } from "../../src/rossiSyncState";
 
@@ -205,15 +203,9 @@ export function RossiCloudSyncSettingsPanel() {
       }}
       onTestConnection={testRossiCloudSync}
       onRunSync={async (mode, cfg) => {
-        configureRedactedRossiSyncProvider(cfg);
-        triggerRossiCloudSyncEvent(mode);
+        const result = runRossiSync(mode, cfg);
         refreshView();
-        const res = await runRossiCloudSync(mode, cfg);
-        finishRossiCloudSyncEvent({
-          ok: res.ok,
-          mergedRecords: extractMergedCountFromMessage(res.message),
-          message: res.ok ? (res.message ?? "同步完成") : (res.error ?? "同步失败"),
-        });
+        const res = await result;
         refreshView();
         return res;
       }}

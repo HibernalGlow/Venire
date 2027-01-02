@@ -8,9 +8,7 @@ import { setRossiStateFacadeForTest } from "./src/rossiCruxBridge";
 import {
   applyRossiNetworkConfig,
   configureRedactedRossiSyncProvider,
-  extractMergedCountFromMessage,
-  finishRossiBackupEvent,
-  finishRossiCloudSyncEvent,
+  runRossiSync,
   getRossiSyncConfigView,
   redactSyncEndpointDisplay,
   requestRossiBackupExportEvent,
@@ -148,26 +146,37 @@ test("rossiSyncState dispatches cloud sync and backup lifecycle events to NSH-11
   });
 
   expect(triggerRossiCloudSyncEvent("auto").ok).toBe(true);
-  expect(
-    finishRossiCloudSyncEvent({
-      ok: true,
-      mergedRecords: extractMergedCountFromMessage("同步完成（合并 7 条，已上传最新数据）"),
-      message: "同步完成（合并 7 条，已上传最新数据）",
-      completedAtMs: 1700000000000,
-    }).ok,
-  ).toBe(true);
   expect(requestRossiBackupExportEvent("/tmp/out.zip").ok).toBe(true);
   expect(requestRossiBackupRestoreEvent("/tmp/in.zip").ok).toBe(true);
-  expect(finishRossiBackupEvent({ ok: true, message: "备份完成" }).ok).toBe(true);
-
   expect(dispatched.map((d) => d.payload.op)).toEqual([
-    "trigger_cloud_sync",
-    "finish_cloud_sync",
-    "request_backup_export",
-    "request_backup_restore",
-    "finish_backup",
+    "trigger_cloud_sync", "request_backup_export", "request_backup_restore",
   ]);
-  expect(dispatched[1]?.payload.merged_records).toBe(7);
+});
+
+test("sync forwards only the mode once and never replays failed requests", async () => {
+  let calls = 0;
+  let legacy = 0;
+  setBreezeFacadeForRuntime({
+    initStorage: () => ok({}),
+    runCloudSync: async () => { legacy++; return ok({}); },
+  } as unknown as Parameters<typeof setBreezeFacadeForRuntime>[0]);
+  const cfg = sampleWebDavConfig();
+  setRossiStateFacadeForTest({
+    dispatch() { throw Error("unexpected event"); },
+    async runRossiCloudSync(mode: string, ...rest: unknown[]) {
+      calls++;
+      expect(rest).toEqual([]);
+      if (mode === "download") throw Error("provider unavailable");
+      return ok({ comicMergedRecords: 7, comicUploaded: true });
+    },
+  } as Parameters<typeof setRossiStateFacadeForTest>[0]);
+  expect((await runRossiSync("auto", cfg)).message).toContain("7");
+  expect((await runRossiSync("download", cfg)).ok).toBe(false);
+  expect(calls).toBe(2);
+  expect(legacy).toBe(0);
+  setRossiStateFacadeForTest(null);
+  expect((await runRossiSync("auto", cfg)).ok).toBe(true);
+  expect(legacy).toBe(1);
 });
 
 test("applyRossiNetworkConfig forwards normalized proxy/DoH/TLS config to BreezeFacade", () => {
@@ -302,7 +311,7 @@ test("NSH-96 UI modules reuse nsh-m3, search workspace adapters, and exclude bre
   expect(syncSectionSrc).not.toMatch(/testID=["']sync-service-breeze-server["']/);
 
   expect(syncPanelSrc).toContain("configureRedactedRossiSyncProvider");
-  expect(syncPanelSrc).toContain("triggerRossiCloudSyncEvent");
-  expect(syncPanelSrc).toContain("finishRossiCloudSyncEvent");
+  expect(syncPanelSrc).toContain("runRossiSync(mode, cfg)");
+  expect(syncPanelSrc).not.toContain("finishRossiCloudSyncEvent");
   expect(syncPanelSrc).toContain("getRossiSyncConfigView");
 });

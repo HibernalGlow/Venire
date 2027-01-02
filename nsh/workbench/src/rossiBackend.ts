@@ -514,15 +514,18 @@ export async function testRossiCloudSync(
 }
 
 export async function runRossiCloudSync(
+  state: Pick<import("./venireStateClient").StateFacadePort, "runRossiCloudSync"> | null,
   mode: "auto" | "upload" | "download",
   cfg: BreezeSyncConfigPayload,
 ): Promise<{ ok: boolean; message?: string; error?: string }> {
   const facade = getFacade();
   if (!facade) return { ok: false, error: "Breeze 原生模块未加载" };
-  ensureRossiStorageInitialized();
-  const res = unwrap<Record<string, unknown>>(
-    await facade.runCloudSync(mode, JSON.stringify(cfg)),
-  );
+  if (!ensureRossiStorageInitialized()) return { ok: false, error: "Breeze 存储未就绪" };
+  // Select one executor before starting. A rejected new-host call must never retry via Breeze.
+  const raw = state?.runRossiCloudSync
+    ? await state.runRossiCloudSync(mode)
+    : await facade.runCloudSync(mode, JSON.stringify(cfg));
+  const res = unwrap<Record<string, unknown>>(raw);
   if (!res.ok) return { ok: false, error: res.error };
   const merged = Number(res.data.comicMergedRecords ?? 0);
   const uploaded = Boolean(res.data.comicUploaded);

@@ -95,42 +95,30 @@ impl StateFacade {
 
     /// Dispatch a board event and return only the affected projection.
     pub fn widget_board(request_json: String) -> String {
-        widget_board::request(&request_json)
-            .unwrap_or_else(|error| serde_json::json!({ "error": error }))
-            .to_string()
+        wire::response(widget_board::request(&request_json))
     }
 
     /// Execute pure Rust search workspace dialect, grouping, timeline, and filter queries.
     pub fn search_workspace(request_json: String) -> String {
-        search_workspace::request(&request_json)
-            .unwrap_or_else(|error| serde_json::json!({ "ok": false, "error": error }))
-            .to_string()
+        wire::response(search_workspace::request(&request_json))
     }
 
     /// Query or mutate NSH-51 settings schema, search index, activity stats,
     /// and workspace-isolated undo/redo history backed by `venire_state_core`.
     pub fn settings_core(request_json: String) -> String {
-        settings_core::request(&request_json)
-            .unwrap_or_else(|error| serde_json::json!({ "ok": false, "error": error }))
-            .to_string()
+        wire::response(settings_core::request(&request_json))
     }
 
     /// Query or mutate Crux-backed Emoji Reactions, radial wheel layout/hit-test,
     /// rating, Keep linkage, and custom wheel settings.
     pub fn reactions(request_json: String) -> String {
-        let runtime = write_runtime();
-        let result = reactions::request(&runtime, &request_json);
-        drop(runtime);
-        result
-            .unwrap_or_else(|error| serde_json::json!({ "ok": false, "error": error }))
-            .to_string()
+        wire::response(reactions::facade(&request_json))
     }
 
     /// Read one Rossi launch route or dispatch an event and return only the page strip.
     pub fn rossi_pages(request_json: String) -> String {
-        let runtime = read_runtime().clone();
-        rossi_pages::request(&runtime, &request_json)
-            .unwrap_or_else(|error| serde_json::json!({"error":error}).to_string())
+        rossi_pages::request(write_runtime(), &request_json)
+            .unwrap_or_else(|error| wire::error(&error))
     }
 
     /// Run a stateless read-only Rossi projection query (card badges, comment/history
@@ -141,16 +129,28 @@ impl StateFacade {
     }
 
     /// Dispatch an event. Host effects complete asynchronously via domain deltas.
-    pub fn dispatch(event_json: String) -> String { state::dispatch(&event_json) }
-    pub fn subscribe_delta(cursor: String) -> String { state::subscribe_delta(&cursor) }
-    pub fn get_domain(key: String) -> String { state::get_domain(&key) }
+    pub fn dispatch(event_json: String) -> String {
+        state::dispatch(&event_json)
+    }
+    pub fn subscribe_delta(cursor: String) -> String {
+        state::subscribe_delta(&cursor)
+    }
+    pub fn get_domain(key: String) -> String {
+        state::get_domain(&key)
+    }
     /// Legacy ABI only. Use subscribeDelta for generation-aware u64 cursors.
-    pub fn subscribe(since_revision: u32) -> String { state::subscribe(since_revision) }
-    pub fn get_view_model() -> String { state::get_view_model() }
-    pub async fn execute(command_json: String) -> String { state::execute(&command_json) }
+    pub fn subscribe(since_revision: u32) -> String {
+        state::subscribe(since_revision)
+    }
+    pub fn get_view_model() -> String {
+        state::get_view_model()
+    }
+    pub async fn execute(command_json: String) -> String {
+        state::execute(&command_json)
+    }
 
-    /// One execution with optional unsaved provider settings, kept out of events.
-    pub async fn run_rossi_cloud_sync(mode: String, setting_json: String) -> String {
-        host::cloud_sync(mode, setting_json).await
+    /// Await one execution using the settings already saved by Breeze.
+    pub async fn run_rossi_cloud_sync(mode: String) -> String {
+        host::cloud_sync(mode).await
     }
 }
