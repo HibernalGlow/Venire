@@ -1,0 +1,3 @@
+{
+  "extends": "../r225_neon_nsh68_motion/tsconfig.json"
+}

@@ -1,0 +1,13 @@
+{
+  "name": "VenireNsh68R242aMotion",
+  "id": "io.github.hibernalglow.venire.nsh68r242a",
+  "version": "1.0.0",
+  "build": 1,
+  "resolve": {
+    "alias": {
+      "venire-ptilo-native": "../group_recommend_shell_real/venire-ptilo-native.mock.ts",
+      "nsh-m3": "./nsh-m3.shim.tsx",
+      "nsh-m3/icons/rounded": "./nsh-m3-icons.shim.ts"
+    }
+  }
+}
