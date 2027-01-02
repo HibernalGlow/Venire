@@ -1,0 +1,233 @@
+{
+  "env": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "python": "3.13.18",
+    "pillow": "13.0.0",
+    "pillow_avif": true
+  },
+  "archive": {
+    "path": "/Volumes/BOX/1Hub/EH/艾西-刻晴.zip",
+    "size_bytes": 128543040,
+    "size_mib": 122.59,
+    "mtime_ns": 1797864618774172000,
+    "total_entries": 41,
+    "image_entries": 40,
+    "compression_types": {
+      "stored": 35,
+      "type_8": 5
+    },
+    "extensions": {
+      ".avif": 40
+    },
+    "first_image": "艾西aiwest NO.003 刻晴花嫁 40P 545MB/1 (3).avif",
+    "first_image_bytes": 2838585,
+    "first_image_compress_type": 0,
+    "largest_image": "艾西aiwest NO.003 刻晴花嫁 40P 545MB/1 (36).avif",
+    "largest_image_bytes": 4428093
+  },
+  "index": {
+    "cold_open_and_sort_ms": 5.209,
+    "warm": {
+      "min_ms": 0.702,
+      "p50_ms": 1.181,
+      "mean_ms": 1.103,
+      "p95_ms": 1.455,
+      "max_ms": 1.461
+    }
+  },
+  "first_image": {
+    "width": 9504,
+    "height": 6336,
+    "mode": "RGB",
+    "uncompressed_rgba_mib": 229.71,
+    "read_cold_ms": 144.449,
+    "read_warm_p50_ms": 0.721,
+    "read_warm_p95_ms": 1.164,
+    "pil_decode_cold_ms": 1191.57,
+    "pil_decode_warm_p50_ms": 908.27,
+    "pil_decode_warm_p95_ms": 1127.77,
+    "avifdec": {
+      "jobs_1": {
+        "exit_code": 0,
+        "ms": 10841.44
+      },
+      "jobs_all": {
+        "exit_code": 0,
+        "ms": 9102.44
+      }
+    },
+    "zoom_200_full_bilinear_ms": 2519.91,
+    "zoom_200_viewport_tile_ms": 74.34
+  },
+  "page_turns": {
+    "pages_tested": 10,
+    "read_p50_ms": 96.071,
+    "read_p95_ms": 630.653,
+    "decode_p50_ms": 949.08,
+    "decode_p95_ms": 1087.6,
+    "total_p50_ms": 1007.46,
+    "total_p95_ms": 1655.73,
+    "seq_decode_wall_ms": 9213.05,
+    "prefetch_2w_wall_ms": 8982.95,
+    "prefetch_4w_wall_ms": 8940.88,
+    "prefetch_2w_speedup": 1.03,
+    "prefetch_4w_speedup": 1.03
+  },
+  "thumbnails": {
+    "pages_tested": 10,
+    "max_edge_px": 320,
+    "decode_p50_ms": 813.49,
+    "decode_p95_ms": 1146.94,
+    "bilinear_resize_p50_ms": 195.8,
+    "bilinear_resize_p95_ms": 259.82,
+    "lanczos_resize_p50_ms": 504.3,
+    "lanczos_resize_p95_ms": 595.69,
+    "webp_q80_encode_p50_ms": 10.02,
+    "webp_q80_encode_p95_ms": 15.07,
+    "avg_thumb_rgba_kib": 266.25,
+    "avg_thumb_webp_kib": 9.05,
+    "batch_wall_bilinear_incl_decode_ms": 10349.62
+  },
+  "distribution": {
+    "scan_wall_ms": 1079.17,
+    "directories": {
+      "艾西aiwest NO.003 刻晴花嫁 40P 545MB": 40
+    },
+    "image_count": 40,
+    "header_failures": 0,
+    "resolution_distribution": {
+      "9504x6336": 21,
+      "6336x9504": 19
+    },
+    "orientation_distribution": {
+      "landscape": 21,
+      "portrait": 19,
+      "square": 0
+    },
+    "file_size_bytes": {
+      "min": 241994,
+      "p50": 3322786,
+      "p95": 4070524,
+      "max": 4428093,
+      "total": 128540804
+    },
+    "total_compressed_bytes": 128530755,
+    "total_raw_rgba_mib": 9188.44,
+    "total_raw_rgba_gib": 8.97,
+    "avg_page_raw_rgba_mib": 229.71,
+    "read_p50_ms": 1.001,
+    "read_p95_ms": 231.314,
+    "deflate_entries": [
+      {
+        "name": "1 (12).avif",
+        "compress_type": 8,
+        "file_size_bytes": 3490190,
+        "compress_size_bytes": 3483739,
+        "ratio_pct": 99.82,
+        "resolution": "6336x9504",
+        "read_ms": 3.12
+      },
+      {
+        "name": "1 (13).avif",
+        "compress_type": 8,
+        "file_size_bytes": 3124437,
+        "compress_size_bytes": 3121985,
+        "ratio_pct": 99.92,
+        "resolution": "9504x6336",
+        "read_ms": 18.4
+      },
+      {
+        "name": "1 (16).avif",
+        "compress_type": 8,
+        "file_size_bytes": 2799092,
+        "compress_size_bytes": 2798775,
+        "ratio_pct": 99.99,
+        "resolution": "9504x6336",
+        "read_ms": 2.48
+      },
+      {
+        "name": "1 (23).avif",
+        "compress_type": 8,
+        "file_size_bytes": 3052666,
+        "compress_size_bytes": 3052287,
+        "ratio_pct": 99.99,
+        "resolution": "9504x6336",
+        "read_ms": 4.32
+      },
+      {
+        "name": "1 (25).avif",
+        "compress_type": 8,
+        "file_size_bytes": 3034122,
+        "compress_size_bytes": 3033672,
+        "ratio_pct": 99.99,
+        "resolution": "6336x9504",
+        "read_ms": 3.07
+      }
+    ]
+  },
+  "memory_budget": {
+    "pages": 40,
+    "scenarios": [
+      {
+        "scenario": "naive_16_raw_no_byte_cap",
+        "limits": {
+          "max_pages": 16,
+          "max_raw_pages": 16,
+          "budget_mib": 16384.0,
+          "prerendered_viewport_mib": 0.0
+        },
+        "peak_mib": 3675.38,
+        "peak_over_budget_mib": 0.0,
+        "end_entries": 16,
+        "end_mib": 3675.38,
+        "hits": 46,
+        "misses": 40,
+        "hit_rate_pct": 53.49,
+        "raw_downgrades": 0,
+        "evictions": 24,
+        "pinned_retained": true
+      },
+      {
+        "scenario": "rossi_desktop_1gib_dual_track",
+        "limits": {
+          "max_pages": 16,
+          "max_raw_pages": 3,
+          "budget_mib": 1024.0,
+          "prerendered_viewport_mib": 8.85
+        },
+        "peak_mib": 830.81,
+        "peak_over_budget_mib": 0.0,
+        "end_entries": 5,
+        "end_mib": 733.41,
+        "hits": 45,
+        "misses": 41,
+        "hit_rate_pct": 52.33,
+        "raw_downgrades": 44,
+        "evictions": 36,
+        "pinned_retained": true
+      },
+      {
+        "scenario": "rossi_mobile_512mib_dual_track",
+        "limits": {
+          "max_pages": 8,
+          "max_raw_pages": 1,
+          "budget_mib": 512.0,
+          "prerendered_viewport_mib": 2.7
+        },
+        "peak_mib": 251.29,
+        "peak_over_budget_mib": 0.0,
+        "end_entries": 5,
+        "end_mib": 243.2,
+        "hits": 45,
+        "misses": 41,
+        "hit_rate_pct": 52.33,
+        "raw_downgrades": 85,
+        "evictions": 36,
+        "pinned_retained": true
+      }
+    ]
+  },
+  "peak_rss_mib": 1375.38,
+  "archive_untouched": true
+}
