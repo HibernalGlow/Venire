@@ -2,17 +2,25 @@
  * Thin bindings connecting `RossiOperationBindingEditor` and
  * `RossiCloudSyncSettingsSection` to `OperationBinding` (`venire-reader`)
  * and `BreezeFacade` (`venire-breeze-nshm`) for `PtiloSettingsPage`.
+ *
+ * When the native bridge exposes the Rust Crux editor facade
+ * (`editorDispatch` / `editorViewModel` / `editorExportBundle`), all
+ * editor mutations, preset switches, wheel/runtime flags, conflict gating,
+ * and bundle exports flow through `core/venire_state_core::domain::reader_bindings`.
  */
 
 import { signal } from "nsh";
 import { OperationBinding } from "venire-reader";
 import {
   checkBindingConflicts,
+  dispatchEditorEvent,
+  exportEditorBundle,
   loadActionCatalog,
   loadDefaultBundle,
   loadPresetBindings,
   migrateBindingBundle,
   publishActiveBindings,
+  readEditorViewModel,
   resolveOperationBindingBridge,
   type BindingConflict,
   type BindingPresetId,
@@ -48,24 +56,67 @@ const FALLBACK_NINE_GRID_BINDINGS: readonly OperationBindingEntry[] = [
 
 export function RossiOperationBindingSettingsPanel() {
   const bridge = resolveOperationBindingBridge(OperationBinding);
+  const hasCrux = Boolean(bridge && typeof bridge.editorDispatch === "function");
   const initial = bridge ? loadDefaultBundle(bridge) : null;
   const catalog = bridge ? loadActionCatalog(bridge) : [];
+  const prefs = loadRossiPreferences();
+
   const bindings = signal<readonly OperationBindingEntry[]>(
     initial?.bindings ?? FALLBACK_NINE_GRID_BINDINGS,
   );
   const conflicts = signal<readonly BindingConflict[]>(
     bridge ? checkBindingConflicts(bridge, bindings()).conflicts : [],
   );
-  const prefs = loadRossiPreferences();
   const wheelPaging = signal(prefs.wheelPaging ?? initial?.wheelPaging?.defaults);
   const bindingsRuntime = signal(prefs.bindingsRuntime ?? true);
   const invertWheelDirection = signal(prefs.invertWheelDirection ?? false);
+
   const saved = prefs.bindingsJson;
+  let hydratedRadialConfig: unknown = initial?.radialConfig ?? { version: 1, menus: [] };
   if (bridge && saved) {
     const result = migrateBindingBundle(bridge, saved);
     if (result.ok && result.document) {
       bindings.set(result.document.bindings);
       conflicts.set(result.conflicts);
+      if (result.document.radialConfig !== undefined) {
+        hydratedRadialConfig = result.document.radialConfig;
+      }
+    }
+  }
+
+  const syncFromCruxView = () => {
+    if (!bridge || !hasCrux) return;
+    const snap = readEditorViewModel(bridge);
+    if (!snap) return;
+    conflicts.set(snap.data.conflicts ?? []);
+    bindingsRuntime.set(snap.data.bindingsRuntime);
+    invertWheelDirection.set(snap.data.invertWheelDirection);
+    if (snap.data.wheelPaging) {
+      wheelPaging.set(snap.data.wheelPaging);
+    }
+  };
+
+  if (bridge && hasCrux) {
+    const hydrated = dispatchEditorEvent(bridge, {
+      op: "hydrate",
+      bindings: bindings(),
+      radial_config: hydratedRadialConfig,
+      catalog: catalog.map((c) => ({
+        id: c.id,
+        label: c.label ?? c.displayName ?? c.id,
+        category: c.category ?? "reader",
+        categoryLabel: c.categoryLabel ?? "阅读器",
+        implemented: c.implemented ?? true,
+      })),
+      bindings_runtime: bindingsRuntime(),
+      invert_wheel_direction: invertWheelDirection(),
+      wheel_paging: wheelPaging() ?? initial?.wheelPaging?.defaults,
+      conflicts: conflicts(),
+    });
+    if (hydrated.ok && hydrated.view) {
+      conflicts.set(hydrated.view.data.conflicts ?? []);
+    } else {
+      syncFromCruxView();
     }
   }
 
@@ -73,6 +124,16 @@ export function RossiOperationBindingSettingsPanel() {
 
   const update = (next: readonly OperationBindingEntry[]) => {
     bindings.set(next);
+    if (bridge && hasCrux) {
+      const res = dispatchEditorEvent(bridge, {
+        op: "apply_preset",
+        bindings: next,
+      });
+      if (res.ok && res.view) {
+        conflicts.set(res.view.data.conflicts ?? []);
+        return;
+      }
+    }
     conflicts.set(bridge ? checkBindingConflicts(bridge, next).conflicts : []);
   };
 
@@ -108,8 +169,33 @@ export function RossiOperationBindingSettingsPanel() {
     ]);
   };
 
-  const exportJson = () =>
-    JSON.stringify(
+  const setWheelPaging = (value: typeof wheelPaging extends () => infer T ? T : never) => {
+    wheelPaging.set(value);
+    if (bridge && hasCrux && value) {
+      dispatchEditorEvent(bridge, { op: "set_wheel_paging", paging: value });
+    }
+  };
+
+  const setBindingsRuntime = (enabled: boolean) => {
+    bindingsRuntime.set(enabled);
+    if (bridge && hasCrux) {
+      dispatchEditorEvent(bridge, { op: "set_runtime_enabled", enabled });
+    }
+  };
+
+  const setInvertWheelDirection = (inverted: boolean) => {
+    invertWheelDirection.set(inverted);
+    if (bridge && hasCrux) {
+      dispatchEditorEvent(bridge, { op: "set_invert_wheel_direction", inverted });
+    }
+  };
+
+  const exportJson = () => {
+    if (bridge && hasCrux) {
+      const exported = exportEditorBundle(bridge);
+      if (exported?.json) return exported.json;
+    }
+    return JSON.stringify(
       {
         format: initial?.format ?? "rossi.operation-bindings",
         version: initial?.version ?? 2,
@@ -118,6 +204,7 @@ export function RossiOperationBindingSettingsPanel() {
       null,
       2,
     );
+  };
 
   const importJson = (raw: string): { ok: boolean; error?: string } => {
     if (bridge) {
@@ -126,6 +213,17 @@ export function RossiOperationBindingSettingsPanel() {
         return { ok: false, error: migrated.error };
       }
       bindings.set(migrated.document.bindings);
+      if (hasCrux) {
+        const res = dispatchEditorEvent(bridge, {
+          op: "apply_imported_bundle",
+          bindings: migrated.document.bindings,
+          radial_config: migrated.document.radialConfig ?? null,
+        });
+        if (res.ok && res.view) {
+          conflicts.set(res.view.data.conflicts ?? []);
+          return { ok: true };
+        }
+      }
       conflicts.set(migrated.conflicts);
       return { ok: true };
     }
@@ -143,6 +241,13 @@ export function RossiOperationBindingSettingsPanel() {
   };
 
   const save = () => {
+    if (bridge && hasCrux) {
+      const gate = dispatchEditorEvent(bridge, { op: "mark_saved" });
+      if (!gate.ok) {
+        syncFromCruxView();
+        return false;
+      }
+    }
     const current = bindings();
     if (
       conflicts().length ||
@@ -162,11 +267,11 @@ export function RossiOperationBindingSettingsPanel() {
       bindings={bindings()}
       wheelControls={initial?.wheelPaging}
       wheelPaging={wheelPaging()}
-      onWheelPagingChange={value => wheelPaging.set(value)}
+      onWheelPagingChange={setWheelPaging}
       bindingsRuntime={bindingsRuntime()}
-      onBindingsRuntimeChange={enabled => bindingsRuntime.set(enabled)}
+      onBindingsRuntimeChange={setBindingsRuntime}
       invertWheelDirection={invertWheelDirection()}
-      onInvertWheelDirectionChange={inverted => invertWheelDirection.set(inverted)}
+      onInvertWheelDirectionChange={setInvertWheelDirection}
       catalog={catalog}
       conflicts={conflicts()}
       onUpdateBindings={update}

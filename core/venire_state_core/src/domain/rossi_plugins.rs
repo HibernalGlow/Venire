@@ -8,6 +8,7 @@
 //! - `vendor/rossi/lib/page/comic_list/scene_filter/plugin_list_filter_schema.dart`
 
 pub mod discover;
+pub mod updates;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

@@ -233,6 +233,16 @@ export function invalidatePersistentCache(scopePrefix: string): void {
   }
 }
 
+export function removePersistentCacheKey(scope: string, key: string): void {
+  memoryFallback.delete(fullKeyOf(scope, key));
+  const native = getNativeCache();
+  try {
+    native?.cacheInvalidate?.(`${scope}::${key}`);
+  } catch {
+    // Ignore native error in fallback mode.
+  }
+}
+
 export function clearPersistentCache(): void {
   invalidatePersistentCache("");
 }

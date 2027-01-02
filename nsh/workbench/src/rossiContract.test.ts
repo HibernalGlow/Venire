@@ -164,3 +164,84 @@ test("reader grid keeps global defaults and ignores video, modal and secondary c
   const touch = setNineGridCellAction(edited,"middle-right","reader.page-left","touch");
   expect(getNineGridActionMap(touch,"touch")["middle-right"]).toBe("reader.page-left");
 });
+
+import {
+  dispatchEditorEvent,
+  exportEditorBundle,
+  readEditorViewModel,
+  resolveOperationBindingBridge,
+} from "../../packages/reader-kit/src/rossi/rossi_operation_binding";
+
+describe("Crux editor bridge wiring (NSH-94)", () => {
+  test("maps snake_case native facade methods and surfaces conflict-blocked save", () => {
+    const savedOverride = (globalThis as Record<string, unknown>).__VENIRE_OP_BINDING_BRIDGE__;
+    delete (globalThis as Record<string, unknown>).__VENIRE_OP_BINDING_BRIDGE__;
+    try {
+      const dispatched: string[] = [];
+      const mockView = {
+        revision: 3,
+        data: {
+          bindingsRuntime: true,
+          invertWheelDirection: false,
+          wheelPaging: { threshold: 80, interval_ms: 120, reverse_ms: 160 },
+          dirty: true,
+          canSave: false,
+          conflictCount: 1,
+          conflicts: [{ context: "reader", inputKey: "keyboard:KeyJ", bindingIds: ["a", "b"] }],
+          nineGridMap: { "middle-center": "reader.toggle-controls" },
+          secondaryClickAction: "reader.back",
+          totalBindingCount: 2,
+          statusMessage: "conflict",
+        },
+      };
+      const snakeNative = {
+        action_catalog: () => JSON.stringify({ ok: true, data: [] }),
+        default_config: () => JSON.stringify({ ok: true, data: { format: "rossi", version: 2, bindings: [] } }),
+        preset_bindings: () => JSON.stringify({ ok: true, data: [] }),
+        resolve_nine_grid_cell: () => JSON.stringify({ ok: true, data: { area: "middle-center" } }),
+        resolve_input: () => JSON.stringify({ ok: true, data: { matched: false } }),
+        check_conflicts: () => JSON.stringify({ ok: true, data: { valid: false, conflicts: mockView.data.conflicts } }),
+        validate_and_migrate_bundle: () => JSON.stringify({ ok: true, data: { document: { format: "rossi", version: 2, bindings: [] }, conflicts: [] } }),
+        radial_layout: () => JSON.stringify({ ok: true, data: { slots: [] } }),
+        radial_hit_test: () => JSON.stringify({ ok: true, data: { hit: null } }),
+        editor_dispatch: (ev: string) => {
+          dispatched.push(ev);
+          if (ev.includes("\"mark_saved\"")) {
+            return JSON.stringify({ ok: false, error: "存在冲突，禁止保存" });
+          }
+          return JSON.stringify({ ok: true, data: { view: mockView, effects: [] } });
+        },
+        editor_view_model: () => JSON.stringify({ ok: true, data: mockView }),
+        editor_export_bundle: () =>
+          JSON.stringify({ ok: true, data: { json: "{\"bindings\":[]}", bindings: [] } }),
+      };
+
+      const bridge = resolveOperationBindingBridge(snakeNative);
+      expect(bridge).not.toBeNull();
+      expect(typeof bridge?.editorDispatch).toBe("function");
+      expect(typeof bridge?.editorViewModel).toBe("function");
+      expect(typeof bridge?.editorExportBundle).toBe("function");
+
+      const vm = readEditorViewModel(bridge!);
+      expect(vm?.revision).toBe(3);
+      expect(vm?.data.canSave).toBe(false);
+      expect(vm?.data.conflictCount).toBe(1);
+
+      const okRes = dispatchEditorEvent(bridge!, { op: "set_runtime_enabled", enabled: false });
+      expect(okRes.ok).toBe(true);
+      expect(okRes.view?.revision).toBe(3);
+
+      const blocked = dispatchEditorEvent(bridge!, { op: "mark_saved" });
+      expect(blocked.ok).toBe(false);
+      expect(blocked.error).toContain("冲突");
+
+      const exported = exportEditorBundle(bridge!);
+      expect(exported?.json).toContain("bindings");
+      expect(dispatched.length).toBe(2);
+    } finally {
+      if (savedOverride !== undefined) {
+        (globalThis as Record<string, unknown>).__VENIRE_OP_BINDING_BRIDGE__ = savedOverride;
+      }
+    }
+  });
+});

@@ -1,5 +1,5 @@
 import type { ReaderPreferencePatch } from "../../packages/reader-kit/src/rossi/rossi_reader_preferences";
-import { invalidatePersistentCache, withPersistentCache } from "./rpcCache";
+import { invalidatePersistentCache, removePersistentCacheKey, withPersistentCache } from "./rpcCache";
 import type { RossiReaderPreferences } from "../../packages/reader-kit/src/rossi/rossi_native_session";
 import { comicMetadata, commentFeed, previewExtern, previewFeed } from "./rossiDetail";
 import { coverSize } from "./rossiArtwork";
@@ -796,13 +796,14 @@ function requestComicInfo(summary: BreezeComicSummary): Promise<Row> {
   );
   viewportRequests.set(summary, request);
   if (viewportRequests.size > MAX_CARD_DETAILS) {
-    viewportRequests.delete(viewportRequests.keys().next().value!);
+    const evicted = viewportRequests.keys().next().value!;
+    viewportRequests.delete(evicted); removePersistentCacheKey("rossi.detail", `${evicted.pluginId}:${evicted.comicId}`);
   }
   request.catch(() => { if (viewportRequests.get(summary) === request) viewportRequests.delete(summary); });
   return request;
 }
 export function releaseBreezeCard(summary: BreezeComicSummary) {
-  viewportRequests.delete(summary);
+  viewportRequests.delete(summary); removePersistentCacheKey("rossi.detail", `${summary.pluginId}:${summary.comicId}`);
 }
 export async function breezeCardInfo(summary: BreezeComicSummary) {
   const normal = await requestComicInfo(summary);
