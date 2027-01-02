@@ -17,9 +17,36 @@ use crate::contracts::{
 pub enum MpvOp {
     SetOptionString { name: String, value: String },
     SetPropertyString { name: String, value: String },
+    SetPropertyStringList { name: String, values: Vec<String> },
     SetPropertyDouble { name: String, value: f64 },
     SetPropertyFlag { name: String, value: bool },
     Command { args: Vec<String> },
+}
+
+/// Validates and formats arbitrary HTTP headers for `libmpv` `http-header-fields`.
+/// Rejects names containing `:`, `,`, `\`, whitespace, or control chars, and values
+/// containing control chars (including `\r`/`\n`) or ending with `\`.
+pub fn validate_and_format_http_headers(
+    headers: &std::collections::BTreeMap<String, String>,
+) -> Result<Vec<String>, String> {
+    let mut entries = Vec::with_capacity(headers.len());
+    for (raw_name, raw_value) in headers {
+        let name = raw_name.trim();
+        let value = raw_value.trim();
+        if name.is_empty() {
+            return Err("HTTP header name must not be empty".to_string());
+        }
+        if name.bytes().any(|b| {
+            b <= b' ' || b >= 0x7f || matches!(b, b':' | b',' | b'\\')
+        }) {
+            return Err(format!("invalid HTTP header name: {name:?}"));
+        }
+        if value.chars().any(|c| c.is_control()) || value.ends_with('\\') {
+            return Err(format!("invalid HTTP header value for {name:?}"));
+        }
+        entries.push(format!("{name}: {value}"));
+    }
+    Ok(entries)
 }
 
 fn extract_uri_extension(uri: &str) -> String {
@@ -202,16 +229,13 @@ pub fn build_open_ops(options: &MediaOpenOptions) -> Vec<MpvOp> {
         });
     }
 
-    if !options.http_headers.is_empty() {
-        let joined = options
-            .http_headers
-            .iter()
-            .map(|(k, v)| format!("{}: {}", k.trim(), v.trim()))
-            .collect::<Vec<_>>()
-            .join(",");
-        ops.push(MpvOp::SetPropertyString {
+    if !options.http_headers.is_empty()
+        && let Ok(entries) = validate_and_format_http_headers(&options.http_headers)
+        && !entries.is_empty()
+    {
+        ops.push(MpvOp::SetPropertyStringList {
             name: "http-header-fields".to_string(),
-            value: joined,
+            values: entries,
         });
     }
 
@@ -413,6 +437,19 @@ pub fn translate_transport_command(cmd: &MediaTransportCommand) -> Vec<MpvOp> {
         MediaTransportCommand::SetVideoEnabled { enabled } => vec![MpvOp::SetPropertyString {
             name: "vid".to_string(),
             value: if *enabled { "auto" } else { "no" }.to_string(),
+        }],
+        MediaTransportCommand::SetGlslShaders { paths } => {
+            match crate::shaders::validate_shader_paths(paths) {
+                Ok(values) => vec![MpvOp::SetPropertyStringList {
+                    name: "glsl-shaders".to_string(),
+                    values,
+                }],
+                Err(_) => Vec::new(),
+            }
+        }
+        MediaTransportCommand::ClearGlslShaders => vec![MpvOp::SetPropertyStringList {
+            name: "glsl-shaders".to_string(),
+            values: Vec::new(),
         }],
         MediaTransportCommand::Screenshot => vec![MpvOp::Command {
             args: vec!["screenshot".to_string()],

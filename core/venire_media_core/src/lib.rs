@@ -11,6 +11,7 @@ pub mod contracts;
 pub mod engine;
 pub mod mpv_commands;
 pub mod mpv_ffi;
+pub mod shaders;
 
 pub use contracts::*;
 pub use engine::MediaPlayerSession;
@@ -18,8 +19,10 @@ pub use mpv_commands::{
     MpvOp, build_open_ops, clamp_playback_rate, classify_mpv_network_failure,
     format_mpv_sub_color, is_fatal_mpv_http_status, resolve_media_route, to_mpv_filter_delta,
     to_mpv_sub_back_color, to_mpv_sub_pos, translate_transport_command,
+    validate_and_format_http_headers,
 };
 pub use mpv_ffi::{MockMpvDriver, MpvDriver, default_libmpv_candidates, probe_libmpv};
+pub use shaders::{ShaderPreset, validate_shader_paths};
 
 #[cfg(test)]
 mod tests {
@@ -210,8 +213,9 @@ mod tests {
             .expect("open succeeds");
         assert!(open_ops.iter().any(|op| matches!(
             op,
-            MpvOp::SetPropertyString { name, value }
-                if name == "http-header-fields" && value.contains("Referer: https://www.pixiv.net/")
+            MpvOp::SetPropertyStringList { name, values }
+                if name == "http-header-fields"
+                    && values.iter().any(|v| v == "Referer: https://www.pixiv.net/")
         )));
         assert!(open_ops.iter().any(|op| matches!(
             op,
@@ -230,6 +234,68 @@ mod tests {
             .expect("seek succeeds");
         assert_eq!(session.snapshot().position_ms, 40_000);
         assert!(session.apply_position_tick(40_010, 1_110).is_some());
+    }
+
+    #[test]
+    fn http_header_validation_rejects_injection_and_allows_safe_headers() {
+        let mut ok = BTreeMap::new();
+        ok.insert("Referer".to_string(), "https://www.pixiv.net/".to_string());
+        ok.insert("Cookie".to_string(), "a=1; b=2".to_string());
+        ok.insert("User-Agent".to_string(), "Venire/1.0".to_string());
+        let formatted = validate_and_format_http_headers(&ok).expect("valid headers");
+        assert_eq!(formatted.len(), 3);
+        assert!(formatted.contains(&"Referer: https://www.pixiv.net/".to_string()));
+
+        for (bad_k, bad_v) in [
+            ("", "x"),
+            ("Bad:Name", "x"),
+            ("Bad,Name", "x"),
+            ("Bad\\Name", "x"),
+            ("Bad Name", "x"),
+            ("Referer", "https://a.com\r\nX-Evil: 1"),
+            ("Referer", "https://a.com\\"),
+            ("Referer", "https://a.com\0"),
+        ] {
+            let mut bad = BTreeMap::new();
+            bad.insert(bad_k.to_string(), bad_v.to_string());
+            assert!(
+                validate_and_format_http_headers(&bad).is_err(),
+                "expected error for ({bad_k:?}, {bad_v:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn glsl_shader_commands_emit_node_array_and_update_snapshot() {
+        let mut session = MediaPlayerSession::new(MockMpvDriver::new());
+        let shaders = ShaderPreset::Anime4kModeAFast
+            .resolve_paths(std::path::Path::new("/opt/venire/shaders"))
+            .expect("preset resolves");
+        let ops = session
+            .dispatch(&MediaTransportCommand::SetGlslShaders {
+                paths: shaders.clone(),
+            })
+            .expect("set shaders succeeds");
+        assert_eq!(
+            ops,
+            vec![MpvOp::SetPropertyStringList {
+                name: "glsl-shaders".to_string(),
+                values: shaders.clone(),
+            }]
+        );
+        assert_eq!(session.snapshot().active_glsl_shaders, shaders);
+
+        let clear_ops = session
+            .dispatch(&MediaTransportCommand::ClearGlslShaders)
+            .expect("clear shaders succeeds");
+        assert_eq!(
+            clear_ops,
+            vec![MpvOp::SetPropertyStringList {
+                name: "glsl-shaders".to_string(),
+                values: Vec::new(),
+            }]
+        );
+        assert!(session.snapshot().active_glsl_shaders.is_empty());
     }
 
     #[test]

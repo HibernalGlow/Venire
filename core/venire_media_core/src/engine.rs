@@ -183,6 +183,12 @@ impl<D: MpvDriver> MediaPlayerSession<D> {
             MediaTransportCommand::SetVideoEnabled { enabled } => {
                 self.snapshot.audio_only = !*enabled;
             }
+            MediaTransportCommand::SetGlslShaders { paths } => {
+                self.snapshot.active_glsl_shaders = paths.clone();
+            }
+            MediaTransportCommand::ClearGlslShaders => {
+                self.snapshot.active_glsl_shaders.clear();
+            }
             MediaTransportCommand::StepFrame { .. }
             | MediaTransportCommand::JumpChapter { .. }
             | MediaTransportCommand::AddSubtitleFile { .. }

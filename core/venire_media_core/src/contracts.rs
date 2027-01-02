@@ -322,6 +322,10 @@ pub enum MediaTransportCommand {
     SetVideoEnabled {
         enabled: bool,
     },
+    SetGlslShaders {
+        paths: Vec<String>,
+    },
+    ClearGlslShaders,
     Screenshot,
 }
 
@@ -343,6 +347,7 @@ pub struct PlaybackSnapshot {
     pub ab_loop: Option<MediaAbLoop>,
     pub audio_only: bool,
     pub filter: MediaFilterState,
+    pub active_glsl_shaders: Vec<String>,
     pub subtitle_style: MediaSubtitleStyle,
     pub subtitle_delay_ms: i64,
     pub selected_subtitle_track_id: Option<String>,
@@ -371,6 +376,7 @@ impl Default for PlaybackSnapshot {
             ab_loop: None,
             audio_only: false,
             filter: MediaFilterState::default(),
+            active_glsl_shaders: Vec::new(),
             subtitle_style: MediaSubtitleStyle::default(),
             subtitle_delay_ms: 0,
             selected_subtitle_track_id: None,

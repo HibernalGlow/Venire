@@ -116,9 +116,31 @@ mod unix_ffi {
     }
 
     /// Subset of `mpv_format` enum from `<mpv/client.h>`.
+    const MPV_FORMAT_STRING: c_int = 1;
     const MPV_FORMAT_FLAG: c_int = 3;
     const MPV_FORMAT_INT64: c_int = 4;
     const MPV_FORMAT_DOUBLE: c_int = 5;
+    const MPV_FORMAT_NODE_ARRAY: c_int = 7;
+
+    #[repr(C)]
+    struct MpvNodeList {
+        num: c_int,
+        values: *mut MpvNode,
+        keys: *mut *mut c_char,
+    }
+
+    #[repr(C)]
+    union MpvNodeData {
+        string: *const c_char,
+        list: *mut MpvNodeList,
+        _padding: u64,
+    }
+
+    #[repr(C)]
+    struct MpvNode {
+        u: MpvNodeData,
+        format: c_int,
+    }
 
     #[derive(Clone, Copy)]
     pub struct DynamicLibMpv {
@@ -322,6 +344,45 @@ mod unix_ffi {
                         (self.lib.set_property_string)(self.handle, cname.as_ptr(), cval.as_ptr())
                     };
                     self.lib.check(rc, &format!("set_property_string({name})"))
+                }
+                MpvOp::SetPropertyStringList { name, values } => {
+                    let cname = CString::new(name.as_str()).map_err(|e| e.to_string())?;
+                    let cvalues: Vec<CString> = values
+                        .iter()
+                        .map(|v| CString::new(v.as_str()).map_err(|e| e.to_string()))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let mut nodes: Vec<MpvNode> = cvalues
+                        .iter()
+                        .map(|s| MpvNode {
+                            u: MpvNodeData {
+                                string: s.as_ptr(),
+                            },
+                            format: MPV_FORMAT_STRING,
+                        })
+                        .collect();
+                    let mut list = MpvNodeList {
+                        num: nodes.len() as c_int,
+                        values: if nodes.is_empty() {
+                            ptr::null_mut()
+                        } else {
+                            nodes.as_mut_ptr()
+                        },
+                        keys: ptr::null_mut(),
+                    };
+                    let mut root = MpvNode {
+                        u: MpvNodeData { list: &mut list },
+                        format: MPV_FORMAT_NODE_ARRAY,
+                    };
+                    let rc = unsafe {
+                        (self.lib.set_property)(
+                            self.handle,
+                            cname.as_ptr(),
+                            MPV_FORMAT_NODE_ARRAY,
+                            (&mut root as *mut MpvNode).cast(),
+                        )
+                    };
+                    self.lib
+                        .check(rc, &format!("set_property_string_list({name})"))
                 }
                 MpvOp::SetPropertyDouble { name, value } => {
                     let cname = CString::new(name.as_str()).map_err(|e| e.to_string())?;
