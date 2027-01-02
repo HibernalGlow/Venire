@@ -454,6 +454,7 @@ export const M3 = {
   radius: (_t: string, _e: number) => 12,
   elevation: (_l: any) => 0,
   motion: (_t: string) => ({ stiffness: 380, damping: 32, mass: 1 }),
+  layoutSpring: (_t: string) => ({ stiffness: 380, damping: 32, mass: 1 }),
   theme: () => ({
     cssVars: { light: LIGHT_COLORS, dark: DARK_COLORS },
   }),

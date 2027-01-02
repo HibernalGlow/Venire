@@ -56,7 +56,7 @@ export function Nsh73DesktopParityApp() {
               testID="toggle-theme"
               role="button"
               accessibilityLabel="切换深浅主题"
-              onClick={() => isDark.set(!isDark())}
+              onPress={() => isDark.set(!isDark())}
               style={{
                 paddingHorizontal: 12,
                 paddingVertical: 6,
@@ -78,7 +78,7 @@ export function Nsh73DesktopParityApp() {
               testID="toggle-preset"
               role="button"
               accessibilityLabel="切换主题预设"
-              onClick={() =>
+              onPress={() =>
                 preset.set(preset() === "ptiloSage" ? "energy" : "ptiloSage")
               }
               style={{
@@ -102,7 +102,7 @@ export function Nsh73DesktopParityApp() {
               testID="toggle-overlay"
               role="button"
               accessibilityLabel="切换动图控制栏布局"
-              onClick={() => overlayMode.set(!overlayMode())}
+              onPress={() => overlayMode.set(!overlayMode())}
               style={{
                 paddingHorizontal: 12,
                 paddingVertical: 6,
@@ -205,7 +205,7 @@ export function Nsh73MobileParityApp() {
             testID="toggle-theme"
             role="button"
             accessibilityLabel="切换深浅主题"
-            onClick={() => isDark.set(!isDark())}
+            onPress={() => isDark.set(!isDark())}
             style={{
               paddingHorizontal: 10,
               paddingVertical: 5,
