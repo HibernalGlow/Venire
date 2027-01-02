@@ -26,6 +26,8 @@ mod motion_config;
 mod scroll_chrome;
 mod search_workspace;
 mod settings_core;
+mod shape_config;
+mod theme_pack;
 mod titlebar_gesture;
 mod widget_board;
 

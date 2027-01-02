@@ -27,6 +27,16 @@ impl StateFacade {
         wire::response(motion_config::request(&request_json))
     }
 
+    /// Resolve canonical `ShapeConfigSnapshot` JSON from Rust Core (`NSH-36`).
+    pub fn shape_config(request_json: String) -> String {
+        wire::response(shape_config::request(&request_json))
+    }
+
+    /// Resolve canonical `ThemePackSnapshot` and `SeedResolution` from Rust Core (`NSH-37`).
+    pub fn theme_pack(request_json: String) -> String {
+        wire::response(theme_pack::request(&request_json))
+    }
+
     /// Resolve detail edits and deliver only the current Crux operation.
     pub fn detail_panel(request_json: String) -> String {
         detail_panel::request(&request_json)
