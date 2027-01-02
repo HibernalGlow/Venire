@@ -152,3 +152,75 @@ fn cycle_uses_the_live_stack_size_and_respects_viewport_and_undo() {
         rev
     );
 }
+
+#[test]
+fn bento_engine_metrics_partition_pack_and_sync_match_flutter() {
+    use venire_state_core::widget_protocol::query;
+    let rt = VenireStateRuntime::buffered();
+    let before = rt.view().revision;
+    let items = json!([
+        {"id": "compact_a", "label": "角标", "importance": 3, "placement": "callout", "hasToggle": true, "hasEditor": false},
+        {"id": "compact_b", "label": "标题", "importance": 3, "placement": "callout", "hasToggle": true, "hasEditor": false},
+        {"id": "compact_c", "label": "作者", "importance": 2, "placement": "callout", "hasToggle": true, "hasEditor": false},
+        {"id": "compact_d", "label": "下载", "importance": 1, "placement": "callout", "hasToggle": true, "hasEditor": false},
+        {"id": "rich_slider", "label": "卡片圆角与描边宽度设定", "description": "精细调节", "importance": 2, "hasToggle": false}
+    ]);
+
+    let m_res = query(&rt, &json!({"op":"bento_metrics","items":items,"shuffleSeed":0}).to_string()).unwrap();
+    assert_eq!(m_res["metrics"]["compact_a"]["isCompactPill"], true);
+    assert_eq!(m_res["metrics"]["compact_a"]["weight"], 0.85);
+    assert_eq!(m_res["metrics"]["rich_slider"]["isCompactPill"], false);
+    assert_eq!(m_res["metrics"]["rich_slider"]["weight"], 2.6);
+
+    let p_res = query(&rt, &json!({
+        "op": "bento_partition",
+        "items": items,
+        "tier": "dualCallout",
+        "knownTargets": ["compact_a", "compact_b", "rich_slider"],
+        "leftSideHint": {"compact_a": true, "compact_b": false}
+    }).to_string()).unwrap();
+    assert_eq!(p_res["partition"]["leftWing"][0], "compact_a");
+    assert_eq!(p_res["partition"]["rightWing"][0], "compact_b");
+
+    let n_res = query(&rt, &json!({
+        "op": "bento_partition",
+        "items": items,
+        "tier": "narrow",
+        "knownTargets": ["compact_a"]
+    }).to_string()).unwrap();
+    assert_eq!(n_res["partition"]["leftWing"].as_array().unwrap().len(), 0);
+    assert_eq!(n_res["partition"]["rightWing"].as_array().unwrap().len(), 0);
+    assert_eq!(n_res["partition"]["bottomItems"].as_array().unwrap().len(), 5);
+
+    // Anti-orphan borrowing: 3 compact items (0.85 each) + 1 more compact (0.85) into target=2.2
+    let pack_items = json!([
+        {"id": "a", "label": "甲", "placement": "callout", "hasToggle": true},
+        {"id": "b", "label": "乙", "placement": "callout", "hasToggle": true},
+        {"id": "c", "label": "丙", "placement": "callout", "hasToggle": true},
+        {"id": "d", "label": "丁", "placement": "callout", "hasToggle": true}
+    ]);
+    let k_res = query(&rt, &json!({"op":"bento_pack","items":pack_items,"targetRowWeight":2.2}).to_string()).unwrap();
+    let rows = k_res["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].as_array().unwrap().len(), 2);
+    assert_eq!(rows[1].as_array().unwrap().len(), 2);
+
+    // Sync keeps customized placement, adds stage/spacer, and appends newly introduced items.
+    let s_res = query(&rt, &json!({
+        "op": "bento_sync",
+        "items": items,
+        "includeStage": true,
+        "stageCols": 2,
+        "stageRows": 6,
+        "stageSpacerCells": 1,
+        "existing": [{"id": "compact_b", "cols": 2, "rows": 3, "visible": false}]
+    }).to_string()).unwrap();
+    let pls = s_res["placements"].as_array().unwrap();
+    assert_eq!(pls[0]["id"], "__venire_preview_stage__");
+    assert_eq!(pls[0]["rows"], 6);
+    assert_eq!(pls[1]["id"], "__venire_preview_spacer__");
+    assert_eq!(pls[2]["id"], "compact_b");
+    assert_eq!(pls[2]["visible"], false);
+    assert_eq!(pls.len(), 7);
+    assert_eq!(rt.view().revision, before);
+}

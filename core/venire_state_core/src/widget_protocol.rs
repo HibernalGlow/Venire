@@ -20,6 +20,9 @@ pub fn query(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
     if msg["op"] == "settings_catalog" {
         return Ok(crate::domain::widget_settings::catalog());
     }
+    if let Some(op) = msg["op"].as_str().filter(|s| s.starts_with("bento_")) {
+        return crate::domain::widget_bento::handle_protocol_op(op, &msg);
+    }
     if msg["op"] == "wheel" {
         let patch = if let Some(name) = msg.get("option") {
             Some((

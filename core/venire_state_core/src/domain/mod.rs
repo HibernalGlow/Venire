@@ -30,6 +30,7 @@ pub mod settings_activity;
 pub mod settings_schema;
 pub mod settings_search;
 pub mod undo_history;
+pub mod widget_bento;
 pub mod widget_board;
 pub mod widget_feed;
 pub mod widget_gesture;
