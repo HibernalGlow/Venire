@@ -5,7 +5,7 @@ use venire_state_core::{Revisioned, VenireEvent, VenireStateRuntime};
 
 // The workbench has one pointer owner. Sampling must not serialize the whole
 // strip or issue a Crux revision until an actual gesture command is committed.
-fn island(runtime: &VenireStateRuntime, input: &Value) -> Result<String, String> {
+fn island(runtime: impl std::ops::Deref<Target=VenireStateRuntime>, input: &Value) -> Result<String, String> {
     static POINTER: Mutex<Option<(String, Island)>> = Mutex::new(None);
     let owner = input["owner"].as_str().ok_or("missing island owner")?;
     let mut pointer = POINTER.lock().unwrap_or_else(|e| e.into_inner());
@@ -37,10 +37,11 @@ fn island(runtime: &VenireStateRuntime, input: &Value) -> Result<String, String>
             .map_err(|e| e.to_string())?;
         reply["changed"] = Value::Bool(true);
     }
+    drop(runtime);
     Ok(reply.to_string())
 }
 
-pub(super) fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<String, String> {
+pub(super) fn request(runtime: impl std::ops::Deref<Target=VenireStateRuntime>, raw: &str) -> Result<String, String> {
     let input: Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
     match input["op"].as_str() {
         Some("view") => {}
@@ -51,12 +52,14 @@ pub(super) fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<String,
             let revision = runtime
                 .dispatch(VenireEvent::RossiPages(event))
                 .map_err(|e| e.to_string())?;
+            drop(runtime);
             return Ok(serde_json::json!({"revision":revision}).to_string());
         }
         Some("island") => return island(runtime, &input),
         Some("route") => {
             let id = input["id"].as_str().ok_or("missing page id")?;
             let route = runtime.rossi_page_route(id).ok_or("unknown Rossi page")?;
+            drop(runtime);
             return serde_json::to_string(&route).map_err(|e| e.to_string());
         }
         _ => {
@@ -67,6 +70,7 @@ pub(super) fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<String,
         }
     }
     let snapshot = runtime.view_domain("rossi_pages");
+    drop(runtime);
     serde_json::to_string(&Revisioned::new(
         snapshot.revision,
         snapshot.data.rossi_pages,

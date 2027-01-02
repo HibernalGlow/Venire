@@ -5,7 +5,7 @@ use serde_json::json;
 use venire_state_core::widget_protocol::query;
 
 pub(super) fn request(raw: &str) -> Result<Value, String> {
-    let runtime = read_runtime().clone();
+    let runtime = write_runtime();
     query(&runtime, raw)
 }
 

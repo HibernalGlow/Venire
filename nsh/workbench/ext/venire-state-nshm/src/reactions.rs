@@ -52,8 +52,23 @@ enum ReactionsRequest {
     },
 }
 
+pub(super) fn facade(raw: &str) -> Result<Value,String> {
+    let req = crate::wire::decode(raw)?;
+    match req {
+        ReactionsRequest::Dispatch{..} => handle(&crate::write_runtime(), req),
+        ReactionsRequest::Subject{..} => handle(&crate::read_runtime(), req),
+        _ => {
+            let rt = crate::read_runtime().clone();
+            handle(&rt, req)
+        }
+    }
+}
+
+#[cfg(test)]
 pub fn request(runtime: &VenireStateRuntime, raw: &str) -> Result<Value, String> {
-    let req: ReactionsRequest = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+    handle(runtime, crate::wire::decode(raw)?)
+}
+fn handle(runtime:&VenireStateRuntime, req:ReactionsRequest) -> Result<Value,String> {
     match req {
         ReactionsRequest::Glyph { glyph } => {
             let keys = venire_state_core::domain::reactions_types::twemoji_keys(&glyph);
