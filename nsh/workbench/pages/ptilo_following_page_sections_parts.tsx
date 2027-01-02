@@ -3,7 +3,7 @@
  * `ptilo_following_page_sections.tsx` to keep both modules concise and cohesive.
  */
 
-import { Image, Scroll, Text, View, type JSX } from "nsh";
+import { Scroll, Text, View, type JSX } from "nsh";
 import {
   Button,
   ButtonGroup,
@@ -12,16 +12,12 @@ import {
   IconButton,
   Switch,
 } from "nsh-m3";
-import {
-  VENIRE_SHAPE_TOKENS,
-  VenireSuperellipseSurface,
-} from "../../packages/venire-ui/src/components/expressive/VenireSuperellipse";
+import { VenireRecommendedArtistCard } from "../../packages/venire-ui/src/components/cards/VenireRecommendedArtistCard";
 import { VenireGlyph } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import { ArtistAvatarCircle } from "./ptilo_following_page_cards";
 import {
   QUICK_BAR_MODE_META,
   RESTRICT_LABELS,
-  hasUsableImage,
   useFollowingPalette,
   type FollowingPalette,
   type PtiloFollowingArtistSummary,
@@ -147,81 +143,21 @@ export function FollowingRecommendedStrip(props: {
       {props.showRecommended() ? (
         <Scroll horizontal={true} style={{ flexGrow: 0, flexShrink: 0 }}>
           <View class="flex-row gap-[10px] pr-[12px]">
-            {props.recommended().map((artist) => {
-              const limit = Math.max(1, Math.min(12, Math.round(props.previewCount?.() ?? 6)));
-              const previews = artist.previews.filter(hasUsableImage).slice(0, limit);
-              const rows = Math.max(1, Math.ceil(previews.length / 4));
-              const columns = Math.max(1, Math.ceil(previews.length / rows));
-              const width = isCompact() ? 196 : 272;
-              const cellWidth = Math.floor((width - 22 - 4 * (columns - 1)) / columns);
-              const cellHeight = Math.floor(((isCompact() ? 124 : 96) - 4 * (rows - 1)) / rows);
-              return (
-                <VenireSuperellipseSurface
-                  radius={VENIRE_SHAPE_TOKENS.extraLarge}
-                  fillColor={pal().surfaceContainer}
-                  borderWidth={0}
-                  class="p-[11px] gap-[9px] shrink-0"
-                  style={{ width }}
-                >
-                  <View class="flex-row items-center justify-between gap-[6px]">
-                    <View
-                      role="button"
-                      accessibilityLabel={`打开画师主页：${artist.name}`}
-                      onPress={() => props.onOpenArtist?.(artist.id, artist.name)}
-                      class="flex-row items-center gap-[7px] shrink overflow-hidden"
-                      style={{ minWidth: 0, flexShrink: 1 }}
-                    >
-                      <View style={{ flexShrink: 0 }}>
-                        <ArtistAvatarCircle
-                          source={artist.avatarUrl}
-                          name={artist.name}
-                          size={isCompact() ? 26 : 30}
-                          tone="primary"
-                        />
-                      </View>
-                      <Text
-                        class="text-[12px] leading-[16px] font-extrabold truncate"
-                        style={{ color: pal().onSurface, minWidth: 0, flexShrink: 1 }}
-                      >
-                        {artist.name}
-                      </Text>
-                    </View>
-
-                    <View
-                      style={{ flexShrink: 0 }}
-                      accessibilityState={{ selected: Boolean(artist.followed) }}
-                    >
-                      <Button
-                        variant={artist.followed ? "tonal" : "filled"}
-                        size={24}
-                        accessibilityLabel={
-                          artist.followed
-                            ? `取消关注：${artist.name}`
-                            : `关注画师：${artist.name}`
-                        }
-                        label={artist.followed ? "已关注" : "+ 关注"}
-                        onPress={() => props.onToggleFollowArtist?.(artist.id)}
-                      />
-                    </View>
-                  </View>
-
-                  {previews.length > 0 ? (
-                    <View class="flex-row flex-wrap gap-[4px]" role="button"
-                      testID={"following-previews-" + artist.id}
-                      accessibilityLabel={artist.name}
-                      onPress={() => props.onOpenArtist?.(artist.id, artist.name)}>
-                      {previews.map((src, i) => (
-                        <View class="rounded-[8px] overflow-hidden"
-                          testID={"following-preview-" + artist.id + "-" + i}
-                          style={{ width: cellWidth, height: cellHeight, backgroundColor: pal().surfaceHigh }}>
-                          <Image src={src} class="w-full h-full" style={{ objectFit: "cover" }} />
-                        </View>
-                      ))}
-                    </View>
-                  ) : null}
-                </VenireSuperellipseSurface>
-              );
-            })}
+            {props.recommended().map((artist) => (
+              <VenireRecommendedArtistCard
+                id={artist.id}
+                name={artist.name}
+                avatarUrl={artist.avatarUrl}
+                followed={artist.followed}
+                previews={artist.previews}
+                previewCount={props.previewCount?.()}
+                width={isCompact() ? 196 : 272}
+                compact={isCompact()}
+                testIDPrefix="following"
+                onOpenArtist={props.onOpenArtist}
+                onToggleFollow={(artistId) => props.onToggleFollowArtist?.(artistId)}
+              />
+            ))}
           </View>
         </Scroll>
       ) : null}

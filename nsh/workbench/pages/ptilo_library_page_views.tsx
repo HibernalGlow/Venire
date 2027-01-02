@@ -298,7 +298,8 @@ export function createLibraryPageViews(ctx: LibraryPageViewsCtx) {
         ruleSource="topBarActions"
         size={() => 32}
         spacing={2}
-        showCustomizeInOverflow={false}
+        showCustomizeInOverflow={Boolean(handleQuickSettings)}
+        onOpenCustomize={handleQuickSettings}
         actions={actions}
       />
     );
