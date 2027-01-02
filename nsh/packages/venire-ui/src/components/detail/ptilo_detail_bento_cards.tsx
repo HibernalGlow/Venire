@@ -1,5 +1,6 @@
 // Source: vendor/ptilo/flutter/lib/features/detail/ptilo_detail_bento_cards.dart
 import { Image, Text, View, type ImageAsset } from "nsh";
+import { Toast } from "nsh/base";
 import { tr } from "../../i18n/nsh_i18n";
 import { Button, ButtonGroup, ButtonGroupItem, Card, IconButton } from "nsh-m3";
 import { DetailGlyph } from "./DetailGlyph";
@@ -475,7 +476,24 @@ export function Tree__PtiloDetailDragAction_build(props: PtiloDetailDragActionPr
         onPress={props.onPress}
       />
       {props.toastMessage ? (
-        <Text style={{ fontSize: 11, color: s().onSurfaceVariant }}>{props.toastMessage}</Text>
+        <Toast
+          testID="ptilo_detail_drag_toast"
+          role="status"
+          accessibilityLabel={props.toastMessage}
+          swipeDirection="right"
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 10,
+            backgroundColor: s().secondaryContainer,
+            borderWidth: 1,
+            borderColor: detailHexAlpha(s().outlineVariant, s().isDark ? 0.36 : 0.28),
+          }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: "600", color: s().onSecondaryContainer }}>
+            {props.toastMessage}
+          </Text>
+        </Toast>
       ) : null}
     </View>
   );

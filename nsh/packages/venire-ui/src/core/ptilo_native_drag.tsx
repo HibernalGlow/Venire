@@ -102,8 +102,14 @@ export function Tree_PtiloSearchDrop_build(props: PtiloSearchDropProps) {
       accessibilityLabel={props.hint ?? "拖入图片或标签以搜索"}
       class="relative rounded-[16px]"
       canDrop={canDrop}
+      onDragEnter={() => {
+        if (!localDragOver()) localDragOver.set(true);
+      }}
       onDragOver={() => {
         if (!localDragOver()) localDragOver.set(true);
+      }}
+      onDragLeave={() => {
+        if (localDragOver()) localDragOver.set(false);
       }}
       onDrop={(e) => {
         localDragOver.set(false);
