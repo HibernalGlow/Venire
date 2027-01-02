@@ -129,11 +129,17 @@ impl SyncEnv for NshSyncEnv {
 }
 
 /// Validates a sync config JSON payload (`{ syncSetting: { ... } }`) without hitting the network.
+/// Delegates field validation, `breeze-server` rejection, and endpoint redaction to `venire_state_core`.
 pub fn validate_sync_config(setting_json: &Value) -> Value {
     let cfg = SyncConfig::from_setting_json(setting_json);
+    let report = venire_state_core::domain::rossi_sync_config::validate_sync_config_json(setting_json);
     json!({
-        "configured": cfg.is_configured(),
+        "configured": cfg.is_configured() && !report.server_mode_rejected,
+        "valid": report.valid,
         "service": cfg.service.name(),
+        "endpointDisplay": report.endpoint_display,
+        "serverModeRejected": report.server_mode_rejected,
+        "issues": report.issues,
         "syncSettings": cfg.sync_settings,
         "syncPlugins": cfg.sync_plugins,
         "autoSync": cfg.auto_sync,

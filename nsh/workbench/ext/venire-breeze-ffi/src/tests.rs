@@ -126,6 +126,19 @@ fn cloud_sync_validator_accepts_webdav_and_s3_without_server_mode() {
 
     let empty = sync_ops::validate_sync_config(&json!({}));
     assert_eq!(empty["configured"], false);
+    assert_eq!(empty["valid"], false);
+
+    let server_mode = sync_ops::validate_sync_config(&json!({
+        "syncSetting": {
+            "syncServiceType": "breeze-server",
+            "intervalSeconds": 0
+        }
+    }));
+    assert_eq!(server_mode["configured"], false);
+    assert_eq!(server_mode["serverModeRejected"], true);
+    assert_eq!(server_mode["valid"], false);
+    assert!(!webdav.to_string().contains("\"password\""));
+    assert!(!s3.to_string().contains("\"secretKey\""));
 }
 
 #[test]
