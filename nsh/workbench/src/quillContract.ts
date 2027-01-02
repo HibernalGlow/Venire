@@ -11,6 +11,7 @@
  * Pure TypeScript: zero DOM, zero `node:*`, zero reactive signals.
  */
 
+import { defaultNavLayersForId } from "./defaultNavLayers";
 import type { VenireGlyphName } from "../../packages/venire-ui/src/components/icons/VenireGlyph";
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 
@@ -197,25 +198,33 @@ export function buildQuillSetOptionsCommand(opts: {
  * Quill replaces the content area and receives tab/navigation commands directly.
  */
 export function buildQuillSidebarDestinations(): readonly VenireSidebarDestinationSpec[] {
-  const tabs: VenireSidebarDestinationSpec[] = QUILL_SIDEBAR_TABS.map((t) => ({
-    id: `${QUILL_NAV_PREFIX}${t.id}`,
-    label: t.label,
-    glyph: t.glyph,
-    group: "Telegram",
-    family: t.id === "chats" ? "blue" : t.id === "contacts" ? "cyan" : "green",
-  }));
-  const actions: VenireSidebarDestinationSpec[] = QUILL_SIDEBAR_ACTIONS.map((a) => ({
-    id: `${QUILL_NAV_PREFIX}${a.id}`,
-    label: a.label,
-    glyph: a.glyph,
-    group: a.group,
-    family:
-      a.group === "个人与动态"
-        ? "violet"
-        : a.group === "群组与频道"
-          ? "blue"
-          : "yellow",
-  }));
+  const tabs: VenireSidebarDestinationSpec[] = QUILL_SIDEBAR_TABS.map((t) => {
+    const id = `${QUILL_NAV_PREFIX}${t.id}`;
+    return {
+      id,
+      label: t.label,
+      glyph: t.glyph,
+      group: "Telegram",
+      family: t.id === "chats" ? "blue" : t.id === "contacts" ? "cyan" : "green",
+      layers: defaultNavLayersForId(id),
+    };
+  });
+  const actions: VenireSidebarDestinationSpec[] = QUILL_SIDEBAR_ACTIONS.map((a) => {
+    const id = `${QUILL_NAV_PREFIX}${a.id}`;
+    return {
+      id,
+      label: a.label,
+      glyph: a.glyph,
+      group: a.group,
+      family:
+        a.group === "个人与动态"
+          ? "violet"
+          : a.group === "群组与频道"
+            ? "blue"
+            : "yellow",
+      layers: defaultNavLayersForId(id),
+    };
+  });
   return [...tabs, ...actions];
 }
 

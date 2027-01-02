@@ -11,6 +11,7 @@
  * Pure TypeScript: zero DOM, zero `node:*`, zero reactive signals.
  */
 
+import { defaultNavLayersForId } from "./defaultNavLayers";
 import type { VenireMobileDockDestination } from "../../packages/venire-ui/src/components/mobile";
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 
@@ -61,7 +62,7 @@ export function buildRossiSidebarDestinations(
     { id: "downloads", label: "下载", glyph: "download", group: "插件与工具", family: "green" },
     { id: "settings", label: "设置", glyph: "settings", group: "插件与工具", family: "blue" },
   );
-  return list;
+  return list.map((item) => ({ ...item, layers: item.layers ?? defaultNavLayersForId(item.id) }));
 }
 
 /**
@@ -73,22 +74,22 @@ export function buildRossiSidebarDestinations(
 export function buildRossiMobileDockTabs(
   includeWulfperl = false,
 ): readonly VenireMobileDockDestination[] {
-  if (includeWulfperl) {
-    return [
-      { id: "rossi:discover", label: "发现", glyph: "apps", family: "red" },
-      { id: "rossi:bookshelf", label: "书架", glyph: "bookmark", family: "violet" },
-      { id: "wulfperl", label: "Skwir", glyph: "folder", family: "green" },
-      { id: "rossi:search", label: "搜索", glyph: "search", family: "yellow" },
-      { id: "rossi:updates", label: "追更", glyph: "clock", family: "blue" },
-    ];
-  }
-  return [
-    { id: "rossi:discover", label: "发现", glyph: "apps", family: "red" },
-    { id: "rossi:bookshelf", label: "书架", glyph: "bookmark", family: "violet" },
-    { id: "rossi:search", label: "搜索", glyph: "search", family: "yellow" },
-    { id: "rossi:updates", label: "追更", glyph: "clock", family: "blue" },
-    { id: "rossi:plugins", label: "插件", glyph: "layers", family: "green" },
-  ];
+  const tabs: readonly VenireMobileDockDestination[] = includeWulfperl
+    ? [
+        { id: "rossi:discover", label: "发现", glyph: "apps", family: "red" },
+        { id: "rossi:bookshelf", label: "书架", glyph: "bookmark", family: "violet" },
+        { id: "wulfperl", label: "Skwir", glyph: "folder", family: "green" },
+        { id: "rossi:search", label: "搜索", glyph: "search", family: "yellow" },
+        { id: "rossi:updates", label: "追更", glyph: "clock", family: "blue" },
+      ]
+    : [
+        { id: "rossi:discover", label: "发现", glyph: "apps", family: "red" },
+        { id: "rossi:bookshelf", label: "书架", glyph: "bookmark", family: "violet" },
+        { id: "rossi:search", label: "搜索", glyph: "search", family: "yellow" },
+        { id: "rossi:updates", label: "追更", glyph: "clock", family: "blue" },
+        { id: "rossi:plugins", label: "插件", glyph: "layers", family: "green" },
+      ];
+  return tabs.map((item) => ({ ...item, layers: item.layers ?? defaultNavLayersForId(item.id) }));
 }
 
 export function normalizeRossiNavId(

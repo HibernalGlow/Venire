@@ -5,6 +5,7 @@ import {
   buildXSidebarDestinations as buildRawXSidebarDestinations,
   type PtiloXSectionId,
 } from "../../packages/venire-ui/src/components/x/ptilo_x_page";
+import { defaultNavLayersForId } from "./defaultNavLayers";
 import type { VenireSidebarDestinationSpec } from "../../packages/venire-ui/src/components/sidebar/VenireSidebar";
 
 export const X_WORKSPACE_ID = "x";
@@ -45,10 +46,14 @@ export function buildXSidebarDestinations(options?: {
     notificationsUnread: options?.notificationsUnread,
     dmUnread: options?.dmUnread,
     includeSettings: true,
-  }).map((dest) => ({
-    ...dest,
-    id: `${X_NAV_PREFIX}${dest.id}`,
-  }));
+  }).map((dest) => {
+    const id = `${X_NAV_PREFIX}${dest.id}`;
+    return {
+      ...dest,
+      id,
+      layers: dest.layers ?? defaultNavLayersForId(id),
+    };
+  });
 }
 
 export function buildXMobileDockTabs(): readonly import("../../packages/venire-ui/src/components/mobile/VenireEnergyFloatingDock").VenireMobileDockDestination[] {
