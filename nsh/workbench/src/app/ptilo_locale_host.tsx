@@ -7,6 +7,7 @@ import {
   normalizeLocaleTag,
   registerVenireTranslations,
   setVenireLocale,
+  tr,
 } from "../../../packages/venire-ui/src/i18n/nsh_i18n";
 
 export type PtiloLocaleCode = "zh-CN" | "en-US" | "ja-JP";
@@ -83,7 +84,7 @@ export function Tree_PtiloLocaleHost_build(props: PtiloLocaleHostProps = {}) {
     <PtiloLocaleContext.Provider value={ctxValue}>
       <View
         testID="ptilo-locale-host"
-        accessibilityLabel={`语言上下文 ${effectiveLocale()}`}
+        accessibilityLabel={tr("locale.context_label", { locale: effectiveLocale() })}
         class="w-full h-full"
         style={{ backgroundColor: theme().colors.surface }}
       >

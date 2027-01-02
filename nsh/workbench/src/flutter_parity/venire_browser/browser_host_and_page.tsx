@@ -11,6 +11,7 @@ import { Scroll, Text, View, computed, signal, type JSX } from "nsh";
 import { Button, Card, Chip, Dialog, IconButton, Switch, TextField, Toolbar, Tooltip } from "nsh-m3";
 import { useVenireExpressiveTheme } from "../../../../packages/venire-ui/src/components/expressive/expressive_theme";
 import { VenireGlyph } from "../../../../packages/venire-ui/src/components/icons/VenireGlyph";
+import { tr as nshTr } from "../../../../packages/venire-ui/src/i18n/nsh_i18n";
 
 export const kVenireExtensionHandler = "venireExt";
 export const kVenireExtensionInstalledFlag = "__venireExtHostInstalled";
@@ -388,7 +389,8 @@ export interface VenireBrowserExtensionsPageProps {
 export function VenireBrowserExtensionsPage(props: VenireBrowserExtensionsPageProps) {
   const c = useVenireExpressiveTheme()().colors;
   const isZh = props.isZh ?? true;
-  const tr = (zh: string, en: string) => (isZh ? zh : en);
+  const loc = isZh ? "zh-CN" : "en";
+  const t = (key: string, params?: Record<string, unknown>) => nshTr(key, { locale: loc, ...params });
   const searchQuery = signal(""), toast = signal(""), urlInput = signal("");
   const showUrlDialog = signal(false), showManualDialog = signal(false);
   const manualId = signal(""), manualName = signal(""), manualMatches = signal(""), manualUpdateUrl = signal(""), manualJs = signal("");
@@ -402,59 +404,59 @@ export function VenireBrowserExtensionsPage(props: VenireBrowserExtensionsPagePr
   const handleCheckOrUpdate = async (item: VenireInstalledExtensionRecord) => {
     const hasUpdate = Boolean(item.availableUpdateVersion && compareVersions(item.availableUpdateVersion, item.version) > 0);
     if (hasUpdate) {
-      try { if (await props.manager.updateExtension(item.id)) { props.onChanged?.(); toast.set(tr(`已更新 ${item.name}`, `Updated ${item.name}`)); } }
-      catch (e) { toast.set(tr(`更新失败: ${String(e)}`, `Update failed: ${String(e)}`)); }
+      try { if (await props.manager.updateExtension(item.id)) { props.onChanged?.(); toast.set(t("browser.updated_toast", { name: item.name })); } }
+      catch (e) { toast.set(t("browser.update_failed", { error: String(e) })); }
       return;
     }
     const newer = await props.manager.checkForUpdate(item.id);
-    toast.set(newer ? tr(`发现新版本 v${newer}`, `New version available: v${newer}`) : tr(`${item.name} 已是最新版本`, `${item.name} is up to date`));
+    toast.set(newer ? t("browser.new_version_toast", { version: newer }) : t("browser.item_up_to_date", { name: item.name }));
   };
   const handleInstallUrl = async () => {
     const raw = urlInput().trim(); showUrlDialog.set(false); urlInput.set("");
-    if (!isSafeWebUrl(raw)) { toast.set(tr("无效的链接格式", "Invalid URL format")); return; }
-    try { const id = await props.manager.installFromManifestUrl(raw); props.onChanged?.(); toast.set(tr(`已安装扩展 ${id}`, `Installed ${id}`)); }
-    catch (e) { toast.set(tr(`安装失败: ${String(e)}`, `Install failed: ${String(e)}`)); }
+    if (!isSafeWebUrl(raw)) { toast.set(t("browser.invalid_url")); return; }
+    try { const id = await props.manager.installFromManifestUrl(raw); props.onChanged?.(); toast.set(t("browser.installed_toast", { id })); }
+    catch (e) { toast.set(t("browser.install_failed", { error: String(e) })); }
   };
   const handleManualSave = async () => {
     const matches = manualMatches().split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
     try {
       await props.manager.installManual({ id: manualId(), name: manualName(), matches, js: manualJs(), updateUrl: manualUpdateUrl().trim() || null });
-      showManualDialog.set(false); props.onChanged?.(); toast.set(tr(`已保存本地扩展 ${manualId().trim()}`, `Saved ${manualId().trim()}`));
-    } catch (e) { toast.set(tr(`保存失败: ${String(e)}`, `Save failed: ${String(e)}`)); }
+      showManualDialog.set(false); props.onChanged?.(); toast.set(t("browser.saved_toast", { id: manualId().trim() }));
+    } catch (e) { toast.set(t("browser.save_failed", { error: String(e) })); }
   };
   const shorten = (v: string) => (v.length <= 40 ? v : `${v.slice(0, 39)}…`);
   return (
     <View class="flex-1 w-full" testID="venire_browser_extensions_page" style={{ backgroundColor: c.surface }}>
-      <Toolbar variant="docked" color="standard" accessibilityLabel={tr("浏览器站点扩展", "Browser Extensions")}>
+      <Toolbar variant="docked" color="standard" accessibilityLabel={t("browser.extensions_title")}>
         <View class="flex-1 flex-row items-center justify-between px-3 gap-2">
-          <Text class="text-lg font-semibold" role="header" style={{ color: c.onSurface }}>{tr("浏览器站点扩展", "Browser Extensions")}</Text>
+          <Text class="text-lg font-semibold" role="header" style={{ color: c.onSurface }}>{t("browser.extensions_title")}</Text>
           <View class="flex-row items-center gap-1">
-            <Tooltip text={tr("刷新", "Refresh")} placement="bottom">
-              <IconButton variant="text" size={36} disabled={isBusy()} accessibilityLabel={tr("刷新扩展列表", "Refresh extensions")} onPress={() => props.manager.refresh()}>
+            <Tooltip text={t("browser.refresh")} placement="bottom">
+              <IconButton variant="text" size={36} disabled={isBusy()} accessibilityLabel={t("browser.refresh_a11y")} onPress={() => props.manager.refresh()}>
                 <VenireGlyph name="refresh" size={18} color={() => c.onSurface} />
               </IconButton>
             </Tooltip>
-            {props.onClose ? <Button variant="text" label={tr("关闭", "Close")} accessibilityLabel={tr("关闭扩展管理页", "Close extension manager")} onPress={props.onClose} /> : null}
+            {props.onClose ? <Button variant="text" label={t("browser.close")} accessibilityLabel={t("browser.close_a11y")} onPress={props.onClose} /> : null}
           </View>
         </View>
       </Toolbar>
       <Scroll class="flex-1" contentClass="px-4 py-3 gap-3 max-w-[840px] w-full">
-        <TextField variant="outlined" value={searchQuery()} label={tr("搜索扩展", "Search extensions")} placeholder={tr("搜索扩展名称、ID 或匹配域名", "Search by name, ID, or host")} onChange={(e) => searchQuery.set(e.value)} />
+        <TextField variant="outlined" value={searchQuery()} label={t("browser.search_label")} placeholder={t("browser.search_placeholder")} onChange={(e) => searchQuery.set(e.value)} />
         <View class="flex-row flex-wrap gap-2">
-          <Button variant="tonal" label={updatesCount() > 0 ? tr(`检查更新 (${updatesCount()} 可更新)`, `Check Updates (${updatesCount()})`) : tr("检查全部更新", "Check Updates")} accessibilityLabel={tr("检查全部扩展更新", "Check all extension updates")} disabled={isBusy()} loading={isBusy()} onPress={() => { void props.manager.checkAllUpdates().then((n) => toast.set(n > 0 ? tr(`发现 ${n} 个扩展可更新`, `Found ${n} update(s)`) : tr("全部扩展均为最新版本", "All extensions are up to date"))); }} />
-          <Button variant="outlined" label={tr("从网络安装", "Install from URL")} accessibilityLabel={tr("从网络安装扩展", "Install extension from URL")} disabled={isBusy()} onPress={() => showUrlDialog.set(true)} />
-          <Button variant="outlined" label={tr("新建本地脚本", "New Local Script")} accessibilityLabel={tr("新建本地站点脚本", "New local site script")} disabled={isBusy()} onPress={() => showManualDialog.set(true)} />
+          <Button variant="tonal" label={updatesCount() > 0 ? t("browser.check_updates_count", { count: updatesCount() }) : t("browser.check_all_updates")} accessibilityLabel={t("browser.check_all_updates_a11y")} disabled={isBusy()} loading={isBusy()} onPress={() => { void props.manager.checkAllUpdates().then((n) => toast.set(n > 0 ? t("browser.updates_found", { count: n }) : t("browser.all_up_to_date"))); }} />
+          <Button variant="outlined" label={t("browser.install_from_url")} accessibilityLabel={t("browser.install_from_url_a11y")} disabled={isBusy()} onPress={() => showUrlDialog.set(true)} />
+          <Button variant="outlined" label={t("browser.new_local_script")} accessibilityLabel={t("browser.new_local_script_a11y")} disabled={isBusy()} onPress={() => showManualDialog.set(true)} />
         </View>
         {toast() ? <Text class="text-xs px-1" style={{ color: c.primary }}>{toast()}</Text> : null}
         {props.manager.errorMessage() ? <Text class="text-xs px-1" role="alert" style={{ color: c.error }}>{props.manager.errorMessage()}</Text> : null}
         <View class="flex-row items-center justify-between pt-2">
-          <View class="flex-row items-center gap-2"><VenireGlyph name="puzzle" size={18} color={() => c.onSurface} /><Text class="text-base font-semibold" style={{ color: c.onSurface }}>{tr(`已安装扩展 (${props.manager.installed().length})`, `Installed (${props.manager.installed().length})`)}</Text></View>
+          <View class="flex-row items-center gap-2"><VenireGlyph name="puzzle" size={18} color={() => c.onSurface} /><Text class="text-base font-semibold" style={{ color: c.onSurface }}>{t("browser.installed_count", { count: props.manager.installed().length })}</Text></View>
           <Text class="text-xs" style={{ color: c.onSurfaceVariant }}>Freya · plugins</Text>
         </View>
         {props.manager.installed().length === 0 ? (
-          <Card variant="filled" containerColor="surfaceContainerLow" shape="large"><View class="p-6 items-center"><Text class="text-sm" style={{ color: c.onSurfaceVariant }}>{tr("暂无已安装的浏览器扩展", "No browser extensions installed")}</Text></View></Card>
+          <Card variant="filled" containerColor="surfaceContainerLow" shape="large"><View class="p-6 items-center"><Text class="text-sm" style={{ color: c.onSurfaceVariant }}>{t("browser.empty_installed")}</Text></View></Card>
         ) : filtered().length === 0 ? (
-          <Card variant="filled" containerColor="surfaceContainerLow" shape="large"><View class="p-6 items-center"><Text class="text-sm" style={{ color: c.onSurfaceVariant }}>{tr("没有匹配的扩展", "No matching extensions")}</Text></View></Card>
+          <Card variant="filled" containerColor="surfaceContainerLow" shape="large"><View class="p-6 items-center"><Text class="text-sm" style={{ color: c.onSurfaceVariant }}>{t("browser.empty_filtered")}</Text></View></Card>
         ) : filtered().map((item) => {
           const hasUpdate = Boolean(item.availableUpdateVersion && compareVersions(item.availableUpdateVersion, item.version) > 0);
           const hasUpdateUrl = Boolean(item.updateUrl && isSafeWebUrl(item.updateUrl));
@@ -469,38 +471,38 @@ export function VenireBrowserExtensionsPage(props: VenireBrowserExtensionsPagePr
                   <View class="flex-1 gap-0.5">
                     <View class="flex-row items-center gap-2">
                       <Text class="flex-1 text-sm font-semibold" style={{ color: c.onSurface }}>{item.name}</Text>
-                      <Chip variant="assist" label={hasUpdate ? tr("有更新", "Update") : item.enabled ? tr("已启用", "Enabled") : tr("已停用", "Disabled")} />
+                      <Chip variant="assist" label={hasUpdate ? t("browser.badge_update") : item.enabled ? t("browser.badge_enabled") : t("browser.badge_disabled")} />
                     </View>
-                    <Text class="text-xs" style={{ color: c.onSurfaceVariant }}>{hasUpdate ? `${tr("本地", "Local")} v${item.version} · ${tr("可更新", "Update")} v${item.availableUpdateVersion}` : `${tr("版本", "Version")} v${item.version} · ${item.id}`}</Text>
+                    <Text class="text-xs" style={{ color: c.onSurfaceVariant }}>{hasUpdate ? t("browser.version_update_line", { version: item.version, next: item.availableUpdateVersion }) : t("browser.version_line", { version: item.version, id: item.id })}</Text>
                     {item.description ? <Text class="text-xs" style={{ color: c.onSurfaceVariant }}>{item.description}</Text> : null}
                   </View>
-                  <Switch checked={item.enabled} disabled={cardBusy} accessibilityLabel={tr(`切换 ${item.name} 启用状态`, `Toggle ${item.name}`)} onChange={(e) => { void props.manager.setEnabled(item.id, e.checked).then((ok) => { if (ok) props.onChanged?.(); }); }} />
+                  <Switch checked={item.enabled} disabled={cardBusy} accessibilityLabel={t("browser.toggle_a11y", { name: item.name })} onChange={(e) => { void props.manager.setEnabled(item.id, e.checked).then((ok) => { if (ok) props.onChanged?.(); }); }} />
                 </View>
                 {item.matches.length > 0 ? <View class="flex-row flex-wrap gap-1.5">{item.matches.slice(0, 4).map((m) => <Chip variant="assist" label={shorten(m)} />)}{item.matches.length > 4 ? <Chip variant="assist" label={`+${item.matches.length - 4}`} /> : null}</View> : null}
                 <View class="flex-row justify-end flex-wrap gap-2">
-                  {hasUpdateUrl ? <Button variant={hasUpdate ? "tonal" : "outlined"} label={hasUpdate ? tr("立即更新", "Update Now") : tr("检查更新", "Check Update")} accessibilityLabel={tr(`${item.name} 检查更新`, `Check update for ${item.name}`)} disabled={cardBusy} onPress={() => { void handleCheckOrUpdate(item); }} /> : null}
-                  <Button variant="text" label={tr("清存储", "Clear Data")} accessibilityLabel={tr(`清除 ${item.name} 存储`, `Clear storage for ${item.name}`)} disabled={cardBusy} onPress={() => { void props.manager.clearStorage(item.id).then(() => toast.set(tr(`已清除 ${item.name} 的本地存储`, `Cleared storage for ${item.name}`))); }} />
-                  <Button variant="text" label={tr("卸载", "Uninstall")} accessibilityLabel={tr(`卸载 ${item.name}`, `Uninstall ${item.name}`)} disabled={cardBusy} onPress={() => uninstallTarget.set(item)} />
+                  {hasUpdateUrl ? <Button variant={hasUpdate ? "tonal" : "outlined"} label={hasUpdate ? t("browser.update_now") : t("browser.check_update")} accessibilityLabel={t("browser.check_update_a11y", { name: item.name })} disabled={cardBusy} onPress={() => { void handleCheckOrUpdate(item); }} /> : null}
+                  <Button variant="text" label={t("browser.clear_data")} accessibilityLabel={t("browser.clear_data_a11y", { name: item.name })} disabled={cardBusy} onPress={() => { void props.manager.clearStorage(item.id).then(() => toast.set(t("browser.cleared_toast", { name: item.name }))); }} />
+                  <Button variant="text" label={t("browser.uninstall")} accessibilityLabel={t("browser.uninstall_a11y", { name: item.name })} disabled={cardBusy} onPress={() => uninstallTarget.set(item)} />
                 </View>
               </View>
             </Card>
           );
         })}
       </Scroll>
-      <Dialog open={showUrlDialog()} title={tr("从网络安装扩展", "Install Extension from URL")} accessibilityLabel={tr("从网络安装扩展对话框", "Install extension from URL dialog")} onDismiss={() => showUrlDialog.set(false)} actions={<View class="flex-row gap-2"><Button variant="text" label={tr("取消", "Cancel")} accessibilityLabel={tr("取消安装", "Cancel install")} onPress={() => showUrlDialog.set(false)} /><Button variant="filled" label={tr("开始安装", "Install")} accessibilityLabel={tr("确认开始安装", "Confirm install")} onPress={() => { void handleInstallUrl(); }} /></View>}>
-        <TextField variant="outlined" value={urlInput()} label="manifest.json URL" placeholder={tr("输入 manifest.json 的 https 链接", "Enter https URL to manifest.json")} onChange={(e) => urlInput.set(e.value)} />
+      <Dialog open={showUrlDialog()} title={t("browser.url_dialog_title")} accessibilityLabel={t("browser.url_dialog_a11y")} onDismiss={() => showUrlDialog.set(false)} actions={<View class="flex-row gap-2"><Button variant="text" label={t("browser.cancel")} accessibilityLabel={t("browser.cancel_install_a11y")} onPress={() => showUrlDialog.set(false)} /><Button variant="filled" label={t("browser.confirm_install")} accessibilityLabel={t("browser.confirm_install_a11y")} onPress={() => { void handleInstallUrl(); }} /></View>}>
+        <TextField variant="outlined" value={urlInput()} label="manifest.json URL" placeholder={t("browser.url_dialog_placeholder")} onChange={(e) => urlInput.set(e.value)} />
       </Dialog>
-      <Dialog open={showManualDialog()} title={tr("新建本地站点脚本", "New Local Site Script")} accessibilityLabel={tr("新建本地脚本对话框", "New local script dialog")} onDismiss={() => showManualDialog.set(false)} actions={<View class="flex-row gap-2"><Button variant="text" label={tr("取消", "Cancel")} accessibilityLabel={tr("取消新建", "Cancel create")} onPress={() => showManualDialog.set(false)} /><Button variant="filled" label={tr("保存", "Save")} accessibilityLabel={tr("保存本地脚本", "Save local script")} onPress={() => { void handleManualSave(); }} /></View>}>
+      <Dialog open={showManualDialog()} title={t("browser.manual_dialog_title")} accessibilityLabel={t("browser.manual_dialog_a11y")} onDismiss={() => showManualDialog.set(false)} actions={<View class="flex-row gap-2"><Button variant="text" label={t("browser.cancel")} accessibilityLabel={t("browser.cancel_create_a11y")} onPress={() => showManualDialog.set(false)} /><Button variant="filled" label={t("browser.save")} accessibilityLabel={t("browser.save_script_a11y")} onPress={() => { void handleManualSave(); }} /></View>}>
         <View class="gap-2">
-          <TextField variant="outlined" value={manualId()} label={tr("扩展 ID", "Extension ID")} placeholder="site.example" onChange={(e) => manualId.set(e.value)} />
-          <TextField variant="outlined" value={manualName()} label={tr("名称", "Name")} placeholder={tr("站点适配脚本", "Site Adapter")} onChange={(e) => manualName.set(e.value)} />
-          <TextField variant="outlined" value={manualMatches()} label={tr("匹配规则（逗号分隔）", "Matches (comma separated)")} placeholder="*://*.example.com/*" onChange={(e) => manualMatches.set(e.value)} />
-          <TextField variant="outlined" value={manualUpdateUrl()} label={tr("更新源 URL（可选）", "Update URL (optional)")} onChange={(e) => manualUpdateUrl.set(e.value)} />
-          <TextField variant="outlined" value={manualJs()} label={tr("注入脚本 (JS)", "Content Script (JS)")} onChange={(e) => manualJs.set(e.value)} />
+          <TextField variant="outlined" value={manualId()} label={t("browser.manual_id_label")} placeholder="site.example" onChange={(e) => manualId.set(e.value)} />
+          <TextField variant="outlined" value={manualName()} label={t("browser.manual_name_label")} placeholder={t("browser.manual_name_placeholder")} onChange={(e) => manualName.set(e.value)} />
+          <TextField variant="outlined" value={manualMatches()} label={t("browser.manual_matches_label")} placeholder="*://*.example.com/*" onChange={(e) => manualMatches.set(e.value)} />
+          <TextField variant="outlined" value={manualUpdateUrl()} label={t("browser.manual_update_url_label")} onChange={(e) => manualUpdateUrl.set(e.value)} />
+          <TextField variant="outlined" value={manualJs()} label={t("browser.manual_js_label")} onChange={(e) => manualJs.set(e.value)} />
         </View>
       </Dialog>
-      <Dialog open={uninstallTarget() !== null} title={tr("卸载扩展", "Uninstall Extension")} accessibilityLabel={tr("确认卸载扩展", "Confirm uninstall extension")} onDismiss={() => uninstallTarget.set(null)} actions={<View class="flex-row gap-2"><Button variant="text" label={tr("取消", "Cancel")} accessibilityLabel={tr("取消卸载", "Cancel uninstall")} onPress={() => uninstallTarget.set(null)} /><Button variant="filled" label={tr("确认卸载", "Uninstall")} accessibilityLabel={tr("确认卸载扩展", "Confirm uninstall")} onPress={() => { const t = uninstallTarget(); uninstallTarget.set(null); if (t) void props.manager.uninstall(t.id).then((ok) => { if (ok) { props.onChanged?.(); toast.set(tr(`已卸载 ${t.name}`, `Uninstalled ${t.name}`)); } }); }} /></View>}>
-        <Text class="text-sm" style={{ color: c.onSurfaceVariant }}>{tr(`将删除「${uninstallTarget()?.name ?? ""}」的本地脚本目录及关联存储数据。`, `This will delete "${uninstallTarget()?.name ?? ""}" and its local extension storage.`)}</Text>
+      <Dialog open={uninstallTarget() !== null} title={t("browser.uninstall_dialog_title")} accessibilityLabel={t("browser.uninstall_dialog_a11y")} onDismiss={() => uninstallTarget.set(null)} actions={<View class="flex-row gap-2"><Button variant="text" label={t("browser.cancel")} accessibilityLabel={t("browser.cancel_uninstall_a11y")} onPress={() => uninstallTarget.set(null)} /><Button variant="filled" label={t("browser.confirm_uninstall")} accessibilityLabel={t("browser.confirm_uninstall_a11y")} onPress={() => { const tItem = uninstallTarget(); uninstallTarget.set(null); if (tItem) void props.manager.uninstall(tItem.id).then((ok) => { if (ok) { props.onChanged?.(); toast.set(t("browser.uninstalled_toast", { name: tItem.name })); } }); }} /></View>}>
+        <Text class="text-sm" style={{ color: c.onSurfaceVariant }}>{t("browser.uninstall_dialog_body", { name: uninstallTarget()?.name ?? "" })}</Text>
       </Dialog>
     </View>
   );
@@ -519,6 +521,8 @@ export interface VenireBrowserProps {
 export function VenireBrowser(props: VenireBrowserProps) {
   const c = useVenireExpressiveTheme()().colors;
   const isZh = props.isZh ?? true;
+  const loc = isZh ? "zh-CN" : "en";
+  const t = (key: string, params?: Record<string, unknown>) => nshTr(key, { locale: loc, ...params });
   const showExtensions = signal(false);
   const activeUrl = signal(isSafeWebUrl(props.initialUrl) ?? "about:blank");
   const deliver = async (selection: OtobanMediaCollection) => {
@@ -546,18 +550,18 @@ export function VenireBrowser(props: VenireBrowserProps) {
   }
   return (
     <View class="flex-1 w-full" testID="venire_browser" style={{ backgroundColor: c.surface }}>
-      <Toolbar variant="docked" color="standard" accessibilityLabel={isZh ? "内置浏览器工具栏" : "Browser toolbar"}>
+      <Toolbar variant="docked" color="standard" accessibilityLabel={t("browser.toolbar_a11y")}>
         <View class="flex-1 flex-row items-center justify-between gap-2 px-3">
           <Text class="flex-1 text-sm" style={{ color: c.onSurface }}>{activeUrl()}</Text>
           <View class="flex-row items-center gap-1">
-            {(props.showExtensionsButton ?? true) ? <Tooltip text={isZh ? "站点扩展" : "Extensions"} placement="bottom"><IconButton testID="venire_browser_extensions_button" variant="text" size={36} accessibilityLabel={isZh ? "站点扩展" : "Extensions"} onPress={() => showExtensions.set(true)}><VenireGlyph name="puzzle" size={18} color={() => c.onSurface} /></IconButton></Tooltip> : null}
+            {(props.showExtensionsButton ?? true) ? <Tooltip text={t("browser.extensions_button")} placement="bottom"><IconButton testID="venire_browser_extensions_button" variant="text" size={36} accessibilityLabel={t("browser.extensions_button")} onPress={() => showExtensions.set(true)}><VenireGlyph name="puzzle" size={18} color={() => c.onSurface} /></IconButton></Tooltip> : null}
             {props.toolbarTrailing ?? null}
-            {props.onRequestExitBrowser ? <IconButton variant="text" size={36} accessibilityLabel={isZh ? "退出浏览器" : "Exit browser"} onPress={props.onRequestExitBrowser}><VenireGlyph name="close" size={18} color={() => c.onSurfaceVariant} /></IconButton> : null}
+            {props.onRequestExitBrowser ? <IconButton variant="text" size={36} accessibilityLabel={t("browser.exit_browser")} onPress={props.onRequestExitBrowser}><VenireGlyph name="close" size={18} color={() => c.onSurfaceVariant} /></IconButton> : null}
           </View>
         </View>
       </Toolbar>
       <View class="flex-1 items-center justify-center p-4" style={{ backgroundColor: c.surfaceContainerLow }}>
-        <Text class="text-xs" style={{ color: c.onSurfaceVariant }}>{host.available ? (isZh ? `已加载 ${host.extensions.length} 个站点扩展` : `${host.extensions.length} extension(s) active`) : (isZh ? "浏览器就绪" : "Browser ready")}</Text>
+        <Text class="text-xs" style={{ color: c.onSurfaceVariant }}>{host.available ? t("browser.active_extensions_count", { count: host.extensions.length }) : t("browser.ready")}</Text>
       </View>
     </View>
   );
