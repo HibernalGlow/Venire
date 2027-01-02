@@ -36,9 +36,7 @@ struct Uniforms {
   uAccentColor: vec4f,
   uGroundColor: vec4f,
   uParams: vec4f, // x=phase, y=presence, z=alphaCap, w=isDark (1.0 dark / 0.0 light)
-};
-
-@group(0) @binding(0) var<uniform> u: Uniforms;
+}
 
 fn auroraBloom(uv: vec2f, center: vec2f, radius: f32, col: vec3f, alpha: f32) -> vec4f {
   let d = length(uv - center);
@@ -49,10 +47,10 @@ fn auroraBloom(uv: vec2f, center: vec2f, radius: f32, col: vec3f, alpha: f32) ->
 }
 
 fn shade(uv: vec2f) -> vec4f {
-  let phase = u.uParams.x;
-  let presence = u.uParams.y;
-  let alphaCap = u.uParams.z;
-  let isDark = u.uParams.w;
+  let phase = uniforms.uParams.x;
+  let presence = uniforms.uParams.y;
+  let alphaCap = uniforms.uParams.z;
+  let isDark = uniforms.uParams.w;
 
   if (presence <= 0.01) {
     return vec4f(0.0, 0.0, 0.0, 0.0);
@@ -62,8 +60,8 @@ fn shade(uv: vec2f) -> vec4f {
   let flow = phase * 0.18;
   let breath = 0.5 + 0.5 * sin(phase * 1.9);
 
-  let c0 = u.uBaseColor.rgb;
-  let c1 = u.uAccentColor.rgb;
+  let c0 = uniforms.uBaseColor.rgb;
+  let c1 = uniforms.uAccentColor.rgb;
   let c2 = mix(c0, c1, 0.5);
 
   // Anchors: (0.24, 0.22), (0.78, 0.44), (0.34, 0.80)
@@ -96,9 +94,10 @@ fn shade(uv: vec2f) -> vec4f {
   let b2 = auroraBloom(uv, p2, r2, mix(c2, c0, k2), alphaCap * presence * (0.8 + 0.2 * w2) * 0.89);
 
   if (isDark > 0.5) {
-    // Screen-like additive lift over dark room surface.
-    let rgb = clamp(b0.rgb * b0.a + b1.rgb * b1.a + b2.rgb * b2.a, vec3f(0.0), vec3f(1.0));
-    let alpha = clamp(max(b0.a, max(b1.a, b2.a)) * 1.25, 0.0, 0.45);
+    // Weighted soft screen-style aurora over dark room surface (straight RGB + alpha).
+    let wSum = max(b0.a + b1.a + b2.a, 0.001);
+    let rgb = clamp((b0.rgb * b0.a + b1.rgb * b1.a + b2.rgb * b2.a) / wSum, vec3f(0.0), vec3f(1.0));
+    let alpha = clamp(wSum * 0.85, 0.0, 0.36);
     return vec4f(rgb, alpha);
   }
 

@@ -227,13 +227,23 @@ const PRESET_SEEDS: Readonly<Record<string, string>> = {
 function normalizePackHex(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
-  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toUpperCase() : null;
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toUpperCase();
+  return null;
 }
 
-/** Linearly interpolates between two `#RRGGBB` colors, clamping `t` to `[0, 1]`. */
+/** Parses `#RRGGBB` or `#RRGGBBAA` (as emitted by `nsh-m3 0.4.3` cssVars) into `#RRGGBB`. */
+function parseHex6(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toUpperCase();
+  if (/^#[0-9a-fA-F]{8}$/.test(trimmed)) return trimmed.slice(0, 7).toUpperCase();
+  return null;
+}
+
+/** Linearly interpolates between two `#RRGGBB` or `#RRGGBBAA` colors, clamping `t` to `[0, 1]`. */
 export function lerpPackHexColor(a: string, b: string, t: number): string {
-  const ha = normalizePackHex(a);
-  const hb = normalizePackHex(b);
+  const ha = parseHex6(a);
+  const hb = parseHex6(b);
   if (!ha || !hb) return ha ?? hb ?? a;
   const k = Math.max(0, Math.min(1, t));
   const lerpByte = (offset: number): string => {
@@ -374,19 +384,21 @@ export function resolveShellRooms(
   const sidebarFallback = isDark ? "#1D1B20" : "#F7F2FA";
   const roomFallback = isDark ? "#141218" : "#FEF7FF";
   const primaryContainerFallback = isDark ? "#4F378B" : "#EADDFF";
-  const roomBg = isDark
-    ? (colors?.surfaceContainerLowest ?? roomFallback)
-    : (colors?.surface ?? roomFallback);
-  const primaryContainer = colors?.primaryContainer ?? primaryContainerFallback;
+  const roomBg = parseHex6(
+    isDark
+      ? (colors?.surfaceContainerLowest ?? roomFallback)
+      : (colors?.surface ?? roomFallback),
+  ) ?? roomFallback;
+  const primaryContainer = parseHex6(colors?.primaryContainer) ?? primaryContainerFallback;
   const roomTopTint = lerpPackHexColor(roomBg, primaryContainer, spec.tokens.roomTopTintAlpha);
 
   return {
     enabled: true,
     roomGap: spec.tokens.roomGap,
     roomRadius: spec.tokens.roomRadius,
-    windowBg: colors?.surfaceContainer ?? windowFallback,
+    windowBg: parseHex6(colors?.surfaceContainer) ?? windowFallback,
     roomBg,
-    sidebarRoomBg: colors?.surfaceContainerLow ?? sidebarFallback,
+    sidebarRoomBg: parseHex6(colors?.surfaceContainerLow) ?? sidebarFallback,
     roomTopTint,
     roomBackgroundImage: `linear-gradient(180deg, ${roomTopTint} 0%, ${roomBg} 48%, ${roomBg} 100%)`,
   };

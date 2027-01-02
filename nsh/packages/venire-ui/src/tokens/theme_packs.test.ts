@@ -109,6 +109,7 @@ test("resolveShellRooms preserves legacy non-yoin surfaces and enables tinted ro
   assert.equal(lerpPackHexColor("#000000", "#FFFFFF", 0.5), "#808080");
   assert.equal(lerpPackHexColor("#141218", "#4F378B", 0), "#141218");
   assert.equal(lerpPackHexColor("#141218", "#4F378B", 1), "#4F378B");
+  assert.equal(lerpPackHexColor("#0d0e15ff", "#4f378bff", 0.42), lerpPackHexColor("#0D0E15", "#4F378B", 0.42));
 
   assert.deepEqual(resolveShellRooms(EXPRESSIVE_THEME_PACK_ID, null, true), {
     enabled: false,

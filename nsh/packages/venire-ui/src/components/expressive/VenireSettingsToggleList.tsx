@@ -135,7 +135,7 @@ export function VenireSettingsToggleList(props: VenireSettingsToggleListProps) {
           const c = t.colors;
           if (t.capabilities.usesTintedRooms) {
             if (pressedIndex() === index && enabled) return c.surfaceContainerHighest;
-            return t.isDark ? c.surfaceContainerHigh : c.surface;
+            return t.isDark ? c.surfaceContainerHigh : c.surfaceContainer;
           }
           if (pressedIndex() === index && enabled) return c.surfaceContainerHigh;
           return c.surfaceContainerLow;

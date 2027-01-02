@@ -126,7 +126,6 @@ export function VenireCoverTintedBentoCard(props: VenireCoverTintedBentoCardProp
               >
                 <Text
                   style={{
-                    color: palette().rankBadgeForeground,
                     fontSize: Math.round(badgeSize() * 0.42),
                     fontWeight: "800",
                     lineHeight: Math.round(badgeSize() * 0.46),
