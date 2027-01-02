@@ -46,7 +46,7 @@ Commands:
   verify [--binary <path>] [--nsh-version <ver>]
       Verify cached host binary integrity, checksum, architecture, and Skwir dylib isolation.
 
-  run [--entry <App.tsx>] [--port <8791>] [--nsh-version <ver>]
+  run [--entry <App.tsx>] [--port <8791>] [--nsh-version <ver>] [--allow-version-mismatch]
       Start `nsh dev --server-only` and launch the cached GPUI Host for the current Lock Hash.
 EOF
 }
@@ -416,6 +416,7 @@ cmd_fetch() {
 cmd_run() {
   local entry="App.tsx"
   local port="${NSH_PORT:-8791}"
+  local allow_mismatch="${NSH_ALLOW_VERSION_MISMATCH:-0}"
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -431,6 +432,10 @@ cmd_run() {
         NSH_VERSION="${2:?missing value for --nsh-version}"
         shift 2
         ;;
+      --allow-version-mismatch)
+        allow_mismatch="1"
+        shift
+        ;;
       *)
         echo "error: unknown option for run: $1" >&2
         exit 2
@@ -439,9 +444,15 @@ cmd_run() {
   done
 
   cmd_verify >/dev/null
-  local bin nsh_bin
+  local bin nsh_bin detected_ver
   bin="$(cmd_path)"
   nsh_bin="$(resolve_nsh_bin)"
+  detected_ver="$("$nsh_bin" --version 2>/dev/null | awk '{print $2}' || true)"
+  if [[ -n "$detected_ver" && "$detected_ver" != "$NSH_VERSION" && "$allow_mismatch" != "1" ]]; then
+    echo "error: local nsh CLI version ($detected_ver) does not match target host version ($NSH_VERSION)" >&2
+    echo "       upgrade nsh, pass --nsh-version $detected_ver, or pass --allow-version-mismatch" >&2
+    return 1
+  fi
 
   echo "==> Launching cached GPUI Host: $bin"
   (

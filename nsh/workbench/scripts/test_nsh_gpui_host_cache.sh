@@ -148,4 +148,32 @@ CACHED_PATH="$(bash "$CACHE_SCRIPT" path)"
 [[ -x "$CACHED_PATH" ]] || fail "cached path not executable: $CACHED_PATH"
 pass "cached binary path resolved: $CACHED_PATH"
 
+echo "==> 5. Skwir GPUI fallback guard, workflow isolation & run version-mismatch check"
+TAB_VIEW="$WORKBENCH_DIR/WulfperlSkwirTabView.tsx"
+grep -F "canMountSkwirNativeView(platform, true) && SkwirNative.available()" "$TAB_VIEW" >/dev/null \
+  || fail "WulfperlSkwirTabView.tsx missing canMountSkwirNativeView short-circuit guard"
+grep -F "libvenire_skwir_view.dylib" "$WORKFLOW_FILE" >/dev/null \
+  || fail "nsh-gpui-host.yml missing libvenire_skwir_view.dylib isolation check"
+pass "Skwir GPUI fallback short-circuit and CI dylib isolation verified"
+
+# run must fail cleanly when local nsh CLI version mismatches target host version
+if [[ -x "$REPO_ROOT/build/nsh/nsh-latest/bin/nsh" ]]; then
+  LOCAL_NSH_VER="$("$REPO_ROOT/build/nsh/nsh-latest/bin/nsh" --version | awk '{print $2}')"
+  if [[ "$LOCAL_NSH_VER" != "0.12.0" ]]; then
+    if NSH_BIN="$REPO_ROOT/build/nsh/nsh-latest/bin/nsh" bash "$CACHE_SCRIPT" run >/tmp/nsh89_run_check.err 2>&1; then
+      fail "expected run to reject nsh version mismatch ($LOCAL_NSH_VER vs 0.12.0)"
+    fi
+    grep -F "does not match target host version" /tmp/nsh89_run_check.err >/dev/null \
+      || fail "unexpected mismatch error output: $(cat /tmp/nsh89_run_check.err)"
+    rm -f /tmp/nsh89_run_check.err
+    pass "cmd_run rejects nsh CLI version mismatch ($LOCAL_NSH_VER vs 0.12.0) cleanly"
+  fi
+fi
+
+# run must fail cleanly on empty cache without spawning host
+if NSH_GPUI_HOST_CACHE_DIR="$TMP_ROOT/empty-cache" bash "$CACHE_SCRIPT" run >/dev/null 2>&1; then
+  fail "expected run to fail on empty cache dir"
+fi
+pass "cmd_run fails cleanly on cache miss"
+
 echo "ALL NSH-89 SELF-TESTS PASSED (lock_hash=$H1)"
