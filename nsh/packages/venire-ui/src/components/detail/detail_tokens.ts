@@ -53,13 +53,11 @@ export interface VenireDetailScheme {
 
 import {
   VENIRE_ENERGY_SURFACES,
-import {
   VENIRE_EXPRESSIVE_SURFACES,
   VENIRE_YOIN_SURFACES,
   type VenireThemeMode,
 } from "../../tokens/venire_theme";
 import { isExpressiveThemeMode } from "../../tokens/theme_packs";
-} from "../../tokens/venire_theme";
 
 export const VENIRE_DETAIL_SCHEME_DARK: VenireDetailScheme = {
   isDark: true,
